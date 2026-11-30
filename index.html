@@ -1,0 +1,1378 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="theme-color" content="#070d17">
+    <meta name="mobile-web-app-capable" content="yes">
+    <title>دوري المحترفين | Pro League Hub</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;900&display=swap" rel="stylesheet">
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <style>
+        :root {
+            --bg-dark: #070d17;
+            --bg-card: rgba(15, 25, 42, 0.88);
+            --bg-solid: #0f192a;
+            --emerald: #10b981;
+            --emerald-glow: rgba(16, 185, 129, 0.35);
+            --cyan: #06b6d4;
+            --gold: #f59e0b;
+            --red: #ef4444;
+            --purple: #8b5cf6;
+            --text: #ffffff;
+            --muted: #94a3b8;
+            --border: rgba(255, 255, 255, 0.12);
+        }
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Cairo', sans-serif; -webkit-tap-highlight-color: transparent; }
+        body {
+            min-height: 100vh;
+            background-color: var(--bg-dark);
+            background-image:
+                radial-gradient(circle at 12% 15%, rgba(16, 185, 129, 0.13) 0%, transparent 45%),
+                radial-gradient(circle at 88% 85%, rgba(6, 182, 212, 0.11) 0%, transparent 45%);
+            color: var(--text);
+            overflow-x: hidden;
+        }
+        .hidden { display: none !important; }
+
+        /* ===== LOGIN ===== */
+        .login-wrap { min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 16px; }
+        .login-card {
+            width: 100%; max-width: 420px; background: var(--bg-card); backdrop-filter: blur(22px);
+            border: 1px solid var(--border); border-top: 3px solid var(--emerald);
+            border-radius: 26px; padding: 32px 22px; text-align: center; box-shadow: 0 25px 50px rgba(0,0,0,0.75);
+        }
+        .hero-icon {
+            width: 74px; height: 74px; margin: 0 auto 16px; border-radius: 22px;
+            background: linear-gradient(135deg, rgba(16,185,129,0.22), rgba(6,182,212,0.22));
+            border: 1px solid rgba(16,185,129,0.45); display: flex; align-items: center; justify-content: center;
+            box-shadow: 0 0 24px var(--emerald-glow);
+        }
+        .login-card h1 { font-size: 25px; font-weight: 900; margin-bottom: 4px; }
+        .login-card p { font-size: 13px; color: var(--muted); margin-bottom: 22px; }
+        .role-switch {
+            display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 5px;
+            background: rgba(7,13,23,0.8); border: 1px solid var(--border); border-radius: 15px; margin-bottom: 18px;
+        }
+        .role-btn {
+            display: flex; align-items: center; justify-content: center; gap: 6px; padding: 10px;
+            border: none; border-radius: 11px; background: transparent; color: var(--muted);
+            font-size: 14px; font-weight: 700; cursor: pointer; transition: 0.2s;
+        }
+        .role-btn.active { background: linear-gradient(135deg, var(--emerald), #059669); color: #fff; box-shadow: 0 4px 14px var(--emerald-glow); }
+
+        /* ===== INPUTS & BUTTONS ===== */
+        .field { margin-bottom: 12px; text-align: right; }
+        .field label { display: block; font-size: 12px; font-weight: 700; color: var(--muted); margin-bottom: 5px; }
+        input, select, textarea {
+            width: 100%; padding: 12px 14px; border-radius: 13px; border: 1px solid #334155;
+            background: #0b1324; color: #fff; font-size: 15px; font-weight: 600; outline: none; transition: 0.2s;
+        }
+        textarea { resize: vertical; min-height: 68px; }
+        select option { background: #0f172a; color: #fff; }
+        input:focus, select:focus, textarea:focus { border-color: var(--emerald); box-shadow: 0 0 0 3px rgba(16,185,129,0.18); }
+        ::placeholder { color: #64748b; }
+        .btn {
+            display: inline-flex; align-items: center; justify-content: center; gap: 7px;
+            padding: 12px 16px; border: none; border-radius: 13px; font-size: 14px; font-weight: 800;
+            cursor: pointer; transition: 0.2s; color: #fff;
+        }
+        .btn:active { transform: scale(0.97); }
+        .btn-full { width: 100%; }
+        .btn-emerald { background: linear-gradient(135deg, var(--emerald), #059669); box-shadow: 0 6px 18px -4px var(--emerald-glow); }
+        .btn-cyan { background: linear-gradient(135deg, var(--cyan), #0284c7); }
+        .btn-gold { background: linear-gradient(135deg, var(--gold), #d97706); color: #070d17; }
+        .btn-purple { background: linear-gradient(135deg, var(--purple), #6d28d9); }
+        .btn-danger { background: rgba(239,68,68,0.16); color: #fca5a5; border: 1px solid rgba(239,68,68,0.35); }
+        .btn-ghost { background: #1e293b; color: #cbd5e1; border: 1px solid #334155; }
+        .btn-sm { padding: 7px 12px; font-size: 12px; border-radius: 10px; }
+        .err-msg { color: #fca5a5; font-size: 13px; font-weight: 700; min-height: 20px; margin-bottom: 10px; }
+
+        /* ===== LAYOUT & TOPBAR ===== */
+        .app { max-width: 1120px; margin: 0 auto; padding: 14px 12px 70px; }
+        .topbar {
+            position: sticky; top: 8px; z-index: 100; display: flex; align-items: center; justify-content: space-between;
+            gap: 10px; background: rgba(15, 25, 42, 0.94); backdrop-filter: blur(18px);
+            border: 1px solid var(--border); border-radius: 18px; padding: 10px 14px; margin-bottom: 16px;
+            box-shadow: 0 10px 28px rgba(0,0,0,0.55);
+        }
+        .topbar-right { display: flex; align-items: center; gap: 10px; min-width: 0; }
+        .menu-btn {
+            display: none; width: 40px; height: 40px; border-radius: 11px; flex-shrink: 0;
+            border: 1px solid rgba(16,185,129,0.4); background: rgba(16,185,129,0.14); color: var(--emerald);
+            align-items: center; justify-content: center; cursor: pointer;
+        }
+        .avatar {
+            width: 40px; height: 40px; border-radius: 12px; flex-shrink: 0;
+            background: linear-gradient(135deg, var(--emerald), var(--cyan)); color: #070d17;
+            display: flex; align-items: center; justify-content: center; font-weight: 900; font-size: 17px;
+        }
+        .user-meta { min-width: 0; }
+        .user-welcome { font-size: 11px; color: var(--emerald); font-weight: 700; display: flex; align-items: center; gap: 5px; }
+        .user-name { font-size: 16px; font-weight: 900; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 180px; }
+        .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--emerald); box-shadow: 0 0 8px var(--emerald); }
+        .topbar-left { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+        .wallet-pill {
+            display: inline-flex; align-items: center; gap: 5px; padding: 5px 11px; border-radius: 99px;
+            background: rgba(245,158,11,0.16); border: 1px solid rgba(245,158,11,0.4); color: #fcd34d;
+            font-size: 12px; font-weight: 900; white-space: nowrap;
+        }
+        .role-tag {
+            padding: 4px 10px; border-radius: 99px; font-size: 11px; font-weight: 800;
+            background: rgba(6,182,212,0.18); color: #67e8f9; border: 1px solid rgba(6,182,212,0.35);
+        }
+        .role-tag.admin { background: rgba(139,92,246,0.22); color: #ddd6fe; border-color: rgba(139,92,246,0.45); }
+        .logout-icon {
+            width: 38px; height: 38px; border-radius: 11px; border: 1px solid rgba(239,68,68,0.4);
+            background: rgba(239,68,68,0.16); color: #fca5a5; display: flex; align-items: center; justify-content: center; cursor: pointer;
+        }
+
+        /* ===== DRAWER (MOBILE) ===== */
+        .overlay {
+            position: fixed; inset: 0; background: rgba(2,6,15,0.75); backdrop-filter: blur(4px);
+            z-index: 900; opacity: 0; pointer-events: none; transition: 0.25s;
+        }
+        .overlay.open { opacity: 1; pointer-events: auto; }
+        .drawer {
+            position: fixed; top: 0; right: 0; height: 100vh; width: 280px; max-width: 84vw;
+            background: #0b1324; border-left: 1px solid var(--border); z-index: 901; padding: 18px 14px;
+            display: flex; flex-direction: column; transform: translateX(100%); transition: transform 0.28s ease;
+        }
+        .drawer.open { transform: translateX(0); }
+        .drawer-head { display: flex; justify-content: space-between; align-items: center; padding-bottom: 14px; border-bottom: 1px solid var(--border); margin-bottom: 14px; }
+        .drawer-nav { display: flex; flex-direction: column; gap: 7px; flex: 1; overflow-y: auto; }
+        .drawer-item {
+            width: 100%; display: flex; align-items: center; gap: 11px; padding: 13px 14px; border-radius: 13px;
+            border: 1px solid transparent; background: transparent; color: var(--muted); font-size: 14px; font-weight: 700; cursor: pointer; text-align: right;
+        }
+        .drawer-item.active { background: rgba(16,185,129,0.16); border-color: rgba(16,185,129,0.45); color: #fff; font-weight: 800; }
+        .drawer-item.active svg { color: var(--emerald); }
+
+        /* ===== DESKTOP NAV & COMP SELECTOR ===== */
+        .nav-bar {
+            display: flex; gap: 7px; background: var(--bg-card); padding: 6px;
+            border-radius: 16px; border: 1px solid var(--border); margin-bottom: 16px;
+        }
+        .nav-tab {
+            flex: 1; display: flex; align-items: center; justify-content: center; gap: 7px;
+            padding: 11px 10px; border: none; border-radius: 12px; background: transparent;
+            color: var(--muted); font-size: 13px; font-weight: 700; cursor: pointer; white-space: nowrap;
+        }
+        .nav-tab.active { background: linear-gradient(135deg, var(--emerald), #059669); color: #fff; font-weight: 800; }
+
+        .active-comp-bar {
+            display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px;
+            background: rgba(16,185,129,0.09); border: 1px solid rgba(16,185,129,0.3);
+            border-radius: 16px; padding: 12px 16px; margin-bottom: 16px;
+        }
+        .active-comp-bar select { width: auto; min-width: 210px; padding: 8px 12px; font-size: 14px; }
+
+        /* ===== PANELS & CARDS ===== */
+        .panel {
+            background: var(--bg-card); backdrop-filter: blur(20px); border: 1px solid var(--border);
+            border-radius: 22px; padding: 20px; margin-bottom: 18px; box-shadow: 0 15px 35px rgba(0,0,0,0.5);
+        }
+        .sec-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 16px; flex-wrap: wrap; }
+        .sec-title { display: flex; align-items: center; gap: 9px; font-size: 18px; font-weight: 900; }
+        .badge {
+            padding: 4px 10px; border-radius: 99px; font-size: 11px; font-weight: 800;
+            background: #1e293b; border: 1px solid #334155; color: #38bdf8; white-space: nowrap;
+        }
+        .badge-emerald { background: rgba(16,185,129,0.16); border-color: rgba(16,185,129,0.4); color: #6ee7b7; }
+        .badge-gold { background: rgba(245,158,11,0.16); border-color: rgba(245,158,11,0.4); color: #fcd34d; }
+        .badge-purple { background: rgba(139,92,246,0.18); border-color: rgba(139,92,246,0.4); color: #ddd6fe; }
+
+        .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 16px; }
+
+        /* Competition Cards */
+        .comp-card {
+            background: var(--bg-solid); border: 1px solid #1e293b; border-radius: 18px; padding: 18px;
+            display: flex; flex-direction: column; gap: 12px; transition: 0.2s;
+        }
+        .comp-card.selected { border-color: var(--emerald); box-shadow: 0 0 20px rgba(16,185,129,0.15); }
+        .comp-desc { font-size: 13px; color: var(--muted); line-height: 1.55; }
+        .prize-box {
+            background: rgba(245,158,11,0.1); border: 1px dashed rgba(245,158,11,0.45);
+            border-radius: 12px; padding: 10px 12px; font-size: 13px; color: #fde68a; font-weight: 700;
+        }
+        .comp-meta { display: flex; flex-wrap: wrap; gap: 7px; }
+        .comp-actions { display: flex; gap: 8px; margin-top: auto; flex-wrap: wrap; }
+        .champ-banner {
+            background: linear-gradient(135deg, rgba(245,158,11,0.22), rgba(16,185,129,0.18));
+            border: 1px solid rgba(245,158,11,0.5); border-radius: 16px; padding: 14px 18px;
+            margin-bottom: 16px; display: flex; align-items: center; justify-content: space-between; gap: 10px;
+        }
+
+        /* ===== TABLES ===== */
+        .table-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+        table { width: 100%; border-collapse: separate; border-spacing: 0 7px; text-align: center; min-width: 520px; }
+        th { padding: 8px; font-size: 12px; color: var(--muted); font-weight: 700; }
+        th:nth-child(2), td:nth-child(2) { text-align: right; }
+        tbody tr { background: #0b1324; }
+        tbody td { padding: 12px 8px; font-size: 14px; font-weight: 700; border-top: 1px solid #1e293b; border-bottom: 1px solid #1e293b; }
+        tbody td:first-child { border-right: 1px solid #1e293b; border-radius: 0 12px 12px 0; width: 46px; }
+        tbody td:last-child { border-left: 1px solid #1e293b; border-radius: 12px 0 0 12px; }
+        .rank { width: 28px; height: 28px; margin: 0 auto; border-radius: 8px; display: flex; align-items: center; justify-content: center; background: #1e293b; font-size: 12px; font-weight: 900; }
+        .rank-1 { background: linear-gradient(135deg, #f59e0b, #b45309); color: #070d17; }
+        .rank-2 { background: linear-gradient(135deg, #e2e8f0, #64748b); color: #070d17; }
+        .rank-3 { background: linear-gradient(135deg, #ea580c, #9a3412); color: #fff; }
+        .team-cell { display: flex; align-items: center; gap: 9px; }
+        .crest {
+            width: 32px; height: 32px; border-radius: 9px; display: flex; align-items: center; justify-content: center;
+            font-weight: 900; font-size: 12px; color: #fff; flex-shrink: 0; border: 1.5px solid rgba(255,255,255,0.22);
+        }
+        .pts-pill { padding: 4px 10px; border-radius: 9px; background: rgba(16,185,129,0.2); color: #34d399; border: 1px solid rgba(16,185,129,0.4); font-weight: 900; }
+
+        /* ===== MATCHES & KNOCKOUT ===== */
+        .match-card {
+            background: var(--bg-solid); border: 1px solid #1e293b; border-radius: 16px;
+            padding: 15px; margin-bottom: 12px;
+        }
+        .match-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; font-size: 11px; color: var(--muted); }
+        .match-row { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 10px; }
+        .m-side { display: flex; align-items: center; gap: 8px; min-width: 0; }
+        .m-side.away { justify-content: flex-end; text-align: left; }
+        .m-name { font-size: 15px; font-weight: 800; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .score-box {
+            display: flex; align-items: center; justify-content: center; gap: 7px; padding: 7px 14px;
+            border-radius: 12px; background: #1e293b; border: 1.5px solid #334155; font-size: 20px; font-weight: 900; min-width: 88px;
+        }
+        .score-box.vs { background: rgba(6,182,212,0.14); border-color: rgba(6,182,212,0.45); color: #38bdf8; font-size: 13px; min-width: 64px; }
+        .agg-bar {
+            margin-top: 10px; padding: 7px 12px; border-radius: 10px; background: rgba(139,92,246,0.14);
+            border: 1px solid rgba(139,92,246,0.35); color: #ddd6fe; font-size: 12px; font-weight: 800; text-align: center;
+        }
+        .admin-bar {
+            margin-top: 12px; padding-top: 12px; border-top: 1px dashed #334155;
+            display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px;
+        }
+        .score-inputs { display: flex; align-items: center; gap: 7px; }
+        .mini-in { width: 68px; padding: 8px 6px; text-align: center; font-size: 16px; font-weight: 900; }
+
+        .empty { text-align: center; padding: 30px 14px; color: var(--muted); border: 1px dashed #334155; border-radius: 16px; font-size: 14px; font-weight: 700; }
+        .toast {
+            position: fixed; bottom: 22px; left: 50%; transform: translateX(-50%) translateY(100px);
+            background: #0f192a; border: 2px solid var(--emerald); color: #fff; padding: 11px 18px;
+            border-radius: 14px; font-size: 13px; font-weight: 800; z-index: 9999; opacity: 0;
+            max-width: 92vw; text-align: center; transition: 0.3s; box-shadow: 0 14px 30px rgba(0,0,0,0.8);
+        }
+        .toast.show { transform: translateX(-50%) translateY(0); opacity: 1; }
+        .toast.err { border-color: var(--red); }
+
+        @media (max-width: 768px) {
+            .menu-btn { display: inline-flex; }
+            .nav-bar, .desktop-only { display: none !important; }
+            .panel { padding: 15px 12px; border-radius: 18px; }
+            .user-name { font-size: 14px; max-width: 120px; }
+            .m-side { flex-direction: column; gap: 4px; text-align: center; }
+            .m-side.away { flex-direction: column-reverse; text-align: center; }
+            .m-name { font-size: 13px; max-width: 92px; }
+            .admin-bar { flex-direction: column; align-items: stretch; }
+            .score-inputs { justify-content: center; }
+            .active-comp-bar select { width: 100%; }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- ===== LOGIN SCREEN ===== -->
+    <div id="loginScreen" class="login-wrap">
+        <div class="login-card">
+            <div class="hero-icon">
+                <i data-lucide="trophy" style="width:36px;height:36px;color:#10b981;"></i>
+            </div>
+            <h1>دوري المحترفين</h1>
+            <p>بطولات • دوريات • خروج مغلوب • نظام نقاط</p>
+
+            <div class="role-switch">
+                <button id="tabPlayer" class="role-btn active" type="button">
+                    <i data-lucide="user" style="width:16px;height:16px;"></i><span>لاعب / مشاهد</span>
+                </button>
+                <button id="tabAdmin" class="role-btn" type="button">
+                    <i data-lucide="shield-check" style="width:16px;height:16px;"></i><span>مشرف</span>
+                </button>
+            </div>
+
+            <div class="field">
+                <input type="text" id="loginName" placeholder="اكتب اسمك هنا...">
+            </div>
+            <div id="pinWrap" class="field hidden">
+                <input type="password" id="adminPin" placeholder="أدخل رمز المشرف السري...">
+            </div>
+            <div id="loginErr" class="err-msg"></div>
+            <button id="loginBtn" class="btn btn-emerald btn-full" type="button">دخول المنظومة</button>
+        </div>
+    </div>
+
+    <!-- ===== MOBILE DRAWER ===== -->
+    <div id="overlay" class="overlay"></div>
+    <aside id="drawer" class="drawer">
+        <div class="drawer-head">
+            <strong style="font-size:16px;display:flex;align-items:center;gap:8px;">
+                <i data-lucide="trophy" style="width:19px;height:19px;color:#10b981;"></i> دوري المحترفين
+            </strong>
+            <button id="closeDrawer" class="btn btn-ghost btn-sm" type="button"><i data-lucide="x" style="width:17px;height:17px;"></i></button>
+        </div>
+        <div style="background:rgba(255,255,255,0.04);border:1px solid var(--border);border-radius:12px;padding:10px 12px;margin-bottom:14px;display:flex;justify-content:space-between;align-items:center;">
+            <span id="drawerName" style="font-weight:800;font-size:14px;"></span>
+            <span id="drawerPts" class="wallet-pill">0 نقطة</span>
+        </div>
+        <nav class="drawer-nav">
+            <button class="drawer-item active" data-sec="compsSec" type="button"><i data-lucide="trophy" style="width:18px;height:18px;"></i><span>البطولات والدوريات</span></button>
+            <button class="drawer-item" data-sec="standingsSec" type="button"><i data-lucide="bar-chart-3" style="width:18px;height:18px;"></i><span>الترتيب والمجموعات</span></button>
+            <button class="drawer-item" data-sec="matchesSec" type="button"><i data-lucide="calendar-days" style="width:18px;height:18px;"></i><span>المباريات والنتائج</span></button>
+            <button class="drawer-item" data-sec="walletSec" type="button"><i data-lucide="coins" style="width:18px;height:18px;"></i><span>نقاط اللاعبين</span></button>
+            <button id="mobAdminBtn" class="drawer-item hidden" data-sec="adminSec" type="button"><i data-lucide="sliders-horizontal" style="width:18px;height:18px;"></i><span>لوحة الأدمن</span></button>
+        </nav>
+        <div style="padding-top:12px;border-top:1px solid var(--border);">
+            <button id="mobLogout" class="btn btn-danger btn-full" type="button"><i data-lucide="log-out" style="width:17px;height:17px;"></i>تسجيل الخروج</button>
+        </div>
+    </aside>
+
+    <!-- ===== MAIN APP ===== -->
+    <div id="mainApp" class="app hidden">
+        <!-- Sticky Topbar -->
+        <header class="topbar">
+            <div class="topbar-right">
+                <button id="openDrawer" class="menu-btn" type="button" aria-label="القائمة">
+                    <i data-lucide="menu" style="width:22px;height:22px;"></i>
+                </button>
+                <div id="avatarChar" class="avatar">أ</div>
+                <div class="user-meta">
+                    <div class="user-welcome"><span class="dot"></span><span>أهلاً بك</span></div>
+                    <div id="topUserName" class="user-name"></div>
+                </div>
+            </div>
+            <div class="topbar-left">
+                <span id="topWallet" class="wallet-pill"><i data-lucide="coins" style="width:13px;height:13px;"></i><span>0 نقطة</span></span>
+                <span id="topRole" class="role-tag desktop-only">لاعب</span>
+                <button id="deskLogout" class="logout-icon desktop-only" type="button" title="خروج"><i data-lucide="log-out" style="width:17px;height:17px;"></i></button>
+            </div>
+        </header>
+
+        <!-- Desktop Navigation -->
+        <nav class="nav-bar">
+            <button class="nav-tab active" data-sec="compsSec" type="button"><i data-lucide="trophy" style="width:16px;height:16px;"></i>البطولات والدوريات</button>
+            <button class="nav-tab" data-sec="standingsSec" type="button"><i data-lucide="bar-chart-3" style="width:16px;height:16px;"></i>الترتيب والمجموعات</button>
+            <button class="nav-tab" data-sec="matchesSec" type="button"><i data-lucide="calendar-days" style="width:16px;height:16px;"></i>المباريات والنتائج</button>
+            <button class="nav-tab" data-sec="walletSec" type="button"><i data-lucide="coins" style="width:16px;height:16px;"></i>نقاط اللاعبين</button>
+            <button id="deskAdminBtn" class="nav-tab hidden" data-sec="adminSec" type="button"><i data-lucide="sliders-horizontal" style="width:16px;height:16px;"></i>لوحة الأدمن</button>
+        </nav>
+
+        <!-- Active Competition Selector -->
+        <div id="activeCompBar" class="active-comp-bar hidden">
+            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                <span style="font-size:13px;font-weight:800;color:#6ee7b7;">البطولة المفتوحة الآن:</span>
+                <span id="activeCompTypeBadge" class="badge badge-emerald"></span>
+            </div>
+            <select id="compSwitcher"></select>
+        </div>
+
+        <!-- 1. COMPETITIONS HUB -->
+        <section id="compsSec" class="sec">
+            <div class="panel">
+                <div class="sec-head">
+                    <div class="sec-title"><i data-lucide="trophy" style="color:#f59e0b;"></i><span>البطولات والدوريات المتاحة</span></div>
+                    <span id="compsCount" class="badge">0</span>
+                </div>
+                <div id="compsGrid" class="grid-2"></div>
+            </div>
+        </section>
+
+        <!-- 2. STANDINGS / GROUPS / KNOCKOUT OVERVIEW -->
+        <section id="standingsSec" class="sec hidden">
+            <div id="champBannerArea"></div>
+            <div id="standingsContent"></div>
+        </section>
+
+        <!-- 3. MATCHES & RESULTS -->
+        <section id="matchesSec" class="sec hidden">
+            <div class="panel">
+                <div class="sec-head">
+                    <div class="sec-title"><i data-lucide="clock" style="color:#06b6d4;"></i><span>المباريات القادمة (لم تُلعب)</span></div>
+                    <span id="schedCount" class="badge">0</span>
+                </div>
+                <div id="schedList"></div>
+            </div>
+            <div class="panel">
+                <div class="sec-head">
+                    <div class="sec-title"><i data-lucide="check-circle-2" style="color:#10b981;"></i><span>النتائج المعتمدة (لُعبت)</span></div>
+                    <span id="doneCount" class="badge badge-emerald">0</span>
+                </div>
+                <div id="doneList"></div>
+            </div>
+        </section>
+
+        <!-- 4. PLAYERS POINTS LEADERBOARD -->
+        <section id="walletSec" class="sec hidden">
+            <div class="panel">
+                <div class="sec-head">
+                    <div class="sec-title"><i data-lucide="coins" style="color:#f59e0b;"></i><span>رصيد نقاط اللاعبين والبطولات</span></div>
+                    <span id="playersCount" class="badge badge-gold">0</span>
+                </div>
+                <div class="table-wrap">
+                    <table>
+                        <thead>
+                            <tr><th>#</th><th>اللاعب / الفريق</th><th>رصيد النقاط</th><th>البطولات 🏆</th></tr>
+                        </thead>
+                        <tbody id="walletBody"></tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+        <!-- 5. ADMIN PANEL -->
+        <section id="adminSec" class="sec hidden">
+            <div class="grid-2">
+                <!-- Create Competition -->
+                <div class="panel">
+                    <div class="sec-head">
+                        <div class="sec-title"><i data-lucide="plus-circle" style="color:#10b981;"></i><span>إنشاء بطولة أو دوري جديد</span></div>
+                    </div>
+                    <div class="field"><label>اسم البطولة / الدوري</label><input id="cName" placeholder="مثال: دوري أبطال الأصدقاء"></div>
+                    <div class="field">
+                        <label>نوع المسابقة</label>
+                        <select id="cType">
+                            <option value="league">دوري (جدول نقاط)</option>
+                            <option value="knockout">بطولة خروج مغلوب مباشر</option>
+                            <option value="groups_knockout">بطولة مجموعات + خروج مغلوب</option>
+                        </select>
+                    </div>
+                    <div class="field"><label>وصف البطولة والجائزة</label><textarea id="cPrize" placeholder="مثال: بطولة على جائزة حساب بيس / كارت شحن..."></textarea></div>
+                    <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+                        <div class="field"><label>نقاط الاشتراك (الدخول)</label><input type="number" id="cFee" min="0" value="0"></div>
+                        <div class="field"><label>نقاط جائزة البطل</label><input type="number" id="cReward" min="0" value="5"></div>
+                    </div>
+                    <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+                        <div class="field">
+                            <label>نظام مواجهات الإقصاء</label>
+                            <select id="cLegs">
+                                <option value="1">مباراة واحدة</option>
+                                <option value="2">ذهاب وعودة (مباراتين)</option>
+                            </select>
+                        </div>
+                        <div class="field" id="groupsNumWrap">
+                            <label>عدد المجموعات</label>
+                            <select id="cGroupsCount">
+                                <option value="2">مجموعتين (A, B)</option>
+                                <option value="4">4 مجموعات (A, B, C, D)</option>
+                            </select>
+                        </div>
+                    </div>
+                    <button id="createCompBtn" class="btn btn-emerald btn-full" type="button">إنشاء المسابقة الآن</button>
+                </div>
+
+                <!-- Manage Points (Anytime) -->
+                <div class="panel">
+                    <div class="sec-head">
+                        <div class="sec-title"><i data-lucide="coins" style="color:#f59e0b;"></i><span>إدارة نقاط اللاعبين (في أي وقت)</span></div>
+                    </div>
+                    <div class="field">
+                        <label>اختر لاعب / فريق مسجل</label>
+                        <select id="ptsPlayerSel"></select>
+                    </div>
+                    <div class="field">
+                        <label>عدد النقاط (موجب للإضافة أو سالب للخصم)</label>
+                        <input type="number" id="ptsDelta" placeholder="مثال: 3 أو -1">
+                    </div>
+                    <button id="givePtsBtn" class="btn btn-gold btn-full" type="button" style="margin-bottom:18px;">تعديل رصيد النقاط</button>
+
+                    <hr style="border:0;border-top:1px solid var(--border);margin:14px 0;">
+                    <div class="field"><label>إضافة لاعب / فريق جديد للنظام</label><input id="newPlayerName" placeholder="اسم اللاعب أو الفريق..."></div>
+                    <div class="field"><label>رصيد نقاط ابتدائي</label><input type="number" id="newPlayerPts" min="0" value="0"></div>
+                    <button id="addPlayerBtn" class="btn btn-cyan btn-full" type="button">إضافة للنظام</button>
+                </div>
+
+                <!-- Manage Active Competition Participants & Advance -->
+                <div class="panel">
+                    <div class="sec-head">
+                        <div class="sec-title"><i data-lucide="users" style="color:#06b6d4;"></i><span>إدارة فرق البطولة المفتوحة</span></div>
+                    </div>
+                    <p id="adminCompLabel" style="font-size:13px;color:#6ee7b7;font-weight:800;margin-bottom:12px;"></p>
+                    <div class="field"><label>إضافة فريق يدوياً للبطولة المفتوحة</label><select id="addPartSel"></select></div>
+                    <div id="partGroupWrap" class="field hidden">
+                        <label>اختر المجموعة</label>
+                        <select id="partGroupSel">
+                            <option value="A">المجموعة A</option>
+                            <option value="B">المجموعة B</option>
+                            <option value="C">المجموعة C</option>
+                            <option value="D">المجموعة D</option>
+                        </select>
+                    </div>
+                    <button id="addPartBtn" class="btn btn-cyan btn-full" type="button" style="margin-bottom:14px;">إضافة للبطولة</button>
+
+                    <div id="qualifyBox" class="hidden" style="padding-top:12px;border-top:1px dashed #334155;margin-bottom:14px;">
+                        <div class="field">
+                            <label>تأهيل الأوائل من كل مجموعة لخروج المغلوب</label>
+                            <select id="qualifyTopN">
+                                <option value="2">أول 2 من كل مجموعة</option>
+                                <option value="1">الأول فقط من كل مجموعة</option>
+                            </select>
+                        </div>
+                        <button id="qualifyBtn" class="btn btn-purple btn-full" type="button">توليد مباريات خروج المغلوب تلقائياً</button>
+                    </div>
+
+                    <div style="padding-top:12px;border-top:1px dashed #334155;">
+                        <div class="field"><label>تتويج بطل المسابقة (يمنحه نقاط الجائزة تلقائياً)</label><select id="champSel"></select></div>
+                        <button id="declareChampBtn" class="btn btn-gold btn-full" type="button" style="margin-bottom:10px;">تتويج البطل ومنح الجائزة 🏆</button>
+                        <button id="deleteCompBtn" class="btn btn-danger btn-full btn-sm" type="button">حذف هذه البطولة نهائياً</button>
+                    </div>
+                </div>
+
+                <!-- Schedule Match in Active Competition -->
+                <div class="panel">
+                    <div class="sec-head">
+                        <div class="sec-title"><i data-lucide="calendar-plus" style="color:#8b5cf6;"></i><span>جدولة مباراة (بدون نتيجة)</span></div>
+                    </div>
+                    <div class="field">
+                        <label>مرحلة المباراة</label>
+                        <select id="mStage">
+                            <option value="league">دوري</option>
+                            <option value="group">دوري مجموعات</option>
+                            <option value="knockout">خروج مغلوب</option>
+                        </select>
+                    </div>
+                    <div id="mGroupWrap" class="field hidden">
+                        <label>المجموعة</label>
+                        <select id="mGroupSel">
+                            <option value="A">المجموعة A</option>
+                            <option value="B">المجموعة B</option>
+                            <option value="C">المجموعة C</option>
+                            <option value="D">المجموعة D</option>
+                        </select>
+                    </div>
+                    <div class="field">
+                        <label>اسم الدور / الجولة</label>
+                        <input id="mRound" placeholder="مثال: الجولة 1 / ربع النهائي / نصف النهائي / النهائي" value="الجولة 1">
+                    </div>
+                    <div class="field"><label>الفريق الأول</label><select id="mHomeSel"></select></div>
+                    <div class="field"><label>الفريق الثاني</label><select id="mAwaySel"></select></div>
+                    <div class="field">
+                        <label>عدد المباريات (ذهاب فقط أم ذهاب وعودة)</label>
+                        <select id="mLegsCount">
+                            <option value="1">مباراة واحدة</option>
+                            <option value="2">مباراتين (ذهاب وعودة تلقائياً)</option>
+                        </select>
+                    </div>
+                    <button id="schedMatchBtn" class="btn btn-purple btn-full" type="button">إضافة إلى جدول المباريات</button>
+                </div>
+            </div>
+        </section>
+    </div>
+
+    <div id="toast" class="toast"></div>
+
+    <script type="module">
+        import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js';
+        import {
+            getFirestore, collection, doc, addDoc, setDoc, updateDoc, deleteDoc,
+            onSnapshot, increment, serverTimestamp, arrayUnion
+        } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js';
+
+        const firebaseConfig = {
+            apiKey: "AIzaSyC2jDgnht65p32tH9BVIDj50-zUdG6watY",
+            authDomain: "fooball-league.firebaseapp.com",
+            projectId: "fooball-league",
+            storageBucket: "fooball-league.firebasestorage.app",
+            messagingSenderId: "163673463599",
+            appId: "1:163673463599:web:9a67f96b04642803e01fda",
+            measurementId: "G-H54BYWTBC4"
+        };
+
+        const app = initializeApp(firebaseConfig);
+        const db = getFirestore(app);
+
+        // رمز المشرف السري (غيره لأي رقم تريده من هنا ولن يظهر لأحد على الشاشة)
+        const ADMIN_PIN = "7744";
+
+        let selectedRole = "player";
+        let currentUser = null; // { id, name, role }
+        let playersCache = [];
+        let compsCache = [];
+        let matchesCache = [];
+        let activeCompId = null;
+
+        const $ = (id) => document.getElementById(id);
+        const crestColors = ["#10b981","#06b6d4","#f59e0b","#8b5cf6","#ec4899","#ef4444","#3b82f6","#14b8a6"];
+        const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
+
+        function showToast(msg, isErr = false) {
+            const t = $("toast");
+            t.textContent = msg;
+            t.className = "toast show" + (isErr ? " err" : "");
+            setTimeout(() => t.classList.remove("show"), 3200);
+        }
+
+        function esc(s) {
+            return String(s || "").replace(/[&<>"']/g, m => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[m]));
+        }
+
+        function crestHTML(name) {
+            const clean = (name || "?").trim();
+            let h = 0;
+            for (let i = 0; i < clean.length; i++) h = clean.charCodeAt(i) + ((h << 5) - h);
+            const c = crestColors[Math.abs(h) % crestColors.length];
+            return `<div class="crest" style="background:${c}">${esc(clean.slice(0,2).toUpperCase())}</div>`;
+        }
+
+        function normId(name) {
+            return name.trim().toLowerCase().replace(/\s+/g, "_").replace(/[\/.#$\[\]]/g, "");
+        }
+
+        // ===== DRAWER & NAVIGATION =====
+        function toggleDrawer(open) {
+            $("drawer").classList.toggle("open", open);
+            $("overlay").classList.toggle("open", open);
+            document.body.style.overflow = open ? "hidden" : "";
+        }
+        $("openDrawer").onclick = () => toggleDrawer(true);
+        $("closeDrawer").onclick = () => toggleDrawer(false);
+        $("overlay").onclick = () => toggleDrawer(false);
+
+        function switchSec(secId) {
+            document.querySelectorAll(".sec").forEach(s => s.classList.add("hidden"));
+            $(secId).classList.remove("hidden");
+            document.querySelectorAll(".nav-tab, .drawer-item").forEach(b => {
+                b.classList.toggle("active", b.dataset.sec === secId);
+            });
+            toggleDrawer(false);
+            window.scrollTo({ top: 0, behavior: "smooth" });
+        }
+        document.querySelectorAll(".nav-tab, .drawer-item").forEach(b => {
+            b.onclick = () => switchSec(b.dataset.sec);
+        });
+
+        // ===== AUTH =====
+        $("tabPlayer").onclick = () => {
+            selectedRole = "player";
+            $("tabPlayer").classList.add("active");
+            $("tabAdmin").classList.remove("active");
+            $("pinWrap").classList.add("hidden");
+            $("loginErr").textContent = "";
+        };
+        $("tabAdmin").onclick = () => {
+            selectedRole = "admin";
+            $("tabAdmin").classList.add("active");
+            $("tabPlayer").classList.remove("active");
+            $("pinWrap").classList.remove("hidden");
+            $("loginErr").textContent = "";
+        };
+
+        $("loginBtn").onclick = async () => {
+            const name = $("loginName").value.trim();
+            if (!name) return $("loginErr").textContent = "يرجى كتابة اسمك أولاً.";
+            if (selectedRole === "admin" && $("adminPin").value.trim() !== ADMIN_PIN) {
+                return $("loginErr").textContent = "رمز المشرف غير صحيح.";
+            }
+
+            const pid = normId(name);
+            const existing = playersCache.find(p => p.id === pid);
+            if (!existing) {
+                await setDoc(doc(db, "players", pid), { name, points: 0, trophies: 0, createdAt: serverTimestamp() });
+            }
+
+            currentUser = { id: pid, name: existing ? existing.name : name, role: selectedRole };
+            $("loginScreen").classList.add("hidden");
+            $("mainApp").classList.remove("hidden");
+
+            $("topUserName").textContent = currentUser.name;
+            $("drawerName").textContent = currentUser.name;
+            $("avatarChar").textContent = currentUser.name.charAt(0).toUpperCase();
+
+            const isAdmin = currentUser.role === "admin";
+            $("topRole").textContent = isAdmin ? "مشرف" : "لاعب";
+            $("topRole").className = "role-tag desktop-only" + (isAdmin ? " admin" : "");
+            $("deskAdminBtn").classList.toggle("hidden", !isAdmin);
+            $("mobAdminBtn").classList.toggle("hidden", !isAdmin);
+
+            updateMyWalletUI();
+            renderAll();
+            switchSec("compsSec");
+        };
+
+        function doLogout() {
+            toggleDrawer(false);
+            currentUser = null;
+            $("mainApp").classList.add("hidden");
+            $("loginScreen").classList.remove("hidden");
+            $("adminPin").value = "";
+        }
+        $("deskLogout").onclick = doLogout;
+        $("mobLogout").onclick = doLogout;
+
+        function updateMyWalletUI() {
+            if (!currentUser) return;
+            const me = playersCache.find(p => p.id === currentUser.id);
+            const pts = me ? (me.points || 0) : 0;
+            $("topWallet").innerHTML = `<i data-lucide="coins" style="width:13px;height:13px;"></i><span>${pts} نقطة</span>`;
+            $("drawerPts").textContent = `${pts} نقطة`;
+            lucide.createIcons();
+        }
+
+        // ===== FIRESTORE LIVE LISTENERS =====
+        onSnapshot(collection(db, "players"), (snap) => {
+            playersCache = snap.docs.map(d => ({ id: d.id, ...d.data() }))
+                .sort((a, b) => (b.points || 0) - (a.points || 0) || (b.trophies || 0) - (a.trophies || 0));
+            updateMyWalletUI();
+            renderWallet();
+            populateAdminSelectors();
+        });
+
+        onSnapshot(collection(db, "competitions"), (snap) => {
+            compsCache = snap.docs.map(d => ({ id: d.id, ...d.data() }))
+                .sort((a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0));
+            if (!activeCompId || !compsCache.some(c => c.id === activeCompId)) {
+                activeCompId = compsCache.length ? compsCache[0].id : null;
+            }
+            renderAll();
+        });
+
+        onSnapshot(collection(db, "comp_matches"), (snap) => {
+            matchesCache = snap.docs.map(d => ({ id: d.id, ...d.data() }))
+                .sort((a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0));
+            renderStandings();
+            renderMatches();
+        });
+
+        $("compSwitcher").onchange = (e) => {
+            activeCompId = e.target.value;
+            renderAll();
+        };
+
+        $("cType").onchange = () => {
+            $("groupsNumWrap").classList.toggle("hidden", $("cType").value !== "groups_knockout");
+        };
+        $("cType").dispatchEvent(new Event("change"));
+
+        $("mStage").onchange = () => {
+            $("mGroupWrap").classList.toggle("hidden", $("mStage").value !== "group");
+        };
+
+        function getActiveComp() {
+            return compsCache.find(c => c.id === activeCompId) || null;
+        }
+
+        function renderAll() {
+            renderCompBar();
+            renderCompsGrid();
+            renderStandings();
+            renderMatches();
+            populateAdminSelectors();
+            lucide.createIcons();
+        }
+
+        function renderCompBar() {
+            const bar = $("activeCompBar");
+            const comp = getActiveComp();
+            if (!comp) { bar.classList.add("hidden"); return; }
+            bar.classList.remove("hidden");
+            $("activeCompTypeBadge").textContent = typeLabels[comp.type] || comp.type;
+            $("compSwitcher").innerHTML = compsCache.map(c =>
+                `<option value="${c.id}" ${c.id === activeCompId ? "selected" : ""}>${esc(c.name)} (${typeLabels[c.type]})</option>`
+            ).join("");
+        }
+
+        // ===== 1. COMPETITIONS HUB =====
+        function renderCompsGrid() {
+            const grid = $("compsGrid");
+            $("compsCount").textContent = `${compsCache.length} مسابقة`;
+            if (!compsCache.length) {
+                grid.innerHTML = `<div class="empty" style="grid-column:1/-1;">لا توجد بطولات أو دوريات حالياً. يمكن للمشرف إنشاء أول مسابقة من لوحة الأدمن.</div>`;
+                return;
+            }
+            const me = currentUser ? playersCache.find(p => p.id === currentUser.id) : null;
+            const myPts = me ? (me.points || 0) : 0;
+
+            grid.innerHTML = compsCache.map(c => {
+                const parts = c.participants || [];
+                const joined = currentUser && parts.some(p => p.id === currentUser.id || p.name === currentUser.name);
+                const fee = Number(c.entryFee || 0);
+                const reward = Number(c.winnerPoints || 0);
+                const isSel = c.id === activeCompId;
+
+                return `
+                    <div class="comp-card ${isSel ? "selected" : ""}">
+                        <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;">
+                            <h3 style="font-size:17px;font-weight:900;">${esc(c.name)}</h3>
+                            <span class="badge badge-purple">${typeLabels[c.type] || c.type}</span>
+                        </div>
+                        ${c.prize ? `<div class="prize-box">🎁 ${esc(c.prize)}</div>` : ""}
+                        <div class="comp-meta">
+                            <span class="badge badge-gold">الاشتراك: ${fee === 0 ? "مجاني" : fee + " نقطة"}</span>
+                            <span class="badge badge-emerald">جائزة البطل: +${reward} نقطة</span>
+                            <span class="badge">المشاركون: ${parts.length}</span>
+                            ${c.championName ? `<span class="badge badge-gold">🏆 البطل: ${esc(c.championName)}</span>` : ""}
+                        </div>
+                        <div class="comp-actions">
+                            <button class="btn btn-cyan btn-sm" style="flex:1;" onclick="openComp('${c.id}')">فتح المسابقة</button>
+                            ${!c.championName ? (
+                                joined
+                                ? `<button class="btn btn-ghost btn-sm" disabled>✓ مشارك</button>`
+                                : `<button class="btn ${myPts >= fee ? "btn-emerald" : "btn-danger"} btn-sm" onclick="joinComp('${c.id}')">انضمام (${fee} نقطة)</button>`
+                            ) : ""}
+                        </div>
+                    </div>
+                `;
+            }).join("");
+        }
+
+        window.openComp = (compId) => {
+            activeCompId = compId;
+            renderAll();
+            switchSec("standingsSec");
+        };
+
+        window.joinComp = async (compId) => {
+            if (!currentUser) return;
+            const comp = compsCache.find(c => c.id === compId);
+            const me = playersCache.find(p => p.id === currentUser.id);
+            if (!comp || !me) return;
+
+            const parts = comp.participants || [];
+            if (parts.some(p => p.id === me.id || p.name === me.name)) {
+                return showToast("أنت مشارك بالفعل في هذه البطولة!");
+            }
+
+            const fee = Number(comp.entryFee || 0);
+            const myPts = Number(me.points || 0);
+            if (myPts < fee) {
+                return showToast(`رصيدك غير كافي! المطلوب ${fee} نقطة ولديك ${myPts} نقطة فقط.`, true);
+            }
+
+            // توزيع تلقائي متوازن على المجموعات لو كانت بطولة مجموعات
+            let grp = "A";
+            if (comp.type === "groups_knockout") {
+                const letters = Number(comp.groupsCount) === 4 ? ["A","B","C","D"] : ["A","B"];
+                const counts = letters.map(l => ({ l, n: parts.filter(p => p.group === l).length }));
+                counts.sort((a, b) => a.n - b.n);
+                grp = counts[0].l;
+            }
+
+            try {
+                if (fee > 0) {
+                    await updateDoc(doc(db, "players", me.id), { points: increment(-fee) });
+                }
+                await updateDoc(doc(db, "competitions", comp.id), {
+                    participants: arrayUnion({ id: me.id, name: me.name, group: grp })
+                });
+                const rem = myPts - fee;
+                showToast(`تم انضمامك بنجاح! المتبقي من رصيدك: ${rem} نقطة.`);
+            } catch (e) {
+                console.error(e);
+                showToast("حدث خطأ أثناء الانضمام.", true);
+            }
+        };
+
+        // ===== 2. STANDINGS / GROUPS / KNOCKOUT CALCULATOR =====
+        function calcTable(teamNames, relevantMatches) {
+            const map = {};
+            teamNames.forEach(n => {
+                map[n] = { name: n, p: 0, w: 0, d: 0, l: 0, gf: 0, ga: 0, pts: 0 };
+            });
+            relevantMatches.filter(m => m.status === "completed").forEach(m => {
+                if (!map[m.homeName]) map[m.homeName] = { name: m.homeName, p:0,w:0,d:0,l:0,gf:0,ga:0,pts:0 };
+                if (!map[m.awayName]) map[m.awayName] = { name: m.awayName, p:0,w:0,d:0,l:0,gf:0,ga:0,pts:0 };
+                const hg = Number(m.homeGoals || 0), ag = Number(m.awayGoals || 0);
+                const h = map[m.homeName], a = map[m.awayName];
+                h.p++; a.p++; h.gf += hg; h.ga += ag; a.gf += ag; a.ga += hg;
+                if (hg > ag) { h.w++; h.pts += 3; a.l++; }
+                else if (ag > hg) { a.w++; a.pts += 3; h.l++; }
+                else { h.d++; a.d++; h.pts++; a.pts++; }
+            });
+            return Object.values(map).sort((a, b) => b.pts - a.pts || (b.gf - b.ga) - (a.gf - a.ga) || b.gf - a.gf);
+        }
+
+        function tableHTML(rows, isAdmin, compId) {
+            if (!rows.length) return `<div class="empty">لا توجد فرق مشاركة بعد.</div>`;
+            return `
+                <div class="table-wrap">
+                    <table>
+                        <thead>
+                            <tr><th>#</th><th>الفريق</th><th>لعب</th><th>فوز</th><th>تعادل</th><th>خسارة</th><th>له:عليه</th><th>النقاط</th>${isAdmin ? "<th>حذف</th>" : ""}</tr>
+                        </thead>
+                        <tbody>
+                            ${rows.map((r, i) => `
+                                <tr>
+                                    <td><div class="rank ${i<3 ? "rank-"+(i+1) : ""}">${i+1}</div></td>
+                                    <td><div class="team-cell">${crestHTML(r.name)}<span>${esc(r.name)}</span></div></td>
+                                    <td>${r.p}</td>
+                                    <td style="color:#34d399;">${r.w}</td>
+                                    <td>${r.d}</td>
+                                    <td style="color:#f87171;">${r.l}</td>
+                                    <td dir="ltr">${r.gf} : ${r.ga}</td>
+                                    <td><span class="pts-pill">${r.pts}</span></td>
+                                    ${isAdmin ? `<td><button class="btn btn-danger btn-sm" onclick="removePart('${compId}','${esc(r.name)}')">✕</button></td>` : ""}
+                                </tr>
+                            `).join("")}
+                        </tbody>
+                    </table>
+                </div>
+            `;
+        }
+
+        function renderStandings() {
+            const area = $("standingsContent");
+            const champArea = $("champBannerArea");
+            const comp = getActiveComp();
+            if (!comp) {
+                champArea.innerHTML = "";
+                area.innerHTML = `<div class="panel"><div class="empty">اختر أو أنشئ بطولة أولاً لعرض الترتيب.</div></div>`;
+                return;
+            }
+
+            champArea.innerHTML = comp.championName ? `
+                <div class="champ-banner">
+                    <div>
+                        <div style="font-size:12px;color:#fde68a;font-weight:700;">بطل ${esc(comp.name)}</div>
+                        <div style="font-size:20px;font-weight:900;">🏆 ${esc(comp.championName)}</div>
+                    </div>
+                    <span class="badge badge-gold">الجائزة: +${comp.winnerPoints || 0} نقطة</span>
+                </div>` : "";
+
+            const isAdmin = currentUser && currentUser.role === "admin";
+            const compMatches = matchesCache.filter(m => m.compId === comp.id);
+            const parts = comp.participants || [];
+
+            if (comp.type === "league") {
+                const rows = calcTable(parts.map(p => p.name), compMatches);
+                area.innerHTML = `
+                    <div class="panel">
+                        <div class="sec-head">
+                            <div class="sec-title"><i data-lucide="trophy" style="color:#10b981;"></i><span>جدول ترتيب: ${esc(comp.name)}</span></div>
+                            <span class="badge">${parts.length} فرق</span>
+                        </div>
+                        ${tableHTML(rows, isAdmin, comp.id)}
+                    </div>`;
+            } else if (comp.type === "groups_knockout") {
+                const letters = Number(comp.groupsCount) === 4 ? ["A","B","C","D"] : ["A","B"];
+                const groupsHTML = letters.map(g => {
+                    const gTeams = parts.filter(p => (p.group || "A") === g).map(p => p.name);
+                    const gMatches = compMatches.filter(m => m.stage === "group" && m.groupName === g);
+                    const rows = calcTable(gTeams, gMatches);
+                    return `
+                        <div class="panel">
+                            <div class="sec-head">
+                                <div class="sec-title"><i data-lucide="layers" style="color:#06b6d4;"></i><span>المجموعة ${g}</span></div>
+                                <span class="badge">${gTeams.length} فرق</span>
+                            </div>
+                            ${tableHTML(rows, isAdmin, comp.id)}
+                        </div>`;
+                }).join("");
+
+                const koMatches = compMatches.filter(m => m.stage === "knockout");
+                area.innerHTML = groupsHTML + renderKnockoutSummaryHTML(koMatches);
+            } else {
+                // Direct Knockout
+                const koMatches = compMatches;
+                const teamsBadges = parts.length
+                    ? `<div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px;">${parts.map(p =>
+                        `<span class="badge" style="display:inline-flex;align-items:center;gap:6px;padding:6px 12px;font-size:13px;color:#fff;">
+                            ${esc(p.name)}
+                            ${isAdmin ? `<button style="background:none;border:none;color:#fca5a5;cursor:pointer;font-weight:900;" onclick="removePart('${comp.id}','${esc(p.name)}')">✕</button>` : ""}
+                        </span>`
+                    ).join("")}</div>`
+                    : `<div class="empty" style="margin-bottom:14px;">لا توجد فرق مسجلة في البطولة بعد.</div>`;
+
+                area.innerHTML = `
+                    <div class="panel">
+                        <div class="sec-head">
+                            <div class="sec-title"><i data-lucide="swords" style="color:#8b5cf6;"></i><span>الفرق المشاركة في ${esc(comp.name)}</span></div>
+                            <span class="badge badge-purple">${parts.length} فريق</span>
+                        </div>
+                        ${teamsBadges}
+                    </div>` + renderKnockoutSummaryHTML(koMatches);
+            }
+            lucide.createIcons();
+        }
+
+        // تجميع مواجهات خروج المغلوب (ذهاب وعودة أو مباراة واحدة)
+        function buildKnockoutTies(koMatches) {
+            const ties = {};
+            koMatches.forEach(m => {
+                const pairKey = [m.homeName, m.awayName].sort().join("||");
+                const key = `${m.roundName || "الإقصاء"}__${pairKey}`;
+                if (!ties[key]) ties[key] = { round: m.roundName || "خروج مغلوب", teamA: m.homeName, teamB: m.awayName, matches: [] };
+                ties[key].matches.push(m);
+            });
+            return Object.values(ties);
+        }
+
+        function renderKnockoutSummaryHTML(koMatches) {
+            if (!koMatches.length) {
+                return `<div class="panel"><div class="sec-head"><div class="sec-title"><i data-lucide="git-branch" style="color:#8b5cf6;"></i><span>أدوار خروج المغلوب</span></div></div><div class="empty">لم يتم جدولة مباريات خروج المغلوب بعد.</div></div>`;
+            }
+            const ties = buildKnockoutTies(koMatches);
+            return `
+                <div class="panel">
+                    <div class="sec-head">
+                        <div class="sec-title"><i data-lucide="git-branch" style="color:#8b5cf6;"></i><span>ملخص مواجهات خروج المغلوب</span></div>
+                        <span class="badge badge-purple">${ties.length} مواجهة</span>
+                    </div>
+                    ${ties.map(t => {
+                        let aTotal = 0, bTotal = 0, doneCount = 0;
+                        t.matches.forEach(m => {
+                            if (m.status === "completed") {
+                                doneCount++;
+                                if (m.homeName === t.teamA) { aTotal += Number(m.homeGoals||0); bTotal += Number(m.awayGoals||0); }
+                                else { aTotal += Number(m.awayGoals||0); bTotal += Number(m.homeGoals||0); }
+                            }
+                        });
+                        let winnerText = "المواجهة لم تكتمل بعد";
+                        if (doneCount === t.matches.length && doneCount > 0) {
+                            winnerText = aTotal > bTotal ? `المتأهل: ${t.teamA}` : bTotal > aTotal ? `المتأهل: ${t.teamB}` : "تعادل في المجموع (ركلات ترجيح)";
+                        }
+                        return `
+                            <div class="match-card">
+                                <div class="match-top"><span>${esc(t.round)}</span><span>${t.matches.length > 1 ? `ذهاب وعودة (${t.matches.length} مباريات)` : "مباراة واحدة"}</span></div>
+                                <div class="match-row">
+                                    <div class="m-side">${crestHTML(t.teamA)}<span class="m-name">${esc(t.teamA)}</span></div>
+                                    <div class="score-box" dir="ltr">${doneCount ? `${aTotal} : ${bTotal}` : "VS"}</div>
+                                    <div class="m-side away"><span class="m-name">${esc(t.teamB)}</span>${crestHTML(t.teamB)}</div>
+                                </div>
+                                <div class="agg-bar">${esc(winnerText)}</div>
+                            </div>`;
+                    }).join("")}
+                </div>`;
+        }
+
+        // ===== 3. MATCHES & RESULTS (WITH EDIT) =====
+        function renderMatches() {
+            const comp = getActiveComp();
+            const schedEl = $("schedList"), doneEl = $("doneList");
+            if (!comp) {
+                $("schedCount").textContent = "0"; $("doneCount").textContent = "0";
+                schedEl.innerHTML = `<div class="empty">اختر مسابقة لعرض مبارياتها.</div>`;
+                doneEl.innerHTML = `<div class="empty">لا توجد نتائج بعد.</div>`;
+                return;
+            }
+
+            const compMatches = matchesCache.filter(m => m.compId === comp.id);
+            const sched = compMatches.filter(m => m.status === "scheduled");
+            const done = compMatches.filter(m => m.status === "completed");
+            const isAdmin = currentUser && currentUser.role === "admin";
+
+            $("schedCount").textContent = `${sched.length} قادمة`;
+            $("doneCount").textContent = `${done.length} مكتملة`;
+
+            const matchMetaTag = (m) => {
+                const st = m.stage === "group" ? `مجموعة ${m.groupName}` : m.stage === "knockout" ? "خروج مغلوب" : "دوري";
+                const leg = m.leg ? ` • ${m.leg === 1 ? "ذهاب" : "عودة"}` : "";
+                return `${st} • ${esc(m.roundName || "")}${leg}`;
+            };
+
+            schedEl.innerHTML = !sched.length
+                ? `<div class="empty">لا توجد مباريات قادمة حالياً.</div>`
+                : sched.map(m => `
+                    <div class="match-card">
+                        <div class="match-top">
+                            <span>${matchMetaTag(m)}</span>
+                            ${isAdmin ? `<button class="btn btn-danger btn-sm" onclick="delMatch('${m.id}')">حذف</button>` : `<span class="badge">لم تُلعب</span>`}
+                        </div>
+                        <div class="match-row">
+                            <div class="m-side">${crestHTML(m.homeName)}<span class="m-name">${esc(m.homeName)}</span></div>
+                            <div class="score-box vs">VS</div>
+                            <div class="m-side away"><span class="m-name">${esc(m.awayName)}</span>${crestHTML(m.awayName)}</div>
+                        </div>
+                        ${isAdmin ? `
+                            <div class="admin-bar">
+                                <div class="score-inputs" dir="ltr">
+                                    <input type="number" id="h_${m.id}" class="mini-in" min="0" placeholder="${esc(m.homeName)}">
+                                    <span style="font-weight:900;color:var(--muted);">:</span>
+                                    <input type="number" id="a_${m.id}" class="mini-in" min="0" placeholder="${esc(m.awayName)}">
+                                </div>
+                                <button class="btn btn-emerald btn-sm" onclick="saveMatchScore('${m.id}', false)">اعتماد النتيجة</button>
+                            </div>` : ""}
+                    </div>`).join("");
+
+            doneEl.innerHTML = !done.length
+                ? `<div class="empty">لا توجد نتائج مسجلة حتى الآن.</div>`
+                : done.map(m => `
+                    <div class="match-card">
+                        <div class="match-top">
+                            <span>${matchMetaTag(m)}</span>
+                            <span class="badge badge-emerald">مكتملة</span>
+                        </div>
+                        <div class="match-row">
+                            <div class="m-side">${crestHTML(m.homeName)}<span class="m-name">${esc(m.homeName)}</span></div>
+                            <div class="score-box" dir="ltr"><span>${m.homeGoals}</span><span style="color:var(--emerald);">:</span><span>${m.awayGoals}</span></div>
+                            <div class="m-side away"><span class="m-name">${esc(m.awayName)}</span>${crestHTML(m.awayName)}</div>
+                        </div>
+                        ${isAdmin ? `
+                            <div id="editTrig_${m.id}" style="margin-top:12px;display:flex;justify-content:center;gap:8px;">
+                                <button class="btn btn-ghost btn-sm" style="color:#fcd34d;border-color:rgba(245,158,11,0.4);" onclick="toggleEdit('${m.id}', true)">تعديل النتيجة</button>
+                                <button class="btn btn-danger btn-sm" onclick="delMatch('${m.id}')">حذف</button>
+                            </div>
+                            <div id="editBox_${m.id}" class="admin-bar hidden">
+                                <div class="score-inputs" dir="ltr">
+                                    <input type="number" id="eh_${m.id}" class="mini-in" min="0" value="${m.homeGoals}">
+                                    <span style="font-weight:900;color:var(--muted);">:</span>
+                                    <input type="number" id="ea_${m.id}" class="mini-in" min="0" value="${m.awayGoals}">
+                                </div>
+                                <div style="display:flex;gap:7px;">
+                                    <button class="btn btn-emerald btn-sm" onclick="saveMatchScore('${m.id}', true)">حفظ التعديل</button>
+                                    <button class="btn btn-ghost btn-sm" onclick="toggleEdit('${m.id}', false)">إلغاء</button>
+                                </div>
+                            </div>` : ""}
+                    </div>`).join("");
+            lucide.createIcons();
+        }
+
+        window.toggleEdit = (id, show) => {
+            $(`editBox_${id}`).classList.toggle("hidden", !show);
+            $(`editTrig_${id}`).classList.toggle("hidden", show);
+        };
+
+        window.saveMatchScore = async (matchId, isEdit) => {
+            const hg = parseInt($(isEdit ? `eh_${matchId}` : `h_${matchId}`).value, 10);
+            const ag = parseInt($(isEdit ? `ea_${matchId}` : `a_${matchId}`).value, 10);
+            if (isNaN(hg) || isNaN(ag) || hg < 0 || ag < 0) return showToast("أدخل أرقام أهداف صحيحة!", true);
+
+            try {
+                await updateDoc(doc(db, "comp_matches", matchId), {
+                    homeGoals: hg, awayGoals: ag, status: "completed"
+                });
+                showToast(isEdit ? "تم تعديل النتيجة وتحديث الجدول تلقائياً!" : "تم اعتماد النتيجة وتحديث الجدول!");
+            } catch (e) {
+                console.error(e);
+                showToast("حدث خطأ أثناء الحفظ.", true);
+            }
+        };
+
+        window.delMatch = async (matchId) => {
+            if (!confirm("حذف هذه المباراة نهائياً؟")) return;
+            await deleteDoc(doc(db, "comp_matches", matchId));
+            showToast("تم حذف المباراة وتحديث الجدول.");
+        };
+
+        // ===== 4. WALLET LEADERBOARD =====
+        function renderWallet() {
+            $("playersCount").textContent = `${playersCache.length} لاعب`;
+            const body = $("walletBody");
+            if (!playersCache.length) {
+                body.innerHTML = `<tr><td colspan="4" class="empty">لا يوجد لاعبون مسجلون بعد.</td></tr>`;
+                return;
+            }
+            body.innerHTML = playersCache.map((p, i) => `
+                <tr>
+                    <td><div class="rank ${i<3 ? "rank-"+(i+1) : ""}">${i+1}</div></td>
+                    <td><div class="team-cell">${crestHTML(p.name)}<span>${esc(p.name)}</span></div></td>
+                    <td><span class="badge badge-gold" style="font-size:13px;">${p.points || 0} نقطة</span></td>
+                    <td><span class="badge badge-emerald">${p.trophies || 0} 🏆</span></td>
+                </tr>
+            `).join("");
+        }
+
+        // ===== 5. ADMIN ACTIONS =====
+        function populateAdminSelectors() {
+            const pOpts = `<option value="">اختر لاعب / فريق...</option>` +
+                playersCache.map(p => `<option value="${p.id}">${esc(p.name)} (${p.points || 0} نقطة)</option>`).join("");
+            $("ptsPlayerSel").innerHTML = pOpts;
+            $("addPartSel").innerHTML = pOpts;
+
+            const comp = getActiveComp();
+            if (!comp) {
+                $("adminCompLabel").textContent = "لا توجد بطولة مفتوحة حالياً.";
+                $("mHomeSel").innerHTML = `<option value="">—</option>`;
+                $("mAwaySel").innerHTML = `<option value="">—</option>`;
+                $("champSel").innerHTML = `<option value="">—</option>`;
+                $("partGroupWrap").classList.add("hidden");
+                $("qualifyBox").classList.add("hidden");
+                return;
+            }
+
+            $("adminCompLabel").textContent = `البطولة الحالية: ${comp.name} (${typeLabels[comp.type]})`;
+            const isGrp = comp.type === "groups_knockout";
+            $("partGroupWrap").classList.toggle("hidden", !isGrp);
+            $("qualifyBox").classList.toggle("hidden", !isGrp);
+
+            if (comp.type === "league") $("mStage").value = "league";
+            else if (comp.type === "knockout") $("mStage").value = "knockout";
+            else $("mStage").value = "group";
+            $("mStage").dispatchEvent(new Event("change"));
+            $("mLegsCount").value = String(comp.legs || 1);
+
+            const parts = comp.participants || [];
+            const tOpts = `<option value="">اختر الفريق...</option>` +
+                parts.map(p => `<option value="${esc(p.name)}">${esc(p.name)}${isGrp ? " (مجموعة " + (p.group||"A") + ")" : ""}</option>`).join("");
+            $("mHomeSel").innerHTML = tOpts;
+            $("mAwaySel").innerHTML = tOpts;
+            $("champSel").innerHTML = `<option value="">اختر البطل...</option>` +
+                parts.map(p => `<option value="${p.id}">${esc(p.name)}</option>`).join("");
+        }
+
+        // إنشاء بطولة / دوري
+        $("createCompBtn").onclick = async () => {
+            const name = $("cName").value.trim();
+            if (!name) return showToast("اكتب اسم البطولة أولاً!", true);
+            const type = $("cType").value;
+            const prize = $("cPrize").value.trim();
+            const entryFee = Math.max(0, parseInt($("cFee").value, 10) || 0);
+            const winnerPoints = Math.max(0, parseInt($("cReward").value, 10) || 0);
+            const legs = parseInt($("cLegs").value, 10) || 1;
+            const groupsCount = parseInt($("cGroupsCount").value, 10) || 2;
+
+            const ref = await addDoc(collection(db, "competitions"), {
+                name, type, prize, entryFee, winnerPoints, legs, groupsCount,
+                participants: [], championName: "", createdAt: serverTimestamp()
+            });
+            activeCompId = ref.id;
+            $("cName").value = ""; $("cPrize").value = "";
+            showToast(`تم إنشاء "${name}" بنجاح!`);
+        };
+
+        // تعديل نقاط أي لاعب في أي وقت
+        $("givePtsBtn").onclick = async () => {
+            const pid = $("ptsPlayerSel").value;
+            const delta = parseInt($("ptsDelta").value, 10);
+            if (!pid || isNaN(delta) || delta === 0) return showToast("اختر اللاعب واكتب عدد النقاط.", true);
+            await updateDoc(doc(db, "players", pid), { points: increment(delta) });
+            $("ptsDelta").value = "";
+            showToast(delta > 0 ? `تمت إضافة +${delta} نقطة بنجاح!` : `تم خصم ${Math.abs(delta)} نقطة!`);
+        };
+
+        // إضافة لاعب جديد للنظام
+        $("addPlayerBtn").onclick = async () => {
+            const name = $("newPlayerName").value.trim();
+            const pts = Math.max(0, parseInt($("newPlayerPts").value, 10) || 0);
+            if (!name) return showToast("اكتب اسم اللاعب أو الفريق!", true);
+            const pid = normId(name);
+            await setDoc(doc(db, "players", pid), { name, points: pts, trophies: 0, createdAt: serverTimestamp() }, { merge: true });
+            $("newPlayerName").value = ""; $("newPlayerPts").value = "0";
+            showToast(`تم تسجيل "${name}" بنجاح!`);
+        };
+
+        // إضافة فريق للبطولة المفتوحة يدوياً
+        $("addPartBtn").onclick = async () => {
+            const comp = getActiveComp();
+            const pid = $("addPartSel").value;
+            if (!comp || !pid) return showToast("اختر البطولة والفريق أولاً!", true);
+            const pl = playersCache.find(p => p.id === pid);
+            if ((comp.participants || []).some(p => p.id === pl.id || p.name === pl.name)) {
+                return showToast("الفريق موجود بالفعل في البطولة!", true);
+            }
+            const grp = comp.type === "groups_knockout" ? $("partGroupSel").value : "A";
+            await updateDoc(doc(db, "competitions", comp.id), {
+                participants: arrayUnion({ id: pl.id, name: pl.name, group: grp })
+            });
+            showToast(`تمت إضافة "${pl.name}" للبطولة!`);
+        };
+
+        // حذف فريق من البطولة
+        window.removePart = async (compId, teamName) => {
+            if (!confirm(`إزالة "${teamName}" من البطولة؟`)) return;
+            const comp = compsCache.find(c => c.id === compId);
+            if (!comp) return;
+            const updated = (comp.participants || []).filter(p => p.name !== teamName);
+            await updateDoc(doc(db, "competitions", compId), { participants: updated });
+            showToast("تمت إزالة الفريق.");
+        };
+
+        // جدولة مباراة (واحدة أو ذهاب وعودة)
+        $("schedMatchBtn").onclick = async () => {
+            const comp = getActiveComp();
+            if (!comp) return showToast("أنشئ بطولة أولاً!", true);
+            const homeName = $("mHomeSel").value;
+            const awayName = $("mAwaySel").value;
+            if (!homeName || !awayName) return showToast("اختر الفريقين أولاً!", true);
+            if (homeName === awayName) return showToast("لا يمكن للفريق مواجهة نفسه!", true);
+
+            const stage = $("mStage").value;
+            const groupName = stage === "group" ? $("mGroupSel").value : "";
+            const roundName = $("mRound").value.trim() || "مباراة";
+            const legsCount = parseInt($("mLegsCount").value, 10) || 1;
+
+            if (legsCount === 2) {
+                await addDoc(collection(db, "comp_matches"), {
+                    compId: comp.id, stage, groupName, roundName, leg: 1,
+                    homeName, awayName, status: "scheduled", createdAt: serverTimestamp()
+                });
+                await addDoc(collection(db, "comp_matches"), {
+                    compId: comp.id, stage, groupName, roundName, leg: 2,
+                    homeName: awayName, awayName: homeName, status: "scheduled", createdAt: serverTimestamp()
+                });
+                showToast("تمت جدولة مباراتي الذهاب والعودة!");
+            } else {
+                await addDoc(collection(db, "comp_matches"), {
+                    compId: comp.id, stage, groupName, roundName, leg: 0,
+                    homeName, awayName, status: "scheduled", createdAt: serverTimestamp()
+                });
+                showToast("تمت جدولة المباراة بنجاح!");
+            }
+        };
+
+        // تأهيل أوائل المجموعات تلقائياً إلى خروج المغلوب
+        $("qualifyBtn").onclick = async () => {
+            const comp = getActiveComp();
+            if (!comp || comp.type !== "groups_knockout") return;
+            const topN = parseInt($("qualifyTopN").value, 10) || 2;
+            const letters = Number(comp.groupsCount) === 4 ? ["A","B","C","D"] : ["A","B"];
+            const compMatches = matchesCache.filter(m => m.compId === comp.id);
+            const parts = comp.participants || [];
+
+            const qualifiers = {};
+            letters.forEach(g => {
+                const gTeams = parts.filter(p => (p.group || "A") === g).map(p => p.name);
+                const rows = calcTable(gTeams, compMatches.filter(m => m.stage === "group" && m.groupName === g));
+                qualifiers[g] = rows.slice(0, topN).map(r => r.name);
+            });
+
+            const pairs = [];
+            if (letters.length === 2 && topN === 2) {
+                if (qualifiers.A[0] && qualifiers.B[1]) pairs.push([qualifiers.A[0], qualifiers.B[1]]);
+                if (qualifiers.B[0] && qualifiers.A[1]) pairs.push([qualifiers.B[0], qualifiers.A[1]]);
+            } else {
+                const allQ = letters.flatMap(g => qualifiers[g]);
+                for (let i = 0; i + 1 < allQ.length; i += 2) pairs.push([allQ[i], allQ[i + 1]]);
+            }
+
+            if (!pairs.length) return showToast("تأكد من وجود فرق كافية في المجموعات أولاً!", true);
+
+            const roundName = pairs.length === 1 ? "النهائي" : pairs.length === 2 ? "نصف النهائي" : "ربع النهائي";
+            const legs = Number(comp.legs || 1);
+
+            for (const [h, a] of pairs) {
+                if (legs === 2) {
+                    await addDoc(collection(db, "comp_matches"), { compId: comp.id, stage: "knockout", groupName: "", roundName, leg: 1, homeName: h, awayName: a, status: "scheduled", createdAt: serverTimestamp() });
+                    await addDoc(collection(db, "comp_matches"), { compId: comp.id, stage: "knockout", groupName: "", roundName, leg: 2, homeName: a, awayName: h, status: "scheduled", createdAt: serverTimestamp() });
+                } else {
+                    await addDoc(collection(db, "comp_matches"), { compId: comp.id, stage: "knockout", groupName: "", roundName, leg: 0, homeName: h, awayName: a, status: "scheduled", createdAt: serverTimestamp() });
+                }
+            }
+            showToast(`تم توليد ${pairs.length} مواجهة في ${roundName} تلقائياً!`);
+            switchSec("matchesSec");
+        };
+
+        // تتويج البطل ومنحه نقاط الفوز
+        $("declareChampBtn").onclick = async () => {
+            const comp = getActiveComp();
+            const pid = $("champSel").value;
+            if (!comp || !pid) return showToast("اختر البطل أولاً!", true);
+            if (comp.championName) return showToast("تم تتويج بطل لهذه المسابقة من قبل!", true);
+
+            const pl = playersCache.find(p => p.id === pid);
+            const reward = Number(comp.winnerPoints || 0);
+            if (!confirm(`تتويج "${pl.name}" كبطل لـ "${comp.name}" ومنحه +${reward} نقطة؟`)) return;
+
+            await updateDoc(doc(db, "competitions", comp.id), { championName: pl.name });
+            await updateDoc(doc(db, "players", pl.id), {
+                points: increment(reward),
+                trophies: increment(1)
+            });
+            showToast(`🏆 مبروك لـ ${pl.name}! تمت إضافة +${reward} نقطة لرصيده.`);
+        };
+
+        // حذف البطولة
+        $("deleteCompBtn").onclick = async () => {
+            const comp = getActiveComp();
+            if (!comp || !confirm(`حذف "${comp.name}" نهائياً؟`)) return;
+            await deleteDoc(doc(db, "competitions", comp.id));
+            activeCompId = null;
+            showToast("تم حذف البطولة.");
+        };
+
+        lucide.createIcons();
+    </script>
+</body>
+</html>

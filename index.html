@@ -1213,6 +1213,11 @@
         }
         .plh-hero p { font-size: 12.5px; color: #c9d2f2; font-weight: 700; max-width: 94%; line-height: 1.55; text-shadow: 0 1px 10px rgba(0,0,0,.6); }
         .plh-hero-cta { display: flex; gap: 8px; margin-top: 4px; flex-wrap: wrap; }
+        .plh-hero-ver {
+            display: inline-flex; align-items: center; align-self: flex-start; margin-top: 3px; padding: 3px 10px;
+            border-radius: 99px; background: rgba(255,255,255,.09); border: 1px solid rgba(255,255,255,.20);
+            font-size: 10.5px; font-weight: 900; color: #c9d2f2; letter-spacing: .2px; line-height: 1.25;
+        }
 
         /* ===== BUTTONS (GLOSS) ===== */
         .plh-btn {
@@ -2224,6 +2229,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
                             <button class="plh-btn plh-btn-primary" type="button" onclick="plhGo('compsSec')"><i data-lucide="play"></i>ابدأ المنافسة</button>
                             <button class="plh-btn plh-btn-ghost" type="button" onclick="plhGo('legendsSec')"><i data-lucide="crown"></i>قاعة الأساطير</button>
                         </div>
+                        <div class="plh-hero-ver" id="plhVerChip">الإصدار 2026.12.20.3</div>
                     </div>
                 </section>
 
@@ -4009,7 +4015,8 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.20.2";
+        const PLH_APP_VERSION = "2026.12.20.3";
+        try { const _vc = document.getElementById("plhVerChip"); if (_vc) _vc.textContent = "الإصدار " + PLH_APP_VERSION; } catch (e) {}
         const PLH_UPDATE_KEY = "plh_update_tried";
         function plhVerNum(v) { return String(v || "").split(/[^0-9]+/).filter(Boolean).map(Number); }
         function plhVerNewer(remote, local) {

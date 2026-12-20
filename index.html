@@ -4009,7 +4009,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.20.1";
+        const PLH_APP_VERSION = "2026.12.20.2";
         const PLH_UPDATE_KEY = "plh_update_tried";
         function plhVerNum(v) { return String(v || "").split(/[^0-9]+/).filter(Boolean).map(Number); }
         function plhVerNewer(remote, local) {
@@ -10071,7 +10071,7 @@ function clipPickMime() {
     return "";
 }
 
-async function clipEncode(file, cfg, maxBytes, micStream) {
+async function clipEncode(file, cfg, maxBytes) {
     const v = document.createElement("video");
     v.muted = true;
     v.playsInline = true;
@@ -10118,22 +10118,8 @@ async function clipEncode(file, cfg, maxBytes, micStream) {
                 v.volume = 0.0001;
             } catch (e) { console.warn("clip audio src", e); }
         }
-        /* + صوت المايك (الملعب) — الاتنين بيتخلطوا في نفس المسار */
-        if (micStream) {
-            try {
-                const ms = ac.createMediaStreamSource(micStream);
-                const gain = ac.createGain();
-                gain.gain.value = 1.0;
-                ms.connect(gain);
-                gain.connect(dest);
-            } catch (e) { console.warn("clip mic mix", e); }
-        }
         dest.stream.getAudioTracks().forEach(t => tracks.push(t));
     } catch (e) { console.warn("clip audio ctx", e); }
-    /* لو الـ AudioContext فشل تماماً والمايك موجود، بنسجّل المايك على طول */
-    if (!tracks.some(t => t.kind === "audio") && micStream) {
-        micStream.getAudioTracks().forEach(t => tracks.push(t));
-    }
 
     const mime = clipPickMime();
     /* بنظبط البِتريت على مدة الكليب: نفس الجودة، وحجم محدود مهما كانت المدة */
@@ -10167,7 +10153,7 @@ async function clipEncode(file, cfg, maxBytes, micStream) {
         try {
             const second = await clipEncodeBlob(file, Object.assign({}, cfg, {
                 vbps: Math.round(cfg.vbps * k), abps: Math.round(cfg.abps * k)
-            }), micStream);
+            }));
             if (second && second.blob && second.blob.size < blob.size) blob = second.blob;
         } catch (e) { console.warn("clip retry", e); }
     }
@@ -10178,7 +10164,7 @@ async function clipEncode(file, cfg, maxBytes, micStream) {
 }
 
 /* second pass without the retry loop (used by the bitrate retry above) */
-async function clipEncodeBlob(file, cfg, micStream) {
+async function clipEncodeBlob(file, cfg) {
     const v = document.createElement("video");
     v.muted = true; v.playsInline = true; v.preload = "auto";
     v.src = URL.createObjectURL(file);
@@ -10197,10 +10183,8 @@ async function clipEncodeBlob(file, cfg, micStream) {
         ac = new (window.AudioContext || window.webkitAudioContext)();
         const dest = ac.createMediaStreamDestination();
         try { const src = ac.createMediaElementSource(v); src.connect(dest); v.muted = false; v.volume = 0.0001; } catch (e) {}
-        if (micStream) { try { ac.createMediaStreamSource(micStream).connect(dest); } catch (e) {} }
         dest.stream.getAudioTracks().forEach(t => tracks.push(t));
     } catch (e) {}
-    if (!tracks.some(t => t.kind === "audio") && micStream) micStream.getAudioTracks().forEach(t => tracks.push(t));
     const mime = clipPickMime();
     const opts = { videoBitsPerSecond: cfg.vbps, audioBitsPerSecond: cfg.abps };
     if (mime) opts.mimeType = mime;
@@ -10225,16 +10209,6 @@ async function clipEncodeBlob(file, cfg, micStream) {
     return { blob: new Blob(chunks, { type: rec.mimeType || mime || "video/webm" }), thumb, dur: v.duration, w: cw, h: ch };
 }
 
-/* ===== v11: صوت الكليب ===== */
-async function clipRequestMic() {
-    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return null;
-    try {
-        return await navigator.mediaDevices.getUserMedia({
-            audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false },
-            video: false
-        });
-    } catch (e) { console.warn("mic denied", e); return null; }
-}
 async function clipBlobHasAudio(blob) {
     /* الأول نسأل المتصفح نفسه: لو الملف فيه مسار صوت، captureStream بيرجّعه */
     try {
@@ -10287,7 +10261,7 @@ window.clipsOnFile = async (input) => {
         }
         const cfg = CLIP_ENC[CLIP_MEDIA_MODE] || CLIP_ENC.inline;
         const maxBytes = CLIP_MEDIA_MODE === "inline" ? CLIP_CHUNKED_MAX_BYTES : CLIP_HOSTED_MAX_BYTES;
-        let res = null, micStream = null;
+        let res = null;
         const originalPath = clipCanPlayOriginal(file) && file.size <= CLIP_ORIGINAL_MAX_BYTES;
         if (originalPath) {
             /* الملف زي ما هو: صورته وصوته الأصليين، ومن غير أي إعادة ترميز */
@@ -10300,9 +10274,8 @@ window.clipsOnFile = async (input) => {
             res = { blob: file, dur: info.dur, thumb: clipThumbFromVideo(v0, 320), w: info.w, h: info.h, original: true };
             try { URL.revokeObjectURL(v0.src); } catch (e) {}
         } else {
-            /* لازم إعادة ترميز (mp4/HEVC أو أكبر من 8 ميجا): صوت الملف بيتنقل مع الصورة، والمايك احتياطي بس */
-            if ($("clFileInfo")) $("clFileInfo").innerHTML = `<span style="color:#0a6b4a;">بنضغط الفيديو</span> — صوت الفيديو الأصلي بيتنقل معاه. ولو حابب تضيف صوت الملعب، المتصفح هيسألك إذن المايك.`;
-            micStream = await clipRequestMic();
+            /* لازم إعادة ترميز (mp4/HEVC أو أكبر من 8 ميجا): صوت الملف بيتنقل مع الصورة */
+            if ($("clFileInfo")) $("clFileInfo").innerHTML = `<span style="color:#0a6b4a;">بنضغط الفيديو</span> — صوت الفيديو الأصلي بيتنقل معاه.`;
             clipsSetProgress(18, "بنضغط الفيديو... 0 ثانية");
             const __t0 = Date.now();
             const __est = Math.max(8, info.dur || 15) * 1000;
@@ -10310,7 +10283,7 @@ window.clipsOnFile = async (input) => {
                 const el = (Date.now() - __t0) / 1000;
                 clipsSetProgress(18 + Math.min(72, ((Date.now() - __t0) / __est) * 72), `بنضغط الفيديو... ${Math.round(el)} ثانية`);
             }, 500);
-            try { res = await clipEncode(file, cfg, maxBytes, micStream); }
+            try { res = await clipEncode(file, cfg, maxBytes); }
             finally { clearInterval(__tick); }
         }
         if (res.fallback) {
@@ -10326,13 +10299,14 @@ window.clipsOnFile = async (input) => {
             await clipOnce(thumbV, "loadedmetadata", 8000);
             res = { blob: file, dur: info.dur, thumb: clipThumbFromVideo(thumbV, 320), w: info.w, h: info.h };
         }
-        if (micStream) { try { micStream.getTracks().forEach(t => t.stop()); } catch (e) {} }
-        const hasAudio = await clipBlobHasAudio(res.blob);
+        /* مفيش مايك في المسار: الصوت اللي في الملف الأصلي هو اللي بيتنشر مع الكليب */
+        const srcHasAudio = await clipBlobHasAudio(file);
         /* لو الملف الأصلي فيه صوت واللي طلع من غير صوت → بنوقف ونقول له، مش بننشر كليب ساكت */
-        if (hasAudio === false && !res.original) {
-            const srcHadAudio = await clipBlobHasAudio(file);
-            if (srcHadAudio) throw new Error("الفيديو اللي اخترته فيه صوت، بس الملف اللي اتجهّز طلع من غير صوت — مش هننشره ساكت. جرّب تختار الفيديو تاني.");
+        if (srcHasAudio && !res.original) {
+            const outHasAudio = await clipBlobHasAudio(res.blob);
+            if (outHasAudio === false) throw new Error("الفيديو اللي اخترته فيه صوت، بس الملف اللي اتجهّز طلع من غير صوت — مش هننشره ساكت. جرّب تختار الفيديو تاني.");
         }
+        const hasAudio = srcHasAudio === true;
         const url = URL.createObjectURL(res.blob);
         clipDraft = { blob: res.blob, dur: res.dur || info.dur, thumb: res.thumb || "", size: res.blob.size, url, hasAudio,
             w: Number(res.w || info.w || 0), h: Number(res.h || info.h || 0) };
@@ -10340,7 +10314,7 @@ window.clipsOnFile = async (input) => {
         $("clProg").style.display = "none";
         if ($("clPrev")) { $("clPrev").style.display = "block"; $("clPrevVid").src = url; }
         if ($("clFileInfo")) {
-            $("clFileInfo").innerHTML = `<span style="color:#0a6b4a;">جاهز للنشر</span> — ${Number(clipDraft.dur).toFixed(1)} ثانية • ${(clipDraft.size / 1024 / 1024).toFixed(1)} ميجا • ${clipDraft.hasAudio ? "بصوت ✅" : "من غير صوت (المايك مرفوض)"}`;
+            $("clFileInfo").innerHTML = `<span style="color:#0a6b4a;">جاهز للنشر</span> — ${Number(clipDraft.dur).toFixed(1)} ثانية • ${(clipDraft.size / 1024 / 1024).toFixed(1)} ميجا • ${clipDraft.hasAudio ? "بصوت ✅" : "من غير صوت"}`;
         }
         if ($("clPostBtn")) $("clPostBtn").disabled = false;
     } catch (e) {

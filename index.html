@@ -4016,7 +4016,21 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
         const PLH_APP_VERSION = "2026.12.20.3";
-        try { const _vc = document.getElementById("plhVerChip"); if (_vc) _vc.textContent = "الإصدار " + PLH_APP_VERSION; } catch (e) {}
+        /* شريحة الإصدار: بتظهر 5 دقايق من أول ما التطبيق يفتح، وبعدها تختفي نهائي على الجهاز ده */
+        const PLH_VER_CHIP_KEY = "plh_ver_chip_seen";
+        (function plhVerChip() {
+            try {
+                const el = document.getElementById("plhVerChip");
+                if (!el) return;
+                const now = Date.now();
+                let t0 = Number(localStorage.getItem(PLH_VER_CHIP_KEY) || 0);
+                if (!t0 || !isFinite(t0)) { t0 = now; localStorage.setItem(PLH_VER_CHIP_KEY, String(t0)); }
+                const left = 5 * 60 * 1000 - (now - t0);
+                if (left <= 0) { el.remove(); return; }
+                el.textContent = "الإصدار " + PLH_APP_VERSION;
+                setTimeout(() => { try { el.remove(); } catch (e) {} }, left);
+            } catch (e) {}
+        })();
         const PLH_UPDATE_KEY = "plh_update_tried";
         function plhVerNum(v) { return String(v || "").split(/[^0-9]+/).filter(Boolean).map(Number); }
         function plhVerNewer(remote, local) {

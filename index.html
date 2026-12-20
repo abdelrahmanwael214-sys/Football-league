@@ -1213,11 +1213,6 @@
         }
         .plh-hero p { font-size: 12.5px; color: #c9d2f2; font-weight: 700; max-width: 94%; line-height: 1.55; text-shadow: 0 1px 10px rgba(0,0,0,.6); }
         .plh-hero-cta { display: flex; gap: 8px; margin-top: 4px; flex-wrap: wrap; }
-        .plh-hero-ver {
-            display: inline-flex; align-items: center; align-self: flex-start; margin-top: 3px; padding: 3px 10px;
-            border-radius: 99px; background: rgba(255,255,255,.09); border: 1px solid rgba(255,255,255,.20);
-            font-size: 10.5px; font-weight: 900; color: #c9d2f2; letter-spacing: .2px; line-height: 1.25;
-        }
 
         /* ===== BUTTONS (GLOSS) ===== */
         .plh-btn {
@@ -2229,7 +2224,6 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
                             <button class="plh-btn plh-btn-primary" type="button" onclick="plhGo('compsSec')"><i data-lucide="play"></i>ابدأ المنافسة</button>
                             <button class="plh-btn plh-btn-ghost" type="button" onclick="plhGo('legendsSec')"><i data-lucide="crown"></i>قاعة الأساطير</button>
                         </div>
-                        <div class="plh-hero-ver" id="plhVerChip">الإصدار 2026.12.20.4</div>
                     </div>
                 </section>
 
@@ -4015,23 +4009,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.20.4";
-        /* شريحة الإصدار: بتظهر 5 دقايق من أول ما التطبيق يفتح، وبعدها تختفي نهائي على الجهاز ده */
-        const PLH_VER_CHIP_KEY = "plh_ver_chip_seen";
-        (function plhVerChip() {
-            try {
-                const el = document.getElementById("plhVerChip");
-                if (!el) return;
-                const now = Date.now();
-                let t0 = Number(localStorage.getItem(PLH_VER_CHIP_KEY) || 0);
-                if (!t0 || !isFinite(t0)) { t0 = now; localStorage.setItem(PLH_VER_CHIP_KEY, String(t0)); }
-                const left = 5 * 60 * 1000 - (now - t0);
-                if (left <= 0) { el.remove(); return; }
-                el.textContent = "الإصدار " + PLH_APP_VERSION;
-                setTimeout(() => { try { el.remove(); } catch (e) {} }, left);
-            } catch (e) {}
-        })();
-        const PLH_UPDATE_KEY = "plh_update_tried";
+        const PLH_APP_VERSION = "2026.12.20.5";
         function plhVerNum(v) { return String(v || "").split(/[^0-9]+/).filter(Boolean).map(Number); }
         function plhVerNewer(remote, local) {
             const a = plhVerNum(remote), b = plhVerNum(local);
@@ -4053,16 +4031,69 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
             } catch (e) {}
             return false;
         }
+        /* ===== حماية من حلقة التحديث: مفيش نسخة واحدة بتتحاول مرتين على نفس الجهاز ===== */
+        const PLH_UPD_DONE_KEY = "plh_upd_done";        /* النسخ اللي اتجرّبت، دائم */
+        const PLH_UPD_WIN_KEY = "plh_upd_win";          /* عداد محاولات في نافذة وقت */
+        const PLH_UPD_OFF_KEY = "plh_upd_off";          /* مفتاح وقف دائم */
+        const PLH_UPD_WINDOW_MS = 30 * 60 * 1000;       /* نافذة 30 دقيقة */
+        const PLH_UPD_MAX_PER_WINDOW = 1;               /* أكتر من محاولة واحدة في النافذة = وقف */
+
+        function plhUpdGet(key) { try { return localStorage.getItem(key); } catch (e) { return null; } }
+        function plhUpdSet(key, val) { try { localStorage.setItem(key, val); return localStorage.getItem(key) === val; } catch (e) { return false; } }
+
+        function plhUpdDoneList() {
+            const raw = plhUpdGet(PLH_UPD_DONE_KEY);
+            if (!raw) return [];
+            try { const a = JSON.parse(raw); return Array.isArray(a) ? a.map(String) : []; } catch (e) { return []; }
+        }
+        function plhUpdMarkDone(v) {
+            const list = plhUpdDoneList();
+            if (list.indexOf(v) < 0) list.push(v);
+            return plhUpdSet(PLH_UPD_DONE_KEY, JSON.stringify(list.slice(-20)));
+        }
+        function plhUpdWindow() {
+            const raw = plhUpdGet(PLH_UPD_WIN_KEY);
+            if (!raw) return { t0: 0, n: 0 };
+            try { const o = JSON.parse(raw); return { t0: Number(o.t0) || 0, n: Number(o.n) || 0 }; } catch (e) { return { t0: 0, n: 0 }; }
+        }
+
+        /* الريلود بيحط ?v=<النسخة الهدف>. هنا بنتصالح مع اللي حصل قبل الريلود */
+        (function plhUpdReconcile() {
+            try {
+                const target = String(new URL(location.href).searchParams.get("v") || "");
+                if (!target) return;
+                if (target === PLH_APP_VERSION) {
+                    /* الريلود نجح والنسخة الجديدة شغالة: نأكد إنها خلصت ونصفّر النافذة */
+                    plhUpdMarkDone(target);
+                    plhUpdSet(PLH_UPD_WIN_KEY, JSON.stringify({ t0: 0, n: 0 }));
+                } else {
+                    /* لسه شغالين على نسخة قديمة بعد ما حاولنا: الهدف ده خلص خلاص، مش بنعيده تاني */
+                    plhUpdMarkDone(target);
+                }
+            } catch (e) {}
+        })();
+
         async function plhCheckUpdate() {
             try {
-                if (sessionStorage.getItem(PLH_UPDATE_KEY) === "1") return;   /* محاولة واحدة بس في كل جلسة */
-                if (plhUpdateBlocked()) return;                                /* فيه شغل مفتوح — التحميل الجاي بياخده */
+                if (plhUpdGet(PLH_UPD_OFF_KEY) === "1") return;              /* وقف دائم على الجهاز ده */
+                if (plhUpdateBlocked()) return;                              /* فيه شغل مفتوح — التحميل الجاي بياخده */
                 const res = await fetch("./version.json?ts=" + Date.now(), { cache: "no-store" });
                 if (!res.ok) return;
                 const data = await res.json();
                 const remote = String((data && data.version) || "");
+                /* المقارنة بين نسخة version.json والنسخة المدمجة في الصفحة بس — مش بنقرا أي نسخة من الـ URL */
                 if (!remote || !plhVerNewer(remote, PLH_APP_VERSION)) return;
-                sessionStorage.setItem(PLH_UPDATE_KEY, "1");
+                if (plhUpdDoneList().indexOf(remote) >= 0) return;            /* النسخة دي اتجرّبت قبل كده على الجهاز ده */
+                const w = plhUpdWindow();
+                const now = Date.now();
+                if (w.t0 && (now - w.t0) < PLH_UPD_WINDOW_MS && w.n >= PLH_UPD_MAX_PER_WINDOW) {
+                    plhUpdSet(PLH_UPD_OFF_KEY, "1");                          /* أكتر من محاولة في وقت قصير → وقف نهائي */
+                    return;
+                }
+                /* بنسجّل قبل الريلود: لو الصفحة ماتت في النص، المحاولة محسوبة ومش بتتكرر */
+                if (!plhUpdMarkDone(remote)) return;                          /* مفيش تخزين = مفيش ريلود */
+                const nextWin = (w.t0 && (now - w.t0) < PLH_UPD_WINDOW_MS) ? { t0: w.t0, n: w.n + 1 } : { t0: now, n: 1 };
+                if (!plhUpdSet(PLH_UPD_WIN_KEY, JSON.stringify(nextWin))) return;
                 const u = new URL(location.href);
                 u.searchParams.set("v", remote.replace(/[^0-9A-Za-z._-]/g, ""));
                 location.replace(u.toString());
@@ -4301,11 +4332,6 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
             const d = ts.seconds ? new Date(ts.seconds * 1000) : new Date(ts);
             if (isNaN(d.getTime())) return "";
             return d.toLocaleString("ar-EG", { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
-        }
-
-        function formatSec(sec) {
-            const s = Math.max(0, Math.round(Number(sec) || 0));
-            return `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`;
         }
 
         function getTodayStr() {
@@ -5750,6 +5776,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
             </div>`;
         }
 
+        let plhBkCentreTimer = null;
         function renderKnockoutBracketHTML(koMatches) {
             if (!koMatches.length) return `<div class="panel"><div class="sec-head"><div class="sec-title"><i data-lucide="git-branch" style="color:#8b5cf6;"></i><span>شجرة خروج المغلوب</span></div></div><div class="empty">لم يتم جدولة مباريات خروج المغلوب بعد.</div></div>`;
             const ties = buildKnockoutTies(koMatches), byRound = {};
@@ -5808,16 +5835,18 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
             /* الشجرة أعرض من الموبايل — بنبدأ من النص عند الكأس */
             (() => {
                 let tries = 0;
+                if (plhBkCentreTimer) { clearTimeout(plhBkCentreTimer); plhBkCentreTimer = null; }
                 const centre = () => {
+                    plhBkCentreTimer = null;
                     const sc = document.querySelector(".plh-bk-scroll");
                     if (!sc) return;
                     if (sc.clientWidth > 0 && sc.scrollWidth > sc.clientWidth + 4) {
                         if (sc.scrollLeft === 0) sc.scrollLeft = (sc.scrollWidth - sc.clientWidth) / 2;
                         return;
                     }
-                    if (tries++ < 25) setTimeout(centre, 100);
+                    if (tries++ < 25) plhBkCentreTimer = setTimeout(centre, 100);
                 };
-                setTimeout(centre, 50);
+                plhBkCentreTimer = setTimeout(centre, 50);
             })();
 
             return `<div class="panel"><div class="sec-head"><div class="sec-title"><i data-lucide="git-branch" style="color:#8b5cf6;"></i><span>شجرة خروج المغلوب التفاعلية 🌳</span></div><span class="badge badge-purple">${rounds.length} أدوار</span></div>${bracketHTML}</div><div class="panel"><div class="sec-head"><div class="sec-title"><i data-lucide="swords" style="color:#06b6d4;"></i><span>ملخص المواجهات الإقصائية</span></div><span class="badge">${ties.length} مواجهة</span></div>${cardsHTML}</div>`;
@@ -10249,12 +10278,24 @@ async function clipBlobHasAudio(blob) {
         } catch (e) { /* نكمّل بالفحص المباشر */ }
         try { URL.revokeObjectURL(u); } catch (e) {}
     } catch (e) {}
-    /* fallback: فحص البايتات (webm/mp4) */
+    /* fallback: فحص بايتات أول وآخر جزء بس (مش الملف كله — 10 ميجا كانت بتتجمّد على الموبايل) */
     try {
-        const head = new Uint8Array(await blob.arrayBuffer());
-        let txt = "";
-        for (let i = 0; i < head.length; i++) txt += String.fromCharCode(head[i]);
-        return /A_OPUS|A_VORBIS|A_AAC|OpusHead|mp4a/.test(txt);
+        const HAY_MAX = 512 * 1024;
+        const pats = ["A_OPUS", "A_VORBIS", "A_AAC", "OpusHead", "mp4a", "dOps", "esds"];
+        const bufs = [new Uint8Array(await blob.slice(0, HAY_MAX).arrayBuffer())];
+        if (blob.size > HAY_MAX) bufs.push(new Uint8Array(await blob.slice(Math.max(0, blob.size - HAY_MAX)).arrayBuffer()));
+        for (const buf of bufs) {
+            for (const pat of pats) {
+                const first = pat.charCodeAt(0), plen = pat.length;
+                for (let i = 0, n = buf.length - plen; i <= n; i++) {
+                    if (buf[i] !== first) continue;
+                    let ok = true;
+                    for (let k = 1; k < plen; k++) { if (buf[i + k] !== pat.charCodeAt(k)) { ok = false; break; } }
+                    if (ok) return true;
+                }
+            }
+        }
+        return false;
     } catch (e) { return null; }
 }
 /* هل المتصفح يقدر يشغّل الملف ده زي ما هو؟ webm بس — mp4 بيروح لإعادة ترميز آمنة */
@@ -10364,15 +10405,18 @@ function clipLoadingHTML(txt) {
 }
 /* ===== كاش على الجهاز: الكليب اللي اتفتح مرة بيتخزن في المتصفح، فإعادة فتحه = صفر قراءات ===== */
 const CLIP_IDB_NAME = "plhClips", CLIP_IDB_STORE = "blobs", CLIP_IDB_MAX = 15;
+let clipIdbPromise = null;
 function clipIdbOpen() {
-    return new Promise((res, rej) => {
+    if (clipIdbPromise) return clipIdbPromise;
+    clipIdbPromise = new Promise((res, rej) => {
         try {
             const r = indexedDB.open(CLIP_IDB_NAME, 1);
             r.onupgradeneeded = () => { try { r.result.createObjectStore(CLIP_IDB_STORE); } catch (e) {} };
             r.onsuccess = () => res(r.result);
-            r.onerror = () => rej(r.error);
-        } catch (e) { rej(e); }
+            r.onerror = () => { clipIdbPromise = null; rej(r.error); };
+        } catch (e) { clipIdbPromise = null; rej(e); }
     });
+    return clipIdbPromise;
 }
 async function clipIdbGet(key) {
     try {
@@ -10621,7 +10665,6 @@ function clpSetExpandIcon(st) {
     if (b) b.innerHTML = st.expanded ? CLP_SVG.shrink : CLP_SVG.expand;
 }
 
-function clpMenuOpen() { return !!(clpState && clpState.menuOpen); }
 function clpCloseMenu() {
     const st = clpState; if (!st) return;
     st.menuOpen = false;

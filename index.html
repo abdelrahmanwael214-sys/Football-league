@@ -3424,7 +3424,8 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
                     <div class="panel">
                         <div class="sec-head"><div class="sec-title"><i data-lucide="clapperboard" style="color:#8b5cf6;"></i><span>افتح جولة كليبس جديدة</span></div></div>
                         <div class="cl-field"><label>اسم الجولة</label><input id="clRoundTitle" type="text" placeholder="مثال: جولة الأهداف رقم 1"></div>
-                        <div class="cl-field"><label>التصويت مفتوح كام يوم</label><input id="clRoundDays" type="number" min="1" max="30" value="3"></div>
+                        <div class="cl-field"><label>التصويت مفتوح كام يوم</label><input id="clRoundDays" type="number" min="1" max="30" value="3" oninput="clRoundCloseHint()"></div>
+                        <div class="cl-note" id="clRoundCloseHint" style="margin:-2px 0 10px;color:#93c5fd;font-weight:800;"></div>
                         <div style="display:grid;grid-template-columns:1fr 1fr;gap:9px;">
                             <div class="cl-field"><label>نقاط فايز أفضل هدف</label><input id="clPtsGoal" type="number" min="0" max="500" value="10"></div>
                             <div class="cl-field"><label>نقاط فايز أفضل تصدي</label><input id="clPtsSave" type="number" min="0" max="500" value="10"></div>
@@ -4037,7 +4038,8 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
     <script type="module">
         import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js';
         import {
-            getFirestore, collection, doc, addDoc, getDoc, setDoc, updateDoc, deleteDoc,
+            getFirestore, collection, doc, getDoc,
+            addDoc as fsAddDoc, setDoc as fsSetDoc, updateDoc as fsUpdateDoc, deleteDoc as fsDeleteDoc,
             onSnapshot, increment, serverTimestamp, arrayUnion, runTransaction,
             getDocs, query, orderBy, limit, where
         } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js';
@@ -4196,7 +4198,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.21.20";
+        const PLH_APP_VERSION = "2026.12.21.22";
         function plhVerNum(v) { return String(v || "").split(/[^0-9]+/).filter(Boolean).map(Number); }
         function plhVerNewer(remote, local) {
             const a = plhVerNum(remote), b = plhVerNum(local);
@@ -5168,14 +5170,17 @@ window.plhDebugRole = () => {
         const PLH_LIVE_COLS = {};                                   /* مفيش استماع حيّ من أول ما التطبيق يفتح */
         /* دول بس بيستمعوا حيّ — ولما قسم الكليبس أو البوابة تتفتح، ويتقفلوا معاهم */
         const PLH_SECTION_LIVE = { clips: 1, clip_votes: 1, clip_rounds: 1 };
+        /* الصلاحية للداتا الباردة على جهاز جديد بس. اللي المستخدم بيكتبه بيتحدّث في نفس اللحظة
+           من غير ما يستنى الصلاحية (شوف طبقة الكتابة المتفائلة تحت)، والمدد الطويلة دي بقت قصيرة
+           عشان تغييرات الأجهزة التانية توصل بسرعة معقولة. */
         const PLH_TTL_MS = {
-            players: 10 * 60000, seasons: 60 * 60000, competitions: 60 * 60000, comp_matches: 30 * 60000,
-            champions_finals: 60 * 60000, avatar_frames: 60 * 60000, reward_store: 60 * 60000, packs: 30 * 60000,
-            app_settings: 60 * 60000, notifications: 5 * 60000, posts: 5 * 60000, post_reactions: 5 * 60000,
-            post_comments: 5 * 60000, clip_reactions: 5 * 60000, points_log: 10 * 60000, pack_history: 10 * 60000,
-            join_requests: 3 * 60000, store_orders: 10 * 60000, friendly_requests: 3 * 60000,
-            clips: 60000, clip_votes: 60000, clip_rounds: 5 * 60000,
-            predictions: 10 * 60000, active_cards: 10 * 60000, match_comments: 5 * 60000, finals: 60 * 60000
+            players: 2 * 60000, seasons: 5 * 60000, competitions: 3 * 60000, comp_matches: 2 * 60000,
+            champions_finals: 3 * 60000, avatar_frames: 10 * 60000, reward_store: 5 * 60000, packs: 3 * 60000,
+            app_settings: 10 * 60000, notifications: 60000, posts: 2 * 60000, post_reactions: 2 * 60000,
+            post_comments: 2 * 60000, clip_reactions: 2 * 60000, points_log: 5 * 60000, pack_history: 5 * 60000,
+            join_requests: 60000, store_orders: 5 * 60000, friendly_requests: 60000,
+            clips: 60000, clip_votes: 60000, clip_rounds: 2 * 60000,
+            predictions: 2 * 60000, active_cards: 5 * 60000, match_comments: 2 * 60000, finals: 3 * 60000
         };
         const PLH_WATCH = [];
         let plhWatchPaused = false;
@@ -5213,7 +5218,12 @@ window.plhDebugRole = () => {
             const canLive = live || !!PLH_SECTION_LIVE[name];
             const ttl = Number(PLH_TTL_MS[name] || 15 * 60000);
             const entry = { name, ref, live, canLive, wantLive: live, ttl, unsub: null, readAt: 0, timer: null, subs: [cb], reads: 0 };
-            const paint = (docs) => entry.subs.slice().forEach(f => { try { f(plhSnapOf(docs)); } catch (e) { console.warn("watch paint", name, e); } });
+            const paint = (docs) => {
+                const merged = plhMergePending(name, docs);      /* اللي لسه بيتأكد بيفضل ظاهر فوق اللي جاي من السيرفر */
+                entry.docs = merged;
+                entry.subs.slice().forEach(f => { try { f(plhSnapOf(merged)); } catch (e) { console.warn("watch paint", name, e); } });
+            };
+            entry.repaint = paint;
             const cached = plhCacheGet(name);
             if (cached && Array.isArray(cached.docs)) {                 /* حتى الفاضي بيتخزن — القراءة الفاضية بتتكلف برضه */
                 entry.readAt = Number(cached.t || 0);
@@ -5312,11 +5322,187 @@ window.plhDebugRole = () => {
             adminSec: ["join_requests", "friendly_requests", "store_orders", "points_log", "pack_history", "players", "notifications"]
         };
         function plhRefreshForSection(sec) {
+            /* التوقعات وتعليقات المباريات كانت بتتقري في دالة محدش بينادي عليها — بقت تتقرا مع شاشتها */
+            if (sec === "matchesSec" || sec === "homeSec" || sec === "profileSec" || sec === "standingsSec") {
+                try { watchPredictions(); } catch (e) {}
+            }
+            if (sec === "matchesSec") { try { watchMatchComments(); } catch (e) {} }
             const cols = PLH_SEC_COLS[sec];
             if (!cols) return;
             cols.forEach(c => { try { plhWatchRefresh(c); } catch (e) {} });
         }
         window.plhRefreshForSection = plhRefreshForSection;
+
+        /* ===== الكتابة المتفائلة (write-through) ===== */
+        /* أي كتابة ناجحة بتتطبق على الكاش المحلي وعلى لقطة الجهاز، وبتعيد رسم كل المشتركين في المجموعة
+           في نفس اللحظة. تأكيد السيرفر بيمشي في الخلفية: لو اتأخر أو فشل بنسيب الحالة المتفائلة
+           ومش بنرجّعها للقديم، وبنعلّمها pending لحد ما السيرفر يأكدها. */
+        const PLH_PENDING = {};                 /* name -> id -> { patch, at, del } */
+        function plhSentinelOf(v) {
+            if (!v || typeof v !== "object") return null;
+            if (v.__serverTs) return { k: "ts" };
+            if (typeof v.__inc === "number") return { k: "inc", n: v.__inc };
+            if (Array.isArray(v.__arrUnion)) return { k: "arr", v: v.__arrUnion };
+            const m = v._methodName;
+            if (m === "serverTimestamp") return { k: "ts" };
+            if (m === "increment") return { k: "inc", n: Number(v._operand) || 0 };
+            if (m === "arrayUnion") return { k: "arr", v: v._elements || [] };
+            return null;
+        }
+        function plhNowTs() { return { seconds: Math.floor(Date.now() / 1000), nanoseconds: 0 }; }
+        function plhSetPath(obj, path, val) {
+            const parts = String(path).split(".");
+            let cur = obj;
+            for (let i = 0; i < parts.length - 1; i++) {
+                const seg = parts[i];
+                if (!cur[seg] || typeof cur[seg] !== "object") cur[seg] = {};
+                cur = cur[seg];
+            }
+            cur[parts[parts.length - 1]] = val;
+            return obj;
+        }
+        function plhGetPath(obj, path) {
+            let cur = obj;
+            String(path).split(".").forEach(seg => { cur = (cur && typeof cur === "object") ? cur[seg] : undefined; });
+            return cur;
+        }
+        function plhApplyPatch(base, patch) {
+            const out = Object.assign({}, base || {});
+            Object.keys(patch || {}).forEach(key => {
+                const raw = patch[key], sen = plhSentinelOf(raw);
+                if (!sen) { plhSetPath(out, key, raw); return; }
+                if (sen.k === "ts") { plhSetPath(out, key, plhNowTs()); return; }
+                if (sen.k === "inc") { plhSetPath(out, key, (Number(plhGetPath(out, key)) || 0) + sen.n); return; }
+                const arr = Array.isArray(plhGetPath(out, key)) ? plhGetPath(out, key).slice() : [];
+                sen.v.forEach(x => { if (!arr.some(y => JSON.stringify(y) === JSON.stringify(x))) arr.push(x); });
+                plhSetPath(out, key, arr);
+            });
+            return out;
+        }
+        function plhColOf(ref) {
+            if (!ref) return "";
+            if (ref.__col) return String(ref.__col);
+            const p = ref.path || (ref._path && ref._path.segments ? ref._path.segments.join("/") : "");
+            return String(p || "").split("/")[0] || "";
+        }
+        function plhIdOf(ref) {
+            if (!ref) return "";
+            if (ref.__col) return String(ref.id || "");
+            const p = ref.path || (ref._path && ref._path.segments ? ref._path.segments.join("/") : "");
+            const seg = String(p || "").split("/");
+            return seg.length > 1 ? seg[1] : String(ref.id || "");
+        }
+        function plhEntryOf(name) { return PLH_WATCH_BY_NAME[name] || null; }
+        function plhLocalDocs(name) {
+            const e = plhEntryOf(name);
+            const src = (e && Array.isArray(e.docs)) ? e.docs : ((plhCacheGet(name) || {}).docs || []);
+            return src.map(d => ({ id: d.id, data: Object.assign({}, d.data) }));
+        }
+        function plhLocalPaint(name, docs) {
+            plhCacheSet(name, docs);
+            const e = plhEntryOf(name);
+            if (e && typeof e.repaint === "function") { e.readAt = Date.now(); try { e.repaint(docs); } catch (err) { console.warn("local paint", name, err); } }
+        }
+        /* اللي لسه بيتأكد على الشاشة مش بيترجع للقديم لو قراءة سبقت الكتابة */
+        function plhMergePending(name, docs) {
+            const pend = PLH_PENDING[name];
+            if (!pend) return docs;
+            const ids = Object.keys(pend);
+            if (!ids.length) return docs;
+            const now = Date.now();
+            let out = (docs || []).slice();
+            ids.forEach(id => {
+                const p = pend[id];
+                const age = now - p.at;
+                const idx = out.findIndex(d => d && d.id === id);
+                if (p.del) {
+                    if (idx < 0 && age > 2500) { delete pend[id]; return; }
+                    if (idx >= 0) out = out.filter(d => d.id !== id);
+                    return;
+                }
+                const keys = Object.keys(p.patch || {});
+                const matches = idx >= 0 && keys.every(k => {
+                    const have = plhGetPath(out[idx].data, k), want = p.patch[k];
+                    if (want && typeof want === "object" && typeof want.seconds === "number"
+                        && have && typeof have === "object" && typeof have.seconds === "number") return true;
+                    return JSON.stringify(have) === JSON.stringify(want);
+                });
+                if (matches && age > 2500) { delete pend[id]; return; }
+                if (age > 600000) { delete pend[id]; return; }
+                if (idx >= 0) { const d2 = Object.assign({}, out[idx].data); keys.forEach(k => plhSetPath(d2, k, p.patch[k])); out[idx] = { id, data: d2 }; }
+                else out.push({ id, data: Object.assign({}, p.patch) });
+            });
+            return out;
+        }
+        /* مجموعات بتتقري أول ما شاشتها تفتح — لو اتحصلت كتابة عليها قبل كده بنفتح قراءتها
+           عشان الكتابة تبان، والـ pending بيرسمها فوق القراءة لو القراءة سبقت الكتابة. */
+        const PLH_ENSURE = {
+            predictions: () => { try { watchPredictions(); } catch (e) {} },
+            match_comments: () => { try { watchMatchComments(); } catch (e) {} }
+        };
+        function plhLocalUpsert(name, id, patch, mode) {
+            if (!name || !id) return;
+            let e = plhEntryOf(name);
+            if (!e) {
+                const ensure = PLH_ENSURE[name];
+                if (ensure) { try { ensure(); } catch (err) {} e = plhEntryOf(name); }
+                if (!e) return;                                 /* مفيش كاش للمجموعة دي على الجهاز → مفيش حاجة نرسمها */
+            }
+            if (!Array.isArray(e.docs)) { try { e.read(); } catch (err) {} return; }
+            const docs = plhLocalDocs(name);
+            const i = docs.findIndex(d => d.id === id);
+            PLH_PENDING[name] = PLH_PENDING[name] || {};
+            if (mode === "remove") {
+                if (i >= 0) docs.splice(i, 1);
+                PLH_PENDING[name][id] = { patch: {}, at: Date.now(), del: true };
+                plhLocalPaint(name, docs);
+                return;
+            }
+            const data = (mode === "replace") ? plhApplyPatch({}, patch) : plhApplyPatch(i >= 0 ? docs[i].data : {}, patch);
+            if (i >= 0) docs[i] = { id, data }; else docs.push({ id, data });
+            PLH_PENDING[name][id] = { patch: plhApplyPatch({}, patch), at: Date.now() };
+            plhLocalPaint(name, docs);
+        }
+        function plhRekey(name, fromId, toId, original) {
+            const docs = plhLocalDocs(name);
+            const i = docs.findIndex(d => d.id === fromId);
+            const data = i >= 0 ? docs[i].data : plhApplyPatch({}, original || {});
+            if (i >= 0) docs.splice(i, 1);
+            const j = docs.findIndex(d => d.id === toId);
+            if (j >= 0) docs[j] = { id: toId, data: Object.assign({}, data, docs[j].data) };
+            else docs.push({ id: toId, data });
+            const pend = PLH_PENDING[name] || {};
+            if (pend[fromId]) { delete pend[fromId]; pend[toId] = { patch: data, at: Date.now() }; PLH_PENDING[name] = pend; }
+            plhLocalPaint(name, docs);
+        }
+        /* الواجهة اللي كل الكتابات بتعدي عليها — نفس أسماء فايرستور، فالاستخدام في الكود ما اتغيرش */
+        function addDoc(ref, data) {
+            const name = plhColOf(ref);
+            const tmpId = "tmp_" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+            try { plhLocalUpsert(name, tmpId, data || {}, "replace"); } catch (err) { console.warn("optimistic add", name, err); }
+            return fsAddDoc(ref, data).then(r => {
+                const realId = (r && r.id) || "";
+                if (realId) { try { plhRekey(name, tmpId, realId, data || {}); } catch (err) { console.warn("rekey", name, err); } }
+                return r;
+            }).catch(err => { console.warn("write confirm (add)", name, err); throw err; });
+        }
+        function setDoc(ref, data, opts) {
+            const name = plhColOf(ref), id = plhIdOf(ref);
+            try { plhLocalUpsert(name, id, data || {}, (opts && opts.merge) ? "merge" : "replace"); } catch (err) { console.warn("optimistic set", name, err); }
+            return fsSetDoc(ref, data, opts).catch(err => { console.warn("write confirm (set)", name, err); throw err; });
+        }
+        function updateDoc(ref, patch) {
+            const name = plhColOf(ref), id = plhIdOf(ref);
+            try { plhLocalUpsert(name, id, patch || {}, "merge"); } catch (err) { console.warn("optimistic update", name, err); }
+            return fsUpdateDoc(ref, patch).catch(err => { console.warn("write confirm (update)", name, err); throw err; });
+        }
+        function deleteDoc(ref) {
+            const name = plhColOf(ref), id = plhIdOf(ref);
+            try { plhLocalUpsert(name, id, null, "remove"); } catch (err) { console.warn("optimistic delete", name, err); }
+            return fsDeleteDoc(ref).catch(err => { console.warn("write confirm (delete)", name, err); throw err; });
+        }
+        window.plhLocalUpdate = (name, id, patch) => { try { plhLocalUpsert(name, id, patch || {}, "merge"); } catch (e) {} };
+        window.plhPendingWrites = () => JSON.parse(JSON.stringify(PLH_PENDING));
 
         // ===== ALL FIRESTORE REAL-TIME LISTENERS (COALESCED FOR HIGH SPEED) =====
         plhWatch("players", collection(db, "players"), (snap) => {
@@ -11951,10 +12137,19 @@ window.clipsVote = async (type, clipId) => {
 };
 
 /* ---------- admin: rounds ---------- */
+/* بيوري للمدير الجولة هتقفل امتى بالظبط قبل ما يفتحها */
+window.clRoundCloseHint = () => {
+    const box = document.getElementById("clRoundCloseHint");
+    if (!box) return;
+    const days = Math.max(1, Math.min(30, Number((document.getElementById("clRoundDays") || {}).value) || 3));
+    const closes = plhSnapCloseTo10PM(Date.now() + days * 86400000);
+    box.textContent = `⏰ التصويت هيقفل ${plhCloseText(closes)} — 10 بالليل بالتوقيت المحلي`;
+};
 window.clipsAdminOpenRound = async () => {
     if (!isAdminUser()) return showToast("غير مصرح", true);
     const open = clipRoundsCache.find(r => r.status === "open");
     if (open) return showToast("فيه جولة مفتوحة بالفعل — اقفلها الأول", true);
+
     const days = Math.max(1, Math.min(30, Number(($("clRoundDays") || {}).value) || 3));
     const no = clipRoundsCache.reduce((m, r) => Math.max(m, Number(r.no || 0)), 0) + 1;
     const title = (($("clRoundTitle") || {}).value || "").trim() || `جولة الكليبس ${no}`;
@@ -11963,7 +12158,7 @@ window.clipsAdminOpenRound = async () => {
         const id = doc(collection(db, "clip_rounds")).id;
         await setDoc(doc(db, "clip_rounds", id), {
             no, title, status: "open",
-            opensAt: Date.now(), closesAt: Date.now() + days * 86400000,
+            opensAt: Date.now(), closesAt: plhSnapCloseTo10PM(Date.now() + days * 86400000),
             pointsGoal: pts("clPtsGoal", 10), pointsSave: pts("clPtsSave", 10),
             seasonId: (typeof activeSeasonId !== "undefined" && activeSeasonId && activeSeasonId !== "ALL") ? activeSeasonId : "",
             createdBy: currentUser ? currentUser.name : "admin",
@@ -13344,6 +13539,22 @@ function plhRoundDeadline(round) {
 }
 /* اليوم عندنا بيبدأ 10 بالليل بالتوقيت المحلي (مش 12 بالليل وليس 24 ساعة متحركة) */
 const PLH_GATE_DAY_START_HOUR = 22;
+/* الجولة بتقفل 10 بالليل بالتوقيت المحلي: أول 10 بالليل بعد (الفتح + المدة) */
+function plhSnapCloseTo10PM(ms) {
+    const d = new Date(Number(ms) || Date.now());
+    const target = new Date(d.getFullYear(), d.getMonth(), d.getDate(), PLH_GATE_DAY_START_HOUR, 0, 0, 0);
+    if (target.getTime() < Number(ms)) target.setDate(target.getDate() + 1);
+    return target.getTime();
+}
+window.plhSnapCloseTo10PM = (ms) => plhSnapCloseTo10PM(ms);
+function plhCloseText(ms) {
+    const d = new Date(Number(ms) || 0);
+    if (!d.getTime()) return "";
+    const hh = d.getHours(), mm = String(d.getMinutes()).padStart(2, "0");
+    const days = ["الأحد", "الاتنين", "التلات", "الأربع", "الخميس", "الجمعة", "السبت"];
+    return `${days[d.getDay()]} ${d.getDate()}/${d.getMonth() + 1} الساعة ${hh % 12 === 0 ? 12 : hh % 12}${mm === "00" ? "" : ":" + mm} ${hh < 12 ? "ص" : "بالليل"}`;
+}
+window.plhCloseText = (ms) => plhCloseText(ms);
 function plhLocalDayNum(ms) {
     const d = new Date(Number(ms) || 0);
     return Math.floor((Number(ms) - d.getTimezoneOffset() * 60000 - PLH_GATE_DAY_START_HOUR * 3600000) / 86400000);
@@ -13543,7 +13754,8 @@ window.plhGateUndoDecision = (playerId, playerName, roundId) => {
 /* إشعار للمدير مرة واحدة في اليوم فيه مين مستحق عليه وكام — قبل أي خصم */
 async function plhGateNotifyPending() {
     if (!isAdminUser()) return;
-    const day = new Date().toISOString().slice(0, 10);
+    /* الحراسة على يومه هو (بيبدأ 10 بالليل محلي)، مش تاريخ UTC اللي بيقلب 2 بالليل */
+    const day = "d" + plhLocalDayNum(Date.now());
     try {
         if (localStorage.getItem("plh_gate_notified") === day) return;
     } catch (e) { return; }
@@ -13558,6 +13770,14 @@ async function plhGateNotifyPending() {
         await pushNotification("points", "خصم تصويت مستني موافقتك", `${lines}${pending.length > 8 ? " • وغيرهم" : ""} — إجمالي ${totalPts} نقطة. مفيش خصم بيتحصل غير لما توافق من لوحة المدير.`);
     } catch (e) { console.warn("gate notify", e); }
 }
+
+/* الإشعار بيتحسب مع فتح التطبيق للمدير — مش مستني شاشة الإدارة تتفتح */
+function plhGateNotifyBoot() {
+    try { if (isAdminUser()) plhGateNotifyPending(); } catch (e) { console.warn("gate notify boot", e); }
+}
+[2500, 7000, 15000, 40000].forEach(t => setTimeout(plhGateNotifyBoot, t));
+window.plhGateNotifyBoot = plhGateNotifyBoot;
+window.plhGateNotifiedKey = () => "d" + plhLocalDayNum(Date.now());
 
 function plhGateRenderAdmin() {
     const box = document.getElementById("voteGateAdminBox");
@@ -13876,6 +14096,7 @@ function plhGateMountAdmin() {
       if (!db) return notify("تعذر الاتصال بقاعدة البيانات!", true);
       const val = Math.max(0, parseInt(document.getElementById("adminTrophiesIn").value, 10) || 0);
       await updateDoc(doc(db, "players", pid), { trophies: val });
+      try { window.plhLocalUpdate && window.plhLocalUpdate("players", pid, { trophies: val }); } catch (e) {}
       notify(`تم تعديل عدد البطولات إلى ${val} 🏆`);
     };
   }

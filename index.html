@@ -4204,7 +4204,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.21.28";
+        const PLH_APP_VERSION = "2026.12.21.30";
         function plhVerNum(v) { return String(v || "").split(/[^0-9]+/).filter(Boolean).map(Number); }
         function plhVerNewer(remote, local) {
             const a = plhVerNum(remote), b = plhVerNum(local);
@@ -5094,7 +5094,11 @@ window.plhDebugRole = () => {
         function updateMyWalletUI() {
             if (!currentUser) return;
             const me = playersCache.find(p => p.id === currentUser.id);
-            const pts = me ? (me.points || 0) : 0;
+            /* رصيد مش معروف ≠ صفر: لو مستند اللاعب مش محمّل (قراءة فاشلة) بنعرض آخر رقم معروف أو "—" */
+            const pend = (typeof plhPendingSync !== "undefined" && plhPendingSync) ? plhPendingSync[currentUser.id] : null;
+            const knownPts = me && Number.isFinite(Number(me.points));
+            const ptsVal = knownPts ? Number(me.points) : (pend && Number.isFinite(Number(pend.value)) ? Number(pend.value) : null);
+            const pts = ptsVal == null ? "—" : ptsVal;
             const freeP = me ? (me.freePacks || 0) : 0;
             const dispName = me ? (me.name || currentUser.name) : currentUser.name;
             try {
@@ -6531,6 +6535,7 @@ window.plhDebugRole = () => {
             if (comp.maxTeams && parts.length >= Number(comp.maxTeams)) return showToast("اكتمل العدد الأقصى!", true);
             if (parts.some(p => p.id === me.id || p.name === me.name)) return showToast("أنت مشارك بالفعل!");
             const fee = Number(comp.entryFee || 0);
+            if (fee > 0 && !plhBalanceKnown(me.id)) return showToast("رصيدك مش متأكد منه دلوقتي (القريّات واقفة) — مفيش خصم حصل", true);
             if ((me.points || 0) < fee) return showToast(`رصيدك غير كافي! المطلوب ${fee} نقطة.`, true);
             let grp = "A";
             if (comp.type === "groups_knockout") {
@@ -7399,6 +7404,7 @@ window.plhDebugRole = () => {
             const oppId = $("reqFriendlyOppSel").value; if (!oppId) return showToast("اختر المنافس أولاً!", true);
             const opp = playersCache.find(p => p.id === oppId), me = getCurrentPlayerDoc(); if (!opp || !me) return;
             const wager = Math.max(0, parseInt($("reqFriendlyWager").value, 10) || 0);
+            if (wager > 0 && !plhBalanceKnown(me.id)) return showToast("رصيدك مش متأكد منه دلوقتي — جرّب بعد شوية", true);
             if (wager > 0 && (me.points || 0) < wager) return showToast(`رصيدك (${me.points || 0}) أقل من نقاط التحدي (${wager})!`, true);
             if (wager > 0 && (opp.points || 0) < wager) return showToast(`رصيد ${opp.name} (${opp.points || 0}) أقل من نقاط التحدي (${wager})!`, true);
             const suggestedTime = $("reqFriendlyTime").value.trim();
@@ -7460,7 +7466,7 @@ window.plhDebugRole = () => {
 
         function renderPacks() {
             const me = getCurrentPlayerDoc(), admin = isAdminUser();
-            const myPts = me?.points || 0, myFree = Number(me?.freePacks || 0);
+            const myPts = plhMoneyText(me?.points), myFree = Number(me?.freePacks || 0);
 
             const banner = $("myFreePacksBanner");
             if (myFree > 0) { banner.classList.remove("hidden"); $("myFreePacksPill").textContent = `${myFree} هدية مجانية 🎁`; }
@@ -7546,6 +7552,8 @@ window.plhDebugRole = () => {
             const price = Number(pk.price || 0);
             if (useFree) {
                 if (Number(me.freePacks || 0) <= 0) return showToast("ليس لديك تذاكر باكدج مجانية!", true);
+            } else if (price > 0 && !plhBalanceKnown(me.id)) {
+                return showToast("رصيدك مش متأكد منه دلوقتي (القريّات واقفة) — مفيش خصم حصل", true);
             } else if (price > 0 && Number(me.points || 0) < price) {
                 return showToast(`رصيدك (${me.points || 0}) غير كافي لفتح الباكدج (${price} نقطة)!`, true);
             }
@@ -7966,13 +7974,27 @@ window.plhDebugRole = () => {
             }).join("");
         }
 
+        /* لو الرصيد مش متأكد منه مفيش شراء — بنرفض برسالة واضحة بدل ما نكتب رقم محسوب */
+        /* أي رقم فلوس بيتعرض: لو مش معروف بنطلع شرطة مش صفر */
+        function plhMoneyText(v) {
+            const n = Number(v);
+            return Number.isFinite(n) ? n : "—";
+        }
+        window.plhMoneyText = plhMoneyText;
+        function plhBalanceKnown(pid) {
+            const p = (playersCache || []).find(x => x && normId(x.id) === normId(pid));
+            return !!(p && Number.isFinite(Number(p.points)));
+        }
+        window.plhBalanceKnown = plhBalanceKnown;
         window.requestFramePurchase = async (frameId) => {
             if (!currentUser) return;
             const fr = getFrameById(frameId), me = getCurrentPlayerDoc();
-            if (!fr || !me) return;
+            if (!fr) return;
+            if (!me) return showToast("مش قادرين نقرا حسابك دلوقتي — جرّب تاني بعد شوية", true);
             if (getPlayerOwnedFrameIds(me).includes(frameId)) return showToast("تملك هذا الإطار بالفعل! يمكنك تركيبه مجاناً.");
             const cost = Number(fr.price || 0);
-            if ((me.points || 0) < cost) return showToast(`رصيدك (${me.points || 0}) لا يكفي! المطلوب ${cost} نقطة.`, true);
+            if (!Number.isFinite(Number(me.points))) return showToast("رصيدك مش متأكد منه دلوقتي (القريّات واقفة) — جرّب بعد شوية ومش هيتم خصم حاجة", true);
+            if (Number(me.points) < cost) return showToast(`رصيدك (${me.points}) لا يكفي! المطلوب ${cost} نقطة.`, true);
             if (!confirm(`إرسال طلب شراء "${fr.name}" مقابل ${cost} نقطة؟\n(لن تُخصم النقاط إلا عند موافقة المدير)`)) return;
             await addDoc(collection(db, "store_orders"), {
                 playerId: me.id, playerName: me.name, cardType: "avatar_frame", frameId: fr.id,
@@ -7983,7 +8005,7 @@ window.plhDebugRole = () => {
         };
 
         function renderStore() {
-            const grid = $("storeItemsGrid"), admin = isAdminUser(), myPts = getCurrentPlayerDoc()?.points || 0;
+            const grid = $("storeItemsGrid"), admin = isAdminUser(), myPts = plhMoneyText(getCurrentPlayerDoc()?.points);
             const builtIn = [
                 { key: "swap_opponent", name: "🎲 كارت تغيير المنافس في القرعة", desc: "اطلب تبديل خصمك لمنافس آخر؛ لا تُخصم النقاط إلا عند موافقة المدير ويتم التبديل تلقائياً.", cost: cardPrices.swap },
                 { key: "custom_title", name: "🏷️ لقب مميز جنب الاسم", desc: "لقب فخم يظهر بجانب اسمك دائماً في الجداول (👑 الملك / ⚡ الأسطورة / 🐐 الجوت).", cost: cardPrices.title },

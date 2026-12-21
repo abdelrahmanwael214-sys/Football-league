@@ -4196,7 +4196,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.21.17";
+        const PLH_APP_VERSION = "2026.12.21.18";
         function plhVerNum(v) { return String(v || "").split(/[^0-9]+/).filter(Boolean).map(Number); }
         function plhVerNewer(remote, local) {
             const a = plhVerNum(remote), b = plhVerNum(local);
@@ -4941,6 +4941,7 @@ window.plhDebugRole = () => {
 
         function completeLogin(userObj, saveSession = false, isRestored = false) {
             currentUser = { id: userObj.id, name: userObj.name, role: userObj.role };
+            try { plhSeenRehydrate(); } catch (e) {}          /* مخازن الفرجة بتاعت اللاعب ده */
             try { clipsOnAuthChange(); } catch (e) { console.warn("clips auth", e); }
             try { plhHealScheduled = false; setTimeout(function () { plhScheduleHeal(0); }, 800); } catch (e) {}
             currentSessionPin = String(userObj.k || "");
@@ -4978,6 +4979,7 @@ window.plhDebugRole = () => {
             try { plhPresenceStop(); } catch (e) {}
             toggleDrawer(false);
             currentUser = null;
+            try { plhSeenClear(); } catch (e) {}               /* مفيش لاعب = مفيش فرجة موروثة */
             currentSessionPin = "";
             try { clipsOnAuthChange(); } catch (e) { console.warn("clips auth", e); }
             if (clearSaved) {
@@ -11863,10 +11865,19 @@ window.clipsVote = async (type, clipId) => {
            مستند الصوت هو القفل: بنكتبه الأول، ولو الكتابة فشلت أو الصوت مرفوض
            مفيش عداد بيتحرك. العداد على الكليب بقى مش مصدر الحقيقة أصلاً —
            الأصوات بتتحسب من مستندات clip_votes (clipsVoteCount). */
-        let snap = null;
-        try { snap = await getDoc(voteRef); }
-        catch (e) { console.warn("vote read", e); return showToast("مش قادرين نتأكد من صوتك — جرّب تاني", true); }
-        const prev = (snap && snap.exists()) ? ((snap.data() || {})[kind] || null) : null;
+        /* الصوت مش بيتوقف على قراءة: الكاش هو اللي بيقول صوتك السابق،
+           والقراءة بقت تأكيد اختياري بس — لو فشلت بنكمل عادي (المستند مفتاحه جولة+لاعب فالدمج آمن). */
+        const myVoteKey = `${round.id}__${currentUser.id}`;
+        let prev = null;
+        const cachedVote = (clipVotesCache || []).find(v => v && v.id === myVoteKey);
+        if (cachedVote && cachedVote[kind]) prev = cachedVote[kind];
+        try {
+            const snap = await getDoc(voteRef);
+            if (snap && snap.exists()) prev = (snap.data() || {})[kind] || null;
+        } catch (e) {
+            console.warn("vote read (تأكيد اختياري)", e);
+            if (plhIsQuotaErr(e)) { try { plhQuotaBanner(); } catch (_) {} }
+        }
         if (prev === clipId) return showToast("صوتك محفوظ على الكليب ده بالفعل", true);
         const goAhead = await plhConfirmVote(clip.playerName || "اللاعب", !!prev);
         if (!goAhead) { clipVotingBusy = false; return; }
@@ -11877,7 +11888,7 @@ window.clipsVote = async (type, clipId) => {
         /* العداد مش بيتزوّد بالنقصان — بنكتب الرقم الصح محسوب من مستندات الأصوات.
            كده الصوت والعداد ما يقدروش يختلفوا، ولو حد صوت مرتين نفس المستند بيتكتب تاني. */
         /* بنحدّث الكاش على طول عشان الكارت يتغيّر في نفس اللحظة، والـ snapshot بيأكد بعدها */
-        const myId = `${round.id}__${currentUser.id}`;
+        const myId = myVoteKey;
         const idx = clipVotesCache.findIndex(v => v && v.id === myId);
         const entry = { id: myId, roundId: round.id, playerId: currentUser.id, playerName: currentUser.name || currentUser.id, [kind]: clipId };
         if (idx >= 0) clipVotesCache[idx] = Object.assign({}, clipVotesCache[idx], entry);
@@ -12674,6 +12685,21 @@ function plhStopGateVideo() {
 window.plhStopGateVideo = plhStopGateVideo;
 
 /* ===== "اتفرّجت للآخر": بيتخزن على الجهاز (localStorage) — صفر قراءات وصفر كتابات على فايربيز ===== */
+/* كل مخازن "شافه" بتتعاد تحميل من مفتاح اللاعب الحالي — مفيش حساب بيورث حساب */
+function plhSeenRehydrate() {
+    try { plhWatchedClips = plhSeenStoreLoad("watched"); } catch (e) {}
+    try { plhSeenItems = plhSeenStoreLoad("items"); } catch (e) {}
+    try { plhGateRefreshProgress(); } catch (e) {}
+    try { plhNewsBadge(); } catch (e) {}
+    try { if (typeof renderAll === "function") renderAll(true); } catch (e) {}
+}
+window.plhSeenRehydrate = plhSeenRehydrate;
+/* مفيش لاعب = مفيش أي حاجة "متفرّجة" */
+function plhSeenClear() {
+    plhWatchedClips = new Set();
+    plhSeenItems = new Set();
+    try { plhGateRefreshProgress(); } catch (e) {}
+}
 function plhSeenStoreKey(kind) {
     const uid = currentUser ? normId(currentUser.id || currentUser.name) : "guest";
     return `plhSeen1:${uid}:${kind}`;
@@ -12688,7 +12714,7 @@ function plhSeenStoreLoad(kind) {
 function plhSeenStoreSave(kind, set) {
     try { localStorage.setItem(plhSeenStoreKey(kind), JSON.stringify([...set].slice(-600))); } catch (e) {}
 }
-const plhWatchedClips = plhSeenStoreLoad("watched");
+let plhWatchedClips = plhSeenStoreLoad("watched");   /* بتتعاد من مفتاح اللاعب الحالي مع كل دخول/خروج */
 function plhWatched(clipId) { return plhWatchedClips.has(String(clipId || "")); }
 function plhMarkWatched(clipId) {
     const id = String(clipId || "");
@@ -12967,7 +12993,7 @@ function plhVoteGateRefresh() {
 }
 
 /* ===== اللي جديد من اللاعبين (كليبس + بوستات) — كله من الكاش، و"شافه" بيتخزن على الجهاز ===== */
-const plhSeenItems = plhSeenStoreLoad("items");
+let plhSeenItems = plhSeenStoreLoad("items");
 var plhNewsShowing = false;
 function plhSeenItem(id) { return plhSeenItems.has(String(id || "")); }
 function plhMarkSeenItems(ids) {

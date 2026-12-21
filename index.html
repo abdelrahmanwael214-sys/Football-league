@@ -1776,6 +1776,8 @@ table{color:#263e59!important}th{background:#edf5ff!important;color:#24527f!impo
 #presenceBox .plh-pres-tags .badge-red{background:rgba(239,68,68,.13);border-color:rgba(239,68,68,.45);color:#b91c1c}
 #presenceBox .plh-pres-tags .badge-gold{background:rgba(245,158,11,.15);border-color:rgba(245,158,11,.45);color:#a16207}
 #presenceBox .plh-pres-tags .badge-emerald{color:#0f7a4f}
+.plh-gate-retry{margin-top:6px;padding:5px 11px;border-radius:9px;border:1px solid rgba(255,255,255,.28);background:rgba(255,255,255,.08);color:#fff;font-family:inherit;font-size:10.5px;font-weight:900;cursor:pointer}
+.plh-gate-dismiss{margin-top:8px;padding:7px 12px;border-radius:10px;border:1px dashed rgba(255,255,255,.3);background:transparent;color:#cbd5e1;font-family:inherit;font-size:10.5px;font-weight:800;cursor:pointer}
 
 .plh-verline{margin:14px 4px 6px;padding:9px 12px;border-radius:12px;text-align:center;font-size:11.5px;font-weight:900;
  color:#7f8ea8;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.08)}
@@ -4190,7 +4192,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.21.12";
+        const PLH_APP_VERSION = "2026.12.21.13";
         function plhVerNum(v) { return String(v || "").split(/[^0-9]+/).filter(Boolean).map(Number); }
         function plhVerNewer(remote, local) {
             const a = plhVerNum(remote), b = plhVerNum(local);
@@ -12432,8 +12434,13 @@ function plhWatchUnlock(v, clipId) {
     if (!v || !clipId) return;
     if (v.dataset.watchFor === String(clipId)) return;
     v.dataset.watchFor = String(clipId);
+    const detach = () => { try { v.removeEventListener("timeupdate", check); v.removeEventListener("ended", finish); } catch (e) {} };
     const finish = () => {
-        try { v.removeEventListener("timeupdate", check); v.removeEventListener("ended", finish); } catch (e) {}
+        /* مفيش فرجة من غير فيديو حقيقي: ملف بايظ (مدة مش معروفة) أو لسه ماوصلش للآخر مبيتحسبش */
+        const d = Number(v.duration || 0), t = Number(v.currentTime || 0);
+        if (!isFinite(d) || d < 0.5) { detach(); return; }
+        if (t < Math.min(d - 0.5, d * 0.9)) return;
+        detach();
         plhMarkWatched(clipId);
     };
     const check = () => {
@@ -12447,6 +12454,71 @@ function plhWatchUnlock(v, clipId) {
 
 /* ===== تشغيل الكليب جوه البوابة: نفس مصدر الفيديو بتاع الفيد، بلا أي قراءة زيادة عند الفتح ===== */
 let plhGatePlaying = null;
+
+/* ===== كليب مش بيتشغّل: رسالة واضحة + إعادة محاولة، ومن غير أي احتساب للفرجة ===== */
+function plhGateFail(clipId, msg) {
+    const th = document.querySelector(`[data-gate-th="${clipId}"]`);
+    const err = document.querySelector(`[data-gate-err="${clipId}"]`);
+    if (err) err.textContent = msg;
+    if (plhGatePlaying === clipId) plhGatePlaying = null;
+    if (th) {
+        const v = th.querySelector("video");
+        if (v) { try { v.pause(); } catch (e) {} try { v.removeAttribute("src"); v.load(); } catch (e) {} try { v.remove(); } catch (e) {} }
+        const btn = th.querySelector(".plh-gate-play"); if (btn) btn.style.display = "";
+        const clip = th.parentElement;
+        if (clip && !clip.querySelector(`[data-gate-retry="${clipId}"]`)) {
+            const retry = document.createElement("button");
+            retry.type = "button";
+            retry.className = "plh-gate-retry";
+            retry.setAttribute("data-gate-retry", clipId);
+            retry.textContent = "جرّب تاني";
+            retry.onclick = () => { try { retry.remove(); } catch (e) {} try { window.plhGatePlay(clipId); } catch (e) {} };
+            const meta = clip.querySelector(".plh-gate-meta");
+            (meta || clip).appendChild(retry);
+        }
+    }
+    plhGateOfferDismiss();
+}
+
+/* البوابة مش بتقفل التطبيق للأبد لو الكليب نفسه بايظ: مخرج للجلسة دي بس، والتصويت بيفضل مطلوب */
+const PLH_GATE_DISMISS_KEY = "plh_gate_dismiss";
+function plhGateDismissList() {
+    try { return String(sessionStorage.getItem(PLH_GATE_DISMISS_KEY) || "").split(",").filter(Boolean); } catch (e) { return []; }
+}
+function plhGateIsDismissed(roundIds) {
+    const d = plhGateDismissList();
+    if (!d.length || !roundIds || !roundIds.length) return false;
+    return roundIds.every(r => d.indexOf(r) >= 0);
+}
+function plhGateDismiss(roundIds) {
+    try {
+        const cur = plhGateDismissList();
+        (roundIds || []).forEach(r => { if (r && cur.indexOf(r) < 0) cur.push(r); });
+        sessionStorage.setItem(PLH_GATE_DISMISS_KEY, cur.join(","));
+    } catch (e) {}
+    try { showToast("قفلنا البوابة للجلسة دي — الكليب بايظ، والتصويت لسه مطلوب منك"); } catch (e) {}
+    try { plhVoteGateClose(); } catch (e) {}
+}
+function plhGateOfferDismiss() {
+    const el = document.getElementById("plhVoteGate");
+    if (!el) return;
+    const foot = el.querySelector(".plh-gate-foot");
+    if (!foot || foot.querySelector("[data-gate-dismiss]")) return;
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "plh-gate-dismiss";
+    b.setAttribute("data-gate-dismiss", "1");
+    b.textContent = "مش قادر تشغّل الكليب؟ اقفل البوابة";
+    b.onclick = () => {
+        const ids = [...new Set([...el.querySelectorAll("[data-gate-th]")].map(t => {
+            const c = (clipsCache || []).find(x => x.id === t.getAttribute("data-gate-th"));
+            return c ? c.roundId : "";
+        }).filter(Boolean))];
+        plhGateDismiss(ids);
+    };
+    foot.appendChild(b);
+}
+
 window.plhGatePlay = async function (clipId) {
     const c = (clipsCache || []).find(x => x.id === clipId);
     const th = document.querySelector(`[data-gate-th="${clipId}"]`);
@@ -12484,21 +12556,21 @@ window.plhGatePlay = async function (clipId) {
         v.setAttribute("playsinline", "");
         th.appendChild(v);
         plhWatchUnlock(v, clipId);
-        try { await v.play(); } catch (e) {}
+        /* الكليب مش بيتشغّل؟ بنقول للاعب بصراحة — مفيش "اتفرّجت" من غير فرجة */
+        let metaOk = false, started = false, playBlocked = false;
+        v.addEventListener("loadedmetadata", () => { metaOk = true; });
+        v.addEventListener("timeupdate", () => { if (Number(v.currentTime) > 0) started = true; });
+        v.addEventListener("error", () => { if (plhGatePlaying === clipId) plhGateFail(clipId, "الكليب مش راضي يتشغّل — الملف ناقص أو تالف"); });
+        try { await v.play(); } catch (e) { playBlocked = true; }
         setTimeout(() => {
-            try {
-                if (plhWatched(clipId)) return;
-                if (v.error || Number(v.readyState) === 0 || Number(v.currentTime) === 0) {
-                    if (err) err.textContent = "الكليب مش قادر يتشغّل — تقدر تصوّت عادي";
-                    plhMarkWatched(clipId);
-                }
-            } catch (e) {}
-        }, 7000);
+            if (plhWatched(clipId) || plhGatePlaying !== clipId) return;
+            if (v.error) return;                                     /* رسالة الخطأ اتبعتت خلاص من الحدث */
+            if (!metaOk && Number(v.readyState) === 0) return plhGateFail(clipId, "الكليب مش راضي يتشغّل — جرّب تاني");
+            if (playBlocked && !started && err) err.textContent = "دوس ▶ لتشغيل الكليب";   /* المتصفح منع التشغيل التلقائي بس الكليب سليم */
+        }, 9000);
     } catch (e) {
         console.warn("gate play", e);
-        if (err) err.textContent = "الكليب مش قادر يتشغّل — تقدر تصوّت عادي";
-        /* كليب مش قادر يتشغّل ميقفلش اللاعب بره التطبيق */
-        try { plhMarkWatched(clipId); } catch (_) {}
+        plhGateFail(clipId, "مش قادرين نحمّل الكليب — جرّب تاني");
     } finally {
         try { loading.remove(); } catch (e) {}
     }
@@ -12510,6 +12582,8 @@ function plhVoteGateRender() {
     /* القسم اللي صوّت فيه خلاص مش بيمنع البوابة، بس بيفضل معروض عشان يقدر يغيّر صوته */
     const groups = all.filter(g => !g.myPick || !g.clips.some(c => c.id === g.myPick));
     if (!groups.length) { plhVoteGateSigLast = ""; plhVoteGateClose(); return; }
+    /* قفلنا البوابة في الجلسة دي بعد كليب بايظ؟ مش بنرجّعها لنفس الجولة */
+    if (plhGateIsDismissed([...new Set(groups.map(g => g.roundId))])) { plhVoteGateSigLast = ""; plhVoteGateClose(); return; }
     /* نفس المحتوى؟ مفيش داعي نعيد بناء الشاشة — ده اللي كان بيعمل ريفريش باين للاعب */
     const sig = plhVoteGateSig(all);
     if (sig === plhVoteGateSigLast && !el.hidden) return;
@@ -13056,10 +13130,13 @@ async function plhPresenceRender(force) {
         box.innerHTML = `<div class="panel"><div class="sec-head"><div class="sec-title"><i data-lucide="users"></i><span>المتواجدون</span></div></div><div class="empty">مش قادرين نقرا المتواجدين دلوقتي — جرّب تحديث بعد شوية.</div></div>`;
     }
 }
+/* أول نسخة بتحط رقم في مستند الظهور. مستند من غير رقم = اتكتب من نسخة أقدم منها،
+   مش دليل إن الجهاز قديم دلوقتي — الرقم بيوصل مع أول نبضة على أي نسخة من .11 وطالع. */
+const PLH_VER_FIRST_TAG = "2026.12.21.11";
 function plhPresenceVerBadge(row) {
     const v = String((row && row.appVersion) || "");
-    if (!row || !row.hasPresence) return `<span class="badge badge-red">نسخة قديمة — مش مسجل</span>`;
-    if (!v) return `<span class="badge badge-gold">نسخة قديمة — من غير رقم</span>`;
+    if (!row || !row.hasPresence) return `<span class="badge badge-red">مش مسجل</span>`;
+    if (!v) return `<span class="badge">أقدم من ${PLH_VER_FIRST_TAG}</span>`;
     if (v === String(PLH_APP_VERSION)) return `<span class="badge badge-emerald">النسخة ${esc(v)}</span>`;
     const older = !plhVerNewer(v, PLH_APP_VERSION);
     return `<span class="badge ${older ? "badge-gold" : "badge-purple"}">${older ? "نسخة قديمة" : "نسخة أحدث"} ${esc(v)}</span>`;
@@ -13100,17 +13177,24 @@ function plhPresencePaint(box) {
     const onOld = (r) => !r.hasPresence || String(r.appVersion || "") !== String(PLH_APP_VERSION);
     rows.sort((a, b) => (online(b) ? 1 : 0) - (online(a) ? 1 : 0) || Number(b.lastSeenAt || 0) - Number(a.lastSeenAt || 0) || String(a.playerName || "").localeCompare(String(b.playerName || ""), "ar"));
     const onN = rows.filter(online).length;
-    const oldN = rows.filter(onOld).length;
+    const unregN = rows.filter(r => !r.hasPresence).length;                        /* مفيش مستند ظهور خالص */
+    const oldN = rows.filter(r => r.hasPresence && r.appVersion && String(r.appVersion) !== String(PLH_APP_VERSION)).length;   /* رقم أقل فعلاً */
     box.innerHTML = `<div class="panel">
         <div class="sec-head"><div class="sec-title"><i data-lucide="users"></i><span>المتواجدون</span></div>
             <span class="badge badge-emerald">${onN} دلوقتي من ${rows.length}</span>
-            ${oldN ? `<span class="badge badge-red">${oldN} على نسخة قديمة</span>` : ""}
+            ${unregN ? `<span class="badge badge-red">${unregN} مش مسجل</span>` : ""}
+            ${oldN ? `<span class="badge badge-gold">${oldN} على نسخة قديمة</span>` : ""}
             <button class="btn btn-ghost btn-sm" type="button" onclick="plhPresenceRender(true)">تحديث</button></div>
         <div class="vg-adm-list">
-            ${rows.length ? rows.map(r => `<div class="plh-pres-row">
-                <div class="plh-pres-nm"><b>${esc(r.playerName || r.id)}</b><span>${r.hasPresence ? `آخر ظهور: ${esc(plhAgoText(r.lastSeenAt))} • آخر دخول: ${esc(plhAgoText(r.lastLoginAt))}` : "مفيش أي بيانات ظهور من الجهاز ده — يعني نسخة قديمة"}</span></div>
-                <div class="plh-pres-tags">${plhPresenceVerBadge(r)}<span class="badge ${online(r) ? "badge-emerald" : ""}">${online(r) ? "دلوقتي" : "مش متواجد"}</span></div>
-            </div>`).join("") : `<div class="empty">مفيش لاعبين لسه.</div>`}
+            ${rows.length ? rows.map(r => {
+                const beat = r.hasPresence ? esc(plhAgoText(r.lastSeenAt)) : "";
+                const fresh = beat === "دلوقتي";                 /* النبضة لسه طازة — مفيش داعي نكررها */
+                const statusTxt = !r.hasPresence ? "مفيش نبضة"
+                    : (online(r) ? (fresh ? "دلوقتي" : `دلوقتي • نبضة ${beat}`) : `مش متواجد • آخر نبضة ${beat}`);
+                return `<div class="plh-pres-row">
+                <div class="plh-pres-nm"><b>${esc(r.playerName || r.id)}</b><span>${r.hasPresence ? `آخر دخول: ${esc(plhAgoText(r.lastLoginAt))}` : "مفيش أي بيانات ظهور من الجهاز ده"}</span></div>
+                <div class="plh-pres-tags">${plhPresenceVerBadge(r)}<span class="badge ${online(r) ? "badge-emerald" : ""}">${statusTxt}</span></div>
+            </div>`; }).join("") : `<div class="empty">مفيش لاعبين لسه.</div>`}
         </div>
     </div>`;
     try { if (window.lucide) lucide.createIcons(); } catch (e) {}

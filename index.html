@@ -691,54 +691,58 @@
         .squad-preview-caption { padding: 8px 12px; background: rgba(11,19,36,0.92); display: flex; justify-content: space-between; align-items: center; font-size: 12px; color: #cbd5e1; border-top: 1px solid var(--border); }
 
         /* ===== PLH KNOCKOUT STAGE — stadium bracket, CSS + inline SVG only ===== */
-        .plh-bk{position:relative;border-radius:20px;overflow:hidden;border:1px solid rgba(56,189,248,.22);
-            background:
-                radial-gradient(58% 42% at 6% -8%,rgba(56,189,248,.34),transparent 62%),
-                radial-gradient(58% 42% at 94% -8%,rgba(56,189,248,.34),transparent 62%),
-                radial-gradient(46% 26% at 50% 104%,rgba(16,185,129,.30),transparent 64%),
-                linear-gradient(180deg,#050b18 0%,#071226 52%,#0a1a2c 100%)}
-        .plh-bk::before{content:"";position:absolute;inset:0;pointer-events:none;
-            background:
-                linear-gradient(118deg,transparent 47%,rgba(124,58,237,.16) 50%,transparent 53%),
-                linear-gradient(-118deg,transparent 47%,rgba(34,211,238,.14) 50%,transparent 53%),
-                radial-gradient(70% 18% at 50% 100%,rgba(16,185,129,.20),transparent 70%)}
-        .plh-bk-head{position:relative;z-index:2;text-align:center;padding:12px 10px 4px}
-        .plh-bk-crown{width:30px;height:24px;display:block;margin:0 auto 1px}
-        .plh-bk-mark{font-size:21px;font-weight:900;letter-spacing:.5px;color:#eaf6ff;line-height:1.1;text-shadow:0 0 16px rgba(56,189,248,.5)}
-        .plh-bk-mark b{color:#38bdf8;font-weight:900}
-        .plh-bk-tag{margin-top:3px;font-size:8.5px;letter-spacing:3.4px;font-weight:800;color:#8fb3d9;direction:ltr}
-        .plh-bk-scroll{position:relative;z-index:2;flex:1 1 auto;min-width:0;overflow-x:auto;-webkit-overflow-scrolling:touch;padding:2px 0 4px;direction:ltr;
-            -webkit-mask-image:linear-gradient(90deg,transparent 0,#000 14px,#000 calc(100% - 14px),transparent 100%);
-            mask-image:linear-gradient(90deg,transparent 0,#000 14px,#000 calc(100% - 14px),transparent 100%)}
-        .plh-bk-body{position:relative;z-index:2;padding:0 10px 2px}
-        .plh-bk-grid{display:grid;width:100%;column-gap:0;row-gap:0;direction:ltr;align-items:stretch}
-        .plh-bk-cell{display:flex;flex-direction:column;gap:6px;align-items:center;min-width:0;padding:0 4px}
-        .plh-bk-cell .plh-bk-slot{width:100%;max-width:186px}
-        .plh-bk-slot{position:relative;padding:6px 9px;border-radius:999px;border:1.5px solid transparent;direction:rtl;
-            background:linear-gradient(#0a1a2a,#0a1a2a) padding-box,linear-gradient(120deg,rgba(56,189,248,.55),rgba(139,92,246,.55)) border-box}
-        .plh-bk-slot .row{display:flex;align-items:center;justify-content:space-between;gap:5px}
-        .plh-bk-slot .nm{font-size:10.5px;font-weight:900;color:#e6f1ff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:1 1 auto;min-width:0}
-        .plh-bk-slot .sc{font-size:10.5px;font-weight:900;color:#8ee7ff;min-width:13px;text-align:center}
-        .plh-bk-slot.win{background:linear-gradient(#0a1a2a,#0a1a2a) padding-box,linear-gradient(120deg,#22d3ee,#22c55e 55%,#e879f9) border-box;box-shadow:0 0 12px rgba(34,197,94,.28)}
-        .plh-bk-slot.win .sc{color:#a7f3d0}
-        /* سطر الوصل بين كل دور واللي بعده */
-        .plh-bk-cn{position:relative;height:20px}
-        .plh-bk-cn::before{content:"";position:absolute;top:0;height:2px;border-radius:2px;background:rgba(203,213,225,.6);
-            left:calc(100% / (2 * var(--s,2)));right:calc(100% / (2 * var(--s,2)))}
-        .plh-bk-cn::after{content:"";position:absolute;top:0;bottom:0;left:calc(50% - 1px);width:2px;background:rgba(203,213,225,.6)}
-        .plh-bk-cn.champ::before{display:none}
-        .plh-bk-cn.champ::after{background:rgba(251,191,36,.6)}
-        .plh-bk-champ-cell{display:flex;flex-direction:column;align-items:center;gap:6px;padding-top:2px}
-        .plh-bk-cup{width:66px;height:66px;display:block}
-        .plh-bk-champ{position:relative;width:min(190px,80%);padding:8px 12px;border-radius:999px;border:1.5px solid transparent;direction:rtl;
-            background:linear-gradient(#12100a,#12100a) padding-box,linear-gradient(120deg,#fbbf24,#fde68a 60%,#b45309) border-box;box-shadow:0 0 16px rgba(251,191,36,.25)}
-        .plh-bk-champ .nm{font-size:11.5px;font-weight:900;color:#fde68a;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:center}
-        .plh-bk-champ .crown{position:absolute;top:-15px;left:50%;transform:translateX(-50%);width:26px;height:20px}
-        .plh-bk-foot{position:relative;z-index:2;margin:2px auto 10px;width:min(300px,86%);text-align:center;padding:6px 10px;border-radius:8px;
-            background:linear-gradient(180deg,#101a2c,#0a1322);border:1px solid rgba(251,191,36,.35);direction:ltr}
-        .plh-bk-foot span{color:#fbbf24;font-size:10px;margin:0 6px}
-        .plh-bk-foot b{color:#eaf6ff;font-size:12px;letter-spacing:3px;font-weight:900}
-        .plh-bk-empty{position:relative;z-index:2;text-align:center;color:#8fb3d9;font-size:12px;font-weight:800;padding:16px}
+        /* ===== براكيت إسبورتس زجاجي (الخيار ٢) ===== */
+        .plh-bk2{position:relative;border-radius:20px;overflow:hidden;border:1px solid rgba(56,189,248,.28);
+            background:linear-gradient(180deg,#f8fbff,#e9f2fe);
+            --bk-ink:#0d2138;--bk-sub:#5b7692;--bk-slot:linear-gradient(180deg,rgba(255,255,255,.98),rgba(232,241,255,.94));
+            --bk-slotbd:rgba(70,115,190,.26);--bk-wire:#6d8fd6;--bk-glow:rgba(56,120,220,.14);--bk-champink:#8a6a1f;
+            box-shadow:0 14px 30px -18px rgba(20,50,100,.45),inset 0 1px 0 rgba(255,255,255,.9)}
+        body.dark .plh-bk2,[data-theme="dark"] .plh-bk2{background:linear-gradient(180deg,#0a1020,#070c18);
+            --bk-ink:#eaf6ff;--bk-sub:#8fb3d9;--bk-slot:linear-gradient(180deg,rgba(38,43,100,.55) 0%,rgba(17,21,58,.78) 46%,rgba(9,12,34,.92) 100%);
+            --bk-slotbd:rgba(120,150,255,.26);--bk-wire:#22d3ee;--bk-glow:rgba(56,189,248,.20);--bk-champink:#c99a3e;
+            box-shadow:0 20px 44px -20px rgba(0,0,0,.95),inset 0 1px 0 rgba(255,255,255,.07)}
+        .plh-bk2-hd{position:relative;z-index:2;display:flex;align-items:center;gap:8px;padding:11px 12px 9px;border-bottom:1px solid rgba(56,189,248,.18)}
+        .plh-bk2-ic{width:28px;height:28px;border-radius:9px;display:flex;align-items:center;justify-content:center;flex:0 0 auto;
+            background:linear-gradient(140deg,rgba(139,92,246,.9),rgba(6,182,212,.85));box-shadow:0 0 16px rgba(139,92,246,.45)}
+        .plh-bk2-t1{font-size:13.5px;font-weight:900;color:var(--bk-ink);line-height:1.15}
+        .plh-bk2-t2{font-size:9px;font-weight:800;color:var(--bk-sub);letter-spacing:1.6px;direction:ltr}
+        .plh-bk2-live{margin-right:auto;display:inline-flex;align-items:center;gap:5px;font-size:9px;font-weight:900;letter-spacing:.5px;
+            color:#0f8a6a;background:rgba(16,185,129,.12);border:1px solid rgba(16,185,129,.4);padding:3px 8px;border-radius:99px}
+        body.dark .plh-bk2-live,[data-theme="dark"] .plh-bk2-live{color:#5eead4}
+        .plh-bk2-dot{width:5px;height:5px;border-radius:50%;background:#10b981;box-shadow:0 0 8px #10b981}
+        .plh-bk2-scroll{position:relative;z-index:2;overflow-x:auto;-webkit-overflow-scrolling:touch;padding:14px 10px 12px}
+        .plh-bk2-tree{position:relative;display:flex;align-items:center;justify-content:flex-start;gap:30px;min-width:max-content}
+        .plh-bk2-wires{position:absolute;inset:0;z-index:1;overflow:visible;pointer-events:none}
+        .plh-bk2-col{position:relative;z-index:2;display:flex;flex-direction:column;justify-content:center;flex:0 0 auto}
+        .plh-bk2-cell{display:flex;align-items:center;justify-content:center}
+        .plh-bk2-slot{position:relative;width:150px;display:flex;flex-direction:column;gap:5px;padding:7px 8px;border-radius:12px;direction:rtl;
+            background:var(--bk-slot);border:1px solid var(--bk-slotbd);
+            box-shadow:inset 0 1px 0 rgba(255,255,255,.5),0 6px 14px -10px rgba(0,0,0,.5)}
+        body.dark .plh-bk2-slot,[data-theme="dark"] .plh-bk2-slot{box-shadow:inset 0 1px 0 rgba(255,255,255,.09),0 6px 14px -10px rgba(0,0,0,.9)}
+        .plh-bk2-slot.undone{border-color:rgba(56,189,248,.45);box-shadow:0 0 14px var(--bk-glow),inset 0 1px 0 rgba(255,255,255,.12)}
+        .plh-bk2-team{display:grid;grid-template-columns:20px minmax(0,1fr) 16px;gap:5px;align-items:center}
+        .plh-bk2-av{width:20px;height:20px;border-radius:6px;display:flex;align-items:center;justify-content:center;
+            font-size:9px;font-weight:900;color:#03101d;box-shadow:inset 0 1px 0 rgba(255,255,255,.45)}
+        .plh-bk2-nm{font-size:12.5px;font-weight:800;line-height:1.2;color:var(--bk-ink);overflow-wrap:anywhere;text-align:right}
+        .plh-bk2-sc{font-size:13px;font-weight:900;color:var(--bk-sub);text-align:center;font-variant-numeric:tabular-nums}
+        .plh-bk2-team.win .plh-bk2-nm{color:#0f8a6a}
+        body.dark .plh-bk2-team.win .plh-bk2-nm,[data-theme="dark"] .plh-bk2-team.win .plh-bk2-nm{color:#5eead4}
+        .plh-bk2-team.win .plh-bk2-sc{color:#0f9d75;text-shadow:0 0 10px rgba(52,211,153,.5)}
+        body.dark .plh-bk2-team.win .plh-bk2-sc,[data-theme="dark"] .plh-bk2-team.win .plh-bk2-sc{color:#34d399;text-shadow:0 0 10px rgba(52,211,153,.75)}
+        .plh-bk2-pen{font-size:9.5px;font-weight:900;color:#b45309;text-align:center;direction:ltr;letter-spacing:.3px}
+        body.dark .plh-bk2-pen,[data-theme="dark"] .plh-bk2-pen{color:#fcd34d}
+        .plh-bk2-hint{position:relative;z-index:2;display:block;width:max-content;margin:0 auto 8px;font-size:9.5px;font-weight:900;padding:3px 10px;border-radius:99px;
+            color:#0d2138;background:rgba(255,255,255,.92);border:1px solid rgba(56,120,220,.35);box-shadow:0 4px 10px -6px rgba(0,0,0,.4)}
+        body.dark .plh-bk2-hint,[data-theme="dark"] .plh-bk2-hint{color:#eaf6ff;background:rgba(12,22,40,.92);border-color:rgba(56,189,248,.4)}
+        .plh-bk2-champ{position:relative;z-index:2;margin:0 12px 10px;padding:9px 11px;border-radius:13px;display:flex;align-items:center;gap:8px;
+            background:linear-gradient(180deg,rgba(245,158,11,.18),rgba(245,158,11,.05));border:1px solid rgba(245,158,11,.45);
+            box-shadow:0 0 20px -8px rgba(245,158,11,.45),inset 0 1px 0 rgba(253,230,138,.25)}
+        .plh-bk2-lbl{font-size:8.5px;font-weight:900;letter-spacing:2.5px;color:var(--bk-champink);direction:ltr}
+        .plh-bk2-val{font-size:13px;font-weight:900;color:var(--bk-champink)}
+        .plh-bk2-cup{width:22px;height:22px;margin-right:auto;flex:0 0 auto}
+        .plh-bk2-legend{position:relative;z-index:2;display:flex;align-items:center;justify-content:center;gap:12px;padding:0 12px 12px;
+            font-size:9.5px;font-weight:800;color:var(--bk-sub)}
+        .plh-bk2-legend i{display:inline-block;width:8px;height:8px;border-radius:3px;margin-left:4px}
         @media(max-width:600px){.bracket-wrap{padding:10px 5px 14px}.bracket-tree{gap:25px}.bracket-col{min-width:190px}.bracket-match:after{right:-26px;width:26px}.b-team{font-size:12px;padding:9px 8px}}
 
         /* Stats, KPI, Notifications, Cards */
@@ -4173,7 +4177,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.21.6";
+        const PLH_APP_VERSION = "2026.12.21.7";
         function plhVerNum(v) { return String(v || "").split(/[^0-9]+/).filter(Boolean).map(Number); }
         function plhVerNewer(remote, local) {
             const a = plhVerNum(remote), b = plhVerNum(local);
@@ -4667,14 +4671,8 @@ window.plhDebugRole = () => {
             if (!skipScroll) window.scrollTo({ top: 0, behavior: "smooth" });
             try { if (typeof plhWatchFrames === "function") setTimeout(plhWatchFrames, 60); } catch (e) {}
             try { setTimeout(() => plhNewsTick(true), 700); } catch (e) {}
-            /* الشجرة أعرض من الشاشة — أول ما القسم يظهر بنوسّطها على الكأس */
-            setTimeout(() => {
-                document.querySelectorAll(".plh-bk-scroll").forEach(sc => {
-                    if (sc.clientWidth > 0 && sc.scrollWidth > sc.clientWidth + 4 && sc.scrollLeft === 0) {
-                        sc.scrollLeft = (sc.scrollWidth - sc.clientWidth) / 2;
-                    }
-                });
-            }, 120);
+            /* الشجرة الجديدة بتتحرك لوحدها — بنضمن بس إن الوصلات ات رسمت بعد ما القسم يظهر */
+            setTimeout(() => { try { plhBkWires(); } catch (e) {} }, 150);
         }
         /* زر الرجوع في أندرويد: يرجع خطوة جوه التطبيق، وميقفلش غير من الرئيسية */
         var plhNavStack = ["homeSec"];
@@ -6140,8 +6138,8 @@ window.plhDebugRole = () => {
                 <circle cx="12" cy="2.6" r="1.4" fill="#fde68a"/><circle cx="3.4" cy="5.4" r="1.2" fill="#fde68a"/><circle cx="20.6" cy="5.4" r="1.2" fill="#fde68a"/>
             </svg>`;
         }
-        function plhBkCup() {
-            return `<svg class="plh-bk-cup" viewBox="0 0 64 64" aria-hidden="true">
+        function plhBkCup(cls, size) {
+            return `<svg class="${cls || "plh-bk-cup"}"${size ? ` width="${size}" height="${size}"` : ""} viewBox="0 0 64 64" aria-hidden="true">
                 <defs><linearGradient id="plhCupG" x1="0" y1="0" x2="1" y2="1">
                     <stop offset="0" stop-color="#fde68a"/><stop offset=".45" stop-color="#fbbf24"/><stop offset="1" stop-color="#b45309"/>
                 </linearGradient></defs>
@@ -6179,34 +6177,61 @@ window.plhDebugRole = () => {
             const hasFinal = finalTies.length === 1;
             const sideRounds = hasFinal ? rounds.slice(0, -1) : rounds;
 
-            /* صف لكل دور: كل مواجهة بتقع بالنص فوق الاتنين اللي بيغذوها، والوصلات بتترسم بسطور بين الأدوار */
-            const pairsOf = (list) => { const o = []; for (let i = 0; i < list.length; i += 2) o.push(list.slice(i, i + 2)); return o; };
-            const roundPairs = rounds.map(r => pairsOf(byRound[r] || []));
-            const C = Math.max(1, ...roundPairs.map(p => p.length));
-            let cellsHTML = "";
-            roundPairs.forEach((pairs, ri) => {
-                if (!pairs.length) return;
-                const S = Math.max(1, Math.round(C / pairs.length));
-                const row = ri * 2 + 1;
-                if (ri > 0) pairs.forEach((_, j) => {
-                    cellsHTML += `<div class="plh-bk-cn" style="grid-row:${row - 1};grid-column:${j * S + 1} / span ${S};--s:${S}"></div>`;
-                });
-                pairs.forEach((pr, j) => {
-                    cellsHTML += `<div class="plh-bk-cell" style="grid-row:${row};grid-column:${j * S + 1} / span ${S}">${pr.map(t => plhBkSlotHTML(t)).join("")}</div>`;
-                });
+            /* ===== البراكيت الزجاجي: عمود لكل دور، من أول دور (يمين) للنهائي (شمال)، والوصلات بين المواجهات الحقيقية ===== */
+            const UNIT = 84;                                  /* ارتفاع الخانة الأساسية */
+            const CREST = ["#10b981","#06b6d4","#f59e0b","#8b5cf6","#ec4899","#ef4444","#3b82f6","#14b8a6"];
+            const bkHash = (str) => { let h = 0; for (const ch of String(str || "")) h = ch.charCodeAt(0) + ((h << 5) - h); return Math.abs(h); };
+            const bkColor = (nm) => CREST[bkHash(nm) % CREST.length];
+            const bkInit = (nm) => { const p = String(nm || "?").split(/[\s_-]+/); return (p.length > 1 ? p[0][0] + p[1][0] : String(nm || "?").slice(0, 2)).toUpperCase(); };
+            const bkSc = (t, v) => (t.doneCount ? v : "-");
+            const teamHTML = (t, name, val, isWin) => `<div class="plh-bk2-team${isWin ? " win" : ""}">
+                    <span class="plh-bk2-av" style="background:linear-gradient(140deg,${bkColor(name)},#0b1220 135%)">${esc(bkInit(name))}</span>
+                    <span class="plh-bk2-nm">${esc(name || "—")}</span>
+                    <span class="plh-bk2-sc">${bkSc(t, val)}</span>
+                </div>`;
+            const slotHTML = (t, ri, i) => {
+                const winA = t.winner && t.winner === t.teamA;
+                const winB = t.winner && t.winner === t.teamB;
+                const pen = (t.aPen !== null && t.bPen !== null) ? `<div class="plh-bk2-pen">🥅 ${t.aPen} - ${t.bPen}</div>` : "";
+                return `<div class="plh-bk2-slot${t.doneCount ? "" : " undone"}" data-bk-tie="${ri}-${i}" data-bk-round="${ri}" data-bk-idx="${i}">
+                    ${teamHTML(t, t.teamA, t.aTotal, winA)}
+                    ${teamHTML(t, t.teamB, t.bTotal, winB)}
+                    ${pen}
+                </div>`;
+            };
+            let colsHTML = "";
+            rounds.forEach((rName, ri) => {
+                const list = byRound[rName] || [];
+                if (!list.length) return;
+                const h = UNIT * Math.pow(2, ri);
+                colsHTML += `<div class="plh-bk2-col">${list.map((t, i) => `<div class="plh-bk2-cell" style="height:${h}px">${slotHTML(t, ri, i)}</div>`).join("")}</div>`;
             });
-            const champRow = roundPairs.length * 2;
-            cellsHTML += `<div class="plh-bk-cn champ" style="grid-row:${champRow};grid-column:1 / span ${C};--s:1"></div>`;
 
             const champTie = hasFinal ? finalTies[0] : null;
             const champName = champTie && champTie.allDone && champTie.winner ? champTie.winner : "";
-            const champHTML = `<div class="plh-bk-champ-cell" style="grid-row:${champRow + 1};grid-column:1 / span ${C}">
-                    ${plhBkCup()}
-                    <div class="plh-bk-champ">
-                        ${champName ? plhBkCrown("crown") : ""}
-                        <div class="nm">${champName ? esc(champName) : "لسه متحددش"}</div>
+            const bracketHTML = `<div class="plh-bk2" data-bk>
+                <div class="plh-bk2-hd">
+                    <div class="plh-bk2-ic">${plhBkCup("plh-bk2-cup", 15)}</div>
+                    <div><div class="plh-bk2-t1">شجرة خروج المغلوب</div><div class="plh-bk2-t2">KNOCKOUT BRACKET</div></div>
+                    <div class="plh-bk2-live"><span class="plh-bk2-dot"></span>${rounds.length} أدوار</div>
+                </div>
+                <div class="plh-bk2-scroll" data-bk-scroll onscroll="this.parentNode.querySelector('[data-bk-hint]').style.display='none'">
+                    <div class="plh-bk2-tree" data-bk-tree>
+                        <svg class="plh-bk2-wires" data-bk-wires></svg>
+                        ${colsHTML}
                     </div>
-                </div>`;
+                </div>
+                <div class="plh-bk2-hint" data-bk-hint>← اسحب عشان تشوف باقي الأدوار</div>
+                <div class="plh-bk2-champ">
+                    <div><div class="plh-bk2-lbl">CHAMPION</div><div class="plh-bk2-val">${champName ? esc(champName) : "لسه متحددش"}</div></div>
+                    ${plhBkCup("plh-bk2-cup")}
+                </div>
+                <div class="plh-bk2-legend">
+                    <span><i style="background:#34d399"></i>متأهل</span>
+                    <span><i style="background:#8fb3d9"></i>نتيجة</span>
+                    <span><i style="background:#94a3b8"></i>لم تُلعب</span>
+                </div>
+            </div>`;
 
             const cardsHTML = ties.map(t => {
                 let winnerHTML = "المواجهة لم تكتمل بعد";
@@ -6218,37 +6243,49 @@ window.plhDebugRole = () => {
                 return `<div class="match-card"><div class="match-top"><span>${esc(t.round)}</span><span>${t.matches.length > 1 ? `ذهاب وعودة (${t.matches.length})` : "مباراة واحدة"}</span></div><div class="match-row"><div class="m-side">${crestHTML(t.teamA)}<span class="m-name">${esc(t.teamA)}</span></div><div class="score-box ${t.doneCount ? "" : "vs"}" dir="rtl">${t.doneCount ? `<span>${t.aTotal}</span><span style="color:var(--emerald);">:</span><span>${t.bTotal}</span>` : "VS"}</div><div class="m-side away"><span class="m-name">${esc(t.teamB)}</span>${crestHTML(t.teamB)}</div></div><div class="agg-bar">${winnerHTML}</div></div>`;
             }).join("");
 
-            const bracketHTML = `<div class="plh-bk">
-                <div class="plh-bk-head">
-                    ${plhBkCrown("plh-bk-crown")}
-                    <div class="plh-bk-mark">PRO LEAGUE <b>HUB</b></div>
-                    <div class="plh-bk-tag">DREAM • COMPETE • WIN</div>
-                </div>
-                <div class="plh-bk-body"><div class="plh-bk-grid" style="grid-template-columns:repeat(${C},minmax(0,1fr))">
-                    ${cellsHTML}
-                    ${champHTML}
-                </div></div>
-                <div class="plh-bk-foot"><span>★</span><b>CHAMPION</b><span>★</span></div>
-            </div>`;
-            /* الشجرة أعرض من الموبايل — بنبدأ من النص عند الكأس */
-            (() => {
-                let tries = 0;
-                if (plhBkCentreTimer) { clearTimeout(plhBkCentreTimer); plhBkCentreTimer = null; }
-                const centre = () => {
-                    plhBkCentreTimer = null;
-                    const sc = document.querySelector(".plh-bk-scroll");
-                    if (!sc) return;
-                    if (sc.clientWidth > 0 && sc.scrollWidth > sc.clientWidth + 4) {
-                        if (sc.scrollLeft === 0) sc.scrollLeft = sc.scrollWidth;   /* نبدأ من أول دور */
-                        return;
-                    }
-                    if (tries++ < 25) plhBkCentreTimer = setTimeout(centre, 100);
-                };
-                plhBkCentreTimer = setTimeout(centre, 50);
-            })();
-
             return `<div class="panel"><div class="sec-head"><div class="sec-title"><i data-lucide="git-branch" style="color:#8b5cf6;"></i><span>شجرة خروج المغلوب التفاعلية 🌳</span></div><span class="badge badge-purple">${rounds.length} أدوار</span></div>${bracketHTML}</div><div class="panel"><div class="sec-head"><div class="sec-title"><i data-lucide="swords" style="color:#06b6d4;"></i><span>ملخص المواجهات الإقصائية</span></div><span class="badge">${ties.length} مواجهة</span></div>${cardsHTML}</div>`;
         }
+
+        /* رسم الوصلات بين المواجهات الحقيقية — بيتحسب من مكان كل خانة، فأي عدد فردي أو خانة ناقصة مش بتكسر الشكل */
+        function plhBkWires() {
+            document.querySelectorAll("[data-bk]").forEach(box => {
+                const tree = box.querySelector("[data-bk-tree]");
+                const svg = box.querySelector("[data-bk-wires]");
+                if (!tree || !svg) return;
+                const base = tree.getBoundingClientRect();
+                if (!base.width || !base.height) return;
+                svg.setAttribute("width", base.width);
+                svg.setAttribute("height", base.height);
+                svg.setAttribute("viewBox", `0 0 ${base.width} ${base.height}`);
+                const at = (r, i) => {
+                    const el = tree.querySelector(`[data-bk-tie="${r}-${i}"]`);
+                    if (!el) return null;
+                    const b = el.getBoundingClientRect();
+                    return { l: b.left - base.left, r: b.right - base.left, cy: b.top - base.top + b.height / 2 };
+                };
+                const paths = [];
+                const cols = tree.querySelectorAll(".plh-bk2-col").length;
+                for (let r = 1; r < cols; r++) {
+                    for (let j = 0; j < 64; j++) {
+                        const p = at(r, j);
+                        if (!p) break;
+                        const kids = [at(r - 1, j * 2), at(r - 1, j * 2 + 1)].filter(Boolean);
+                        const x2 = p.r + 6;
+                        kids.forEach(k => {
+                            const x1 = k.l - 6;
+                            const mx = (x1 + x2) / 2;
+                            const d = `M${x1},${k.cy} H${mx} V${p.cy} H${x2}`;
+                            paths.push(`<path d="${d}" fill="none" stroke="rgba(56,120,220,.16)" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>`);
+                            paths.push(`<path d="${d}" fill="none" stroke="url(#plhBkW)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>`);
+                            paths.push(`<circle cx="${x2}" cy="${p.cy}" r="2.6" fill="#22d3ee" opacity=".85"/>`);
+                        });
+                    }
+                }
+                svg.innerHTML = `<defs><linearGradient id="plhBkW" x1="1" y1="0" x2="0" y2="0"><stop offset="0" stop-color="#a855f7"/><stop offset="1" stop-color="#22d3ee"/></linearGradient></defs>` + paths.join("");
+            });
+        }
+        window.plhBkWires = plhBkWires;
+        window.addEventListener("resize", () => { try { plhBkWires(); } catch (e) {} });
 
         function renderStandings() {
             const area = $("standingsContent"), champArea = $("champBannerArea"), comp = getActiveComp();
@@ -6270,6 +6307,8 @@ window.plhDebugRole = () => {
                 const teamsBadges = parts.length ? `<div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px;">${parts.map(p => `<span class="badge" style="display:inline-flex;align-items:center;gap:6px;padding:6px 11px;font-size:12.5px;color:#fff;">${styledNameHTML(p.name)}${admin ? `<button style="background:none;border:none;color:#fca5a5;cursor:pointer;font-weight:900;" onclick="removePart('${comp.id}','${escJs(p.name)}')">✕</button>` : ""}</span>`).join("")}</div>` : `<div class="empty">لا توجد فرق مسجلة بعد.</div>`;
                 area.innerHTML = `<div class="panel"><div class="sec-head"><div class="sec-title"><i data-lucide="users" style="color:#8b5cf6;"></i><span>الفرق المشاركة في ${esc(comp.name)}</span></div><span class="badge badge-purple">${parts.length} فريق</span></div>${teamsBadges}</div>` + renderKnockoutBracketHTML(compMatches);
             }
+            /* الوصلات بتترسم بعد ما العناصر تاخد مكانها */
+            try { setTimeout(plhBkWires, 50); setTimeout(plhBkWires, 300); } catch (e) {}
         }
 // ===== END OF PART 2 - PASTE PART 3 DIRECTLY BELOW =====
     // ===== 4. MATCHES, PREDICTIONS, PRESS CONFERENCE, BOUNTY, WAGER & POSTERS =====

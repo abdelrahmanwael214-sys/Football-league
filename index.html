@@ -4046,7 +4046,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.21.2";
+        const PLH_APP_VERSION = "2026.12.21.3";
         function plhVerNum(v) { return String(v || "").split(/[^0-9]+/).filter(Boolean).map(Number); }
         function plhVerNewer(remote, local) {
             const a = plhVerNum(remote), b = plhVerNum(local);
@@ -11898,7 +11898,7 @@ function plhVoteGateRefresh() {
 
 /* ---------- الخصم: بيتحسب ويتستنى موافقة المدير، مفيش خصم تلقائي ---------- */
 var PLH_GATE_SETTINGS_DOC = "vote_gate";
-var plhGateSettings = { penaltyPoints: 2, deadlineHours: 24 };
+var plhGateSettings = { penaltyPoints: 2, deadlineHours: 51 };
 var plhGateSettingsLoaded = false;
 
 
@@ -11941,7 +11941,7 @@ function plhVoteGateBlockedPlayers() {
 }
 
 function plhGateSettingsSafe() {
-    if (!plhGateSettings) plhGateSettings = { penaltyPoints: 2, deadlineHours: 24 };
+    if (!plhGateSettings) plhGateSettings = { penaltyPoints: 2, deadlineHours: 51 };
     return plhGateSettings;
 }
 
@@ -11954,20 +11954,25 @@ async function plhGateLoadSettings() {
         if (snap.exists()) {
             const d = snap.data() || {};
             plhGateSettings.penaltyPoints = Number(d.penaltyPoints != null ? d.penaltyPoints : 2);
-            plhGateSettings.deadlineHours = Number(d.deadlineHours != null ? d.deadlineHours : 24);
+            plhGateSettings.deadlineHours = Number(d.deadlineHours != null ? d.deadlineHours : 51);
         }
     } catch (e) { console.warn("gate settings", e); }
     return plhGateSettings;
 }
 
 /* مدة التصويت: closesAt لو موجود، وإلا يومين و٣ ساعات من الفتح — نفس قواعد الفوروم */
-const PLH_GATE_WINDOW_MS = (2 * 24 + 3) * 60 * 60 * 1000;
+const PLH_GATE_WINDOW_HOURS = 51;   /* ٢ يوم و٣ ساعات — نفس مدة التصويت في الفوروم */
+function plhGateWindowMs() {
+    plhGateSettingsSafe();
+    const h = Number(plhGateSettings.deadlineHours || PLH_GATE_WINDOW_HOURS);
+    return (h > 0 ? h : PLH_GATE_WINDOW_HOURS) * 60 * 60 * 1000;
+}
 function plhRoundDeadline(round) {
     if (!round) return 0;
     const closes = Number(round.closesAt || 0);
-    if (closes > 0) return closes;
+    if (closes > 0) return closes;                       /* الموعد الحقيقي للجولة */
     const start = Number(round.opensAt || 0) || Number(round.createdAt && round.createdAt.seconds ? round.createdAt.seconds * 1000 : 0);
-    return start ? start + PLH_GATE_WINDOW_MS : 0;
+    return start ? start + plhGateWindowMs() : 0;        /* احتياطي لو الجولة ملهاش closesAt */
 }
 function plhGateDayIndex(round) {
     if (!round) return 0;
@@ -12091,10 +12096,10 @@ function plhGateRenderAdmin() {
         <div class="sec-head"><div class="sec-title"><i data-lucide="vote"></i><span>بوابة التصويت على اللقطات</span></div></div>
         <div class="vg-adm-set">
             <label>نقاط الخصم في اليوم <input id="gatePenaltyPts" type="number" min="1" value="${pts}"></label>
-            <label>المهلة (ساعة) <input id="gateDeadlineHrs" type="number" min="1" value="${Number(plhGateSettings.deadlineHours || 24)}"></label>
+            <label>مدة التصويت الافتراضية (ساعة) <input id="gateDeadlineHrs" type="number" min="1" value="${Number(plhGateSettings.deadlineHours || 51)}"></label>
             <button class="btn btn-gold btn-sm" type="button" onclick="plhGateSaveSettings()">حفظ</button>
         </div>
-        <p class="vg-adm-hint">مفيش خصم بيتحصل لوحده. المستحق بيتحسب من الأيام اللي عدّت من غير تصويت، وبيوصلك إشعار بيه، ومفيش حاجة بتتخصم غير لما توافق.</p>
+        <p class="vg-adm-hint">الخصم بيتحسب من مدة التصويت الحقيقية للجولة (من فتحها لحد موعد قفلها) — والرقم فوق ده بيستخدم بس للجولات اللي ملهاش موعد قفل، والافتراضي ٥١ ساعة (يومين و٣ ساعات). مفيش خصم بيتحصل لوحده: بيوصلك إشعار، ومفيش حاجة بتتخصم غير لما توافق.</p>
         <div class="vg-adm-list">
             <div class="vg-adm-h">متقفلين دلوقتي (${blocked.length})</div>
             ${blocked.length ? blocked.map(r => line(r, "pending")).join("") : `<div class="empty">مفيش حد متقفل دلوقتي</div>`}
@@ -12109,7 +12114,7 @@ function plhGateRenderAdmin() {
 window.plhGateSaveSettings = async () => {
     if (!isAdminUser()) return;
     const pts = Math.max(1, parseInt((document.getElementById("gatePenaltyPts") || {}).value, 10) || 2);
-    const hrs = Math.max(1, parseInt((document.getElementById("gateDeadlineHrs") || {}).value, 10) || 24);
+    const hrs = Math.max(1, parseInt((document.getElementById("gateDeadlineHrs") || {}).value, 10) || 51);
     try {
         await setDoc(doc(db, "app_settings", PLH_GATE_SETTINGS_DOC), { penaltyPoints: pts, deadlineHours: hrs, updatedAt: serverTimestamp() }, { merge: true });
         plhGateSettings = { penaltyPoints: pts, deadlineHours: hrs };

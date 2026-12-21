@@ -1766,6 +1766,16 @@ table{color:#263e59!important}th{background:#edf5ff!important;color:#24527f!impo
 .vg-adm-nm{font-size:12.5px;font-weight:900;color:#16233b;display:flex;flex-direction:column}
 .vg-adm-nm span{font-size:10.5px;color:#6b7c93;font-weight:800}
 .vg-adm-btns{display:flex;gap:6px;flex:0 0 auto}
+/* صندوق المتواجدين: اسم + آخر ظهور في عمود، والنسخ في عمود تاني — عشان ميتكسّرش على الموبايل */
+#presenceBox .plh-pres-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:center;padding:9px 10px;border-radius:12px;background:#f7fafd;border:1px solid #e6eef8;margin-bottom:6px}
+#presenceBox .plh-pres-nm{min-width:0}
+#presenceBox .plh-pres-nm b{display:block;font-size:13.5px;color:#0f172a;font-weight:900;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#presenceBox .plh-pres-nm span{display:block;font-size:11px;color:#64748b;line-height:1.55;margin-top:2px}
+#presenceBox .plh-pres-tags{display:flex;flex-direction:column;align-items:flex-end;gap:5px}
+#presenceBox .plh-pres-tags .badge{font-size:10.5px;padding:3px 8px}
+#presenceBox .plh-pres-tags .badge-red{background:rgba(239,68,68,.13);border-color:rgba(239,68,68,.45);color:#b91c1c}
+#presenceBox .plh-pres-tags .badge-gold{background:rgba(245,158,11,.15);border-color:rgba(245,158,11,.45);color:#a16207}
+#presenceBox .plh-pres-tags .badge-emerald{color:#0f7a4f}
 
 .plh-verline{margin:14px 4px 6px;padding:9px 12px;border-radius:12px;text-align:center;font-size:11.5px;font-weight:900;
  color:#7f8ea8;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.08)}
@@ -4180,7 +4190,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.21.11";
+        const PLH_APP_VERSION = "2026.12.21.12";
         function plhVerNum(v) { return String(v || "").split(/[^0-9]+/).filter(Boolean).map(Number); }
         function plhVerNewer(remote, local) {
             const a = plhVerNum(remote), b = plhVerNum(local);
@@ -4190,6 +4200,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
             }
             return false;
         }
+        /* فيه شغل في النص يستاهل تحذير قبل الريلود — مش بنمنع التحديث بسببه، بنطمّن بس */
         function plhUpdateBlocked() {
             try {
                 if (clipPlayBusy) return true;
@@ -4202,75 +4213,73 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
             } catch (e) {}
             return false;
         }
-        /* ===== حماية من حلقة التحديث: مفيش نسخة واحدة بتتحاول مرتين على نفس الجهاز ===== */
-        const PLH_UPD_DONE_KEY = "plh_upd_done";        /* النسخ اللي اتجرّبت، دائم */
-        const PLH_UPD_WIN_KEY = "plh_upd_win";          /* عداد محاولات في نافذة وقت */
-        const PLH_UPD_OFF_KEY = "plh_upd_off";          /* مفتاح وقف دائم */
-        const PLH_UPD_WINDOW_MS = 30 * 60 * 1000;       /* نافذة 30 دقيقة */
-        const PLH_UPD_MAX_PER_WINDOW = 1;               /* أكتر من محاولة واحدة في النافذة = وقف */
+        /* حماية من حلقة الريلود: محاولة واحدة لكل نسخة في الجلسة، وبعد نص ساعة ممكن نحاول تاني.
+           الجلسة بتتصفّر لما المتصفح يتقفل، فالجهاز اللي فشل مرة مش بيقفل عليه التحديث للأبد. */
+        const PLH_UPD_TRY_KEY = "plh_upd_try";
+        const PLH_UPD_TRY_TTL = 30 * 60 * 1000;
+        const PLH_UPD_MIN_GAP_MS = 45 * 1000;
+        let plhUpdLastCheck = 0, plhUpdBusy = false;
 
-        function plhUpdGet(key) { try { return localStorage.getItem(key); } catch (e) { return null; } }
-        function plhUpdSet(key, val) { try { localStorage.setItem(key, val); return localStorage.getItem(key) === val; } catch (e) { return false; } }
-
-        function plhUpdDoneList() {
-            const raw = plhUpdGet(PLH_UPD_DONE_KEY);
-            if (!raw) return [];
-            try { const a = JSON.parse(raw); return Array.isArray(a) ? a.map(String) : []; } catch (e) { return []; }
-        }
-        function plhUpdMarkDone(v) {
-            const list = plhUpdDoneList();
-            if (list.indexOf(v) < 0) list.push(v);
-            return plhUpdSet(PLH_UPD_DONE_KEY, JSON.stringify(list.slice(-20)));
-        }
-        function plhUpdWindow() {
-            const raw = plhUpdGet(PLH_UPD_WIN_KEY);
-            if (!raw) return { t0: 0, n: 0 };
-            try { const o = JSON.parse(raw); return { t0: Number(o.t0) || 0, n: Number(o.n) || 0 }; } catch (e) { return { t0: 0, n: 0 }; }
-        }
-
-        /* الريلود بيحط ?v=<النسخة الهدف>. هنا بنتصالح مع اللي حصل قبل الريلود */
-        (function plhUpdReconcile() {
+        function plhUpdTryRec() {
             try {
-                const target = String(new URL(location.href).searchParams.get("v") || "");
-                if (!target) return;
-                if (target === PLH_APP_VERSION) {
-                    /* الريلود نجح والنسخة الجديدة شغالة: نأكد إنها خلصت ونصفّر النافذة */
-                    plhUpdMarkDone(target);
-                    plhUpdSet(PLH_UPD_WIN_KEY, JSON.stringify({ t0: 0, n: 0 }));
-                } else {
-                    /* لسه شغالين على نسخة قديمة بعد ما حاولنا: الهدف ده خلص خلاص، مش بنعيده تاني */
-                    plhUpdMarkDone(target);
-                }
-            } catch (e) {}
-        })();
+                const raw = sessionStorage.getItem(PLH_UPD_TRY_KEY);
+                const o = raw ? JSON.parse(raw) : null;
+                return o && typeof o === "object" ? { v: String(o.v || ""), t: Number(o.t || 0) } : { v: "", t: 0 };
+            } catch (e) { return { v: "", t: 0 }; }
+        }
+        function plhUpdAllowReload(remote) {
+            const rec = plhUpdTryRec();
+            if (rec.v === String(remote) && (Date.now() - rec.t) < PLH_UPD_TRY_TTL) return false;   /* جربنا النسخة دي في الجلسة دي خلاص */
+            try { sessionStorage.setItem(PLH_UPD_TRY_KEY, JSON.stringify({ v: String(remote), t: Date.now() })); return true; }
+            catch (e) { return false; }                                                             /* مفيش تخزين = مفيش ريلود (حماية من اللوب) */
+        }
+        function plhUpdClearTry() { try { sessionStorage.removeItem(PLH_UPD_TRY_KEY); } catch (e) {} }
 
-        async function plhCheckUpdate() {
+        /* الأعلام القديمة اللي كانت بتوقف التحديث نهائي على الجهاز — بنشيلها مرة واحدة عند الفتح */
+        try { localStorage.removeItem("plh_upd_off"); localStorage.removeItem("plh_upd_done"); localStorage.removeItem("plh_upd_win"); } catch (e) {}
+
+        async function plhCheckUpdate(force) {
+            if (plhUpdBusy) return;
+            const now = Date.now();
+            if (!force && now - plhUpdLastCheck < PLH_UPD_MIN_GAP_MS) return;   /* مفيش فحص مع كل تنقّل */
+            plhUpdLastCheck = now;
+            let remote = "";
+            plhUpdBusy = true;
             try {
-                if (plhUpdGet(PLH_UPD_OFF_KEY) === "1") return;              /* وقف دائم على الجهاز ده */
-                if (plhUpdateBlocked()) return;                              /* فيه شغل مفتوح — التحميل الجاي بياخده */
-                const res = await fetch("./version.json?ts=" + Date.now(), { cache: "no-store" });
+                const res = await fetch("./version.json?ts=" + now, { cache: "no-store" });
                 if (!res.ok) return;
                 const data = await res.json();
-                const remote = String((data && data.version) || "");
-                /* المقارنة بين نسخة version.json والنسخة المدمجة في الصفحة بس — مش بنقرا أي نسخة من الـ URL */
-                if (!remote || !plhVerNewer(remote, PLH_APP_VERSION)) return;
-                if (plhUpdDoneList().indexOf(remote) >= 0) return;            /* النسخة دي اتجرّبت قبل كده على الجهاز ده */
-                const w = plhUpdWindow();
-                const now = Date.now();
-                if (w.t0 && (now - w.t0) < PLH_UPD_WINDOW_MS && w.n >= PLH_UPD_MAX_PER_WINDOW) {
-                    plhUpdSet(PLH_UPD_OFF_KEY, "1");                          /* أكتر من محاولة في وقت قصير → وقف نهائي */
-                    return;
+                remote = String((data && data.version) || "");
+            } catch (e) { return; }
+            finally { plhUpdBusy = false; }
+            try {
+                if (!remote || remote === String(PLH_APP_VERSION)) { plhUpdClearTry(); return; }   /* إحنا على النسخة الصح */
+                if (plhUpdateBlocked()) {
+                    try { showToast("فيه نسخة جديدة — بنحدّث التطبيق دلوقتي"); } catch (e) {}
+                    await new Promise(r => setTimeout(r, 1500));
                 }
-                /* بنسجّل قبل الريلود: لو الصفحة ماتت في النص، المحاولة محسوبة ومش بتتكرر */
-                if (!plhUpdMarkDone(remote)) return;                          /* مفيش تخزين = مفيش ريلود */
-                const nextWin = (w.t0 && (now - w.t0) < PLH_UPD_WINDOW_MS) ? { t0: w.t0, n: w.n + 1 } : { t0: now, n: 1 };
-                if (!plhUpdSet(PLH_UPD_WIN_KEY, JSON.stringify(nextWin))) return;
+                if (!plhUpdAllowReload(remote)) return;
+                /* بنشيل أي كاش أو سيرفس وركر قديم قبل الريلود، عشان الصفحة الجديدة توصل من الشبكة مش من الكاش */
+                try {
+                    if (window.caches && caches.keys) { const ks = await caches.keys(); await Promise.all(ks.map(k => caches.delete(k))); }
+                    if (navigator.serviceWorker && navigator.serviceWorker.getRegistrations) {
+                        const regs = await navigator.serviceWorker.getRegistrations();
+                        await Promise.all(regs.map(r => r.unregister()));
+                    }
+                } catch (e) {}
                 const u = new URL(location.href);
-                u.searchParams.set("v", remote.replace(/[^0-9A-Za-z._-]/g, ""));
+                u.searchParams.set("v", remote.replace(/[^0-9A-Za-z._-]/g, ""));   /* نسخة جديدة في الرابط = مفيش كاش قديم */
+                u.searchParams.set("r", String(Date.now()));
                 location.replace(u.toString());
-            } catch (e) { /* أي فشل: التطبيق بيكمل زي ما هو، من غير أي رسالة */ }
+            } catch (e) { /* أي فشل: التطبيق بيكمل زي ما هو */ }
         }
-        setTimeout(() => { try { plhCheckUpdate(); } catch (e) {} }, 2500);
+        window.plhCheckUpdate = plhCheckUpdate;
+        /* أول فتح */
+        setTimeout(() => { try { plhCheckUpdate(true); } catch (e) {} }, 2500);
+        /* ورجوع التطبيق للمقدمة: ده اللي بيصطاد اللاعب اللي سايب التطبيق مفتوح أيام */
+        document.addEventListener("visibilitychange", () => { if (!document.hidden) { try { plhCheckUpdate(); } catch (e) {} } });
+        window.addEventListener("focus", () => { try { plhCheckUpdate(); } catch (e) {} });
+        window.addEventListener("pageshow", (e) => { try { if (e && e.persisted) plhCheckUpdate(true); } catch (e) {} });
 
         // ===== FAST SPLASH SCREEN (1.1s) =====
         setTimeout(() => {
@@ -13047,20 +13056,61 @@ async function plhPresenceRender(force) {
         box.innerHTML = `<div class="panel"><div class="sec-head"><div class="sec-title"><i data-lucide="users"></i><span>المتواجدون</span></div></div><div class="empty">مش قادرين نقرا المتواجدين دلوقتي — جرّب تحديث بعد شوية.</div></div>`;
     }
 }
+function plhPresenceVerBadge(row) {
+    const v = String((row && row.appVersion) || "");
+    if (!row || !row.hasPresence) return `<span class="badge badge-red">نسخة قديمة — مش مسجل</span>`;
+    if (!v) return `<span class="badge badge-gold">نسخة قديمة — من غير رقم</span>`;
+    if (v === String(PLH_APP_VERSION)) return `<span class="badge badge-emerald">النسخة ${esc(v)}</span>`;
+    const older = !plhVerNewer(v, PLH_APP_VERSION);
+    return `<span class="badge ${older ? "badge-gold" : "badge-purple"}">${older ? "نسخة قديمة" : "نسخة أحدث"} ${esc(v)}</span>`;
+}
+/* كل اللاعبين، وكل واحد جانب اسمه نسخته من مستند الظهور.
+   اللاعب اللي مستنده مش موجود خالص = جهاز على نسخة قديمة مبتكتبش ظهور. */
+function plhPresenceRows() {
+    const byId = {};
+    (plhPresenceCache || []).forEach(r => { const k = normId(r.id); if (k) byId[k] = r; });
+    const rows = [];
+    (playersCache || []).forEach(p => {
+        const k = normId(p && p.id);
+        if (!k) return;
+        const pr = byId[k] || null;
+        if (pr) delete byId[k];
+        rows.push({
+            id: p.id,
+            playerName: p.name || p.username || String(p.id),
+            hasPresence: !!pr,
+            appVersion: pr ? String(pr.appVersion || "") : "",
+            lastSeenAt: pr ? Number(pr.lastSeenAt || 0) : 0,
+            lastLoginAt: pr ? Number(pr.lastLoginAt || 0) : 0
+        });
+    });
+    Object.keys(byId).forEach(k => {
+        const r = byId[k];
+        rows.push({
+            id: r.id, playerName: r.playerName || r.id, hasPresence: true,
+            appVersion: String(r.appVersion || ""),
+            lastSeenAt: Number(r.lastSeenAt || 0), lastLoginAt: Number(r.lastLoginAt || 0)
+        });
+    });
+    return rows;
+}
 function plhPresencePaint(box) {
-    const rows = (plhPresenceCache || []).slice();
-    const online = (r) => (Date.now() - Number(r.lastSeenAt || 0)) < PLH_PRESENCE_ONLINE_MS;
-    rows.sort((a, b) => (online(b) ? 1 : 0) - (online(a) ? 1 : 0) || Number(b.lastSeenAt || 0) - Number(a.lastSeenAt || 0));
+    const rows = plhPresenceRows();
+    const online = (r) => r.hasPresence && (Date.now() - Number(r.lastSeenAt || 0)) < PLH_PRESENCE_ONLINE_MS;
+    const onOld = (r) => !r.hasPresence || String(r.appVersion || "") !== String(PLH_APP_VERSION);
+    rows.sort((a, b) => (online(b) ? 1 : 0) - (online(a) ? 1 : 0) || Number(b.lastSeenAt || 0) - Number(a.lastSeenAt || 0) || String(a.playerName || "").localeCompare(String(b.playerName || ""), "ar"));
     const onN = rows.filter(online).length;
+    const oldN = rows.filter(onOld).length;
     box.innerHTML = `<div class="panel">
         <div class="sec-head"><div class="sec-title"><i data-lucide="users"></i><span>المتواجدون</span></div>
             <span class="badge badge-emerald">${onN} دلوقتي من ${rows.length}</span>
+            ${oldN ? `<span class="badge badge-red">${oldN} على نسخة قديمة</span>` : ""}
             <button class="btn btn-ghost btn-sm" type="button" onclick="plhPresenceRender(true)">تحديث</button></div>
         <div class="vg-adm-list">
-            ${rows.length ? rows.map(r => `<div class="vg-adm-row">
-                <div class="vg-adm-nm">${esc(r.playerName || r.id)}<span>آخر ظهور: ${esc(plhAgoText(r.lastSeenAt))} • آخر دخول: ${esc(plhAgoText(r.lastLoginAt))}</span></div>
-                <div class="vg-adm-btns"><span class="badge ${online(r) ? "badge-emerald" : ""}">${online(r) ? "دلوقتي" : "مش متواجد"}</span></div>
-            </div>`).join("") : `<div class="empty">مفيش بيانات ظهور لسه — بتتجمع أول ما اللاعبين يفتحوا التطبيق.</div>`}
+            ${rows.length ? rows.map(r => `<div class="plh-pres-row">
+                <div class="plh-pres-nm"><b>${esc(r.playerName || r.id)}</b><span>${r.hasPresence ? `آخر ظهور: ${esc(plhAgoText(r.lastSeenAt))} • آخر دخول: ${esc(plhAgoText(r.lastLoginAt))}` : "مفيش أي بيانات ظهور من الجهاز ده — يعني نسخة قديمة"}</span></div>
+                <div class="plh-pres-tags">${plhPresenceVerBadge(r)}<span class="badge ${online(r) ? "badge-emerald" : ""}">${online(r) ? "دلوقتي" : "مش متواجد"}</span></div>
+            </div>`).join("") : `<div class="empty">مفيش لاعبين لسه.</div>`}
         </div>
     </div>`;
     try { if (window.lucide) lucide.createIcons(); } catch (e) {}

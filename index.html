@@ -4192,7 +4192,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.21.13";
+        const PLH_APP_VERSION = "2026.12.21.15";
         function plhVerNum(v) { return String(v || "").split(/[^0-9]+/).filter(Boolean).map(Number); }
         function plhVerNewer(remote, local) {
             const a = plhVerNum(remote), b = plhVerNum(local);
@@ -4601,6 +4601,7 @@ window.plhDebugRole = () => {
             if (notify && delta > 0) {
                 await pushNotification("points", `💰 نقاط جديدة لـ ${playerName}`, `حصل ${playerName} على +${delta} نقطة • ${reason}`);
             }
+            try { plhWatchRefresh("players"); plhWatchRefresh("points_log"); plhWatchRefresh("notifications"); } catch (e) {}
         }
 
         // ===== BOUNTY SYSTEM 🎯 & CLASICO RADAR =====
@@ -4680,6 +4681,8 @@ window.plhDebugRole = () => {
                     history.pushState({ plh: 1 }, "");
                 } catch (e) {}
             }
+            try { plhRefreshForSection(secId); } catch (e) {}          /* قراءة عند الحاجة بس */
+            try { plhSyncClipsLive(); } catch (e) {}                    /* الكليبس بتستمع بس وهي مفتوحة */
             try { plhLoadSection(secId); } catch (e) { console.warn(e); }
             toggleDrawer(false);
             if (!skipScroll) window.scrollTo({ top: 0, behavior: "smooth" });
@@ -4762,6 +4765,7 @@ window.plhDebugRole = () => {
             finally { plhNavPopping = false; }
         });
         document.addEventListener("visibilitychange", () => {
+            try { plhWatchSetPaused(document.hidden); } catch (e) {}   /* التطبيق في الخلفية = مفيش قراءات */
             try { if (document.hidden) plhPresenceStop(); else plhPresenceStart(); } catch (e) {}
             if (document.hidden) {
                 try { plhStopGateVideo(); } catch (e) {}
@@ -5050,8 +5054,164 @@ window.plhDebugRole = () => {
             } else showToast(`تم تسجيل حضور اليوم! (${newStreak} / 5 أيام)`);
         };
 
+        // ===== طَبَقة القراءة: كاش محلي + مدة صلاحية بدل الاستماع الحيّ لكل حاجة =====
+        /* الحيّ (onSnapshot) للكليبس والأصوات والجولات بس — دي اللي لازم تتحدث في نفس اللحظة.
+           الباقي بيتقرا مرة، بيتخزن على الجهاز، وبيتعاد قراءته بعد مدة أو لما القسم يتفتح. */
+        const PLH_CACHE_PREFIX = "plh_cache2:";
+        const PLH_LIVE_COLS = {};                                   /* مفيش استماع حيّ من أول ما التطبيق يفتح */
+        /* دول بس بيستمعوا حيّ — ولما قسم الكليبس أو البوابة تتفتح، ويتقفلوا معاهم */
+        const PLH_SECTION_LIVE = { clips: 1, clip_votes: 1, clip_rounds: 1 };
+        const PLH_TTL_MS = {
+            players: 10 * 60000, seasons: 60 * 60000, competitions: 60 * 60000, comp_matches: 30 * 60000,
+            champions_finals: 60 * 60000, avatar_frames: 60 * 60000, reward_store: 60 * 60000, packs: 30 * 60000,
+            app_settings: 60 * 60000, notifications: 5 * 60000, posts: 5 * 60000, post_reactions: 5 * 60000,
+            post_comments: 5 * 60000, clip_reactions: 5 * 60000, points_log: 10 * 60000, pack_history: 10 * 60000,
+            join_requests: 3 * 60000, store_orders: 10 * 60000, friendly_requests: 3 * 60000,
+            clips: 60000, clip_votes: 60000, clip_rounds: 5 * 60000,
+            predictions: 10 * 60000, active_cards: 10 * 60000, match_comments: 5 * 60000, finals: 60 * 60000
+        };
+        const PLH_WATCH = [];
+        let plhWatchPaused = false;
+
+        function plhCacheGet(name) {
+            try {
+                const raw = localStorage.getItem(PLH_CACHE_PREFIX + name);
+                if (!raw) return null;
+                const o = JSON.parse(raw);
+                return (o && Array.isArray(o.docs)) ? o : null;
+            } catch (e) { return null; }
+        }
+        function plhCacheSet(name, docs) {
+            try {
+                if (!Array.isArray(docs) || docs.length > 400) return;
+                localStorage.setItem(PLH_CACHE_PREFIX + name, JSON.stringify({ t: Date.now(), docs }));
+            } catch (e) {}
+        }
+        function plhSnapOf(docs) {
+            const arr = docs || [];
+            return { docs: arr.map(d => ({ id: d.id, data: () => d.data })), size: arr.length, empty: !arr.length };
+        }
+
+        const PLH_WATCH_BY_NAME = {};
+        function plhWatch(name, ref, cb, errCb) {
+            /* نفس المجموعة بتتطلب من أكتر من مكان؟ مشترك واحد بس، وكل المستمعين بياخدوا نفس الداتا */
+            const dup = PLH_WATCH_BY_NAME[name];
+            if (dup) {
+                dup.subs.push(cb);
+                const c = plhCacheGet(name);
+                if (c && Array.isArray(c.docs) && c.docs.length) { try { cb(plhSnapOf(c.docs)); } catch (e) {} }
+                return () => { const i = dup.subs.indexOf(cb); if (i >= 0) dup.subs.splice(i, 1); };
+            }
+            const live = !!PLH_LIVE_COLS[name];
+            const canLive = live || !!PLH_SECTION_LIVE[name];
+            const ttl = Number(PLH_TTL_MS[name] || 15 * 60000);
+            const entry = { name, ref, live, canLive, wantLive: live, ttl, unsub: null, readAt: 0, timer: null, subs: [cb], reads: 0 };
+            const paint = (docs) => entry.subs.slice().forEach(f => { try { f(plhSnapOf(docs)); } catch (e) { console.warn("watch paint", name, e); } });
+            const cached = plhCacheGet(name);
+            if (cached && Array.isArray(cached.docs)) {                 /* حتى الفاضي بيتخزن — القراءة الفاضية بتتكلف برضه */
+                entry.readAt = Number(cached.t || 0);
+                if (cached.docs.length) paint(cached.docs);
+            }
+            entry.read = async () => {
+                if (entry.busy) return;
+                entry.busy = true;
+                entry.readAt = Date.now();                              /* بنقفلها بدري عشان مفيش قراءتين ورا بعض */
+                try {
+                    entry.reads++;
+                    const snap = await getDocs(ref);
+                    const docs = snap.docs.map(d => ({ id: d.id, data: d.data() }));
+                    entry.readAt = Date.now();
+                    plhCacheSet(name, docs);
+                    paint(docs);
+                } catch (e) {
+                    entry.readAt = 0;
+                    console.warn("watch read", name, e);
+                    if (typeof errCb === "function") { try { errCb(e); } catch (_) {} }
+                } finally { entry.busy = false; }
+            };
+            entry.attach = () => {
+                if (entry.unsub || !entry.canLive || !entry.wantLive || plhWatchPaused) return;
+                entry.unsub = onSnapshot(ref, (snap) => {
+                    const docs = snap.docs.map(d => ({ id: d.id, data: d.data() }));
+                    entry.readAt = Date.now();
+                    plhCacheSet(name, docs);
+                    paint(docs);
+                }, (err) => { if (typeof errCb === "function") { try { errCb(err); } catch (_) {} } });
+            };
+            if (entry.wantLive) entry.attach();
+            if (Date.now() - entry.readAt > ttl) entry.read();          /* الكاش لسه طازة = مفيش قراءة */
+            PLH_WATCH.push(entry);
+            PLH_WATCH_BY_NAME[name] = entry;
+            return () => { const i = entry.subs.indexOf(cb); if (i >= 0) entry.subs.splice(i, 1); };
+        }
+
+        /* تحديث مجموعة معينة (أو الكل) لو عدّت ٣٠ ثانية على آخر قراءة */
+        function plhWatchRefresh(name, force) {
+            (PLH_WATCH || []).forEach(e => {
+                if (name && e.name !== name) return;
+                if (e.live) return;                                     /* الحيّ بيتحدّث لوحده */
+                if (!force && Date.now() - e.readAt < Math.min(Number(e.ttl || 0) || 30000, 30000)) return;
+                try { e.read(); } catch (err) {}
+            });
+        }
+        function plhWatchSetPaused(paused) {
+            plhWatchPaused = !!paused;
+            (PLH_WATCH || []).forEach(e => {
+                if (!e.live) return;
+                if (plhWatchPaused) {
+                    if (e.unsub) { try { e.unsub(); } catch (err) {} e.unsub = null; }
+                    clearTimeout(e.timer); e.timer = null;
+                } else if (!e.unsub && e.wantLive) {
+                    const wait = Math.max(0, 60000 - (Date.now() - e.readAt));
+                    clearTimeout(e.timer);
+                    e.timer = setTimeout(() => { if (!plhWatchPaused) e.attach(); }, wait);
+                }
+            });
+            if (!plhWatchPaused) plhWatchRefresh(null);                  /* اللي فاتت صلاحيته يتقرا مرة واحدة */
+        }
+        /* استماع حيّ لمجموعات القسم: بيتفتح مع القسم/البوابة وبيتقفل معاهم */
+        function plhSetSectionLive(on) {
+            Object.keys(PLH_SECTION_LIVE).forEach(name => {
+                const e = PLH_WATCH_BY_NAME[name];
+                if (!e) return;
+                e.wantLive = !!on;
+                if (on) { if (Date.now() - e.readAt > 15000) { try { e.read(); } catch (err) {} } e.attach(); }
+                else if (e.unsub) { try { e.unsub(); } catch (err) {} e.unsub = null; }
+            });
+        }
+        function plhSyncClipsLive() {
+            let gateOpen = false;
+            try { const g = document.getElementById("plhVoteGate"); gateOpen = !!(g && !g.hidden); } catch (e) {}
+            let clipsOpen = false;
+            try { clipsOpen = plhNavCur() === "clipsSec"; } catch (e) {}
+            plhSetSectionLive(gateOpen || clipsOpen);
+        }
+        window.plhSyncClipsLive = plhSyncClipsLive;
+        window.plhWatchRefresh = plhWatchRefresh;
+        window.plhWatchPause = plhWatchSetPaused;   /* للتشخيص: بنوقف/نشغّل الاستماع زي ما المتصفح بيعمل */
+        /* تشخيص القراءات: كام مرة اتقرت كل مجموعة ومن إمتى */
+        window.plhWatchStats = () => (PLH_WATCH || []).map(e => ({ n: e.name, live: !!e.live, attached: !!e.unsub, reads: e.reads || 0, ageSec: Math.round((Date.now() - e.readAt) / 1000) }));
+
+        /* الأقسام: أي مجموعات تتحدث لما القسم يتفتح */
+        const PLH_SEC_COLS = {
+            homeSec: ["players", "notifications", "competitions", "comp_matches"],
+            clipsSec: ["clips", "clip_votes", "clip_rounds", "posts", "post_comments", "post_reactions", "clip_reactions"],
+            standingsSec: ["players", "seasons", "competitions", "comp_matches"],
+            matchesSec: ["comp_matches", "competitions", "seasons"],
+            compsSec: ["competitions", "seasons", "comp_matches"],
+            storeSec: ["reward_store", "packs", "avatar_frames", "players"],
+            profileSec: ["players", "seasons", "comp_matches", "pack_history", "points_log", "active_cards"],
+            adminSec: ["join_requests", "friendly_requests", "store_orders", "points_log", "pack_history", "players", "notifications"]
+        };
+        function plhRefreshForSection(sec) {
+            const cols = PLH_SEC_COLS[sec];
+            if (!cols) return;
+            cols.forEach(c => { try { plhWatchRefresh(c); } catch (e) {} });
+        }
+        window.plhRefreshForSection = plhRefreshForSection;
+
         // ===== ALL FIRESTORE REAL-TIME LISTENERS (COALESCED FOR HIGH SPEED) =====
-        onSnapshot(collection(db, "players"), (snap) => {
+        plhWatch("players", collection(db, "players"), (snap) => {
             setTimeout(() => { try { plhApplyRoleUI(); } catch (e) {} }, 0);
             playersCache = snap.docs.map(d => ({ id: d.id, ...d.data() }))
                 .sort((a, b) => (b.points || 0) - (a.points || 0) || (b.trophies || 0) - (a.trophies || 0));
@@ -5080,7 +5240,7 @@ window.plhDebugRole = () => {
             scheduleFullRender();
         });
 
-        onSnapshot(collection(db, "seasons"), (snap) => {
+        plhWatch("seasons", collection(db, "seasons"), (snap) => {
             seasonsCache = snap.docs.map(d => ({ id: d.id, ...d.data() }))
                 .sort((a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0));
             if (seasonsCache.length && (activeSeasonId === "ALL" || !seasonsCache.some(s => s.id === activeSeasonId))) {
@@ -5090,13 +5250,13 @@ window.plhDebugRole = () => {
             scheduleFullRender();
         });
 
-        onSnapshot(collection(db, "champions_finals"), (snap) => {
+        plhWatch("champions_finals", collection(db, "champions_finals"), (snap) => {
             finalsCache = snap.docs.map(d => ({ id: d.id, ...d.data() }))
                 .sort((a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0));
             scheduleFullRender();
         });
 
-        onSnapshot(collection(db, "avatar_frames"), (snap) => {
+        plhWatch("avatar_frames", collection(db, "avatar_frames"), (snap) => {
             customFramesCache = snap.docs.map(d => ({ id: d.id, ...d.data() }));
             customFramesLoaded = true;
             try { plhScheduleHeal(); } catch (e) {}
@@ -5104,7 +5264,7 @@ window.plhDebugRole = () => {
             scheduleFullRender();
         });
 
-        onSnapshot(collection(db, "competitions"), (snap) => {
+        plhWatch("competitions", collection(db, "competitions"), (snap) => {
             compsCache = snap.docs.map(d => ({ id: d.id, ...d.data() }))
                 .sort((a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0));
             if (!activeCompId || !compsCache.some(c => c.id === activeCompId)) {
@@ -5114,7 +5274,7 @@ window.plhDebugRole = () => {
             scheduleFullRender();
         });
 
-        onSnapshot(collection(db, "comp_matches"), (snap) => {
+        plhWatch("comp_matches", collection(db, "comp_matches"), (snap) => {
             matchesCache = snap.docs.map(d => ({ id: d.id, ...d.data() }))
                 .sort((a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0));
             scheduleFullRender();
@@ -5130,8 +5290,9 @@ window.plhDebugRole = () => {
             try { starter(); } catch (e) { PLH_LAZY_DONE[key] = false; console.warn("lazy:" + key, e); }
         }
         const PLH_GROWING_LIMIT = 40;
+        const PLH_NOTIF_LIMIT = 10;                                  /* الإشعارات: آخر ١٠ بس — البادج بيتحسب منهم */
 
-        onSnapshot(query(collection(db, "notifications"), orderBy("createdAt", "desc"), limit(PLH_GROWING_LIMIT)), (snap) => {
+        plhWatch("notifications", query(collection(db, "notifications"), orderBy("createdAt", "desc"), limit(PLH_NOTIF_LIMIT)), (snap) => {
             notifsCache = snap.docs.map(d => ({ id: d.id, ...d.data() }))
                 .sort((a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0));
             if (notifsCache.length) {
@@ -5144,58 +5305,58 @@ window.plhDebugRole = () => {
         });
 
         function watchJoinRequests() {
-            plhLazy("join_requests", () => onSnapshot(collection(db, "join_requests"), (snap) => {
+            plhLazy("join_requests", () => plhWatch("join_requests", collection(db, "join_requests"), (snap) => {
                 requestsCache = snap.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0));
                 if (typeof renderAdminInbox === "function") renderAdminInbox();
             }));
         }
         function watchPointsLog() {
-            plhLazy("points_log", () => onSnapshot(query(collection(db, "points_log"), orderBy("createdAt", "desc"), limit(60)), (snap) => {
+            plhLazy("points_log", () => plhWatch("points_log", query(collection(db, "points_log"), orderBy("createdAt", "desc"), limit(60)), (snap) => {
                 pointsLogCache = snap.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0));
                 if (typeof renderPointsLog === "function") renderPointsLog();
             }));
         }
-        onSnapshot(collection(db, "reward_store"), (snap) => {
+        plhWatch("reward_store", collection(db, "reward_store"), (snap) => {
             storeItemsCache = snap.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => (a.cost || 0) - (b.cost || 0));
             scheduleFullRender();
         });
         function watchStoreOrders() {
-            plhLazy("store_orders", () => onSnapshot(collection(db, "store_orders"), (snap) => {
+            plhLazy("store_orders", () => plhWatch("store_orders", collection(db, "store_orders"), (snap) => {
                 storeOrdersCache = snap.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0));
                 if (typeof renderAdminInbox === "function") renderAdminInbox();
             }));
         }
         function watchActiveCards() {
-            plhLazy("active_cards", () => onSnapshot(collection(db, "active_cards"), (snap) => {
+            plhLazy("active_cards", () => plhWatch("active_cards", collection(db, "active_cards"), (snap) => {
                 activeCardsCache = snap.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0));
                 renderActiveCardsBoards();
             }));
         }
         function watchFriendlyReqs() {
-            plhLazy("friendly_requests", () => onSnapshot(collection(db, "friendly_requests"), (snap) => {
+            plhLazy("friendly_requests", () => plhWatch("friendly_requests", collection(db, "friendly_requests"), (snap) => {
                 friendlyReqsCache = snap.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0));
                 if (typeof renderNotifications === "function") renderNotifications();
                 if (typeof renderAdminInbox === "function") renderAdminInbox();
             }));
         }
         function watchPredictions() {
-            plhLazy("predictions", () => onSnapshot(collection(db, "predictions"), (snap) => {
+            plhLazy("predictions", () => plhWatch("predictions", collection(db, "predictions"), (snap) => {
                 predictionsCache = snap.docs.map(d => ({ id: d.id, ...d.data() }));
                 if (typeof renderMatches === "function") renderMatches();
             }));
         }
-        onSnapshot(collection(db, "packs"), (snap) => {
+        plhWatch("packs", collection(db, "packs"), (snap) => {
             packsCache = snap.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => (a.price || 0) - (b.price || 0));
             scheduleFullRender();
         });
         function watchPackHistory() {
-            plhLazy("pack_history", () => onSnapshot(query(collection(db, "pack_history"), orderBy("createdAt", "desc"), limit(PLH_GROWING_LIMIT)), (snap) => {
+            plhLazy("pack_history", () => plhWatch("pack_history", query(collection(db, "pack_history"), orderBy("createdAt", "desc"), limit(PLH_GROWING_LIMIT)), (snap) => {
                 packHistoryCache = snap.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0));
                 if (typeof renderPackHistory === "function") renderPackHistory();
             }));
         }
         function watchMatchComments() {
-            plhLazy("match_comments", () => onSnapshot(collection(db, "match_comments"), (snap) => {
+            plhLazy("match_comments", () => plhWatch("match_comments", collection(db, "match_comments"), (snap) => {
                 matchCommentsCache = snap.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0));
                 if (typeof renderMatches === "function") renderMatches();
             }));
@@ -5217,39 +5378,50 @@ window.plhDebugRole = () => {
             if (secId === "adminSec") { try { plhGateMountAdmin(); plhGateRenderAdmin(); } catch (e) {} try { plhPresenceMount(); } catch (e) {} }
         }
 
-        onSnapshot(doc(db, "app_settings", "bonuses"), (snap) => {
-            if (snap.exists()) bonusSettings = { winTarget: Number(snap.data().winTarget || 3), winReward: Number(snap.data().winReward || 2) };
-            $("bonusWinTarget").value = bonusSettings.winTarget; $("bonusWinReward").value = bonusSettings.winReward;
-        });
 
-        onSnapshot(doc(db, "app_settings", "card_prices"), (snap) => {
-            if (snap.exists()) {
-                const d = snap.data();
-                cardPrices = { swap: Number(d.swap ?? 8), title: Number(d.title ?? 6), frame: Number(d.frame ?? 8), cert: Number(d.cert ?? 4) };
-            }
-            $("priceSwap").value = cardPrices.swap; $("priceTitle").value = cardPrices.title;
-            $("priceFrame").value = cardPrices.frame; $("priceCert").value = cardPrices.cert;
-            if (typeof renderStore === "function") renderStore();
-        });
 
-        onSnapshot(doc(db, "app_settings", "bounty"), (snap) => {
-            if (snap.exists()) bountySettings = { streakTarget: Number(snap.data().streakTarget || 3), reward: Number(snap.data().reward || 3) };
-            $("bountyStreakIn").value = bountySettings.streakTarget; $("bountyRewardIn").value = bountySettings.reward;
-            scheduleFullRender();
-        });
 
-        onSnapshot(doc(db, "app_settings", "chat"), (snap) => {
-            if (snap.exists()) chatSettings = { chatLocked: Boolean(snap.data().chatLocked), commentsLocked: Boolean(snap.data().commentsLocked) };
-            $("adminCommentsLockBtn").textContent = chatSettings.commentsLocked ? "🎙️ فتح تعليقات الماتشات" : "🎙️ قفل تعليقات الماتشات";
-            if (typeof renderMatches === "function") renderMatches();
-        });
+
+
+
+
 
         // قاعة الجوائز: أنواع الكؤوس اللي المدير بيعملها (اختياري — لو القواعد سمحت بالقراءة بس)
-        onSnapshot(doc(db, "app_settings", "trophy_awards"), (snap) => {
-            trhCustomAwards = (snap.exists() && Array.isArray(snap.data().list)) ? snap.data().list : [];
-            scheduleFullRender();
-        }, (err) => {
-            console.warn("trophy_awards listener:", err && err.code ? err.code : err);
+
+
+        /* ===== إعدادات التطبيق: قراءة واحدة مخزّنة بدل ٥ مشتركين منفصلين ===== */
+        const PLH_SETTINGS_APPLY = {
+            bonuses: (d) => {
+                if (d) bonusSettings = { winTarget: Number(d.winTarget || 3), winReward: Number(d.winReward || 2) };
+                $("bonusWinTarget").value = bonusSettings.winTarget; $("bonusWinReward").value = bonusSettings.winReward;
+            },
+            card_prices: (d) => {
+                if (d) cardPrices = { swap: Number(d.swap ?? 8), title: Number(d.title ?? 6), frame: Number(d.frame ?? 8), cert: Number(d.cert ?? 4) };
+                $("priceSwap").value = cardPrices.swap; $("priceTitle").value = cardPrices.title;
+                $("priceFrame").value = cardPrices.frame; $("priceCert").value = cardPrices.cert;
+                if (typeof renderStore === "function") renderStore();
+            },
+            bounty: (d) => {
+                if (d) bountySettings = { streakTarget: Number(d.streakTarget || 3), reward: Number(d.reward || 3) };
+                $("bountyStreakIn").value = bountySettings.streakTarget; $("bountyRewardIn").value = bountySettings.reward;
+                scheduleFullRender();
+            },
+            chat: (d) => {
+                if (d) chatSettings = { chatLocked: Boolean(d.chatLocked), commentsLocked: Boolean(d.commentsLocked) };
+                $("adminCommentsLockBtn").textContent = chatSettings.commentsLocked ? "🎙️ فتح تعليقات الماتشات" : "🎙️ قفل تعليقات الماتشات";
+                if (typeof renderMatches === "function") renderMatches();
+            },
+            trophy_awards: (d) => {
+                trhCustomAwards = (d && Array.isArray(d.list)) ? d.list : [];
+                scheduleFullRender();
+            }
+        };
+        plhWatch("app_settings", collection(db, "app_settings"), (snap) => {
+            snap.docs.forEach(docu => {
+                const fn = PLH_SETTINGS_APPLY[docu.id];
+                if (!fn) return;
+                try { fn(docu.data()); } catch (e) { console.warn("app_settings:" + docu.id, e); }
+            });
         });
 
         function isCompArchived(c) { return Boolean(c.championName || c.status === "completed" || c.status === "cancelled"); }
@@ -11839,32 +12011,32 @@ function clipsBoot(force) {
     }
     clipsBooted = true;
     try {
-        clipsUnsubs.push(onSnapshot(collection(db, "clip_rounds"), (snap) => {
+        clipsUnsubs.push(plhWatch("clip_rounds", collection(db, "clip_rounds"), (snap) => {
             clipRoundsCache = snap.docs.map(d => ({ id: d.id, ...d.data() }));
             clipsScheduleRender();
         }, (err) => console.warn("clip_rounds", err)));
-        clipsUnsubs.push(onSnapshot(collection(db, "clips"), (snap) => {
+        clipsUnsubs.push(plhWatch("clips", collection(db, "clips"), (snap) => {
             clipsCache = snap.docs.map(d => ({ id: d.id, ...d.data() }));
             clipsScheduleRender();
         }, (err) => console.warn("clips", err)));
-        clipsUnsubs.push(onSnapshot(collection(db, "clip_votes"), (snap) => {
+        clipsUnsubs.push(plhWatch("clip_votes", collection(db, "clip_votes"), (snap) => {
             clipVotesCache = snap.docs.map(d => ({ id: d.id, ...d.data() }));
             clipVotesReady = true;
             clipsScheduleRender();
         }, (err) => console.warn("clip_votes", err)));
-        clipsUnsubs.push(onSnapshot(collection(db, "clip_reactions"), (snap) => {
+        clipsUnsubs.push(plhWatch("clip_reactions", collection(db, "clip_reactions"), (snap) => {
             clipReactionsCache = snap.docs.map(d => ({ id: d.id, ...d.data() }));
             clipsScheduleRender();
         }, (err) => console.warn("clip_reactions", err)));
-        clipsUnsubs.push(onSnapshot(collection(db, "posts"), (snap) => {
+        clipsUnsubs.push(plhWatch("posts", collection(db, "posts"), (snap) => {
             postsCache = snap.docs.map(d => ({ id: d.id, ...d.data() }));
             clipsScheduleRender();
         }, (err) => console.warn("posts", err)));
-        clipsUnsubs.push(onSnapshot(collection(db, "post_reactions"), (snap) => {
+        clipsUnsubs.push(plhWatch("post_reactions", collection(db, "post_reactions"), (snap) => {
             postReactionsCache = snap.docs.map(d => ({ id: d.id, ...d.data() }));
             clipsScheduleRender();
         }, (err) => console.warn("post_reactions", err)));
-        clipsUnsubs.push(onSnapshot(collection(db, "post_comments"), (snap) => {
+        clipsUnsubs.push(plhWatch("post_comments", collection(db, "post_comments"), (snap) => {
             postCommentsCache = snap.docs.map(d => ({ id: d.id, ...d.data() }));
             clipsScheduleRender();
         }, (err) => console.warn("post_comments", err)));
@@ -12354,6 +12526,7 @@ function plhVoteGateClose() {
     if (el) el.hidden = true;
     plhVoteGateOpen = false;
     document.body.style.overflow = "";
+    try { plhSyncClipsLive(); } catch (e) {}                        /* قفلت البوابة = وقّف الاستماع لو مش في الكليبس */
 }
 
 var plhVoteGateSigLast = "";
@@ -12591,6 +12764,7 @@ function plhVoteGateRender() {
     plhVoteGateOpen = true;
     document.body.style.overflow = "hidden";
     el.hidden = false;
+    try { plhSetSectionLive(true); } catch (e) {}                   /* البوابة محتاجة الكليبس والأصوات حيّ */
     const total = groups.reduce((a, g) => a + g.clips.length, 0);
     const prog = plhGateProgress();
     el.innerHTML = `
@@ -12853,27 +13027,68 @@ function plhVoteGateBlockedPlayers() {
     players.forEach(p => {
         if (meId && normId(p.id) === meId) return;
         const seen = {};
-        let pending = 0, missed = 0, worstDue = 0;
+        let pending = 0, missed = 0, worstDue = 0, roundId = "", pendingRound = "", missedRound = "";
         (clipsCache || []).forEach(c => {
             if (!c) return;
             if (normId(c.playerId) === normId(p.id)) return;
             const round = clipsRoundById(c.roundId);
             if (!round) return;
+            /* اللاعب ده اتاخد فيه قرار في الجولة دي؟ خلاص مش بنعرضه تاني */
+            if (plhGateDecisionOf(p.id, round.id)) return;
             const kind = c.type === "save" ? "save" : "goal";
             const key = `${c.roundId}__${kind}`;
             if (seen[key]) return;
             seen[key] = 1;
-            const vote = (votesByRound[c.roundId] || []).find(v => v.playerId === p.id);
+            const vote = (votesByRound[c.roundId] || []).find(v => normId(v.playerId) === normId(p.id));
             if (vote && vote[kind]) return;
             const closes = plhRoundDeadline(round);
-            if (round.status === "open" && Date.now() < closes) pending++;
-            else missed++;
+            const closed = plhGateRoundClosed(round);
+            if (!closed) { pending++; pendingRound = pendingRound || round.id; }
+            else { missed++; missedRound = missedRound || round.id; }
             worstDue = worstDue || closes;
         });
-        if (pending || missed) out.push({ id: p.id, name: p.name, pending, missed, dueAt: worstDue });
+        if (pending || missed) out.push({ id: p.id, name: p.name, pending, missed, dueAt: worstDue, roundId: missedRound || pendingRound, pendingRound, missedRound });
     });
     return out;
 }
+
+/* ===== قرارات المدير: مستند لكل (لاعب، جولة) — عشان القائمة تفتكر وتنقص لحد ما تخلص ===== */
+const PLH_GATE_DECISIONS_COL = "vote_gate_penalties";
+let plhGateDecisions = [], plhGateDecisionsLoaded = false, plhGateDecisionsBusy = false, plhGateDecisionsError = "";
+
+function plhGateDecisionKey(playerId, roundId) { return `${playerId}__${roundId || "none"}`; }
+
+function plhGateDecisionOf(playerId, roundId) {
+    const k = plhGateDecisionKey(playerId, roundId);
+    const d = (plhGateDecisions || []).find(x => x && x.id === k);
+    if (!d) return null;
+    const dec = d.decision || (Number(d.daysApplied || 0) > 0 ? "approved" : (Number(d.daysRejected || 0) > 0 ? "rejected" : ""));
+    if (!dec || dec === "undone") return null;
+    const at = Number(d.decidedAt || 0) || (d.updatedAt && d.updatedAt.seconds ? d.updatedAt.seconds * 1000 : 0);
+    return { id: k, decision: dec, points: Number(d.points || 0), days: Number(d.days || d.daysApplied || 0), at };
+}
+function plhGateDecisionsFor(roundId) {
+    return (playersCache || []).filter(p => p && p.name && plhGateDecisionOf(p.id, roundId)).map(p => Object.assign({ name: p.name, playerId: p.id }, plhGateDecisionOf(p.id, roundId)));
+}
+
+async function plhGateLoadDecisions(force) {
+    if (plhGateDecisionsBusy) return;
+    if (plhGateDecisionsLoaded && !force) return;
+    plhGateDecisionsBusy = true;
+    try {
+        const snap = await getDocs(collection(db, PLH_GATE_DECISIONS_COL));
+        plhGateDecisions = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+        plhGateDecisionsLoaded = true;
+        plhGateDecisionsError = "";
+    } catch (e) {
+        plhGateDecisionsError = "مش قادرين نقرا قرارات الخصم دلوقتي — الخصم مقفول لحد ما القراءة ترجع، عشان مفيش حد يتخصم مرتين.";
+        console.warn("gate decisions", e);
+    } finally {
+        plhGateDecisionsBusy = false;
+        try { plhGateRenderAdmin(); } catch (e) {}
+    }
+}
+window.plhGateReloadDecisions = () => { plhGateDecisionsLoaded = false; plhGateDecisionsError = ""; plhGateLoadDecisions(true); };
 
 function plhGateSettingsSafe() {
     if (!plhGateSettings) plhGateSettings = { penaltyPoints: 2, deadlineHours: 51 };
@@ -12909,37 +13124,82 @@ function plhRoundDeadline(round) {
     const start = Number(round.opensAt || 0) || Number(round.createdAt && round.createdAt.seconds ? round.createdAt.seconds * 1000 : 0);
     return start ? start + plhGateWindowMs() : 0;        /* احتياطي لو الجولة ملهاش closesAt */
 }
+/* اليوم عندنا بيبدأ 10 بالليل بالتوقيت المحلي (مش 12 بالليل وليس 24 ساعة متحركة) */
+const PLH_GATE_DAY_START_HOUR = 22;
+function plhLocalDayNum(ms) {
+    const d = new Date(Number(ms) || 0);
+    return Math.floor((Number(ms) - d.getTimezoneOffset() * 60000 - PLH_GATE_DAY_START_HOUR * 3600000) / 86400000);
+}
+/* رقم اليوم بالتقويم (من نص الليل) — بيتستخدم في الكلام بس: النهاردة/بكره */
+function plhCalDayNum(ms) {
+    const d = new Date(Number(ms) || 0);
+    return Math.floor((Number(ms) - d.getTimezoneOffset() * 60000) / 86400000);
+}
+/* الأيام اللي عدّت من فتح الجولة لحد آخرها — بتتحسب بحدود نص الليل المحلية */
 function plhGateDayIndex(round) {
     if (!round) return 0;
     const start = Number(round.opensAt || 0) || Number(round.createdAt && round.createdAt.seconds ? round.createdAt.seconds * 1000 : 0);
     if (!start) return 0;
     const closes = plhRoundDeadline(round);
-    /* الخصم شغال جوه مدة التصويت بس — بعد ما المدة تخلص مفيش أيام جديدة */
     const end = closes > start ? Math.min(Date.now(), closes) : Date.now();
-    return Math.max(0, Math.floor((end - start) / 86400000));
+    return Math.max(0, plhLocalDayNum(end) - plhLocalDayNum(start));
+}
+/* عدّ الأيام بالعربي */
+function plhGateDaysText(n) {
+    const d = Math.max(0, Number(n) || 0);
+    if (d === 0) return "أقل من يوم";
+    if (d === 1) return "يوم واحد";
+    if (d === 2) return "يومين";
+    return d <= 10 ? `${d} أيام` : `${d} يوم`;
+}
+/* موعد قفل الجولة بكلام واضح — نص الليل المحلي */
+function plhGateDeadlineText(round) {
+    const closes = plhRoundDeadline(round);
+    if (!closes) return "الجولة ملهاش موعد قفل";
+    const now = Date.now();
+    if (closes <= now) return "الجولة اتقفلت";
+    const dayDiff = plhCalDayNum(closes) - plhCalDayNum(now);   /* الكلام بالتقويم: النهاردة ولا بكره */
+    const ms = closes - now;
+    const hours = Math.max(1, Math.round(ms / 3600000));
+    const hh = new Date(closes).getHours(), mm = String(new Date(closes).getMinutes()).padStart(2, "0");
+    const at = `${hh % 12 === 0 ? 12 : hh % 12}${mm === "00" ? "" : ":" + mm} ${hh < 12 ? "ص" : "بالليل"}`;
+    if (dayDiff <= 0) return `الجولة بتقفل النهاردة ${at} • باقي ${hours} ساعة على آخر اليوم`;
+    if (dayDiff === 1) return `الجولة بتقفل بكره ${at} • باقي ${hours} ساعة`;
+    return `الجولة بتقفل بعد ${plhGateDaysText(dayDiff)} (${at})`;
 }
 
 /* المستحق المحسوب = الأيام اللي عدّت من غير تصويت × النقاط — من الوقت المنقضي، مفيش مؤقتات */
+/* الجولة اتقفلت خلاص؟ (الخصم مبيتحسبش والجولة لسه مفتوحة) */
+function plhGateRoundClosed(round) {
+    if (!round) return false;
+    if (round.status === "closed" || round.status === "completed" || round.status === "done") return true;
+    const closes = plhRoundDeadline(round);
+    return closes > 0 && Date.now() >= closes;
+}
+/* المستحق المحسوب = أيام نافذة التصويت اللي عدّت من غير صوت × النقاط — للجولات اللي اتقفلت بس */
 function plhGateDueFor(playerId, playerName) {
     plhGateSettingsSafe();
     const rounds = {};
     (clipsCache || []).forEach(c => {
         if (!c || !c.roundId) return;
         const round = clipsRoundById(c.roundId);
-        if (!round || round.status !== "open") return;
+        if (!round) return;
         (rounds[round.id] = rounds[round.id] || []).push(c);
     });
     let due = 0, days = 0;
     Object.keys(rounds).forEach(rid => {
+        const round = clipsRoundById(rid);
+        if (!round || !plhGateRoundClosed(round)) return;            /* الجولة لسه مفتوحة = مفيش خصم */
+        if (plhGateDecisionOf(playerId, rid)) return;                /* اتاخد قرار فيها خلاص */
         const mine = rounds[rid].filter(c => c && normId(c.playerId) !== normId(playerId));
         if (!mine.length) return;
-        const myVote = (clipVotesCache || []).find(v => v && v.roundId === rid && v.playerId === playerId);
+        const myVote = (clipVotesCache || []).find(v => v && v.roundId === rid && normId(v.playerId) === normId(playerId));
         const unvoted = mine.some(c => {
             const kind = c.type === "save" ? "save" : "goal";
             return !(myVote && myVote[kind]);
         });
         if (!unvoted) return;
-        const d = plhGateDayIndex(clipsRoundById(rid));
+        const d = plhGateDayIndex(round);
         if (d > 0) { due += d * Math.max(1, Number(plhGateSettings.penaltyPoints || 2)); days += d; }
     });
     return { due, days };
@@ -12947,45 +13207,119 @@ function plhGateDueFor(playerId, playerName) {
 
 function plhGateMarkerId(playerId, round) { return `${playerId}__${round ? round.id : "none"}`; }
 
-/* الموافقة: بتخصم المستحق مرة واحدة بالظبط. لو اتدوس مرتين، المستند بيمنع التكرار. */
-window.plhGateApprove = async (playerId, playerName) => {
+/* الموافقة: بتخصم المستحق مرة واحدة بالظبط، بعد تأكيد بيفصّل اللي هيتخصم. */
+async function plhGateApproveNow(playerId, playerName, roundId) {
     if (!isAdminUser()) return showToast("للمدير بس", true);
-    const round = clipsCurrentRound();
-    if (!round) return;
+    if (plhGateDecisionsError) return showToast(plhGateDecisionsError, true);
+    const round = clipsRoundById(roundId) || clipsCurrentRound();
+    if (!round) return showToast("مفيش جولة محددة", true);
     const info = plhGateDueFor(playerId, playerName);
-    if (info.days <= 0) return showToast("مفيش مستحق على اللاعب ده", true);
-    const pts = Math.max(1, Number(plhGateSettings.penaltyPoints || 2));
+    if (info.days <= 0) return showToast("مفيش مستحق على اللاعب ده — الجولة لسه مفتوحة أو مفيش صوت ناقص", true);
+    const charge = info.due;
+    const ref = doc(db, PLH_GATE_DECISIONS_COL, plhGateDecisionKey(playerId, round.id));
     try {
-        const ref = doc(db, "vote_gate_penalties", plhGateMarkerId(playerId, round));
+        /* شبكة أمان: لو فيه قرار قبل كده، مفيش خصم تاني */
         const snap = await getDoc(ref);
-        const d = snap.exists() ? (snap.data() || {}) : {};
-        const done = Math.max(Number(d.daysApplied || 0), Number(d.daysRejected || 0));
-        if (info.days <= done) return showToast("اتخصم أو اترفض قبل كده — مفيش حاجة جديدة", true);
-        const charge = (info.days - done) * pts;
-        await setDoc(ref, { playerId, playerName: playerName || "", roundId: round.id, daysApplied: info.days, points: charge, approvedBy: currentUser ? currentUser.id : "", updatedAt: serverTimestamp() }, { merge: true });
-        await adjustPoints(playerId, playerName || playerId, -charge, `خصم تصويت: ${info.days - done} يوم من غير صوت على لقطات الماتش`, true);
+        const existing = snap.exists() ? (snap.data() || {}) : null;
+        if (existing && existing.decision !== "undone") return showToast("القرار ده متسجل قبل كده — مفيش خصم تاني", true);
+        await setDoc(ref, {
+            playerId, playerName: playerName || "", roundId: round.id,
+            decision: "approved", points: charge, days: info.days, daysApplied: info.days,
+            decidedAt: Date.now(), decidedBy: currentUser ? currentUser.id : "", updatedAt: serverTimestamp()
+        }, { merge: true });
+        await adjustPoints(playerId, playerName || playerId, -charge, `خصم تصويت: ${plhGateDaysText(info.days)} من غير صوت على لقطات الماتش`, true);
+        plhGateDecisions = (plhGateDecisions || []).filter(d => d.id !== ref.id).concat([{ id: ref.id, playerId, playerName, roundId: round.id, decision: "approved", points: charge, days: info.days, decidedAt: Date.now() }]);
         showToast(`اتخصم ${charge} نقطة من ${playerName || "اللاعب"}`);
-        plhGateRenderAdmin();
     } catch (e) { console.warn("gate approve", e); showToast("الخصم ماحصلش — جرّب تاني", true); }
-};
-window.plhGateApplyPenalty = (a, b) => window.plhGateApprove(a, b);
+    plhGateRenderAdmin();
+}
 
-/* الرفض: مفيش أي خصم، والأيام دي بتتقفل ومش هتترجع تاني */
-window.plhGateReject = async (playerId, playerName) => {
+window.plhGateApprove = (playerId, playerName, roundId) => {
     if (!isAdminUser()) return showToast("للمدير بس", true);
-    const round = clipsCurrentRound();
-    if (!round) return;
+    if (plhGateDecisionsError) return showToast(plhGateDecisionsError, true);
+    const round = clipsRoundById(roundId) || clipsCurrentRound();
     const info = plhGateDueFor(playerId, playerName);
+    if (!round || info.days <= 0) return showToast("مفيش مستحق على اللاعب ده", true);
+    plhConfirmDanger({
+        title: "تأكيد خصم نقاط",
+        subtitle: "الخصم بيتسجل مرة واحدة بس، وتقدر ترجّعه بعد كده.",
+        items: [
+            `اللاعب: ${playerName || playerId}`,
+            `الجولة: ${round.title || round.id}`,
+            `المبلغ: ${info.due} نقطة (${plhGateDaysText(info.days)} من غير صوت)`
+        ],
+        confirmText: `اخصم ${info.due} نقطة`,
+        busyText: "بنخصم...",
+        failText: "الخصم ماحصلش — جرّب تاني",
+        onConfirm: () => plhGateApproveNow(playerId, playerName, round.id)
+    });
+};
+
+/* الرفض: مفيش أي خصم، والقرار بيتسجل عشان اللاعب يطلع من القائمة */
+async function plhGateRejectNow(playerId, playerName, roundId) {
+    if (!isAdminUser()) return showToast("للمدير بس", true);
+    if (plhGateDecisionsError) return showToast(plhGateDecisionsError, true);
+    const round = clipsRoundById(roundId) || clipsCurrentRound();
+    if (!round) return showToast("مفيش جولة محددة", true);
+    const ref = doc(db, PLH_GATE_DECISIONS_COL, plhGateDecisionKey(playerId, round.id));
     try {
-        const ref = doc(db, "vote_gate_penalties", plhGateMarkerId(playerId, round));
         const snap = await getDoc(ref);
-        const d = snap.exists() ? (snap.data() || {}) : {};
-        const done = Math.max(Number(d.daysApplied || 0), Number(d.daysRejected || 0));
-        const days = Math.max(done, info.days);
-        await setDoc(ref, { playerId, playerName: playerName || "", roundId: round.id, daysRejected: days, updatedAt: serverTimestamp() }, { merge: true });
+        const existing = snap.exists() ? (snap.data() || {}) : null;
+        if (existing && existing.decision === "approved") return showToast("اللاعب ده متخصم خلاص — ارجّع القرار الأول لو عايز ترفضه", true);
+        if (existing && existing.decision === "rejected") return showToast("القرار ده متسجل قبل كده", true);
+        await setDoc(ref, {
+            playerId, playerName: playerName || "", roundId: round.id,
+            decision: "rejected", points: 0, daysRejected: Math.max(1, plhGateDueFor(playerId, playerName).days || 1),
+            decidedAt: Date.now(), decidedBy: currentUser ? currentUser.id : "", updatedAt: serverTimestamp()
+        }, { merge: true });
+        plhGateDecisions = (plhGateDecisions || []).filter(d => d.id !== ref.id).concat([{ id: ref.id, playerId, playerName, roundId: round.id, decision: "rejected", points: 0, days: 0, decidedAt: Date.now() }]);
         showToast("اترفض — مفيش خصم اتحصل");
-        plhGateRenderAdmin();
     } catch (e) { console.warn("gate reject", e); showToast("ماحصلش — جرّب تاني", true); }
+    plhGateRenderAdmin();
+}
+window.plhGateReject = (playerId, playerName, roundId) => {
+    if (!isAdminUser()) return showToast("للمدير بس", true);
+    if (plhGateDecisionsError) return showToast(plhGateDecisionsError, true);
+    plhConfirmDanger({
+        title: "رفض الخصم؟",
+        subtitle: "مفيش أي نقاط هتتخصم، واللاعب هيطلع من القائمة. تقدر ترجّع القرار بعدين.",
+        items: [`اللاعب: ${playerName || playerId}`],
+        confirmText: "ارفض الخصم",
+        busyText: "بنسجل...",
+        failText: "الرفض ماحصلش — جرّب تاني",
+        onConfirm: () => plhGateRejectNow(playerId, playerName, roundId)
+    });
+};
+
+/* التراجع: القرار بيتشال، والخصم بيترجع لو كان اتحصل */
+window.plhGateUndoDecision = (playerId, playerName, roundId) => {
+    if (!isAdminUser()) return showToast("للمدير بس", true);
+    if (plhGateDecisionsError) return showToast(plhGateDecisionsError, true);
+    const dec = plhGateDecisionOf(playerId, roundId);
+    if (!dec) return showToast("مفيش قرار مسجل", true);
+    plhConfirmDanger({
+        title: "تراجع عن القرار؟",
+        subtitle: dec.decision === "approved" ? "الخصم هيتشال واللاعب هيرجع للقائمة." : "الرفض هيتشال واللاعب هيرجع للقائمة.",
+        items: [`اللاعب: ${playerName || playerId}`, dec.decision === "approved" ? `هيترجع له ${dec.points} نقطة` : "مفيش نقاط هتترجع"],
+        confirmText: "تراجع",
+        busyText: "بنرجّع...",
+        failText: "التراجع ماحصلش — جرّب تاني",
+        onConfirm: async () => {
+            const ref = doc(db, PLH_GATE_DECISIONS_COL, plhGateDecisionKey(playerId, roundId));
+            const snap = await getDoc(ref);
+            const d = snap.exists() ? (snap.data() || {}) : {};
+            const dec2 = d.decision || (Number(d.daysApplied || 0) > 0 ? "approved" : "rejected");
+            if (dec2 === "undone") return showToast("القرار مش موجود خلاص", true);
+            await setDoc(ref, { decision: "undone", undoneAt: Date.now(), undoneBy: currentUser ? currentUser.id : "", updatedAt: serverTimestamp() }, { merge: true });
+            if (dec2 === "approved") {
+                const back = Number(d.points || 0) || Number(d.daysApplied || 0) * Math.max(1, Number(plhGateSettings.penaltyPoints || 2));
+                if (back > 0) await adjustPoints(playerId, playerName || playerId, back, "تراجع عن خصم تصويت", false);
+            }
+            plhGateDecisions = (plhGateDecisions || []).filter(x => x.id !== ref.id).concat([{ id: ref.id, playerId, playerName, roundId, decision: "undone" }]);
+            showToast("اتشال القرار — اللاعب رجع للقائمة");
+            plhGateRenderAdmin();
+        }
+    });
 };
 
 /* إشعار للمدير مرة واحدة في اليوم فيه مين مستحق عليه وكام — قبل أي خصم */
@@ -12995,7 +13329,7 @@ async function plhGateNotifyPending() {
     try {
         if (localStorage.getItem("plh_gate_notified") === day) return;
     } catch (e) { return; }
-    const rows = plhVoteGateBlockedPlayers().filter(r => r.pending > 0);
+    const rows = plhVoteGateBlockedPlayers().filter(r => r.missed > 0);   /* المستحق بقى بعد قفل الجولة بس */
     const pending = rows.map(r => ({ r, info: plhGateDueFor(r.id, r.name) })).filter(x => x.info.days > 0);
     if (!pending.length) return;
     const totalPts = pending.reduce((a, x) => a + x.info.due, 0);
@@ -13012,21 +13346,51 @@ function plhGateRenderAdmin() {
     if (!box) return;
     if (!isAdminUser()) { box.innerHTML = ""; return; }
     plhGateSettingsSafe();
+    if (!plhGateDecisionsLoaded && !plhGateDecisionsBusy) { try { plhGateLoadDecisions(); } catch (e) {} }
     const rows = plhVoteGateBlockedPlayers();
     const blocked = rows.filter(r => r.pending > 0);
     const missed = rows.filter(r => r.missed > 0);
     const pts = Number(plhGateSettings.penaltyPoints || 2);
+    const locked = !!plhGateDecisionsError;                 /* مفيش قراءة للقرارات = مفيش خصم */
+    const decided = [];
+    (plhGateDecisions || []).forEach(d => {
+        const pid = String(d.playerId || String(d.id || "").split("__")[0]);
+        const rid = String(d.roundId || String(d.id || "").split("__")[1] || "");
+        const info = plhGateDecisionOf(pid, rid);
+        if (!info) return;
+        const pl = (playersCache || []).find(x => x && normId(x.id) === normId(pid));
+        decided.push({ playerId: pid, roundId: rid, name: (pl && pl.name) || d.playerName || pid, info });
+    });
+    decided.sort((a, b) => b.info.at - a.info.at);
+
     const line = (r, kind) => {
+        const round = clipsRoundById(kind === "pending" ? (r.pendingRound || r.roundId) : (r.missedRound || r.roundId));
+        const ridJs = escJs(round ? round.id : "");
         const due = plhGateDueFor(r.id, r.name);
-        const dueTxt = due.days > 0 ? `مستحق ${due.due} نقطة (${due.days} يوم)` : `مفيش مستحق لسه`;
+        let sub, btns;
+        if (kind === "pending") {
+            /* قائمة تنبيه بس: مفيش مبلغ ومفيش أزرار — الخصم كله في "فاتهم الموعد" بعد القفل */
+            sub = `${r.pending} قسم مستني صوته • ${plhGateDeadlineText(round)}`;
+            btns = `<span class="badge">تنبيه — مفيش خصم</span>`;
+        } else {
+            sub = `${r.missed} قسم فاته • مستحق ${due.due} نقطة عن ${plhGateDaysText(due.days)} من غير صوت`;
+            btns = `<button class="btn btn-danger btn-sm" type="button" ${locked || due.days <= 0 ? "disabled" : ""} onclick="plhGateApprove('${escJs(r.id)}','${escJs(r.name)}','${ridJs}')">موافقة على ${due.due || pts}</button>
+                    <button class="btn btn-ghost btn-sm" type="button" ${locked ? "disabled" : ""} onclick="plhGateReject('${escJs(r.id)}','${escJs(r.name)}','${ridJs}')">رفض</button>`;
+        }
         return `<div class="vg-adm-row">
-        <div class="vg-adm-nm">${esc(r.name)}<span>${kind === "pending" ? `${r.pending} قسم مستني صوته` : `${r.missed} قسم فاته`} • ${dueTxt}</span></div>
-        <div class="vg-adm-btns">
-            <button class="btn btn-danger btn-sm" type="button" ${due.days > 0 ? "" : "disabled"} onclick="plhGateApprove('${escJs(r.id)}','${escJs(r.name)}')">موافقة على ${due.due || pts}</button>
-            <button class="btn btn-ghost btn-sm" type="button" ${due.days > 0 ? "" : "disabled"} onclick="plhGateReject('${escJs(r.id)}','${escJs(r.name)}')">رفض</button>
-        </div>
+        <div class="vg-adm-nm">${esc(r.name)}<span>${sub}</span></div>
+        <div class="vg-adm-btns">${btns}</div>
     </div>`;
     };
+    const decidedLine = (d) => {
+        const round = clipsRoundById(d.roundId);
+        const what = d.info.decision === "approved" ? `تم الخصم ${d.info.points} نقطة` : "مرفوض — مفيش خصم";
+        return `<div class="vg-adm-row">
+        <div class="vg-adm-nm">${esc(d.name)}<span>${what} • ${esc(round ? (round.title || round.id) : d.roundId)} • ${esc(plhAgoText(d.info.at))}</span></div>
+        <div class="vg-adm-btns"><button class="btn btn-ghost btn-sm" type="button" ${locked ? "disabled" : ""} onclick="plhGateUndoDecision('${escJs(d.playerId)}','${escJs(d.name)}','${escJs(d.roundId)}')">تراجع</button></div>
+    </div>`;
+    };
+
     box.innerHTML = `<div class="panel">
         <div class="sec-head"><div class="sec-title"><i data-lucide="vote"></i><span>بوابة التصويت على اللقطات</span></div></div>
         <div class="vg-adm-set">
@@ -13034,12 +13398,17 @@ function plhGateRenderAdmin() {
             <label>مدة التصويت الافتراضية (ساعة) <input id="gateDeadlineHrs" type="number" min="1" value="${Number(plhGateSettings.deadlineHours || 51)}"></label>
             <button class="btn btn-gold btn-sm" type="button" onclick="plhGateSaveSettings()">حفظ</button>
         </div>
-        <p class="vg-adm-hint">الخصم بيتحسب من مدة التصويت الحقيقية للجولة (من فتحها لحد موعد قفلها) — والرقم فوق ده بيستخدم بس للجولات اللي ملهاش موعد قفل، والافتراضي ٥١ ساعة (يومين و٣ ساعات). مفيش خصم بيتحصل لوحده: بيوصلك إشعار، ومفيش حاجة بتتخصم غير لما توافق.</p>
+        <p class="vg-adm-hint">الخصم بيتحسب بعد ما الجولة تقفل بس، على عدد الأيام اللي عدّت من غير صوت — واليوم بيبدأ 10 بالليل بتوقيتك، ومفيش أي خصم قبل 10 بالليل. مفيش خصم بيتحصل لوحده، وكل قرار بيتسجل — تقدر ترجّعه في أي وقت.</p>
+        ${plhGateDecisionsError
+            ? `<div class="empty" style="color:#b91c1c;font-weight:800;">${esc(plhGateDecisionsError)} <button class="btn btn-ghost btn-sm" type="button" onclick="plhGateReloadDecisions()">جرّب تاني</button></div>`
+            : (plhGateDecisionsLoaded ? "" : `<div class="empty">بنقرا قرارات الخصم…</div>`)}
         <div class="vg-adm-list">
             <div class="vg-adm-h">متقفلين دلوقتي (${blocked.length})</div>
             ${blocked.length ? blocked.map(r => line(r, "pending")).join("") : `<div class="empty">مفيش حد متقفل دلوقتي</div>`}
             <div class="vg-adm-h">فاتهم الموعد (${missed.length})</div>
             ${missed.length ? missed.map(r => line(r, "missed")).join("") : `<div class="empty">مفيش حد فاته</div>`}
+            <div class="vg-adm-h">اتقرر فيهم (${decided.length})</div>
+            ${decided.length ? decided.map(decidedLine).join("") : `<div class="empty">مفيش قرارات لسه</div>`}
         </div>
     </div>`;
     try { if (window.lucide) lucide.createIcons(); } catch (e) {}
@@ -13110,14 +13479,15 @@ function plhPresenceMount() {
             sec.insertBefore(box, sec.firstChild);
         }
         /* بنعيد الرسم كل مرة القسم يتفتح بقراءة جديدة — عشان يشوف اللي متواجد دلوقتي مش كاش قديم */
-        plhPresenceRender(true);
+        plhPresenceRender(false);   /* القراءة بتحصل لو الكاش عدّى دقيقة */
     } catch (e) { console.warn("presence mount", e); }
 }
 async function plhPresenceRender(force) {
     const box = document.getElementById("presenceBox");
     if (!box) return;
     if (!isAdminUser()) { try { box.remove(); } catch (e) {} return; }   /* مش مدير = نشيل الصندوق خالص، مش نسيب مكانه فاضي */
-    const fresh = force === true || !plhPresenceCache.length || (Date.now() - plhPresenceLoadedAt > 5 * 60 * 1000);
+    /* كاش دقيقة: فتح الصندوق أكتر من مرة مش بيقرا presence كل مرة */
+    const fresh = force === true || !plhPresenceCache.length || (Date.now() - plhPresenceLoadedAt > 60 * 1000);
     if (!fresh) { plhPresencePaint(box); return; }
     box.innerHTML = `<div class="panel"><div class="sec-head"><div class="sec-title"><i data-lucide="users"></i><span>المتواجدون</span></div></div><div class="empty">بنقرا آخر ظهور…</div></div>`;
     try {

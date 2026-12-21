@@ -4196,7 +4196,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.21.19";
+        const PLH_APP_VERSION = "2026.12.21.20";
         function plhVerNum(v) { return String(v || "").split(/[^0-9]+/).filter(Boolean).map(Number); }
         function plhVerNewer(remote, local) {
             const a = plhVerNum(remote), b = plhVerNum(local);
@@ -7402,8 +7402,18 @@ window.plhDebugRole = () => {
                     playerId: me.id, playerName: me.name, packName: pk.name, icon: pk.icon || "🎁",
                     rewardLabel: won.label, itemType: won.type, usedFree: Boolean(useFree), createdAt: serverTimestamp()
                 });
-                if (won.type === "deduct_points") await pushNotification("request", `💸 فخ باكدج!`, `فتح ${me.name} (${pk.name}) وطلعله (${won.label})!`);
-                else if (won.type !== "nothing") await pushNotification("points", `🎁 تفتيح باكدج ناري!`, `كسب ${me.name} جائزة (${won.label}) من ${pk.name}!`);
+                /* الإعلان عن الجايزة مربوط بفتح صورة الباكدج نفسها — مش بلحظة الكتابة */
+                let packAnnounced = false;
+                const announcePack = () => {
+                    if (packAnnounced) return;
+                    packAnnounced = true;
+                    try {
+                        if (won.type === "deduct_points") pushNotification("request", `💸 فخ باكدج!`, `فتح ${me.name} (${pk.name}) وطلعله (${won.label})!`);
+                        else if (won.type !== "nothing") pushNotification("points", `🎁 تفتيح باكدج ناري!`, `كسب ${me.name} جائزة (${won.label}) من ${pk.name}!`);
+                    } catch (e) { console.warn("pack announce", e); }
+                };
+                /* احتياطي: لو الأنيميشن ما اشتغلتش لأي سبب، الإعلان بيطلع مرة واحدة بعد ٦ ثواني */
+                setTimeout(announcePack, 6000);
 
                 setTimeout(() => {
                     $("packFlashEl").classList.add("boom");
@@ -7419,6 +7429,7 @@ window.plhDebugRole = () => {
                     rev.classList.remove("hidden");
                     $("closePackModalBtn").classList.remove("hidden");
                     isOpeningPack = false;
+                    announcePack();          /* الإعلان بعد ما الصورة اتفتحت */
                 }, 1400);
             } catch (e) {
                 console.error(e);
@@ -11882,9 +11893,10 @@ window.clipsVote = async (type, clipId) => {
     if (!round || round.status !== "open") return showToast("التصويت مقفول", true);
     const kind = type === "save" ? "save" : "goal";
     if (clip && String(clip.type || "goal") !== kind) return showToast("الكليب ده في قسم تاني", true);
-    /* متقدرش تصوّت لكليبك — بنقارن بالـ id المطبّع مش بالاسم */
-    if (normId(clip.playerId) === normId(currentUser.id)) return showToast("متقدرش تصوّت لكليبك", true);
-    if (!plhWatched(clip.id)) return showToast("لازم تتفرج على الكليب الأول", true);
+    /* متقدرش تصوّت لكليبك — بنقارن بالـ id المطبّع مش بالاسم.
+       لو الكليب لسه مش في الكاش (لسه نازل من جهاز تاني) مفيش مالك نعرفه، فبنكمّل. */
+    if (clip && normId(clip.playerId) === normId(currentUser.id)) return showToast("متقدرش تصوّت لكليبك", true);
+    if (!plhWatched(clipId)) return showToast("لازم تتفرج على الكليب الأول", true);
     if (clipVotingBusy) return showToast("استنى ثانية، بنسجل صوتك…");   /* ضغطتين ورا بعض = صوت واحد */
     clipVotingBusy = true;
     const voteRef = doc(db, "clip_votes", `${round.id}__${currentUser.id}`);
@@ -11907,7 +11919,7 @@ window.clipsVote = async (type, clipId) => {
             if (plhIsQuotaErr(e)) { try { plhQuotaBanner(); } catch (_) {} }
         }
         if (prev === clipId) return showToast("صوتك محفوظ على الكليب ده بالفعل", true);
-        const goAhead = await plhConfirmVote(clip.playerName || "اللاعب", !!prev);
+        const goAhead = await plhConfirmVote((clip && clip.playerName) || "اللاعب", !!prev);
         if (!goAhead) { clipVotingBusy = false; return; }
         await setDoc(voteRef, {
             roundId: round.id, playerId: currentUser.id, playerName: currentUser.name || currentUser.id,

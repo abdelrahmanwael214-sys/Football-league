@@ -1426,7 +1426,10 @@
         .plh-brow .av-shell { width: 30px; height: 30px; flex-shrink: 0; }
         .plh-nm { font-size: 11.5px; font-weight: 900; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
         .plh-pt { font-size: 11px; font-weight: 900; color: #ffd66b; white-space: nowrap; text-align: center; }
-        .plh-tr { font-size: 10px; font-weight: 900; color: #c2cae4; white-space: nowrap; text-align: center; }
+        .plh-tr { font-size: 10px; font-weight: 900; color: #c2cae4; white-space: nowrap; text-align: center;
+            display: inline-flex; align-items: center; justify-content: center; gap: 5px; }
+        .plh-tr-n { min-width: 9px; }
+        .plh-tr-i { font-size: 11px; line-height: 1; }
         .plh-thead { display: grid; grid-template-columns: 24px 30px minmax(0,1fr) 26px 40px; align-items: center; gap: 8px; padding: 0 8px 1px; border: 1px solid transparent; font-size: 9.5px; font-weight: 800; color: #aab6d8; }
         .plh-thead > span { text-align: center; }
         .plh-thead > span.plh-thead-nm { text-align: right; }
@@ -1687,13 +1690,27 @@ table{color:#263e59!important}th{background:#edf5ff!important;color:#24527f!impo
 .plh-gate-top p{margin:0 0 12px;font-size:12.5px;color:#9fb0c6;font-weight:700;line-height:1.6}
 .plh-gate-badge{display:inline-flex;align-items:center;gap:6px;padding:4px 11px;border-radius:99px;font-size:11px;font-weight:900;
  color:#ddd6fe;background:rgba(139,92,246,.22);border:1px solid rgba(167,139,250,.5)}
-.plh-gate-list{display:flex;flex-direction:column;gap:12px;margin-top:4px}
+.plh-gate-list{display:flex;flex-direction:column;gap:14px;margin-top:4px}
+.plh-gate-sec{border-radius:15px;padding:8px;background:rgba(255,255,255,.02);border:1px solid rgba(255,255,255,.06)}
+.plh-gate-sec.goals{border-color:rgba(52,211,153,.35);background:rgba(16,185,129,.06)}
+.plh-gate-sec.saves{border-color:rgba(56,189,248,.35);background:rgba(56,189,248,.06)}
+.plh-gate-sec-h{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:4px 4px 8px}
+.plh-gate-sec-h b{font-size:14px;font-weight:900;color:#fff}
+.plh-gate-sec-h span{font-size:11px;font-weight:900;color:#9fb2cc;background:rgba(255,255,255,.07);padding:3px 9px;border-radius:99px}
+.plh-gate-sec-empty{font-size:11.5px;font-weight:800;color:#8fa1b8;padding:8px 6px 10px;text-align:center}
 .plh-gate-group{border:1px solid rgba(255,255,255,.10);border-radius:14px;padding:10px;background:rgba(255,255,255,.03)}
 .plh-gate-gh{display:flex;flex-direction:column;gap:2px;margin-bottom:8px}
 .plh-gate-gh b{font-size:13.5px;font-weight:900;color:#fff}
 .plh-gate-gh span{font-size:11px;color:#8fa1b8;font-weight:800}
-.plh-gate-clip{display:flex;align-items:center;gap:9px;padding:7px;border-radius:11px;background:rgba(255,255,255,.04);margin-top:7px}
-.plh-gate-th{width:56px;height:34px;border-radius:8px;overflow:hidden;background:#0b1421;display:flex;align-items:center;justify-content:center;flex:0 0 auto}
+.plh-gate-clip{display:flex;align-items:center;flex-wrap:wrap;gap:9px;padding:7px;border-radius:11px;background:rgba(255,255,255,.04);margin-top:7px}
+/* الكليب في البوابة بعرض الصف — 16:9 وبحد أقصى للارتفاع */
+.plh-gate-clip .plh-gate-th{width:100%;height:auto;aspect-ratio:16/9;max-height:240px;border-radius:10px;margin-bottom:2px}
+.plh-gate-clip .plh-gate-meta{flex:1 1 auto}
+.plh-gate-th{position:relative;width:104px;height:62px;border-radius:9px;overflow:hidden;background:#0b1421;display:flex;align-items:center;justify-content:center;flex:0 0 auto;cursor:pointer}
+.plh-gate-th img{width:100%;height:100%;object-fit:cover;display:block}
+.plh-gate-play{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;border:0;background:rgba(0,0,0,.28);color:#fff;font-size:18px;cursor:pointer}
+.plh-gate-th video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;background:#000}
+.plh-gate-err{font-size:10px;color:#fca5a5;font-weight:800;margin-top:2px}
 .plh-gate-th img{width:100%;height:100%;object-fit:cover;display:block}
 .plh-gate-meta{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px}
 .plh-gate-meta b{font-size:12.5px;font-weight:900;color:#fff}
@@ -1995,6 +2012,7 @@ input::placeholder, textarea::placeholder{color:#5f6f86;opacity:1}
 .match-top,.ht-tag,.agg-bar,.pen-row{color:#4d5f78!important}
 .match-card .m-name .clickable-name,.table-wrap .clickable-name,.team-cell .clickable-name{filter:brightness(.55) saturate(1.15)}
 .match-card .title-chip,.match-card .bounty-chip{filter:brightness(.6) saturate(1.1)}
+.match-card .m-name .clickable-name{filter:none}
 .match-top .badge{background:rgba(56,189,248,.15)!important;border-color:rgba(56,189,248,.5)!important;color:#0a5f83!important}
 .match-top .badge.badge-gold{background:rgba(245,158,11,.18)!important;border-color:rgba(217,155,44,.55)!important;color:#7a5200!important}
 .match-top .badge.badge-emerald{background:rgba(16,185,129,.16)!important;border-color:rgba(16,185,129,.45)!important;color:#0a6b4a!important}
@@ -2795,7 +2813,37 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
 .plh-nm-top { display: block; font-size: 12.5px; font-weight: 900; color: #dbe7f5; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 112px; }
 .plh-nm-sub { display: block; font-size: 9.5px; font-weight: 800; color: #38bdf8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 112px; }
 .plh-nm-top .clickable-name { display: inline-block; max-width: 112px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: bottom; }
-.plh-nm-top .title-chip, .plh-nm-top .bounty-chip { display: none; }
+/* اللقب بيظهر في جداول الترتيب — بيتخفي بس في جدول المحفظة المضغوط */
+        .plh-wallet-table .plh-nm-top .title-chip, .plh-wallet-table .plh-nm-top .bounty-chip { display: none; }
+        /* ===== الاسم واللقب على سطر واحد — اللقب جانب الاسم مش تحته ===== */
+        .plh-nm-line { display: flex; align-items: center; gap: 5px; min-width: 0; max-width: 100%; flex-wrap: nowrap; justify-content: flex-start; }
+        .plh-nm-line .plh-nm-name { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .plh-nm-line > .clickable-name { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .plh-nm-line > .title-chip, .plh-nm-line > .bounty-chip { flex: 0 0 auto; white-space: nowrap; margin: 0; align-self: center; max-width: calc(100% - 26px); overflow: hidden; text-overflow: ellipsis; }
+        .plh-nm-line .plh-nm-name { min-width: 22px; }
+        .table-wrap .plh-nm-line .plh-nm-name, .table-wrap .plh-nm-line > .clickable-name { max-width: 88px; }
+        .plh-nm-top .plh-nm-line { max-width: 100%; }
+        .table-wrap .plh-nm-top { max-width: 100%; }
+        .table-wrap .plh-nm-line .plh-nm-name, .table-wrap .plh-nm-line > .clickable-name { max-width: 96px; }
+        .cl-nm .plh-nm-line { gap: 4px; }
+        /* كارت الماتش: الشيب جوه الكارت، مش فوق الصورة ولا بره الحدود */
+        .match-card .m-name { min-width: 0; max-width: 100%; }
+        .match-card .m-name .plh-nm-line { flex-direction: column; align-items: center; justify-content: center; flex-wrap: nowrap; gap: 3px; max-width: 100%; }
+        .match-card .m-name .plh-nm-name, .match-card .m-name .plh-nm-line > .clickable-name { flex: 0 0 auto; min-width: 0; max-width: 100%; }
+        .match-card .m-name .title-chip, .match-card .m-name .bounty-chip { filter: none; opacity: 1; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        /* الحفاظ على ألوان الأسماء والألقاب بعد ما الاسم واللقب بقوا جوه سطر واحد */
+        #homeSec #homeTop5List > div.plh-brow > span.plh-nm > span.plh-nm-line > span.clickable-name { color: #d9e3f2; }
+        #homeSec #homeTop5List > div.plh-brow.top > span.plh-nm > span.plh-nm-line > span.clickable-name { color: #b3c7e5; }
+        #legendsSec div.team-cell > div > div > span.plh-nm-line > span.title-chip { color: #735d02; }
+        #legendsSec div.team-cell > div > div > span.plh-nm-line > span.bounty-chip { color: #e60404; }
+        .table-wrap .plh-nm-line .clickable-name, .team-cell .plh-nm-line .clickable-name { filter: brightness(.92) saturate(1.05); }
+        /* اللقب بيفضل بنفس اللون اللامع في كل الجداول — الجدول مش بيبهت الشيب */
+        .plh-nm-line > .title-chip { background: linear-gradient(135deg, #ffd66b 0%, #f59e0b 46%, #a855f7 100%); border-color: rgba(255,255,255,.62); color: #1b1200; padding: 2px 8px; box-shadow: 0 1px 6px rgba(0,0,0,.38), inset 0 1px 0 rgba(255,255,255,.5); filter: none; opacity: 1; }
+.plh-nm-line > .title-chip { line-height: 1.9; padding: 3px 9px; }
+        .plh-nm-line > .bounty-chip { filter: none; opacity: 1; }
+.plh-nm-line > .bounty-chip { background: linear-gradient(135deg,#ffd9c9 0%,#f79b6b 45%,#ef4444 100%); border: 1px solid #b91c1c; color: #3b0a0a; padding: 3px 9px; box-shadow: 0 1px 6px rgba(0,0,0,.35), inset 0 1px 0 rgba(255,255,255,.55); line-height: 1.9; }
+        .table-wrap .plh-nm-line > .title-chip, .table-wrap .plh-nm-line > .bounty-chip, .team-cell .plh-nm-line > .title-chip, .team-cell .plh-nm-line > .bounty-chip { filter: none; opacity: 1; }
+.plh-nm-line > .bounty-chip { background: linear-gradient(135deg,#ffd9c9 0%,#f79b6b 45%,#ef4444 100%); border: 1px solid #b91c1c; color: #3b0a0a; padding: 3px 9px; box-shadow: 0 1px 6px rgba(0,0,0,.35), inset 0 1px 0 rgba(255,255,255,.55); line-height: 1.9; }
 </style>
 
         <!-- ===== 8. COIN STORE, LUXURY FRAMES & WALLET ===== -->
@@ -3956,6 +4004,8 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const ADMIN_PIN = "7744";
         const SESSION_KEY = "pro_league_hub_auth";
         const LEGACY_SESSION_KEYS = ["pro_league_session_v5", "pro_league_session_v4"];
+        /* إصدار شكل الجلسة: أي جلسة من غير الرقم ده قديمة وبتتمسح عند أول فتح */
+        const SESSION_VER = 2;
         const LAST_SEC_KEY = "pro_league_hub_last_sec";
         const FRIENDLY_COMP_ID = "FRIENDLY";
 
@@ -4046,7 +4096,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.21.3";
+        const PLH_APP_VERSION = "2026.12.21.5";
         function plhVerNum(v) { return String(v || "").split(/[^0-9]+/).filter(Boolean).map(Number); }
         function plhVerNewer(remote, local) {
             const a = plhVerNum(remote), b = plhVerNum(local);
@@ -4359,9 +4409,9 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
             const bInfo = bountyMap[name];
             const bountyChip = bInfo?.isWanted ? `<span class="bounty-chip" title="مطلوب للعدالة: اكسبه وخد +${bInfo.reward} نقاط!">🎯 مطلوب +${bInfo.reward}</span>` : "";
             const base = clickable
-                ? `<span class="clickable-name" ${nameStyle} onclick="openMemberRecord('${escJs(name)}')">${esc(name)}</span>`
-                : `<span ${nameStyle}>${esc(name)}</span>`;
-            return base + titleChip + bountyChip;
+                ? `<span class="plh-nm-name clickable-name" ${nameStyle} onclick="openMemberRecord('${escJs(name)}')">${esc(name)}</span>`
+                : `<span class="plh-nm-name" ${nameStyle}>${esc(name)}</span>`;
+            return `<span class="plh-nm-line">${base}${titleChip}${bountyChip}</span>`;
         }
 
         function formatTime(ts) {
@@ -4496,6 +4546,8 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
                 secId = "homeSec";
                 showToast("غير مصرح لك بدخول لوحة المدير!", true);
             }
+            try { plhStopGateVideo(); } catch (e) {}
+            try { if (typeof clpState !== "undefined" && clpState) clpStop(); } catch (e) {}
             document.querySelectorAll(".sec").forEach(s => s.classList.add("hidden"));
             $(secId).classList.remove("hidden");
             document.querySelectorAll(".nav-tab, .drawer-item").forEach(b => {
@@ -4529,13 +4581,46 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
             return el ? el.id : "homeSec";
         }
         try { history.replaceState({ plh: 1 }, ""); } catch (e) {}
+        /* حارس في الهيستوري: أول رجوع من الرئيسية بيتمسك ويسأل، مش بيقفل التطبيق على طول */
+        try { history.pushState({ plhGuard: 1 }, ""); } catch (e) {}
+        /* زر الرجوع على الرئيسية بيسأل الأول: هل أنت متأكد؟ */
+        var plhExitAsking = false, plhExitAllowed = false;
+        function plhAskExitApp() {
+            if (plhExitAsking) return;
+            plhExitAsking = true;
+            try {
+                window.plhConfirmDanger({
+                    title: "هل أنت متأكد؟",
+                    subtitle: "هتخرج من التطبيق وترجع تفتحه من الأول.",
+                    items: ["لو خرجت هتحتاج تفتحه تاني من الأيقونة."],
+                    confirmText: "أيوه اخرج",
+                    busyText: "بنخرج...",
+                    onConfirm: async () => {
+                        plhExitAllowed = true;
+                        try { window.close(); } catch (e) {}
+                        setTimeout(() => { try { history.back(); } catch (e) {} }, 60);    /* يشيل الحارس */
+                        setTimeout(() => { try { history.back(); } catch (e) {} }, 260);   /* يخرج زي الأول */
+                        setTimeout(() => {
+                            plhExitAllowed = false;
+                            if (!document.hidden) { try { showToast("دوس رجوع تاني عشان تقفل التطبيق"); } catch (e) {} }
+                        }, 800);
+                    }
+                });
+            } catch (e) { console.warn("exit confirm", e); }
+            setTimeout(() => { plhExitAsking = false; }, 900);
+        }
         window.addEventListener("popstate", (ev) => {
             try {
                 if (plhNavPopping) return;
                 if (ev && ev.state && ev.state.plhPlayer) return;          /* مشغل الكليب بيتصرف لوحده */
                 if (clpState && (clpState.expanded || clpState.menuOpen)) return;
                 const cur = plhNavCur();
-                if (cur === "homeSec" || plhNavStack.length <= 1) return;   /* على الرئيسية: سيب التطبيق يقفل */
+                if (cur === "homeSec" || plhNavStack.length <= 1) {
+                    if (plhExitAllowed) return;                  /* وافق على الخروج — الرجوع بيكمل وبيقفل التطبيق */
+                    try { history.pushState({ plhGuard: 1 }, ""); } catch (e) {}   /* بنمسك الرجوع الأول */
+                    plhAskExitApp();
+                    return;
+                }
                 plhNavPopping = true;
                 plhNavStack.pop();
                 const prev = plhNavStack[plhNavStack.length - 1] || "homeSec";
@@ -4543,6 +4628,17 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
                 try { history.pushState({ plh: 1 }, ""); } catch (e) {}
                 plhNavPopping = false;
             } catch (e) { plhNavPopping = false; }
+        });
+        document.addEventListener("visibilitychange", () => {
+            try { if (document.hidden) plhPresenceStop(); else plhPresenceStart(); } catch (e) {}
+            if (document.hidden) {
+                try { plhStopGateVideo(); } catch (e) {}
+                try { if (typeof clpState !== "undefined" && clpState) clpStop(); } catch (e) {}
+            }
+        });
+        window.addEventListener("pagehide", () => {
+            try { plhStopGateVideo(); } catch (e) {}
+            try { if (typeof clpState !== "undefined" && clpState) clpStop(); } catch (e) {}
         });
         window.goToLegends = () => switchSec("legendsSec");
         window.plhGo = (secId) => switchSec(secId);
@@ -4635,9 +4731,10 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         function saveSessionPersist(userObj) {
             try {
                 localStorage.setItem(SESSION_KEY, JSON.stringify({
-                    id: userObj.id, name: userObj.name, role: userObj.role, k: userObj.k || ""
+                    id: userObj.id, name: userObj.name, role: userObj.role, k: userObj.k || "", v: SESSION_VER
                 }));
-            } catch (_) {}
+                return localStorage.getItem(SESSION_KEY) !== null;
+            } catch (_) { return false; }
         }
 
         function completeLogin(userObj, saveSession = false, isRestored = false) {
@@ -4645,7 +4742,16 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
             try { clipsOnAuthChange(); } catch (e) { console.warn("clips auth", e); }
             try { plhHealScheduled = false; setTimeout(function () { plhScheduleHeal(0); }, 800); } catch (e) {}
             currentSessionPin = String(userObj.k || "");
-            if (saveSession) saveSessionPersist(userObj);
+            /* بنأجلها لحظة عشان ثوابت الـ presence بتتعرّف بعد كده في الملف */
+            setTimeout(function () {
+                try { plhPresenceStart(); } catch (e) {}
+                try { if (saveSession) plhPresenceBeat({ lastLoginAt: Date.now() }); } catch (e) {}
+            }, 0);
+            if (saveSession) {
+                if (!saveSessionPersist(userObj)) {
+                    try { showToast("مش قادر يحفظ جلستك على الجهاز — هتحتاج تدخل تاني لما تفتح التطبيق", true); } catch (_) {}
+                }
+            }
 
             $("loginScreen").classList.add("hidden");
             $("mainApp").classList.remove("hidden");
@@ -4674,6 +4780,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         }
 
         function doLogout(clearSaved = true) {
+            try { plhPresenceStop(); } catch (e) {}
             toggleDrawer(false);
             currentUser = null;
             currentSessionPin = "";
@@ -4704,20 +4811,41 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         $("deskLogout").onclick = () => askLogout();
         $("mobLogout").onclick = () => askLogout();
 
+        function plhClearStoredSession() {
+            try {
+                localStorage.removeItem(SESSION_KEY);
+                localStorage.removeItem(LAST_SEC_KEY);
+                LEGACY_SESSION_KEYS.forEach(k => { try { localStorage.removeItem(k); } catch (_) {} });
+            } catch (_) {}
+        }
+
         function tryAutoRestoreSession() {
             try {
-                let raw = localStorage.getItem(SESSION_KEY);
+                let raw = null;
+                try { raw = localStorage.getItem(SESSION_KEY); } catch (_) { raw = null; }
                 if (!raw) {
+                    /* مفاتيح الجلسات القديمة: بنقراها مرة واحدة بس عشان نمسحها — مش بنستخدمها كجلسة */
                     for (const lk of LEGACY_SESSION_KEYS) {
-                        const old = localStorage.getItem(lk);
-                        if (old) { raw = old; localStorage.setItem(SESSION_KEY, old); break; }
+                        let old = null;
+                        try { old = localStorage.getItem(lk); } catch (_) { old = null; }
+                        if (old) { raw = old; break; }
                     }
                 }
+                let s = null;
+                if (raw) { try { s = JSON.parse(raw); } catch (_) { s = null; } }
+                /* جلسة من غير علامة الإصدار = مكتوبة بنسخة قديمة → بتتمسح، واللاعب بيدخل بهويته هو */
+                if (raw && (!s || !s.id || Number(s.v || 0) !== SESSION_VER)) {
+                    plhClearStoredSession();
+                    raw = null; s = null;
+                }
                 if (!raw) { $("loginScreen").classList.remove("hidden"); return; }
-                const s = JSON.parse(raw);
-                if (!s || !s.id) { $("loginScreen").classList.remove("hidden"); return; }
                 if (s.id === ADMIN_ID) {
-                    /* جلسة مدير محفوظة من نسخة قديمة ممكن يكون مفيش فيها k — بندخلها مدير برضه */
+                    /* المدير بس لو الجلسة مكتوبة بجلسة مدير حقيقية (نوعها مدير ورمزها رمز المدير) */
+                    if (s.role !== "admin" || String(s.k || "") !== ADMIN_PIN) {
+                        plhClearStoredSession();
+                        $("loginScreen").classList.remove("hidden");
+                        return;
+                    }
                     completeLogin({ id: ADMIN_ID, name: s.name || "Abdelrahman", role: "admin", k: ADMIN_PIN }, false, true);
                     return;
                 }
@@ -4725,6 +4853,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
                     completeLogin({ id: s.id, name: s.name || s.id, role: "player", k: s.k || "" }, false, true);
                     return;
                 }
+                plhClearStoredSession();
                 $("loginScreen").classList.remove("hidden");
             } catch (e) {
                 console.error(e);
@@ -4738,6 +4867,10 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
             const pts = me ? (me.points || 0) : 0;
             const freeP = me ? (me.freePacks || 0) : 0;
             const dispName = me ? (me.name || currentUser.name) : currentUser.name;
+            try {
+                const who = document.getElementById("plhWhoLine");
+                if (who) who.textContent = "الحساب المسجل: " + dispName + (isAdminUser() ? " (مدير)" : "");
+            } catch (_) {}
             currentUser.name = dispName;
 
             const activeFr = getPlayerActiveFrame(me);
@@ -4836,6 +4969,11 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
                     doLogout(true);
                     $("loginErr").textContent = "تم تغيير الرمز السري (PIN) لحسابك. أعد الدخول بالرمز الجديد.";
                     return;
+                }
+                /* الاسم بيتقرا من ملف اللاعب نفسه — عشان البوابة تطابق صاحب الحساب بالاسم الصح */
+                if (me.name && me.name !== currentUser.name) {
+                    currentUser.name = me.name;
+                    try { saveSessionPersist({ id: currentUser.id, name: me.name, role: "player", k: currentSessionPin }); } catch (_) {}
                 }
             }
             updateMyWalletUI();
@@ -4974,7 +5112,9 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         };
         function plhLoadSection(secId) {
             (PLH_SEC_LOADERS[secId] || []).forEach(fn => { try { fn(); } catch (e) { console.warn(e); } });
-            if (secId === "adminSec") { try { plhGateMountAdmin(); plhGateRenderAdmin(); } catch (e) {} }
+            /* القسم اللي بيفتح بيترسم كامل مرة واحدة — الباقي مستني دوره */
+            try { renderAll(true); } catch (e) { console.warn(e); }
+            if (secId === "adminSec") { try { plhGateMountAdmin(); plhGateRenderAdmin(); } catch (e) {} try { plhPresenceMount(); } catch (e) {} }
         }
 
         onSnapshot(doc(db, "app_settings", "bonuses"), (snap) => {
@@ -5042,35 +5182,52 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         $("mTabCompBtn").onclick = () => { matchesViewMode = "comp"; $("mTabCompBtn").classList.add("active"); $("mTabFriendlyBtn").classList.remove("active"); $("compMatchesView").classList.remove("hidden"); $("friendlyMatchesView").classList.add("hidden"); };
         $("mTabFriendlyBtn").onclick = () => { matchesViewMode = "friendly"; $("mTabFriendlyBtn").classList.add("active"); $("mTabCompBtn").classList.remove("active"); $("friendlyMatchesView").classList.remove("hidden"); $("compMatchesView").classList.add("hidden"); };
 
-        function renderAll() {
-            renderSeasonBar();
-            renderCompBar();
-            renderHome();
-            renderLegends();
-            renderCompsGrid();
-            renderStandings();
-            renderActiveCardsBoards();
-            if (typeof renderMatches === "function") renderMatches();
-            if (typeof renderPacks === "function") renderPacks();
-            if (typeof renderPackHistory === "function") renderPackHistory();
-            if (typeof renderStats === "function") renderStats();
-            if (typeof renderProfileSelector === "function") renderProfileSelector();
-            if (typeof renderFramesShop === "function") renderFramesShop();
-            if (typeof renderStore === "function") renderStore();
-            if (typeof renderWallet === "function") renderWallet();
-            if (typeof renderPointsLog === "function") renderPointsLog();
-            if (typeof renderNotifications === "function") renderNotifications();
-            if (typeof renderAdminInbox === "function") renderAdminInbox();
-            if (typeof renderAdminSeasons === "function") renderAdminSeasons();
-            if (typeof renderAdminPackEditor === "function") renderAdminPackEditor();
-            if (typeof renderAdminFramesManager === "function") renderAdminFramesManager();
-            if (typeof renderMutedList === "function") renderMutedList();
-            if (typeof renderTrophyHall === "function") renderTrophyHall();
-            if (typeof renderCabinet === "function" && $("cabinetSec") && !$("cabinetSec").classList.contains("hidden")) renderCabinet();
-            if (typeof populateAdminSelectors === "function") populateAdminSelectors();
-            updateOrphanBadge();
-            try { if (typeof plhWatchFrames === "function") plhWatchFrames(); } catch (e) { console.warn(e); }
-            refreshIconsDebounced();
+        let plhRenderAllForced = false;
+        function plhSecShown(id) {
+            const el = document.getElementById(id);
+            return !el || !el.classList.contains("hidden");
+        }
+        /* بنعيد بناء القسم اللي على الشاشة بس — الأقسام المخفية بتترسم أول ما تفتح */
+        function plhR(fn, sec) {
+            if (typeof fn !== "function") return;
+            if (plhRenderAllForced || !sec || plhSecShown(sec)) fn();
+        }
+        function renderAll(force) {
+            if (force === true) plhRenderAllForced = true;
+            try {
+                renderSeasonBar();
+                renderCompBar();
+                renderHome();
+                plhR(renderLegends, "legendsSec");
+                plhR(renderCompsGrid, "compsSec");
+                plhR(renderStandings, "standingsSec");
+                plhR(renderActiveCardsBoards, "standingsSec");
+                plhR(renderMatches, "matchesSec");
+                plhR(renderPacks, "packsSec");
+                plhR(renderPackHistory, "packsSec");
+                plhR(renderStats, "statsSec");
+                plhR(renderProfileSelector, "profileSec");
+                plhR(renderFramesShop, "storeSec");
+                plhR(renderStore, "storeSec");
+                plhR(renderWallet, "adminSec");
+                renderPointsLog();
+                renderNotifications();
+                if (isAdminUser() && plhSecShown("adminSec")) {
+                    plhR(renderAdminInbox);
+                    plhR(renderAdminSeasons);
+                    plhR(renderAdminPackEditor);
+                    plhR(renderAdminFramesManager);
+                    plhR(renderMutedList);
+                    plhR(populateAdminSelectors);
+                }
+                plhR(renderTrophyHall, "trophySec");
+                plhR(renderCabinet, "cabinetSec");
+                updateOrphanBadge();
+                try { if (typeof plhWatchFrames === "function") plhWatchFrames(); } catch (e) { console.warn(e); }
+                refreshIconsDebounced();
+            } finally {
+                plhRenderAllForced = false;
+            }
         }
 
         function renderSeasonBar() {
@@ -5559,7 +5716,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
                         ${crestHTML(r.name)}
                         <span class="plh-nm">${styledNameHTML(r.name)}</span>
                         <span class="plh-pt">${r.pts}</span>
-                        <span class="plh-tr">${r.trophies || 0}🏆</span>
+                        <span class="plh-tr"><span class="plh-tr-n">${r.trophies || 0}</span><span class="plh-tr-i">🏆</span></span>
                     </div>`).join("");
             }
 
@@ -9934,6 +10091,8 @@ function clipsCard(c, round, myVote) {
     let btnCls = "cl-vote";
     if (mine) { btnLabel = "كليبك"; btnCls += " mine"; }
     else if (votedThis) { btnLabel = "✓ صوتك"; btnCls += " voted"; }
+    else if (votedId) { btnLabel = "غيّر صوتك له"; }
+    if (!mine && isOpen && !plhWatched(c.id)) { btnLabel = "اتفرّج الأول"; btnCls = "cl-vote locked"; }
     else if (!isOpen) { btnLabel = "التصويت مقفول"; btnCls += " mine"; }
     const disabled = mine || !isOpen;
     const initial = (c.playerName || "?").trim().charAt(0);
@@ -9950,7 +10109,7 @@ function clipsCard(c, round, myVote) {
             <div class="cl-who">
                 <div class="cl-av">${esc(initial)}</div>
                 <div style="min-width:0;flex:1;">
-                    <div class="cl-nm">${esc(c.playerName || "")}</div>
+                    <div class="cl-nm">${styledNameHTML(c.playerName || "", false)}</div>
                     <div class="cl-sub">${esc(clipMatchLabel(c))}</div>
                 </div>
             </div>
@@ -9958,7 +10117,7 @@ function clipsCard(c, round, myVote) {
             ${clipReactionRow(c)}
             <div class="cl-actions">
                 ${votesReady
-                    ? `<span class="cl-votecount">▲ ${clipsVoteCount(c)} صوت</span>
+                    ? `<span class="cl-votecount" style="cursor:pointer;" onclick="event.stopPropagation();plhShowVoters('${escJs(c.id)}')">▲ ${clipsVoteCount(c)} صوت</span>
                        <button class="${btnCls}" type="button" ${disabled ? "disabled" : ""} onclick="clipsVote('${escJs(c.type)}','${escJs(c.id)}')">${btnLabel}</button>`
                     : `<span class="cl-votecount cl-votecount-loading">بنحمّل صوتك…</span>
                        <button class="cl-vote" type="button" disabled>...</button>`}
@@ -10073,6 +10232,7 @@ function clipsRenderAll() {
 }
 
 window.clipsSetTab = (t) => {
+    try { if (typeof clpState !== "undefined" && clpState) clpStop(); } catch (e) {}
     clipFeedTab = (t === "save" || t === "talk") ? t : "goal";
     clipsRenderStatus();
     clipsRenderTabs();
@@ -10929,6 +11089,7 @@ function clpStart(c, src, revoke, holder) {
     clpSetMuteIcon(st);
     clpSetExpandIcon(st);
     clpPaintTime(st);
+    plhWatchUnlock(vid, st.clip.id);
     vid.play().catch(() => {});
     clpResolveDuration(st);
 }
@@ -11105,6 +11266,28 @@ window.clipsPost = async () => {
 };
 
 /* ---------- voting ---------- */
+/* تأكيد بنفس ستايل التطبيق قبل ما الصوت يتكتب */
+function plhConfirmVote(playerName, isSwitch) {
+    return new Promise((resolve) => {
+        let answered = false;
+        let bg = null;
+        try {
+            bg = window.plhConfirmDanger({
+                title: isSwitch ? `تحوّل صوتك لـ ${playerName}؟` : `متأكد إنك عايز تصوّت لـ ${playerName}؟`,
+                subtitle: "صوتك بيتحسب في القسم ده، وتقدر تغيّره بعد كده.",
+                items: [],
+                confirmText: "موافق",
+                busyText: "بنحفظ...",
+                onConfirm: async () => { answered = true; resolve(true); }
+            });
+        } catch (e) { resolve(false); return; }
+        const obs = new MutationObserver(() => {
+            if (!document.body.contains(bg)) { try { obs.disconnect(); } catch (e) {} if (!answered) resolve(false); }
+        });
+        obs.observe(document.body, { childList: true, subtree: false });
+        setTimeout(() => { try { obs.disconnect(); } catch (e) {} if (!answered) resolve(false); }, 120000);
+    });
+}
 let clipVotingBusy = false;
 window.clipsVote = async (type, clipId) => {
     if (!currentUser) return showToast("سجّل دخول الأول", true);
@@ -11117,6 +11300,7 @@ window.clipsVote = async (type, clipId) => {
     if (String(clip.type || "goal") !== kind) return showToast("الكليب ده في قسم تاني", true);
     /* متقدرش تصوّت لكليبك — بنقارن بالـ id المطبّع مش بالاسم */
     if (normId(clip.playerId) === normId(currentUser.id)) return showToast("متقدرش تصوّت لكليبك", true);
+    if (!plhWatched(clip.id)) return showToast("لازم تتفرج على الكليب الأول", true);
     if (clipVotingBusy) return;   /* ضغطتين ورا بعض = صوت واحد */
     clipVotingBusy = true;
     const voteRef = doc(db, "clip_votes", `${round.id}__${currentUser.id}`);
@@ -11130,6 +11314,8 @@ window.clipsVote = async (type, clipId) => {
         catch (e) { console.warn("vote read", e); return showToast("مش قادرين نتأكد من صوتك — جرّب تاني", true); }
         const prev = (snap && snap.exists()) ? ((snap.data() || {})[kind] || null) : null;
         if (prev === clipId) return showToast("صوتك محفوظ على الكليب ده بالفعل", true);
+        const goAhead = await plhConfirmVote(clip.playerName || "اللاعب", !!prev);
+        if (!goAhead) { clipVotingBusy = false; return; }
         await setDoc(voteRef, {
             roundId: round.id, playerId: currentUser.id, playerName: currentUser.name || currentUser.id,
             [kind]: clipId, updatedAt: serverTimestamp()
@@ -11250,14 +11436,55 @@ window.clipsAdminSettle = async (roundId) => {
     }
 };
 
+/* مين صوّت للكليب — من الكاش اللي متحمّل أصلاً، صفر قراءات */
+function plhVotersOf(clip) {
+    if (!clip || !clip.id) return [];
+    const kind = clip.type === "save" ? "save" : "goal";
+    const out = [];
+    (clipVotesCache || []).forEach(v => {
+        if (!v || v[kind] !== clip.id) return;
+        const pid = String(v.playerId || "");
+        const pl = (playersCache || []).find(p => p && String(p.id) === pid);
+        const nm = (pl && pl.name) || v.playerName || pid || "لاعب";
+        const ts = (v.updatedAt && v.updatedAt.seconds) ? v.updatedAt.seconds : 0;
+        out.push({ name: nm, ts: ts });
+    });
+    out.sort((a, b) => b.ts - a.ts);   /* الأحدث الأول */
+    return out;
+}
+window.plhShowVoters = (clipId) => {
+    const c = (clipsCache || []).find(x => x.id === clipId);
+    if (!c) return;
+    const voters = plhVotersOf(c);
+    if (!voters.length) return showToast("مفيش أصوات على الكليب ده لسه", true);
+    const bg = document.createElement("div");
+    bg.className = "plh-sheet-bg";
+    bg.innerHTML = `<div class="plh-sheet" role="dialog" aria-modal="true">
+        <h3>${voters.length} ${voters.length === 1 ? "صوت" : "أصوات"}</h3>
+        <p>${esc(c.playerName || "لاعب")} — ${esc(CLIP_TYPE_LABEL[c.type] || "")}</p>
+        <ul>${voters.map(v => `<li>${esc(v.name)}</li>`).join("")}</ul>
+        <div class="plh-sheet-row"><button class="plh-sheet-ok" type="button">تمام</button></div>
+    </div>`;
+    const close = () => bg.remove();
+    bg.addEventListener("click", (e) => { if (e.target === bg) close(); });
+    bg.querySelector(".plh-sheet-ok").onclick = close;
+    document.body.appendChild(bg);
+};
+
 function clipsTallyRows(round, kind) {
-    const list = clipsOfRound(round.id, kind);
+    const list = clipsOfRound(round.id, kind).slice().sort((a, b) => clipsVoteCount(b) - clipsVoteCount(a));
     if (!list.length) return `<tr><td colspan="3" style="color:#5b7288;font-weight:700;">مفيش كليبات في القسم ده</td></tr>`;
-    return list.map((c, i) => `<tr class="${i === 0 ? "top" : ""}">
-        <td>${esc(c.playerName || "")}</td>
+    const top = list.length ? clipsVoteCount(list[0]) : 0;
+    return list.map((c, i) => {
+        const voters = plhVotersOf(c);
+        const isTop = i === 0 && top > 0;
+        return `<tr class="${isTop ? "top" : ""}">
+        <td>${esc(c.playerName || "")}${isTop ? ` <span class="badge badge-gold" style="font-size:9.5px;">الأعلى أصواتاً</span>` : ""}
+            <div style="font-size:10.5px;color:#5b7288;font-weight:700;margin-top:2px;">${voters.length ? voters.map(v => esc(v.name)).join(" • ") : "محدش صوّت له لسه"}</div></td>
         <td>${clipsVoteCount(c)} صوت</td>
         <td style="text-align:end;font-size:11px;color:#5b7288;">${esc((c.matchLabel || "").slice(0, 26))}</td>
-    </tr>`).join("");
+    </tr>`;
+    }).join("");
 }
 
 function clipsRenderAdmin() {
@@ -11306,6 +11533,10 @@ function clipsRenderAdmin() {
         const win = r.winners ? [r.winners.goal, r.winners.save].filter(Boolean).map(w => w.playerName).join(" / ") : "";
         const rg = clipsOfRound(r.id, "goal"), rs = clipsOfRound(r.id, "save");
         const settle = r.status === "closed" ? `<div style="margin-top:9px;display:grid;gap:8px;">
+            <div style="font-size:12px;font-weight:900;color:#16233b;margin-top:4px;">أهداف (${rg.length})</div>
+            <table class="cl-tally"><thead><tr><th>اللاعب</th><th>الأصوات</th><th style="text-align:end;">المباراة</th></tr></thead><tbody>${clipsTallyRows(r, "goal")}</tbody></table>
+            <div style="font-size:12px;font-weight:900;color:#16233b;margin-top:4px;">تصديات (${rs.length})</div>
+            <table class="cl-tally"><thead><tr><th>اللاعب</th><th>الأصوات</th><th style="text-align:end;">المباراة</th></tr></thead><tbody>${clipsTallyRows(r, "save")}</tbody></table>
             <select id="clWinGoalSel_${esc(r.id)}" style="width:100%;padding:10px;border-radius:11px;border:1px solid #d7e4f2;background:#f7faff;font-family:inherit;font-size:12.5px;font-weight:700;color:#19324f;">
                 <option value="">فايز أحسن هدف — اختار</option>
                 ${rg.map(c => `<option value="${esc(c.id)}">${esc(c.playerName || "")} — ${clipsVoteCount(c)} صوت</option>`).join("")}
@@ -11789,38 +12020,58 @@ window.clipsSendPost = async () => {
 var plhVoteGateBusy = false;
 var plhVoteGateOpen = false;
 
+function plhNameKey(s) {
+    return String(s == null ? "" : s)
+        .replace(/\u0640/g, "")                        /* تطويل */
+        .replace(/[\u064B-\u0652\u0670]/g, "")        /* تشكيل */
+        .replace(/[أإآٱ]/g, "ا").replace(/ى/g, "ي").replace(/ة/g, "ه")
+        .replace(/\s+/g, " ").trim().toLowerCase();
+}
+
+/* هوية اللاعب الحالي: بتتقري من ملفه في players الأول، والجلسة بتبقى شبكة أمان */
+function plhMyIdentity() {
+    const out = { ids: {}, names: {} };
+    if (!currentUser) return out;
+    const addId = v => { const k = normId(v); if (k) out.ids[k] = 1; };
+    const addName = v => { const k = plhNameKey(v); if (k) out.names[k] = 1; };
+    addId(currentUser.id); addName(currentUser.name);
+    const me = (playersCache || []).find(p => p && normId(p.id) === normId(currentUser.id));
+    if (me) { addId(me.id); addName(me.name); addName(me.username); }
+    return out;
+}
+
 function plhVoteGateGroups() {
     if (!currentUser) return [];
     if (isAdminUser()) return [];                 /* المدير مش بيتقفل عليه عشان يقدر يدير الجولات */
-    const meName = String(currentUser.name || "").trim();
-    const meId = normId(currentUser.id);
-    if (!meName && !meId) return [];
-    const myMatchIds = {};
-    (matchesCache || []).forEach(m => {
-        if (!m || !m.id) return;
-        if (String(m.homeName || "").trim() === meName || String(m.awayName || "").trim() === meName) myMatchIds[m.id] = true;
-    });
-    if (!Object.keys(myMatchIds).length) return [];
+    const me = plhMyIdentity();
+    if (!Object.keys(me.ids).length && !Object.keys(me.names).length) return [];
+    const mine = (name) => !!me.names[plhNameKey(name)];
     const myVotes = {};
-    (clipVotesCache || []).forEach(v => { if (v && v.playerId === currentUser.id) myVotes[v.roundId] = v; });
+    (clipVotesCache || []).forEach(v => {
+        if (!v) return;
+        if (me.ids[normId(v.playerId)] || mine(v.playerName)) myVotes[v.roundId] = v;
+    });
     const groups = {};
     (clipsCache || []).forEach(c => {
-        if (!c || !c.matchId || !myMatchIds[c.matchId]) return;
-        if (normId(c.playerId) === meId) return;                       /* كليبك انت — متقدرش تصوّت له */
+        if (!c) return;
+        /* كليبك انت — متقدرش تصوّت له */
+        if (me.ids[normId(c.playerId)] || mine(c.playerName)) return;
+        /* لازم يكون في جولة مفتوحة — مش شرط يكون ليك ماتش فيها */
         const round = clipsRoundById(c.roundId);
-        if (!round || round.status !== "open") return;                  /* التصويت مقفول */
+        if (!round || round.status !== "open") return;
         const kind = c.type === "save" ? "save" : "goal";
         const vote = myVotes[c.roundId];
-        if (vote && vote[kind]) return;                                 /* صوّت في القسم ده خلاص */
+        const myPick = (vote && vote[kind]) ? vote[kind] : "";   /* اللي صوّت له في القسم ده، لو صوّت */
         const key = `${c.roundId}__${kind}`;
         if (!groups[key]) {
-            const m = (matchesCache || []).find(x => x.id === c.matchId);
+            const m = c.matchId ? (matchesCache || []).find(x => x.id === c.matchId) : null;
             groups[key] = {
-                roundId: c.roundId, kind, clips: [],
-                matchLabel: m ? `${m.homeName || ""} ضد ${m.awayName || ""}` : (c.matchLabel || ""),
+                roundId: c.roundId, kind, clips: [], myPick: "",
+                matchLabel: m ? `${m.homeName || ""} ضد ${m.awayName || ""}` : (c.matchLabel || round.title || "جولة كليبس"),
                 roundTitle: round.title || `جولة ${round.no || ""}`
             };
         }
+        if (myPick) groups[key].myPick = myPick;
         groups[key].clips.push(c);
     });
     return Object.keys(groups).map(k => groups[k]);
@@ -11838,16 +12089,132 @@ function plhVoteGateEl() {
 }
 
 function plhVoteGateClose() {
+    try { plhStopGateVideo(); } catch (e) {}
     const el = document.getElementById("plhVoteGate");
     if (el) el.hidden = true;
     plhVoteGateOpen = false;
     document.body.style.overflow = "";
 }
 
+var plhVoteGateSigLast = "";
+function plhVoteGateSig(groups) {
+    return groups.map(g => `${g.roundId}|${g.kind}|${g.myPick || ""}|${g.clips.map(c => c.id + (plhWatched(c.id) ? "w" : "")).join(",")}`).join(";");
+}
+/* ===== إيقاف أي كليب شغال: بنشيل العنصر نفسه مش بنعمل pause بس ===== */
+function plhStopGateVideo() {
+    plhGatePlaying = null;
+    document.querySelectorAll(".plh-gate-th video").forEach(v => {
+        try { v.pause(); } catch (e) {}
+        try { v.removeAttribute("src"); v.load(); } catch (e) {}
+        try { v.remove(); } catch (e) {}
+    });
+    document.querySelectorAll(".plh-gate-th .plh-gate-play").forEach(b => { b.style.display = ""; });
+}
+window.plhStopGateVideo = plhStopGateVideo;
+
+/* ===== التصويت بيتفتح بعد ما اللاعب يتفرّج فعلاً (2.5 ثانية أو 10% من الكليب) ===== */
+const plhWatchedClips = new Set();
+function plhWatched(clipId) { return plhWatchedClips.has(String(clipId || "")); }
+function plhMarkWatched(clipId) {
+    const id = String(clipId || "");
+    if (!id || plhWatchedClips.has(id)) return;
+    plhWatchedClips.add(id);
+    /* بنفتح زرار التصويت في مكانه — مش بنعيد بناء البوابة، عشان الفيديو اللي شغال ميتشالش */
+    try {
+        document.querySelectorAll(`.plh-gate-vote[data-vote-clip="${id}"]`).forEach(btn => {
+            btn.classList.remove("locked");
+            btn.textContent = btn.dataset.switch === "1" ? "غيّر صوتك له" : "صوّت";
+        });
+    } catch (e) {}
+    try { if (typeof clipsRenderFeed === "function") clipsRenderFeed(); } catch (e) {}
+}
+/* بيراقب التشغيل الحقيقي: مش مجرد ضغطة بلا تحميل */
+function plhWatchUnlock(v, clipId) {
+    if (!v || !clipId) return;
+    if (v.dataset.watchFor === String(clipId)) return;
+    v.dataset.watchFor = String(clipId);
+    const check = () => {
+        const t = Number(v.currentTime || 0);
+        const d = Number(v.duration || 0);
+        if (t >= 2.5 || (d > 0 && t >= d * 0.1)) {
+            v.removeEventListener("timeupdate", check);
+            v.removeEventListener("playing", check);
+            plhMarkWatched(clipId);
+        }
+    };
+    v.addEventListener("timeupdate", check);
+    v.addEventListener("playing", check);
+}
+
+/* ===== تشغيل الكليب جوه البوابة: نفس مصدر الفيديو بتاع الفيد، بلا أي قراءة زيادة عند الفتح ===== */
+let plhGatePlaying = null;
+window.plhGatePlay = async function (clipId) {
+    const c = (clipsCache || []).find(x => x.id === clipId);
+    const th = document.querySelector(`[data-gate-th="${clipId}"]`);
+    if (!c || !th) return;
+    const err = document.querySelector(`[data-gate-err="${clipId}"]`);
+    /* نفس الكليب؟ بنقفل ونرجّع الصورة */
+    if (plhGatePlaying === clipId) {
+        const v = th.querySelector("video");
+        if (v) { try { v.pause(); } catch (e) {} v.remove(); }
+        const btn = th.querySelector(".plh-gate-play"); if (btn) btn.style.display = "";
+        plhGatePlaying = null;
+        return;
+    }
+    /* كليب تاني شغال؟ بنوقفه */
+    if (plhGatePlaying) {
+        const prev = document.querySelector(`[data-gate-th="${plhGatePlaying}"]`);
+        if (prev) {
+            const pv = prev.querySelector("video"); if (pv) { try { pv.pause(); } catch (e) {} pv.remove(); }
+            const pb = prev.querySelector(".plh-gate-play"); if (pb) pb.style.display = "";
+        }
+    }
+    plhGatePlaying = clipId;
+    if (err) err.textContent = "";
+    const btn = th.querySelector(".plh-gate-play"); if (btn) btn.style.display = "none";
+    const loading = document.createElement("div");
+    loading.className = "plh-gate-loading";
+    loading.style.cssText = "position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.45);color:#fff;font-size:10px;font-weight:800;";
+    loading.textContent = "بنحمّل...";
+    th.appendChild(loading);
+    try {
+        const r = await clipResolveSrc(c, (p) => { loading.textContent = Math.round(p * 100) + "%"; });
+        if (plhGatePlaying !== clipId) { if (r && r.revoke) { try { r.revoke(); } catch (e) {} } return; }
+        const v = document.createElement("video");
+        v.src = r.src; v.controls = true; v.autoplay = true; v.playsInline = true; v.preload = "auto";
+        v.setAttribute("playsinline", "");
+        th.appendChild(v);
+        plhWatchUnlock(v, clipId);
+        try { await v.play(); } catch (e) {}
+        setTimeout(() => {
+            try {
+                if (plhWatched(clipId)) return;
+                if (v.error || Number(v.readyState) === 0 || Number(v.currentTime) === 0) {
+                    if (err) err.textContent = "الكليب مش قادر يتشغّل — تقدر تصوّت عادي";
+                    plhMarkWatched(clipId);
+                }
+            } catch (e) {}
+        }, 7000);
+    } catch (e) {
+        console.warn("gate play", e);
+        if (err) err.textContent = "الكليب مش قادر يتشغّل — تقدر تصوّت عادي";
+        /* كليب مش قادر يتشغّل ميقفلش اللاعب بره التطبيق */
+        try { plhMarkWatched(clipId); } catch (_) {}
+    } finally {
+        try { loading.remove(); } catch (e) {}
+    }
+};
+
 function plhVoteGateRender() {
-    const groups = plhVoteGateGroups();
+    const all = plhVoteGateGroups();
     const el = plhVoteGateEl();
-    if (!groups.length) { plhVoteGateClose(); return; }
+    /* القسم اللي صوّت فيه خلاص مش بيمنع البوابة، بس بيفضل معروض عشان يقدر يغيّر صوته */
+    const groups = all.filter(g => !g.myPick || !g.clips.some(c => c.id === g.myPick));
+    if (!groups.length) { plhVoteGateSigLast = ""; plhVoteGateClose(); return; }
+    /* نفس المحتوى؟ مفيش داعي نعيد بناء الشاشة — ده اللي كان بيعمل ريفريش باين للاعب */
+    const sig = plhVoteGateSig(all);
+    if (sig === plhVoteGateSigLast && !el.hidden) return;
+    plhVoteGateSigLast = sig;
     plhVoteGateOpen = true;
     document.body.style.overflow = "hidden";
     el.hidden = false;
@@ -11857,36 +12224,58 @@ function plhVoteGateRender() {
             <div class="plh-gate-top">
                 <div class="plh-gate-badge">🎬 تصويت مطلوب</div>
                 <h2>صوّت على لقطات ماتشك الأول</h2>
-                <p>انت لعبت ماتش عليه لقطات — لازم تصوّت في كل قسم قبل ما تكمل في التطبيق.</p>
+                <p>كل لقطات الجولة المفتوحة قدامك — اتفرّج على الكليب وصوّت في كل قسم قبل ما تكمل في التطبيق.</p>
             </div>
             <div class="plh-gate-list">
-                ${groups.map(g => `
+                ${[["goal","⚽ الأهداف","goals"],["save","🧤 التصديات","saves"]].map(([k, label, cls]) => {
+                    const gs = all.filter(g => g.kind === k);
+                    const cnt = gs.reduce((a, g) => a + g.clips.length, 0);
+                    return `<div class="plh-gate-sec ${cls}">
+                        <div class="plh-gate-sec-h"><b>${label}</b><span>${cnt} لقطة</span></div>
+                        ${gs.length ? gs.map(g => `
                     <div class="plh-gate-group">
                         <div class="plh-gate-gh">
                             <b>${esc(g.matchLabel || "ماتش")}</b>
-                            <span>${esc(g.roundTitle)} • ${CLIP_TYPE_LABEL[g.kind]} • ${g.clips.length} لقطة</span>
+                            <span>${esc(g.roundTitle)} • ${CLIP_TYPE_LABEL[g.kind]} • ${g.clips.length} لقطة${g.myPick ? " • صوتك مسجل — تقدر تغيّره" : ""}</span>
                         </div>
                         ${g.clips.map(c => `
                             <div class="plh-gate-clip">
-                                <div class="plh-gate-th">${c.thumb ? `<img src="${esc(c.thumb)}" alt="">` : `<span>🎬</span>`}</div>
+                                <div class="plh-gate-th" data-gate-th="${esc(c.id)}" onclick="plhGatePlay('${escJs(c.id)}')">
+                                    ${c.thumb ? `<img src="${esc(c.thumb)}" alt="">` : `<span>🎬</span>`}
+                                    <button class="plh-gate-play" type="button" aria-label="شغّل الكليب">▶</button>
+                                </div>
                                 <div class="plh-gate-meta">
                                     <b>${esc(c.playerName || "لاعب")}</b>
                                     <span>${Number(c.dur || 0).toFixed(1)} ثانية${c.caption ? " • " + esc(String(c.caption).slice(0, 40)) : ""}</span>
+                                    <span class="plh-gate-err" data-gate-err="${esc(c.id)}"></span>
                                 </div>
-                                <button class="plh-gate-vote" type="button" data-vote-type="${g.kind}" data-vote-clip="${esc(c.id)}">صوّت</button>
+                                ${g.myPick === c.id
+                                    ? `<button class="plh-gate-vote voted" type="button" disabled>✓ صوتك</button>`
+                                    : (plhWatched(c.id)
+                                        ? `<button class="plh-gate-vote" type="button" data-vote-type="${g.kind}" data-vote-clip="${esc(c.id)}" data-switch="${g.myPick ? "1" : "0"}">${g.myPick ? "غيّر صوتك له" : "صوّت"}</button>`
+                                        : `<button class="plh-gate-vote locked" type="button" data-vote-type="${g.kind}" data-vote-clip="${esc(c.id)}" data-switch="${g.myPick ? "1" : "0"}">اتفرّج الأول</button>`)}
                             </div>`).join("")}
-                    </div>`).join("")}
+                    </div>`).join("") : `<div class="plh-gate-sec-empty">مفيش ${k === "goal" ? "أهداف" : "تصديات"} في الجولة المفتوحة دلوقتي.</div>`}
+                    </div>`;
+                }).join("")}
             </div>
             <div class="plh-gate-foot">${total} لقطة مستنية صوتك — البوابة بتقفل لوحدها أول ما تخلص. وتقدر تغيّر صوتك بعد كده عادي.</div>
         </div>`;
     el.querySelectorAll(".plh-gate-vote").forEach(btn => {
         btn.onclick = async () => {
             if (plhVoteGateBusy) return;
+            if (!plhWatched(btn.dataset.voteClip)) return showToast("لازم تتفرج على الكليب الأول", true);
+            try { plhStopGateVideo(); } catch (e) {}      /* الكليب بيقف أول ما يصوّت */
             plhVoteGateBusy = true;
             btn.disabled = true;
             try { await clipsVote(btn.dataset.voteType, btn.dataset.voteClip); }
             finally { plhVoteGateBusy = false; btn.disabled = false; }
             plhVoteGateRender();
+            /* البوابة اتقفلت خلاص؟ بنوديه على الكليبات على طول */
+            try {
+                const gEl = document.getElementById("plhVoteGate");
+                if ((!gEl || gEl.hidden) && plhNavCur() !== "clipsSec") switchSec("clipsSec");
+            } catch (e) {}
         };
     });
 }
@@ -11911,16 +12300,10 @@ function plhVoteGateBlockedPlayers() {
     (clipVotesCache || []).forEach(v => { if (!v) return; (votesByRound[v.roundId] = votesByRound[v.roundId] || []).push(v); });
     players.forEach(p => {
         if (meId && normId(p.id) === meId) return;
-        const myMatchIds = {};
-        (matchesCache || []).forEach(m => {
-            if (!m || !m.id) return;
-            if (String(m.homeName || "").trim() === String(p.name).trim() || String(m.awayName || "").trim() === String(p.name).trim()) myMatchIds[m.id] = true;
-        });
-        if (!Object.keys(myMatchIds).length) return;
         const seen = {};
         let pending = 0, missed = 0, worstDue = 0;
         (clipsCache || []).forEach(c => {
-            if (!c || !c.matchId || !myMatchIds[c.matchId]) return;
+            if (!c) return;
             if (normId(c.playerId) === normId(p.id)) return;
             const round = clipsRoundById(c.roundId);
             if (!round) return;
@@ -11996,7 +12379,7 @@ function plhGateDueFor(playerId, playerName) {
     });
     let due = 0, days = 0;
     Object.keys(rounds).forEach(rid => {
-        const mine = rounds[rid].filter(c => c && c.matchId && normId(c.playerId) !== normId(playerId));
+        const mine = rounds[rid].filter(c => c && normId(c.playerId) !== normId(playerId));
         if (!mine.length) return;
         const myVote = (clipVotesCache || []).find(v => v && v.roundId === rid && v.playerId === playerId);
         const unvoted = mine.some(c => {
@@ -12124,6 +12507,93 @@ window.plhGateSaveSettings = async () => {
     } catch (e) { console.warn("gate settings save", e); showToast("ماحفظتش — جرّب تاني", true); }
 };
 
+/* ================== المتواجدون وآخر دخول ==================
+   كتابة بس: كل لاعب بيكتب مستنده هو في presence، ومفيش أي listener على الكوليكشن ده،
+   فالنبضة بتكلّف كتابة ومش بتعمل قراءات لباقي الأجهزة. القراءة مرة واحدة لما المدير يفتح القسم. */
+const PLH_PRESENCE_COL = "presence";
+const PLH_PRESENCE_TICK_MS = 3 * 60 * 1000;
+const PLH_PRESENCE_ONLINE_MS = 3 * 60 * 1000;
+let plhPresenceTimer = null, plhPresenceLoadedAt = 0, plhPresenceCache = [];
+
+async function plhPresenceBeat(extra) {
+    if (!currentUser || document.hidden) return;
+    try {
+        await setDoc(doc(db, PLH_PRESENCE_COL, String(currentUser.id)), Object.assign({
+            playerId: String(currentUser.id),
+            playerName: currentUser.name || String(currentUser.id),
+            lastSeenAt: Date.now()
+        }, extra || {}), { merge: true });
+    } catch (e) { console.warn("presence", e); }
+}
+function plhPresenceStart() {
+    plhPresenceStop();
+    if (!currentUser) return;
+    plhPresenceBeat();
+    plhPresenceTimer = setInterval(() => { if (!document.hidden) plhPresenceBeat(); }, PLH_PRESENCE_TICK_MS);
+}
+function plhPresenceStop() { if (plhPresenceTimer) { clearInterval(plhPresenceTimer); plhPresenceTimer = null; } }
+
+const PLH_MONTHS = ["يناير","فبراير","مارس","أبريل","مايو","يونيو","يوليو","أغسطس","سبتمبر","أكتوبر","نوفمبر","ديسمبر"];
+function plhAgoText(ms) {
+    const t = Number(ms || 0);
+    if (!t) return "لسه مسجلش";
+    const d = Date.now() - t;
+    if (d < 3 * 60 * 1000) return "دلوقتي";
+    if (d < 60 * 60 * 1000) { const m = Math.floor(d / 60000); return m === 1 ? "من دقيقة" : (m === 2 ? "من دقيقتين" : `من ${m} دقايق`); }
+    if (d < 24 * 60 * 60 * 1000) { const h = Math.floor(d / 3600000); return h === 1 ? "من ساعة" : (h === 2 ? "من ساعتين" : `من ${h} ساعات`); }
+    if (d < 7 * 24 * 60 * 60 * 1000) { const dd = Math.floor(d / 86400000); return dd === 1 ? "من يوم" : (dd === 2 ? "من يومين" : `من ${dd} أيام`); }
+    const dt = new Date(t), hh = dt.getHours(), mm = String(dt.getMinutes()).padStart(2, "0");
+    const ap = hh < 12 ? "ص" : "م";
+    return `${dt.getDate()} ${PLH_MONTHS[dt.getMonth()]} ${hh % 12 === 0 ? 12 : hh % 12}:${mm} ${ap}`;
+}
+function plhPresenceMount() {
+    try {
+        if (document.getElementById("presenceBox")) return;
+        const sec = document.getElementById("adminSec");
+        if (!sec) return;
+        const box = document.createElement("div");
+        box.id = "presenceBox";
+        sec.insertBefore(box, sec.firstChild);
+        plhPresenceRender();
+    } catch (e) { console.warn("presence mount", e); }
+}
+async function plhPresenceRender(force) {
+    const box = document.getElementById("presenceBox");
+    if (!box) return;
+    if (!isAdminUser()) { box.innerHTML = ""; return; }
+    const fresh = force === true || !plhPresenceCache.length || (Date.now() - plhPresenceLoadedAt > 5 * 60 * 1000);
+    if (!fresh) { plhPresencePaint(box); return; }
+    box.innerHTML = `<div class="panel"><div class="sec-head"><div class="sec-title"><i data-lucide="users"></i><span>المتواجدون</span></div></div><div class="empty">بنقرا آخر ظهور…</div></div>`;
+    try {
+        const snap = await getDocs(collection(db, PLH_PRESENCE_COL));
+        plhPresenceCache = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+        plhPresenceLoadedAt = Date.now();
+        plhPresencePaint(box);
+    } catch (e) {
+        console.warn("presence read", e);
+        box.innerHTML = `<div class="panel"><div class="sec-head"><div class="sec-title"><i data-lucide="users"></i><span>المتواجدون</span></div></div><div class="empty">مش قادرين نقرا المتواجدين دلوقتي — جرّب تحديث بعد شوية.</div></div>`;
+    }
+}
+function plhPresencePaint(box) {
+    const rows = (plhPresenceCache || []).slice();
+    const online = (r) => (Date.now() - Number(r.lastSeenAt || 0)) < PLH_PRESENCE_ONLINE_MS;
+    rows.sort((a, b) => (online(b) ? 1 : 0) - (online(a) ? 1 : 0) || Number(b.lastSeenAt || 0) - Number(a.lastSeenAt || 0));
+    const onN = rows.filter(online).length;
+    box.innerHTML = `<div class="panel">
+        <div class="sec-head"><div class="sec-title"><i data-lucide="users"></i><span>المتواجدون</span></div>
+            <span class="badge badge-emerald">${onN} دلوقتي من ${rows.length}</span>
+            <button class="btn btn-ghost btn-sm" type="button" onclick="plhPresenceRender(true)">تحديث</button></div>
+        <div class="vg-adm-list">
+            ${rows.length ? rows.map(r => `<div class="vg-adm-row">
+                <div class="vg-adm-nm">${esc(r.playerName || r.id)}<span>آخر ظهور: ${esc(plhAgoText(r.lastSeenAt))} • آخر دخول: ${esc(plhAgoText(r.lastLoginAt))}</span></div>
+                <div class="vg-adm-btns"><span class="badge ${online(r) ? "badge-emerald" : ""}">${online(r) ? "دلوقتي" : "مش متواجد"}</span></div>
+            </div>`).join("") : `<div class="empty">مفيش بيانات ظهور لسه — بتتجمع أول ما اللاعبين يفتحوا التطبيق.</div>`}
+        </div>
+    </div>`;
+    try { if (window.lucide) lucide.createIcons(); } catch (e) {}
+}
+window.plhPresenceRender = plhPresenceRender;
+
 /* رقم الإصدار ظاهر في حسابي — عشان يتأكد إن التحديث نزل فعلاً مش نسخة قديمة من الكاش */
 (function plhMountVersionLine() {
     try {
@@ -12135,6 +12605,11 @@ window.plhGateSaveSettings = async () => {
         d.className = "plh-verline";
         d.textContent = "إصدار التطبيق: " + PLH_APP_VERSION;
         sec.appendChild(d);
+        const w = document.createElement("div");
+        w.id = "plhWhoLine";
+        w.className = "plh-verline";
+        w.textContent = "";
+        sec.appendChild(w);
     } catch (e) { console.warn("version line", e); }
 })();
 

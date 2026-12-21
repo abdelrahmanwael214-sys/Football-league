@@ -3,7 +3,12 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-    <meta name="theme-color" content="#eef5ff">
+    <meta name="theme-color" content="#050b14">
+    <link rel="manifest" href="./manifest.json">
+    <link rel="apple-touch-icon" href="./icon-192.png">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="دوري المحترفين">
     <meta name="mobile-web-app-capable" content="yes">
     <title>دوري المحترفين | Pro League Hub</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -4046,7 +4051,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.21.3";
+        const PLH_APP_VERSION = "2026.12.21.4";
         function plhVerNum(v) { return String(v || "").split(/[^0-9]+/).filter(Boolean).map(Number); }
         function plhVerNewer(remote, local) {
             const a = plhVerNum(remote), b = plhVerNum(local);
@@ -12223,3 +12228,14 @@ function plhGateMountAdmin() {
                 <button class="dock-item drawer-item" data-sec="matchesSec" type="button"><i data-lucide="calendar-days"></i><span>المباريات</span></button>
                 <button class="dock-item drawer-item" data-sec="profileSec" type="button"><i data-lucide="user-round"></i><span>حسابي</span></button>
             </nav>
+
+<script>
+/* PWA: تسجيل الـ service worker عشان التطبيق يفتح من غير نت — وبيتحدث لوحده مع كل نشر */
+if ("serviceWorker" in navigator) {
+    window.addEventListener("load", function () {
+        navigator.serviceWorker.register("./sw.js", { updateViaCache: "none" }).catch(function () {});
+    });
+}
+</script>
+</body>
+</html>

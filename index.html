@@ -4046,7 +4046,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.21.1";
+        const PLH_APP_VERSION = "2026.12.21.2";
         function plhVerNum(v) { return String(v || "").split(/[^0-9]+/).filter(Boolean).map(Number); }
         function plhVerNewer(remote, local) {
             const a = plhVerNum(remote), b = plhVerNum(local);
@@ -4502,6 +4502,12 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
                 b.classList.toggle("active", b.dataset.sec === secId);
             });
             try { localStorage.setItem(LAST_SEC_KEY, secId); } catch (_) {}
+            if (!skipScroll && !plhNavPopping) {
+                try {
+                    if (plhNavStack[plhNavStack.length - 1] !== secId) plhNavStack.push(secId);
+                    history.pushState({ plh: 1 }, "");
+                } catch (e) {}
+            }
             try { plhLoadSection(secId); } catch (e) { console.warn(e); }
             toggleDrawer(false);
             if (!skipScroll) window.scrollTo({ top: 0, behavior: "smooth" });
@@ -4515,6 +4521,29 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
                 });
             }, 120);
         }
+        /* زر الرجوع في أندرويد: يرجع خطوة جوه التطبيق، وميقفلش غير من الرئيسية */
+        var plhNavStack = ["homeSec"];
+        var plhNavPopping = false;
+        function plhNavCur() {
+            const el = document.querySelector(".sec:not(.hidden)");
+            return el ? el.id : "homeSec";
+        }
+        try { history.replaceState({ plh: 1 }, ""); } catch (e) {}
+        window.addEventListener("popstate", (ev) => {
+            try {
+                if (plhNavPopping) return;
+                if (ev && ev.state && ev.state.plhPlayer) return;          /* مشغل الكليب بيتصرف لوحده */
+                if (clpState && (clpState.expanded || clpState.menuOpen)) return;
+                const cur = plhNavCur();
+                if (cur === "homeSec" || plhNavStack.length <= 1) return;   /* على الرئيسية: سيب التطبيق يقفل */
+                plhNavPopping = true;
+                plhNavStack.pop();
+                const prev = plhNavStack[plhNavStack.length - 1] || "homeSec";
+                switchSec(prev, true);
+                try { history.pushState({ plh: 1 }, ""); } catch (e) {}
+                plhNavPopping = false;
+            } catch (e) { plhNavPopping = false; }
+        });
         window.goToLegends = () => switchSec("legendsSec");
         window.plhGo = (secId) => switchSec(secId);
         document.querySelectorAll(".nav-tab, .drawer-item").forEach(b => {
@@ -11901,7 +11930,7 @@ function plhVoteGateBlockedPlayers() {
             seen[key] = 1;
             const vote = (votesByRound[c.roundId] || []).find(v => v.playerId === p.id);
             if (vote && vote[kind]) return;
-            const closes = Number(round.closesAt || 0);
+            const closes = plhRoundDeadline(round);
             if (round.status === "open" && Date.now() < closes) pending++;
             else missed++;
             worstDue = worstDue || closes;
@@ -11931,11 +11960,20 @@ async function plhGateLoadSettings() {
     return plhGateSettings;
 }
 
+/* مدة التصويت: closesAt لو موجود، وإلا يومين و٣ ساعات من الفتح — نفس قواعد الفوروم */
+const PLH_GATE_WINDOW_MS = (2 * 24 + 3) * 60 * 60 * 1000;
+function plhRoundDeadline(round) {
+    if (!round) return 0;
+    const closes = Number(round.closesAt || 0);
+    if (closes > 0) return closes;
+    const start = Number(round.opensAt || 0) || Number(round.createdAt && round.createdAt.seconds ? round.createdAt.seconds * 1000 : 0);
+    return start ? start + PLH_GATE_WINDOW_MS : 0;
+}
 function plhGateDayIndex(round) {
     if (!round) return 0;
     const start = Number(round.opensAt || 0) || Number(round.createdAt && round.createdAt.seconds ? round.createdAt.seconds * 1000 : 0);
     if (!start) return 0;
-    const closes = Number(round.closesAt || 0);
+    const closes = plhRoundDeadline(round);
     /* الخصم شغال جوه مدة التصويت بس — بعد ما المدة تخلص مفيش أيام جديدة */
     const end = closes > start ? Math.min(Date.now(), closes) : Date.now();
     return Math.max(0, Math.floor((end - start) / 86400000));

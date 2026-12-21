@@ -1677,6 +1677,43 @@ table{color:#263e59!important}th{background:#edf5ff!important;color:#24527f!impo
 @media(min-width:901px){#mobileDock{display:none!important}}
 @media(prefers-reduced-motion:no-preference){.card,.plh-card,.stat-card,.match-card,.comp-card,.nav-tab,.dock-item{transition:transform .18s ease,box-shadow .18s ease,background .18s ease}.card:hover,.plh-card:hover,.stat-card:hover{transform:translateY(-2px);box-shadow:0 13px 30px rgba(35,76,122,.09)!important}}
 
+/* ===== بوابة التصويت على لقطات الماتش ===== */
+.plh-gate{position:fixed;inset:0;z-index:99999;background:rgba(3,8,16,.94);backdrop-filter:blur(7px);
+ display:flex;align-items:flex-start;justify-content:center;padding:18px 12px;overflow-y:auto}
+.plh-gate[hidden]{display:none}
+.plh-gate-box{width:100%;max-width:520px;background:linear-gradient(180deg,#0e1727,#0a1220);border:1px solid rgba(139,92,246,.45);
+ border-radius:20px;padding:16px 14px;box-shadow:0 24px 60px -24px rgba(0,0,0,.9)}
+.plh-gate-top h2{margin:8px 0 4px;font-size:18px;font-weight:900;color:#fff}
+.plh-gate-top p{margin:0 0 12px;font-size:12.5px;color:#9fb0c6;font-weight:700;line-height:1.6}
+.plh-gate-badge{display:inline-flex;align-items:center;gap:6px;padding:4px 11px;border-radius:99px;font-size:11px;font-weight:900;
+ color:#ddd6fe;background:rgba(139,92,246,.22);border:1px solid rgba(167,139,250,.5)}
+.plh-gate-list{display:flex;flex-direction:column;gap:12px;margin-top:4px}
+.plh-gate-group{border:1px solid rgba(255,255,255,.10);border-radius:14px;padding:10px;background:rgba(255,255,255,.03)}
+.plh-gate-gh{display:flex;flex-direction:column;gap:2px;margin-bottom:8px}
+.plh-gate-gh b{font-size:13.5px;font-weight:900;color:#fff}
+.plh-gate-gh span{font-size:11px;color:#8fa1b8;font-weight:800}
+.plh-gate-clip{display:flex;align-items:center;gap:9px;padding:7px;border-radius:11px;background:rgba(255,255,255,.04);margin-top:7px}
+.plh-gate-th{width:56px;height:34px;border-radius:8px;overflow:hidden;background:#0b1421;display:flex;align-items:center;justify-content:center;flex:0 0 auto}
+.plh-gate-th img{width:100%;height:100%;object-fit:cover;display:block}
+.plh-gate-meta{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px}
+.plh-gate-meta b{font-size:12.5px;font-weight:900;color:#fff}
+.plh-gate-meta span{font-size:10.5px;color:#8fa1b8;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.plh-gate-vote{flex:0 0 auto;padding:8px 14px;border-radius:11px;border:0;font-family:inherit;font-size:12.5px;font-weight:900;cursor:pointer;
+ color:#03231a;background:linear-gradient(180deg,#34d399,#10b981);box-shadow:0 6px 16px -8px rgba(16,185,129,.9)}
+.plh-gate-vote:disabled{opacity:.6}
+.plh-gate-foot{margin-top:12px;text-align:center;font-size:11px;color:#7f8ea8;font-weight:800}
+.vg-adm-set{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:8px}
+.vg-adm-set label{display:flex;align-items:center;gap:5px;font-size:12px;font-weight:800;color:#8a6a00}
+.vg-adm-set input[type=number]{width:64px;padding:5px 7px;border-radius:9px;border:1px solid #e3d4a8;font-family:inherit;font-weight:800}
+.vg-adm-hint{font-size:11px;color:#7a6a3a;font-weight:800;margin:0 0 10px}
+.vg-adm-h{font-size:12px;font-weight:900;color:#16233b;margin:10px 0 6px}
+.vg-adm-row{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:7px 9px;border-radius:10px;background:#f7fafd;border:1px solid #e6eef8;margin-bottom:6px}
+.vg-adm-nm{font-size:12.5px;font-weight:900;color:#16233b;display:flex;flex-direction:column}
+.vg-adm-nm span{font-size:10.5px;color:#6b7c93;font-weight:800}
+.vg-adm-btns{display:flex;gap:6px;flex:0 0 auto}
+
+.plh-verline{margin:14px 4px 6px;padding:9px 12px;border-radius:12px;text-align:center;font-size:11.5px;font-weight:900;
+ color:#7f8ea8;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.08)}
 </style>
 
 <style id="plh-contrast-fix">
@@ -4009,7 +4046,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.20.5";
+        const PLH_APP_VERSION = "2026.12.21.1";
         function plhVerNum(v) { return String(v || "").split(/[^0-9]+/).filter(Boolean).map(Number); }
         function plhVerNewer(remote, local) {
             const a = plhVerNum(remote), b = plhVerNum(local);
@@ -4908,6 +4945,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         };
         function plhLoadSection(secId) {
             (PLH_SEC_LOADERS[secId] || []).forEach(fn => { try { fn(); } catch (e) { console.warn(e); } });
+            if (secId === "adminSec") { try { plhGateMountAdmin(); plhGateRenderAdmin(); } catch (e) {} }
         }
 
         onSnapshot(doc(db, "app_settings", "bonuses"), (snap) => {
@@ -9988,6 +10026,7 @@ function clipsRenderHomeCard() {
 /* الرندر بيتجمّع: كل snapshot بيوصل لوحده، ولو رندرنا مع كل واحد الصفحة بتتهزّ */
 let clipsRenderTimer = null;
 function clipsScheduleRender() {
+    try { plhVoteGateRefresh(); } catch (e) {}
     if (clipsRenderTimer) return;
     clipsRenderTimer = setTimeout(() => { clipsRenderTimer = null; clipsRenderAll(); }, 150);
 }
@@ -11040,11 +11079,11 @@ window.clipsPost = async () => {
 let clipVotingBusy = false;
 window.clipsVote = async (type, clipId) => {
     if (!currentUser) return showToast("سجّل دخول الأول", true);
-    const round = clipsCurrentRound();
-    if (!round || round.status !== "open") return showToast("التصويت مقفول", true);
-    if (Date.now() >= Number(round.closesAt || 0)) return showToast("التصويت قفل خلاص", true);
     const clip = clipsCache.find(c => c.id === clipId);
     if (!clip) return;
+    /* الجولة بتتحدد من الكليب نفسه — مش من "الجولة الحالية" — عشان الصوت ما يتحفظش في جولة غلط */
+    const round = clipsRoundById(clip.roundId) || clipsCurrentRound();
+    if (!round || round.status !== "open") return showToast("التصويت مقفول", true);
     const kind = type === "save" ? "save" : "goal";
     if (String(clip.type || "goal") !== kind) return showToast("الكليب ده في قسم تاني", true);
     /* متقدرش تصوّت لكليبك — بنقارن بالـ id المطبّع مش بالاسم */
@@ -11341,6 +11380,7 @@ function clipsOnAuthChange() {
     try { if (clpState) clpClose(true); } catch (e) {}
     if (uid) { clipsBoot(true); clipsScheduleRender(); }
     else { clipsScheduleRender(); }
+    try { plhVoteGateRefresh(); } catch (e) {}
 }
 
 /* keep the admin selects from being wiped when a snapshot lands mid-edit */
@@ -11712,7 +11752,362 @@ window.clipsSendPost = async () => {
 
         lucide.createIcons();
         tryAutoRestoreSession();
-    </script>
+    
+/* ================== بوابة التصويت على لقطات الماتش ==================
+   أي لاعب شارك في ماتش عليه كليبات وماصوّتش في كل الأقسام المفتوحة بتاعته،
+   بيتقفل عليه التطبيق لحد ما يصوّت. الحساب كله من الكاش اللي متحمّل أصلاً
+   (clipsCache + clipVotesCache + clipRoundsCache) — صفر قراءات زيادة. */
+var plhVoteGateBusy = false;
+var plhVoteGateOpen = false;
+
+function plhVoteGateGroups() {
+    if (!currentUser) return [];
+    if (isAdminUser()) return [];                 /* المدير مش بيتقفل عليه عشان يقدر يدير الجولات */
+    const meName = String(currentUser.name || "").trim();
+    const meId = normId(currentUser.id);
+    if (!meName && !meId) return [];
+    const myMatchIds = {};
+    (matchesCache || []).forEach(m => {
+        if (!m || !m.id) return;
+        if (String(m.homeName || "").trim() === meName || String(m.awayName || "").trim() === meName) myMatchIds[m.id] = true;
+    });
+    if (!Object.keys(myMatchIds).length) return [];
+    const myVotes = {};
+    (clipVotesCache || []).forEach(v => { if (v && v.playerId === currentUser.id) myVotes[v.roundId] = v; });
+    const groups = {};
+    (clipsCache || []).forEach(c => {
+        if (!c || !c.matchId || !myMatchIds[c.matchId]) return;
+        if (normId(c.playerId) === meId) return;                       /* كليبك انت — متقدرش تصوّت له */
+        const round = clipsRoundById(c.roundId);
+        if (!round || round.status !== "open") return;                  /* التصويت مقفول */
+        const kind = c.type === "save" ? "save" : "goal";
+        const vote = myVotes[c.roundId];
+        if (vote && vote[kind]) return;                                 /* صوّت في القسم ده خلاص */
+        const key = `${c.roundId}__${kind}`;
+        if (!groups[key]) {
+            const m = (matchesCache || []).find(x => x.id === c.matchId);
+            groups[key] = {
+                roundId: c.roundId, kind, clips: [],
+                matchLabel: m ? `${m.homeName || ""} ضد ${m.awayName || ""}` : (c.matchLabel || ""),
+                roundTitle: round.title || `جولة ${round.no || ""}`
+            };
+        }
+        groups[key].clips.push(c);
+    });
+    return Object.keys(groups).map(k => groups[k]);
+}
+
+function plhVoteGateEl() {
+    let el = document.getElementById("plhVoteGate");
+    if (el) return el;
+    el = document.createElement("div");
+    el.id = "plhVoteGate";
+    el.className = "plh-gate";
+    el.hidden = true;
+    document.body.appendChild(el);
+    return el;
+}
+
+function plhVoteGateClose() {
+    const el = document.getElementById("plhVoteGate");
+    if (el) el.hidden = true;
+    plhVoteGateOpen = false;
+    document.body.style.overflow = "";
+}
+
+function plhVoteGateRender() {
+    const groups = plhVoteGateGroups();
+    const el = plhVoteGateEl();
+    if (!groups.length) { plhVoteGateClose(); return; }
+    plhVoteGateOpen = true;
+    document.body.style.overflow = "hidden";
+    el.hidden = false;
+    const total = groups.reduce((a, g) => a + g.clips.length, 0);
+    el.innerHTML = `
+        <div class="plh-gate-box">
+            <div class="plh-gate-top">
+                <div class="plh-gate-badge">🎬 تصويت مطلوب</div>
+                <h2>صوّت على لقطات ماتشك الأول</h2>
+                <p>انت لعبت ماتش عليه لقطات — لازم تصوّت في كل قسم قبل ما تكمل في التطبيق.</p>
+            </div>
+            <div class="plh-gate-list">
+                ${groups.map(g => `
+                    <div class="plh-gate-group">
+                        <div class="plh-gate-gh">
+                            <b>${esc(g.matchLabel || "ماتش")}</b>
+                            <span>${esc(g.roundTitle)} • ${CLIP_TYPE_LABEL[g.kind]} • ${g.clips.length} لقطة</span>
+                        </div>
+                        ${g.clips.map(c => `
+                            <div class="plh-gate-clip">
+                                <div class="plh-gate-th">${c.thumb ? `<img src="${esc(c.thumb)}" alt="">` : `<span>🎬</span>`}</div>
+                                <div class="plh-gate-meta">
+                                    <b>${esc(c.playerName || "لاعب")}</b>
+                                    <span>${Number(c.dur || 0).toFixed(1)} ثانية${c.caption ? " • " + esc(String(c.caption).slice(0, 40)) : ""}</span>
+                                </div>
+                                <button class="plh-gate-vote" type="button" data-vote-type="${g.kind}" data-vote-clip="${esc(c.id)}">صوّت</button>
+                            </div>`).join("")}
+                    </div>`).join("")}
+            </div>
+            <div class="plh-gate-foot">${total} لقطة مستنية صوتك — البوابة بتقفل لوحدها أول ما تخلص. وتقدر تغيّر صوتك بعد كده عادي.</div>
+        </div>`;
+    el.querySelectorAll(".plh-gate-vote").forEach(btn => {
+        btn.onclick = async () => {
+            if (plhVoteGateBusy) return;
+            plhVoteGateBusy = true;
+            btn.disabled = true;
+            try { await clipsVote(btn.dataset.voteType, btn.dataset.voteClip); }
+            finally { plhVoteGateBusy = false; btn.disabled = false; }
+            plhVoteGateRender();
+        };
+    });
+}
+
+/* بتتنادى من أي تحديث للكليبات أو الأصوات — كله من الكاش، مفيش أي قراءة */
+function plhVoteGateRefresh() {
+    try { plhVoteGateRender(); } catch (e) { console.warn("vote gate", e); }
+}
+
+/* ---------- الخصم: بيتحسب ويتستنى موافقة المدير، مفيش خصم تلقائي ---------- */
+var PLH_GATE_SETTINGS_DOC = "vote_gate";
+var plhGateSettings = { penaltyPoints: 2, deadlineHours: 24 };
+var plhGateSettingsLoaded = false;
+
+
+/* كل اللاعبين المتقفلين أو اللي فاتهم الموعد — كله من الكاش، بدون أي قراءة */
+function plhVoteGateBlockedPlayers() {
+    const out = [];
+    const players = (playersCache || []).filter(p => p && p.name);
+    const meId = currentUser ? normId(currentUser.id) : null;
+    const votesByRound = {};
+    (clipVotesCache || []).forEach(v => { if (!v) return; (votesByRound[v.roundId] = votesByRound[v.roundId] || []).push(v); });
+    players.forEach(p => {
+        if (meId && normId(p.id) === meId) return;
+        const myMatchIds = {};
+        (matchesCache || []).forEach(m => {
+            if (!m || !m.id) return;
+            if (String(m.homeName || "").trim() === String(p.name).trim() || String(m.awayName || "").trim() === String(p.name).trim()) myMatchIds[m.id] = true;
+        });
+        if (!Object.keys(myMatchIds).length) return;
+        const seen = {};
+        let pending = 0, missed = 0, worstDue = 0;
+        (clipsCache || []).forEach(c => {
+            if (!c || !c.matchId || !myMatchIds[c.matchId]) return;
+            if (normId(c.playerId) === normId(p.id)) return;
+            const round = clipsRoundById(c.roundId);
+            if (!round) return;
+            const kind = c.type === "save" ? "save" : "goal";
+            const key = `${c.roundId}__${kind}`;
+            if (seen[key]) return;
+            seen[key] = 1;
+            const vote = (votesByRound[c.roundId] || []).find(v => v.playerId === p.id);
+            if (vote && vote[kind]) return;
+            const closes = Number(round.closesAt || 0);
+            if (round.status === "open" && Date.now() < closes) pending++;
+            else missed++;
+            worstDue = worstDue || closes;
+        });
+        if (pending || missed) out.push({ id: p.id, name: p.name, pending, missed, dueAt: worstDue });
+    });
+    return out;
+}
+
+function plhGateSettingsSafe() {
+    if (!plhGateSettings) plhGateSettings = { penaltyPoints: 2, deadlineHours: 24 };
+    return plhGateSettings;
+}
+
+async function plhGateLoadSettings() {
+    plhGateSettingsSafe();
+    if (plhGateSettingsLoaded) return plhGateSettings;
+    plhGateSettingsLoaded = true;
+    try {
+        const snap = await getDoc(doc(db, "app_settings", PLH_GATE_SETTINGS_DOC));
+        if (snap.exists()) {
+            const d = snap.data() || {};
+            plhGateSettings.penaltyPoints = Number(d.penaltyPoints != null ? d.penaltyPoints : 2);
+            plhGateSettings.deadlineHours = Number(d.deadlineHours != null ? d.deadlineHours : 24);
+        }
+    } catch (e) { console.warn("gate settings", e); }
+    return plhGateSettings;
+}
+
+function plhGateDayIndex(round) {
+    if (!round) return 0;
+    const start = Number(round.opensAt || 0) || Number(round.createdAt && round.createdAt.seconds ? round.createdAt.seconds * 1000 : 0);
+    if (!start) return 0;
+    const closes = Number(round.closesAt || 0);
+    /* الخصم شغال جوه مدة التصويت بس — بعد ما المدة تخلص مفيش أيام جديدة */
+    const end = closes > start ? Math.min(Date.now(), closes) : Date.now();
+    return Math.max(0, Math.floor((end - start) / 86400000));
+}
+
+/* المستحق المحسوب = الأيام اللي عدّت من غير تصويت × النقاط — من الوقت المنقضي، مفيش مؤقتات */
+function plhGateDueFor(playerId, playerName) {
+    plhGateSettingsSafe();
+    const rounds = {};
+    (clipsCache || []).forEach(c => {
+        if (!c || !c.roundId) return;
+        const round = clipsRoundById(c.roundId);
+        if (!round || round.status !== "open") return;
+        (rounds[round.id] = rounds[round.id] || []).push(c);
+    });
+    let due = 0, days = 0;
+    Object.keys(rounds).forEach(rid => {
+        const mine = rounds[rid].filter(c => c && c.matchId && normId(c.playerId) !== normId(playerId));
+        if (!mine.length) return;
+        const myVote = (clipVotesCache || []).find(v => v && v.roundId === rid && v.playerId === playerId);
+        const unvoted = mine.some(c => {
+            const kind = c.type === "save" ? "save" : "goal";
+            return !(myVote && myVote[kind]);
+        });
+        if (!unvoted) return;
+        const d = plhGateDayIndex(clipsRoundById(rid));
+        if (d > 0) { due += d * Math.max(1, Number(plhGateSettings.penaltyPoints || 2)); days += d; }
+    });
+    return { due, days };
+}
+
+function plhGateMarkerId(playerId, round) { return `${playerId}__${round ? round.id : "none"}`; }
+
+/* الموافقة: بتخصم المستحق مرة واحدة بالظبط. لو اتدوس مرتين، المستند بيمنع التكرار. */
+window.plhGateApprove = async (playerId, playerName) => {
+    if (!isAdminUser()) return showToast("للمدير بس", true);
+    const round = clipsCurrentRound();
+    if (!round) return;
+    const info = plhGateDueFor(playerId, playerName);
+    if (info.days <= 0) return showToast("مفيش مستحق على اللاعب ده", true);
+    const pts = Math.max(1, Number(plhGateSettings.penaltyPoints || 2));
+    try {
+        const ref = doc(db, "vote_gate_penalties", plhGateMarkerId(playerId, round));
+        const snap = await getDoc(ref);
+        const d = snap.exists() ? (snap.data() || {}) : {};
+        const done = Math.max(Number(d.daysApplied || 0), Number(d.daysRejected || 0));
+        if (info.days <= done) return showToast("اتخصم أو اترفض قبل كده — مفيش حاجة جديدة", true);
+        const charge = (info.days - done) * pts;
+        await setDoc(ref, { playerId, playerName: playerName || "", roundId: round.id, daysApplied: info.days, points: charge, approvedBy: currentUser ? currentUser.id : "", updatedAt: serverTimestamp() }, { merge: true });
+        await adjustPoints(playerId, playerName || playerId, -charge, `خصم تصويت: ${info.days - done} يوم من غير صوت على لقطات الماتش`, true);
+        showToast(`اتخصم ${charge} نقطة من ${playerName || "اللاعب"}`);
+        plhGateRenderAdmin();
+    } catch (e) { console.warn("gate approve", e); showToast("الخصم ماحصلش — جرّب تاني", true); }
+};
+window.plhGateApplyPenalty = (a, b) => window.plhGateApprove(a, b);
+
+/* الرفض: مفيش أي خصم، والأيام دي بتتقفل ومش هتترجع تاني */
+window.plhGateReject = async (playerId, playerName) => {
+    if (!isAdminUser()) return showToast("للمدير بس", true);
+    const round = clipsCurrentRound();
+    if (!round) return;
+    const info = plhGateDueFor(playerId, playerName);
+    try {
+        const ref = doc(db, "vote_gate_penalties", plhGateMarkerId(playerId, round));
+        const snap = await getDoc(ref);
+        const d = snap.exists() ? (snap.data() || {}) : {};
+        const done = Math.max(Number(d.daysApplied || 0), Number(d.daysRejected || 0));
+        const days = Math.max(done, info.days);
+        await setDoc(ref, { playerId, playerName: playerName || "", roundId: round.id, daysRejected: days, updatedAt: serverTimestamp() }, { merge: true });
+        showToast("اترفض — مفيش خصم اتحصل");
+        plhGateRenderAdmin();
+    } catch (e) { console.warn("gate reject", e); showToast("ماحصلش — جرّب تاني", true); }
+};
+
+/* إشعار للمدير مرة واحدة في اليوم فيه مين مستحق عليه وكام — قبل أي خصم */
+async function plhGateNotifyPending() {
+    if (!isAdminUser()) return;
+    const day = new Date().toISOString().slice(0, 10);
+    try {
+        if (localStorage.getItem("plh_gate_notified") === day) return;
+    } catch (e) { return; }
+    const rows = plhVoteGateBlockedPlayers().filter(r => r.pending > 0);
+    const pending = rows.map(r => ({ r, info: plhGateDueFor(r.id, r.name) })).filter(x => x.info.days > 0);
+    if (!pending.length) return;
+    const totalPts = pending.reduce((a, x) => a + x.info.due, 0);
+    const lines = pending.slice(0, 8).map(x => `${x.r.name}: ${x.info.due} نقطة (${x.info.days} يوم)`).join(" • ");
+    try {
+        /* بنسجّل اليوم قبل الإرسال — عشان ميتكررش لو الرندر اتنادى أكتر من مرة */
+        localStorage.setItem("plh_gate_notified", day);
+        await pushNotification("points", "خصم تصويت مستني موافقتك", `${lines}${pending.length > 8 ? " • وغيرهم" : ""} — إجمالي ${totalPts} نقطة. مفيش خصم بيتحصل غير لما توافق من لوحة المدير.`);
+    } catch (e) { console.warn("gate notify", e); }
+}
+
+function plhGateRenderAdmin() {
+    const box = document.getElementById("voteGateAdminBox");
+    if (!box) return;
+    if (!isAdminUser()) { box.innerHTML = ""; return; }
+    plhGateSettingsSafe();
+    const rows = plhVoteGateBlockedPlayers();
+    const blocked = rows.filter(r => r.pending > 0);
+    const missed = rows.filter(r => r.missed > 0);
+    const pts = Number(plhGateSettings.penaltyPoints || 2);
+    const line = (r, kind) => {
+        const due = plhGateDueFor(r.id, r.name);
+        const dueTxt = due.days > 0 ? `مستحق ${due.due} نقطة (${due.days} يوم)` : `مفيش مستحق لسه`;
+        return `<div class="vg-adm-row">
+        <div class="vg-adm-nm">${esc(r.name)}<span>${kind === "pending" ? `${r.pending} قسم مستني صوته` : `${r.missed} قسم فاته`} • ${dueTxt}</span></div>
+        <div class="vg-adm-btns">
+            <button class="btn btn-danger btn-sm" type="button" ${due.days > 0 ? "" : "disabled"} onclick="plhGateApprove('${escJs(r.id)}','${escJs(r.name)}')">موافقة على ${due.due || pts}</button>
+            <button class="btn btn-ghost btn-sm" type="button" ${due.days > 0 ? "" : "disabled"} onclick="plhGateReject('${escJs(r.id)}','${escJs(r.name)}')">رفض</button>
+        </div>
+    </div>`;
+    };
+    box.innerHTML = `<div class="panel">
+        <div class="sec-head"><div class="sec-title"><i data-lucide="vote"></i><span>بوابة التصويت على اللقطات</span></div></div>
+        <div class="vg-adm-set">
+            <label>نقاط الخصم في اليوم <input id="gatePenaltyPts" type="number" min="1" value="${pts}"></label>
+            <label>المهلة (ساعة) <input id="gateDeadlineHrs" type="number" min="1" value="${Number(plhGateSettings.deadlineHours || 24)}"></label>
+            <button class="btn btn-gold btn-sm" type="button" onclick="plhGateSaveSettings()">حفظ</button>
+        </div>
+        <p class="vg-adm-hint">مفيش خصم بيتحصل لوحده. المستحق بيتحسب من الأيام اللي عدّت من غير تصويت، وبيوصلك إشعار بيه، ومفيش حاجة بتتخصم غير لما توافق.</p>
+        <div class="vg-adm-list">
+            <div class="vg-adm-h">متقفلين دلوقتي (${blocked.length})</div>
+            ${blocked.length ? blocked.map(r => line(r, "pending")).join("") : `<div class="empty">مفيش حد متقفل دلوقتي</div>`}
+            <div class="vg-adm-h">فاتهم الموعد (${missed.length})</div>
+            ${missed.length ? missed.map(r => line(r, "missed")).join("") : `<div class="empty">مفيش حد فاته</div>`}
+        </div>
+    </div>`;
+    try { if (window.lucide) lucide.createIcons(); } catch (e) {}
+    try { plhGateNotifyPending(); } catch (e) {}
+}
+
+window.plhGateSaveSettings = async () => {
+    if (!isAdminUser()) return;
+    const pts = Math.max(1, parseInt((document.getElementById("gatePenaltyPts") || {}).value, 10) || 2);
+    const hrs = Math.max(1, parseInt((document.getElementById("gateDeadlineHrs") || {}).value, 10) || 24);
+    try {
+        await setDoc(doc(db, "app_settings", PLH_GATE_SETTINGS_DOC), { penaltyPoints: pts, deadlineHours: hrs, updatedAt: serverTimestamp() }, { merge: true });
+        plhGateSettings = { penaltyPoints: pts, deadlineHours: hrs };
+        plhGateSettingsLoaded = true;
+        showToast("اتحفظت إعدادات بوابة التصويت");
+        plhGateRenderAdmin();
+    } catch (e) { console.warn("gate settings save", e); showToast("ماحفظتش — جرّب تاني", true); }
+};
+
+/* رقم الإصدار ظاهر في حسابي — عشان يتأكد إن التحديث نزل فعلاً مش نسخة قديمة من الكاش */
+(function plhMountVersionLine() {
+    try {
+        if (document.getElementById("plhVersionLine")) return;
+        const sec = document.getElementById("profileSec");
+        if (!sec) return;
+        const d = document.createElement("div");
+        d.id = "plhVersionLine";
+        d.className = "plh-verline";
+        d.textContent = "إصدار التطبيق: " + PLH_APP_VERSION;
+        sec.appendChild(d);
+    } catch (e) { console.warn("version line", e); }
+})();
+
+function plhGateMountAdmin() {
+    try {
+        if (document.getElementById("voteGateAdminBox")) return;
+        const pane = document.getElementById("aTabClips");
+        if (!pane) return;
+        const box = document.createElement("div");
+        box.id = "voteGateAdminBox";
+        pane.insertBefore(box, pane.firstChild);
+        plhGateLoadSettings().then(() => plhGateRenderAdmin());
+    } catch (e) { console.warn("gate admin mount", e); }
+}
+
+</script>
     <!-- ===== تعديل عدد البطولات يدوياً من لوحة المدير ===== -->
 <script type="module">
   import { getApps } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js';

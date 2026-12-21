@@ -4204,7 +4204,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.21.27";
+        const PLH_APP_VERSION = "2026.12.21.28";
         function plhVerNum(v) { return String(v || "").split(/[^0-9]+/).filter(Boolean).map(Number); }
         function plhVerNewer(remote, local) {
             const a = plhVerNum(remote), b = plhVerNum(local);
@@ -4629,7 +4629,17 @@ window.plhDebugRole = () => {
         function plhApplyPointsLocal(pid, delta, reason) {
             try {
                 const p = (playersCache || []).find(x => x && normId(x.id) === normId(pid));
-                const base = plhPendingSync[pid] ? Number(plhPendingSync[pid].value || 0) : Number((p && p.points) || 0);
+                const pendVal = plhPendingSync[pid] ? Number(plhPendingSync[pid].value) : NaN;
+                const known = p && Number.isFinite(Number(p.points));
+                /* لو مفيش رقم حقيقي في الإيد (قراءة فاشلة أو مستند مش محمّل) مش بنخترع رقم من صفر —
+                   بنسيب الرصيد زي ما هو وبنعلّمه إنه مش متأكد. الكتابة للسيرفر بتبقى increment فمش بتأثر. */
+                if (!known && !Number.isFinite(pendVal)) {
+                    plhPendingSync[pid] = { value: null, unknown: true, at: Date.now() };
+                    if (reason) pointsLogCache = [{ id: "local_" + Date.now(), playerId: pid, playerName: pid, delta: Number(delta || 0), reason, createdAt: { seconds: Math.floor(Date.now() / 1000) }, local: true }, ...(pointsLogCache || [])].slice(0, 60);
+                    try { updateMyWalletUI(); } catch (e) {}
+                    return;
+                }
+                const base = Number.isFinite(pendVal) ? pendVal : Number(p.points);
                 const value = base + Number(delta || 0);
                 if (p) p.points = value;
                 plhPendingSync[pid] = { value, at: Date.now() };
@@ -5402,7 +5412,12 @@ window.plhDebugRole = () => {
                 const raw = patch[key], sen = plhSentinelOf(raw);
                 if (!sen) { plhSetPath(out, key, raw); return; }
                 if (sen.k === "ts") { plhSetPath(out, key, plhNowTs()); return; }
-                if (sen.k === "inc") { plhSetPath(out, key, (Number(plhGetPath(out, key)) || 0) + sen.n); return; }
+                if (sen.k === "inc") {
+                    const cur = plhGetPath(out, key);
+                    if (!Number.isFinite(Number(cur))) { plhSetPath(out, "__plhUnknown_" + String(key).replace(/\./g, "_"), true); return; }
+                    plhSetPath(out, key, Number(cur) + sen.n);
+                    return;
+                }
                 const arr = Array.isArray(plhGetPath(out, key)) ? plhGetPath(out, key).slice() : [];
                 sen.v.forEach(x => { if (!arr.some(y => JSON.stringify(y) === JSON.stringify(x))) arr.push(x); });
                 plhSetPath(out, key, arr);
@@ -14463,8 +14478,10 @@ async function mkRequestBuy(playerId, pctWanted) {
     const cap = mkCanBuy(playerId, me.id, pct);
     if (!cap.ok) return B.showToast(`سقف المستثمر ${cap.max}% — معاك ${cap.held}% والطلب ${pct}% (زيادة ${cap.over})`, true);
     const cost = mkBuyCost(st.price, pct);
-    const myPts = Number((B.players.find(p => p && B.normId(p.id) === B.normId(me.id)) || {}).points || 0);
-    if (myPts < cost) return B.showToast(`رصيدك ${money(myPts)} مش كفاية (المطلوب ${money(cost)})`, true);
+    /* رصيد لازم يتأكد من قراءة حقيقية — مش من كاش ممكن يكون فاضي */
+    const bal = await mkVerifyPoints(me.id);
+    if (!bal.ok) return B.showToast("مش قادرين نتأكد من رصيدك دلوقتي — جرّب تاني بعد شوية (القريّات واقفة)", true);
+    if (bal.points < cost) return B.showToast(`رصيدك ${money(bal.points)} مش كفاية (المطلوب ${money(cost)})`, true);
     const row = {
         playerId, playerName: pl.name, investorId: me.id, investorName: me.name,
         pct, price: st.price, cost, status: "pending",
@@ -14481,14 +14498,24 @@ async function mkRequestBuy(playerId, pctWanted) {
     finally { mkRender(); }
 }
 /* تنفيذ الشراء بعد موافقة المدير */
+/* الرصيد الحقيقي من السيرفر — لو القراءة فشلت بنرفض العملية بدل ما نكتب رقم محسوب */
+async function mkVerifyPoints(playerId) {
+    try {
+        const snap = await B.getDoc(B.doc(B.db, "players", playerId));
+        if (!snap.exists()) return { ok: false, points: 0 };
+        const v = Number((snap.data() || {}).points);
+        if (!Number.isFinite(v)) return { ok: false, points: 0 };
+        return { ok: true, points: v };
+    } catch (e) { return { ok: false, points: 0 }; }
+}
 async function mkExecuteBuy(req) {
     const st = S.prices[req.playerId];
     const pl = (B.players || []).find(p => p && p.id === req.playerId);
     if (!st || !pl) return false;
     const pct = Number(req.pct) || 0, cost = mkBuyCost(req.price, pct);
-    const inv = (B.players || []).find(p => p && B.normId(p.id) === B.normId(req.investorId));
-    const invPts = Number((inv || {}).points || 0);
-    if (invPts < cost) return false;
+    const bal = await mkVerifyPoints(req.investorId);
+    if (!bal.ok) { B.showToast("مش قادرين نتأكد من الرصيد — التنفيذ اتقفل", true); return false; }
+    if (bal.points < cost) return false;
     await B.adjustPoints(req.investorId, req.investorName, -cost, `شراء ${pct}% من ${pl.name}`, false);
     await B.adjustPoints(req.playerId, pl.name, cost, `بيع حصة ${pct}% لـ ${req.investorName}`, false);
     const hId = `${req.playerId}__${req.investorId}`;
@@ -14798,16 +14825,39 @@ function mkRangeChips() {
     return `<div class="mk-chips">${items.map(([k, t]) => `<button class="mk-chip ${S.range === k ? "on" : ""}" type="button" onclick="mkSetRange('${k}')">${t}</button>`).join("")}</div>`;
 }
 
+function mkMyHoldingsStrip() {
+    const me = B.user;
+    if (!me) return "";
+    const mine = (S.holdings || []).filter(h => h.investorId === me.id && Number(h.pct) > 0);
+    if (!mine.length) return `<div class="mk-mine-empty">لسه مامعاكش حصص في حد — ابدأ من القايمة تحت</div>`;
+    return `<div class="mk-mine">
+        <div class="mk-mine-h">اللاعبين اللي انت شاري فيهم (${mine.length})</div>
+        ${mine.map(h => {
+            const pl = (B.players || []).find(p => p && p.id === h.playerId) || {};
+            const st = S.prices[h.playerId] || {};
+            return `<div class="mk-mine-row">
+                <div class="mk-ava">${mkEsc((pl.name || "?").charAt(0))}</div>
+                <div class="mk-card-mid">
+                    <div class="mk-card-name">${mkEsc(pl.name || h.playerId)}</div>
+                    <div class="mk-card-sub">حصتك ${h.pct}% • السعر ${mkMoney(st.price || 0)}</div>
+                </div>
+                <button class="mk-openbtn" type="button" onclick="mkOpenPlayer('${mkEsc(h.playerId)}')">ادخل على اللاعب</button>
+            </div>`;
+        }).join("")}
+    </div>`;
+}
+
 function mkCard(pl) {
     const st = S.prices[pl.id] || { price: mkBasePrice(pl) };
     const ch = mkChange(pl.id, "day");
     const up = ch.pct >= 0;
     const state = mkListingState(pl.id);
-    return `<div class="mk-card" onclick="mkOpenPlayer('${mkEsc(pl.id)}')">
+    return `<div class="mk-card">
         <div class="mk-ava">${mkEsc((pl.name || "?").trim().charAt(0))}</div>
         <div class="mk-card-mid">
             <div class="mk-card-name">${mkEsc(pl.name)}</div>
             <div class="mk-card-sub">القيمة السوقية ${mkMoney(st.price)} • ${state.ok ? "متاح" : mkEsc(state.txt)}</div>
+            <button class="mk-openbtn" type="button" onclick="mkOpenPlayer('${mkEsc(pl.id)}')">ادخل على اللاعب</button>
         </div>
         <div class="mk-card-right">
             ${mkSpark(pl.id, 54, 26)}
@@ -14857,7 +14907,7 @@ function mkMarketHTML() {
             ${[["market", "السوق"], ["portfolio", "محفظتي"], ["log", "السجل"], ["leaders", "المتصدرين"]].map(([k, t]) =>
                 `<button class="mk-tab ${S.tab === k ? "on" : ""}" type="button" onclick="mkSetTab('${k}')">${t}</button>`).join("")}
         </div>
-        ${S.tab === "market" ? mkAdminBar() + (S.loadErr ? `<div class="mk-empty">${mkEsc(S.loadErr)}</div>` : `<div class="mk-list">${list.map(mkCard).join("") || `<div class="mk-empty">مفيش لاعبين</div>`}</div>`) : ""}
+        ${S.tab === "market" ? (S.loadErr ? `<div class="mk-empty">${mkEsc(S.loadErr)}</div>` : mkMyHoldingsStrip() + `<div class="mk-list">${list.map(mkCard).join("") || `<div class="mk-empty">مفيش لاعبين</div>`}</div>`) : ""}
         ${S.tab === "portfolio" ? mkPortfolioHTML() : ""}
         ${S.tab === "log" ? mkLogHTML() : ""}
         ${S.tab === "leaders" ? mkLeadersHTML() : ""}
@@ -14879,11 +14929,12 @@ function mkPortfolioHTML() {
         const pl2 = r2(val - Number(h.cost || 0));
         const pctv = Number(h.cost) > 0 ? (pl2 / Number(h.cost)) * 100 : 0;
         const up = pl2 >= 0;
-        return `<div class="mk-card" onclick="mkOpenPlayer('${mkEsc(h.playerId)}')">
+        return `<div class="mk-card">
             <div class="mk-ava">${mkEsc(((pl && pl.name) || "?").charAt(0))}</div>
             <div class="mk-card-mid">
                 <div class="mk-card-name">${mkEsc((pl && pl.name) || h.playerId)}</div>
                 <div class="mk-card-sub">${h.pct}% • اشتريت بـ ${mkMoney(avg)}/نسبة • قيمتهم ${mkMoney(val)}</div>
+                <button class="mk-openbtn" type="button" onclick="mkOpenPlayer('${mkEsc(h.playerId)}')">ادخل على اللاعب</button>
             </div>
             <div class="mk-card-right">
                 <div class="mk-card-price ${Math.abs(pl2) < 0.005 ? "flat" : (up ? "up" : "down")}">${Math.abs(pl2) < 0.005 ? "بدون تغيير" : (up ? "+" : "") + mkMoney(pl2)}</div>
@@ -15125,6 +15176,7 @@ window.MKT = {
     setListing: mkSetListing, holders: mkHolders, heldBy: mkHeldBy, listingState: mkListingState,
     setFrozen: mkSetFrozen, settings: () => S.settings,
     requestBuy: mkRequestBuy, approveRequest: mkApproveRequest, rejectRequest: mkRejectRequest, executeBuy: mkExecuteBuy,
+    verifyPoints: mkVerifyPoints,
     adminDecide: mkAdminDecide, playerDecide: mkPlayerDecide, reqReady: mkReqReady
 };
 
@@ -15146,6 +15198,12 @@ window.MKT = {
     .mk-tab.on { background:#fcd34d; color:#0b1220; border-color:#fcd34d; }
     .mk-list { display:flex; flex-direction:column; gap:8px; }
     .mk-card { display:flex; align-items:center; gap:10px; background:#0f172a; border:1px solid #1e293b; border-radius:14px; padding:10px 12px; }
+    .mk-openbtn { margin-top:7px; background:#1d4ed8; color:#fff; border:1px solid #2563eb; border-radius:9px; padding:6px 11px; font-size:11px; font-weight:900; }
+    .mk-mine { background:#0f172a; border:1px solid #334155; border-radius:14px; padding:11px 12px; display:flex; flex-direction:column; gap:8px; }
+    .mk-mine-h { font-size:12.5px; font-weight:900; color:#fcd34d; }
+    .mk-mine-row { display:flex; align-items:center; gap:10px; border-top:1px dashed #1e293b; padding-top:8px; }
+    .mk-mine-row:first-of-type { border-top:none; padding-top:0; }
+    .mk-mine-empty { background:#0f172a; border:1px dashed #334155; border-radius:12px; padding:10px 12px; font-size:11.5px; color:#94a3b8; }
     .mk-ava { width:38px; height:38px; border-radius:50%; background:linear-gradient(135deg,#1e293b,#334155); color:#fcd34d; display:flex; align-items:center; justify-content:center; font-weight:900; font-size:16px; flex:0 0 38px; }
     .mk-card-mid { flex:1; min-width:0; }
     .mk-card-name { font-size:13.5px; font-weight:900; color:#e2e8f0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }

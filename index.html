@@ -4204,7 +4204,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.21.25";
+        const PLH_APP_VERSION = "2026.12.21.26";
         function plhVerNum(v) { return String(v || "").split(/[^0-9]+/).filter(Boolean).map(Number); }
         function plhVerNewer(remote, local) {
             const a = plhVerNum(remote), b = plhVerNum(local);
@@ -14167,7 +14167,7 @@ const money = (n) => B.money(n);
 const pctTxt = (n) => (Math.round((Number(n) || 0) * 100) / 100).toFixed(2) + "%";
 
 const S = {
-    prices: {}, holdings: [], orders: [], trades: [], listings: {}, history: {},
+    prices: {}, holdings: [], orders: [], trades: [], listings: {}, history: {}, requests: [],
     settings: { frozen: false }, loaded: false, loading: false, loadErr: "",
     tab: "market", playerId: null, range: "day", busy: false, note: ""
 };
@@ -14219,9 +14219,10 @@ function mkApplyPct(state, deltaPct, kind) {
 function mkBuyCost(price, pct) { return r2(Number(price) * (Number(pct) / 100)); }
 function mkSellQuote(price, pct) {
     const gross = mkBuyCost(price, pct);
-    const fee = r2(gross * MK.SELL_FEE);
-    const toPlayer = r2(gross * MK.FEE_PLAYER);
-    const burned = r2(gross * MK.FEE_BURN);
+    const feePct = Number((S.settings || {}).sellFee != null ? S.settings.sellFee : MK.SELL_FEE * 100) / 100;
+    const fee = r2(gross * feePct);
+    const toPlayer = r2(fee * 2 / 3);
+    const burned = r2(fee - toPlayer);
     return { gross, fee, toPlayer, burned, net: r2(gross - fee) };
 }
 /* توزيع تغيّر نقاط اللاعب على المستثمرين: 80% على اللاعب و20% على التطبيق */
@@ -14238,7 +14239,7 @@ function mkCanBuy(playerId, investorId, pctWanted, holdings) {
     const list = holdings || S.holdings;
     const held = list.filter(h => h.playerId === playerId && h.investorId === investorId)
         .reduce((a, h) => a + (Number(h.pct) || 0), 0);
-    const max = MK.MAX_INVESTOR * 100;
+    const max = Number((S.settings || {}).maxInvestor || MK.MAX_INVESTOR * 100);
     if (held + Number(pctWanted) > max + 1e-9) {
         return { ok: false, held: r2(held), max, over: r2(held + Number(pctWanted) - max) };
     }
@@ -14257,13 +14258,14 @@ async function mkLoad(force) {
     if (S.loaded && !force) return;
     S.loading = true; S.loadErr = "";
     try {
-        const [pSnap, hSnap, oSnap, lSnap, tSnap, sSnap] = await Promise.all([
+        const [pSnap, hSnap, oSnap, lSnap, tSnap, sSnap, rSnap] = await Promise.all([
             getDocs(collection(db, "market_prices")),
             getDocs(collection(db, "market_holdings")),
             getDocs(collection(db, "market_orders")),
             getDocs(collection(db, "market_listings")),
             getDocs(query(collection(db, "market_trades"), orderBy("at", "desc"), limit(60))),
-            getDocs(collection(db, "market_settings"))
+            getDocs(collection(db, "market_settings")),
+            getDocs(collection(db, "market_requests"))
         ]);
         S.prices = {};
         pSnap.docs.forEach(d => { const x = d.data() || {}; S.prices[d.id] = Object.assign({ playerId: d.id }, x); });
@@ -14272,6 +14274,8 @@ async function mkLoad(force) {
         S.listings = {};
         lSnap.docs.forEach(d => { S.listings[d.id] = Object.assign({ playerId: d.id }, d.data() || {}); });
         S.trades = tSnap.docs.map(d => Object.assign({ id: d.id }, d.data() || {}));
+        S.requests = rSnap.docs.map(d => Object.assign({ id: d.id }, d.data() || {}))
+            .sort((a, b) => Number(b.at || 0) - Number(a.at || 0));
         const setDocRow = sSnap.docs.find(d => d.id === "global");
         S.settings = setDocRow ? Object.assign({ frozen: false }, setDocRow.data() || {}) : { frozen: false };
         S.loaded = true;
@@ -14337,17 +14341,16 @@ async function mkEnsureAll() {
 function mkParticipants() {
     return (B.players || []).filter(p => p && p.id && p.name && !p.deleted);
 }
+/* كل لاعب في السوق على طول — مفيش موافقة لاعب ولا انتظار. التحكم بس من المدير: تجميد أو إيقاف لاعب. */
 function mkIsTradable(playerId) {
     const l = S.listings[playerId];
-    if (!l) return false;
-    return !!(l.playerApproved && l.adminApproved && !l.paused) && !S.settings.frozen;
+    if (S.settings.frozen) return false;
+    return !(l && l.paused);
 }
 function mkListingState(playerId) {
     const l = S.listings[playerId] || {};
-    if (S.settings.frozen) return { ok: false, txt: "التداول متجمّد" };
-    if (l.paused) return { ok: false, txt: "التداول موقوف" };
-    if (!l.playerApproved) return { ok: false, txt: "اللاعب لسه ما وافقش" };
-    if (!l.adminApproved) return { ok: false, txt: "مستني موافقة المدير" };
+    if (S.settings.frozen) return { ok: false, txt: "السوق متجمّد" };
+    if (l.paused) return { ok: false, txt: "التداول موقوف من المدير" };
     return { ok: true, txt: "السوق مفتوح" };
 }
 
@@ -14418,6 +14421,84 @@ async function mkDistribute(playerId, deltaPoints, reason) {
 }
 
 /* ---------- الشراء ---------- */
+/* أي طلب استثمار بيروح للمدير — مفيش شراء من غير موافقته */
+async function mkRequestBuy(playerId, pctWanted) {
+    const me = B.user;
+    if (!me) return B.showToast("سجّل دخول الأول", true);
+    const st = S.prices[playerId];
+    const pl = (B.players || []).find(p => p && p.id === playerId);
+    if (!st || !pl) return B.showToast("اللاعب مش في السوق", true);
+    if (B.normId(me.id) === B.normId(playerId)) return B.showToast("مش بتشتري حصتك في نفسك", true);
+    const stt = mkListingState(playerId);
+    if (!stt.ok) return B.showToast(stt.txt, true);
+    const pct = Math.round((Number(pctWanted) || 0) * 100) / 100;
+    if (pct <= 0) return B.showToast("اكتب نسبة صحيحة", true);
+    const cap = mkCanBuy(playerId, me.id, pct);
+    if (!cap.ok) return B.showToast(`سقف المستثمر ${cap.max}% — معاك ${cap.held}% والطلب ${pct}% (زيادة ${cap.over})`, true);
+    const cost = mkBuyCost(st.price, pct);
+    const myPts = Number((B.players.find(p => p && B.normId(p.id) === B.normId(me.id)) || {}).points || 0);
+    if (myPts < cost) return B.showToast(`رصيدك ${money(myPts)} مش كفاية (المطلوب ${money(cost)})`, true);
+    const row = {
+        playerId, playerName: pl.name, investorId: me.id, investorName: me.name,
+        pct, price: st.price, cost, status: "pending", at: Date.now(), createdAt: serverTimestamp()
+    };
+    try {
+        const ref = doc(collection(db, "market_requests"));
+        await setDoc(ref, row);
+        S.requests = [{ id: ref.id }, ...S.requests].map((x, i) => i === 0 ? Object.assign({ id: ref.id }, row) : x);
+        try { await B.pushNotification("market", `📥 طلب استثمار في ${pl.name}`, `${me.name} عايز ${pct}% بـ ${money(cost)} نقطة — مستني موافقة المدير`); } catch (e) {}
+        B.showToast(`طلبك راح للمدير: ${pct}% من ${pl.name} بـ ${money(cost)}`);
+    } catch (e) { console.warn("request buy", e); B.showToast("الطلب ماحصلش — جرّب تاني", true); }
+    finally { mkRender(); }
+}
+/* تنفيذ الشراء بعد موافقة المدير */
+async function mkExecuteBuy(req) {
+    const st = S.prices[req.playerId];
+    const pl = (B.players || []).find(p => p && p.id === req.playerId);
+    if (!st || !pl) return false;
+    const pct = Number(req.pct) || 0, cost = mkBuyCost(req.price, pct);
+    const inv = (B.players || []).find(p => p && B.normId(p.id) === B.normId(req.investorId));
+    const invPts = Number((inv || {}).points || 0);
+    if (invPts < cost) return false;
+    await B.adjustPoints(req.investorId, req.investorName, -cost, `شراء ${pct}% من ${pl.name}`, false);
+    await B.adjustPoints(req.playerId, pl.name, cost, `بيع حصة ${pct}% لـ ${req.investorName}`, false);
+    const hId = `${req.playerId}__${req.investorId}`;
+    const cur = S.holdings.find(h => h.id === hId) || { id: hId, playerId: req.playerId, investorId: req.investorId, investorName: req.investorName, pct: 0, cost: 0 };
+    cur.pct = r2(Number(cur.pct || 0) + pct);
+    cur.cost = r2(Number(cur.cost || 0) + cost);
+    S.holdings = S.holdings.filter(h => h.id !== hId).concat([cur]);
+    await setDoc(doc(db, "market_holdings", hId), { playerId: req.playerId, investorId: req.investorId, investorName: req.investorName, pct: cur.pct, cost: cur.cost, updatedAt: serverTimestamp() }, { merge: true });
+    await mkApplyDemand(req.playerId, pct, +1);
+    await setDoc(doc(collection(db, "market_trades")), {
+        type: "buy", playerId: req.playerId, playerName: pl.name, investorId: req.investorId, investorName: req.investorName,
+        pct, price: req.price, gross: cost, at: Date.now(), createdAt: serverTimestamp()
+    });
+    return true;
+}
+async function mkApproveRequest(reqId) {
+    const req = (S.requests || []).find(x => x.id === reqId);
+    if (!req || req.status !== "pending") return B.showToast("الطلب مش موجود", true);
+    try {
+        const ok = await mkExecuteBuy(req);
+        if (!ok) { B.showToast("رصيد المستثمر مش كفاية دلوقتي", true); return; }
+        req.status = "approved";
+        await setDoc(doc(db, "market_requests", reqId), { status: "approved", decidedAt: Date.now(), decidedBy: B.user ? B.user.id : "" }, { merge: true });
+        try { await B.pushNotification("market", `✅ طلب استثمار اتوافق`, `${req.investorName} اشترى ${req.pct}% من ${req.playerName}`); } catch (e) {}
+        B.showToast(`اتوافق: ${req.investorName} اشترى ${req.pct}% من ${req.playerName}`);
+    } catch (e) { console.warn("approve request", e); B.showToast("الموافقة ماحصلتش", true); }
+    mkRender();
+    try { if (window.mkAdminRender) window.mkAdminRender(); } catch (e) {}
+}
+async function mkRejectRequest(reqId) {
+    const req = (S.requests || []).find(x => x.id === reqId);
+    if (!req || req.status !== "pending") return;
+    req.status = "rejected";
+    try { await setDoc(doc(db, "market_requests", reqId), { status: "rejected", decidedAt: Date.now(), decidedBy: B.user ? B.user.id : "" }, { merge: true }); } catch (e) {}
+    B.showToast("الطلب اترفض");
+    mkRender();
+    try { if (window.mkAdminRender) window.mkAdminRender(); } catch (e) {}
+}
+
 async function mkBuy(playerId, pctWanted) {
     const me = B.user;
     if (!me) return B.showToast("سجّل دخول الأول", true);
@@ -14685,8 +14766,8 @@ function mkAdminBar() {
                 return `<div class="mk-admin-item">
                     <div class="mk-admin-name">${mkEsc(pl.name)} <span class="mk-admin-state">${l.paused ? "موقوف" : (l.playerApproved && l.adminApproved ? "متاح" : "مستني موافقة")}</span></div>
                     <div class="mk-admin-actions">
-                        <button class="mk-mini" type="button" onclick="mkAdminApprove('${mkEsc(pl.id)}')">${l.adminApproved ? "شيل موافقة المدير" : "وافق (مدير)"}</button>
                         <button class="mk-mini" type="button" onclick="mkAdminPause('${mkEsc(pl.id)}')">${l.paused ? "افتح" : "وقّف"}</button>
+                        <button class="mk-mini" type="button" onclick="mkAdminOpenSection()">التحكم الكامل</button>
                     </div>
                     <div class="mk-admin-holders">${holders.length ? holders.map(h => `${mkEsc(h.investorName || h.investorId)} ${h.pct}%`).join(" • ") : "مفيش مستثمرين"}</div>
                 </div>`;
@@ -14738,8 +14819,8 @@ function mkPortfolioHTML() {
                 <div class="mk-card-sub">${h.pct}% • اشتريت بـ ${mkMoney(avg)}/نسبة • قيمتهم ${mkMoney(val)}</div>
             </div>
             <div class="mk-card-right">
-                <div class="mk-card-price ${up ? "up" : "down"}">${up ? "+" : ""}${mkMoney(pl2)}</div>
-                <div class="mk-card-chg ${up ? "up" : "down"}">${up ? "▲" : "▼"} ${Math.abs(pctv).toFixed(2)}%</div>
+                <div class="mk-card-price ${Math.abs(pl2) < 0.005 ? "flat" : (up ? "up" : "down")}">${Math.abs(pl2) < 0.005 ? "بدون تغيير" : (up ? "+" : "") + mkMoney(pl2)}</div>
+                <div class="mk-card-chg ${Math.abs(pl2) < 0.005 ? "flat" : (up ? "up" : "down")}">${Math.abs(pl2) < 0.005 ? "—" : (up ? "▲" : "▼") + " " + Math.abs(pctv).toFixed(2) + "%"}</div>
             </div>
         </div>`;
     }).join("");
@@ -14777,7 +14858,7 @@ function mkLeadersHTML() {
     return `<div class="mk-list">${rows.map((x, i) => `<div class="mk-leader">
         <div class="mk-leader-rank">${i + 1}</div>
         <div class="mk-card-mid"><div class="mk-card-name">${mkEsc(x.name)}</div><div class="mk-card-sub">قيمة ${mkMoney(x.value)} • تكلفة ${mkMoney(x.cost)}</div></div>
-        <div class="mk-card-right"><div class="mk-card-price ${x.profit >= 0 ? "up" : "down"}">${x.profit >= 0 ? "+" : ""}${mkMoney(x.profit)}</div><div class="mk-card-chg ${x.profit >= 0 ? "up" : "down"}">${x.pctv.toFixed(2)}%</div></div>
+        <div class="mk-card-right"><div class="mk-card-price ${Math.abs(x.profit) < 0.005 ? "flat" : (x.profit > 0 ? "up" : "down")}">${Math.abs(x.profit) < 0.005 ? "بدون تغيير" : (x.profit > 0 ? "+" : "") + mkMoney(x.profit)}</div><div class="mk-card-chg ${Math.abs(x.profit) < 0.005 ? "flat" : (x.profit > 0 ? "up" : "down")}">${Math.abs(x.profit) < 0.005 ? "—" : x.pctv.toFixed(2) + "%"}</div></div>
     </div>`).join("")}</div>`;
 }
 
@@ -14822,10 +14903,8 @@ function mkPlayerHTML() {
             : `<div class="mk-pos-row"><span>لسه مامعاكش حصة في ${mkEsc(pl.name)}</span><b>—</b></div>`}
         </div>
         ${mine ? `<div class="mk-own">
-            <div class="mk-own-h">انت اللاعب — موافقتك مطلوبة عشان حصصك تتداول</div>
-            <button class="mk-btn ${(S.listings[pl.id] || {}).playerApproved ? "mk-btn-ghost" : "mk-btn-gold"}" type="button" onclick="mkPlayerApprove('${mkEsc(pl.id)}')">
-                ${(S.listings[pl.id] || {}).playerApproved ? "إلغاء موافقتك (وقف التداول)" : "وافق على تداول حصصك"}
-            </button>
+            <div class="mk-own-h">حصصك معروضة في السوق</div>
+            <div class="mk-fine">كل اللاعبين بيدخلوا السوق تلقائيًا. الإيقاف أو التجميد قرار المدير بس.</div>
         </div>` : ""}
         ${offers.length ? `<div class="mk-offers"><div class="mk-pos-h">عروض بيع معروضة على السوق</div>
             ${offers.map(o => `<div class="mk-offer">
@@ -14888,7 +14967,7 @@ function mkOpenBuy() {
         <div id="mkBuyPrev" class="mk-prev"></div>
         <div class="mk-sheet-actions">
             <button class="mk-btn mk-btn-ghost" type="button" onclick="mkCloseSheet()">إلغاء</button>
-            <button class="mk-btn mk-btn-gold" type="button" onclick="mkConfirmBuy()">اشتري</button>
+            <button class="mk-btn mk-btn-gold" type="button" onclick="mkConfirmBuy()">ابعت طلب للمدير</button>
         </div>`);
     mkBuyPreview();
 }
@@ -14900,13 +14979,13 @@ function mkBuyPreview() {
     const cost = mkBuyCost(st.price, pct);
     const myPts = Number(((B.players || []).find(p => p && B.normId(p.id) === B.normId((B.user || {}).id)) || {}).points || 0);
     out.innerHTML = `التكلفة <b>${mkMoney(cost)}</b> نقطة • رصيدك ${mkMoney(myPts)} ${myPts < cost ? `<span class="down">(مش كفاية)</span>` : ""}
-        <div class="mk-fine">اللاعب بياخد المبلغ كامل. سقف المستثمر ${MK.MAX_INVESTOR * 100}%.</div>`;
+        <div class="mk-fine">الطلب بيروح للمدير للموافقة قبل ما الفلوس تتحرك. اللاعب بياخد المبلغ كامل، وسقف المستثمر ${MK.MAX_INVESTOR * 100}%.</div>`;
 }
 async function mkConfirmBuy() {
     const el = document.getElementById("mkBuyPct");
     const pct = Number(el && el.value) || 0;
     mkCloseSheet();
-    await mkBuy(S.playerId, pct);
+    await mkRequestBuy(S.playerId, pct);
 }
 function mkOpenSell() {
     const pl = (B.players || []).find(p => p && p.id === S.playerId);
@@ -14975,7 +15054,9 @@ window.MKT = {
     load: mkLoad, ensureAll: mkEnsureAll, buy: mkBuy, sell: mkCreateSell, fill: mkFillSell,
     applyMatch: mkApplyMatchResult, applyDemand: mkApplyDemand, distribute: mkDistribute,
     open: mkOpenMarket, render: mkRender, expire: mkExpireOrders, setPrice: mkSetPrice,
-    setListing: mkSetListing, holders: mkHolders, heldBy: mkHeldBy, listingState: mkListingState
+    setListing: mkSetListing, holders: mkHolders, heldBy: mkHeldBy, listingState: mkListingState,
+    setFrozen: mkSetFrozen, settings: () => S.settings,
+    requestBuy: mkRequestBuy, approveRequest: mkApproveRequest, rejectRequest: mkRejectRequest, executeBuy: mkExecuteBuy
 };
 
 /* ---------- تشغيل ---------- */
@@ -15539,6 +15620,229 @@ window.QZ = {
     } catch (e) { console.warn("quiz nav", e); }
 })();
 }
+</script>
+
+<script type="module">
+/* ===== قسم تحكم السوق في لوحة المدير (منفصل تماماً عن صفحة السوق العامة) ===== */
+const AB = window.PLH_BRIDGE;
+if (AB && window.MKT) {
+const M = window.MKT;
+const S = M.S;
+const esc2 = (x) => AB.esc(String(x == null ? "" : x));
+const money2 = (n) => AB.money(n);
+
+function mkAdminBox() { return document.getElementById("mkAdminBox"); }
+
+function mkAdminRender() {
+    const box = mkAdminBox();
+    if (!box) return;
+    if (!AB.isAdmin()) { box.innerHTML = `<div class="mk-empty">للمدير بس</div>`; return; }
+    const players = (AB.players || []).slice().sort((a, b) => Number((S.prices[b.id] || {}).price || 0) - Number((S.prices[a.id] || {}).price || 0));
+    const openOrders = (S.orders || []).filter(o => o.status === "open");
+    const settings = S.settings || {};
+    const maxInv = Number(settings.maxInvestor || 60);
+    const fee = Number(settings.sellFee != null ? settings.sellFee : 3);
+    const hours = Number(settings.offerHours || 10);
+    box.innerHTML = `<div class="mk-wrap">
+        <div class="mk-head">
+            <div>
+                <div class="mk-title">💹 تحكم السوق</div>
+                <div class="mk-sub">كل حاجة في السوق من هنا — منفصلة عن صفحة السوق اللي اللاعبين بيشوفوها</div>
+            </div>
+            <div class="mk-pill ${settings.frozen ? "off" : "on"}">${settings.frozen ? "⏸️ متجمّد" : "● شغال"}</div>
+        </div>
+
+        <div class="mk-admin">
+            <div class="mk-admin-row">
+                <span class="mk-admin-h">السوق كله</span>
+                <button class="mk-btn ${settings.frozen ? "mk-btn-gold" : "mk-btn-ghost"}" type="button" onclick="mkAdminFreeze()">${settings.frozen ? "▶️ رجّع التداول" : "⏸️ جمّد التداول"}</button>
+            </div>
+            <div class="mk-admin-holders">لاعبين ${players.length} • مستثمرين ${(S.holdings || []).filter(h => Number(h.pct) > 0).length} • عروض مفتوحة ${openOrders.length}</div>
+        </div>
+
+        <div class="mk-admin">
+            <div class="mk-admin-row"><span class="mk-admin-h">إعدادات</span>
+                <button class="mk-btn mk-btn-gold" type="button" onclick="mkAdminSaveSettings()">حفظ</button>
+            </div>
+            <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-top:8px;">
+                <label class="mk-lbl">سقف المستثمر %<input id="mkSetMax" class="mk-input" type="number" min="1" max="100" value="${maxInv}"></label>
+                <label class="mk-lbl">عمولة البيع %<input id="mkSetFee" class="mk-input" type="number" min="0" max="20" step="0.5" value="${fee}"></label>
+                <label class="mk-lbl">مدة العرض (ساعة)<input id="mkSetHours" class="mk-input" type="number" min="1" max="72" value="${hours}"></label>
+            </div>
+        </div>
+
+        ${openOrders.length ? `<div class="mk-admin"><div class="mk-admin-row"><span class="mk-admin-h">عروض مفتوحة</span></div>
+            ${openOrders.map(o => `<div class="mk-offer"><div><b>${o.pct}%</b> ${esc2(o.playerName || o.playerId)} — ${esc2(o.investorName || o.investorId)} بـ ${money2(o.gross)}</div>
+                <button class="mk-mini" type="button" onclick="mkAdminCancelOrder('${esc2(o.id)}')">إلغاء</button></div>`).join("")}
+        </div>` : ""}
+
+        ${(() => {
+            const pend = (S.requests || []).filter(r => r.status === "pending");
+            return `<div class="mk-admin">
+                <div class="mk-admin-row"><span class="mk-admin-h">طلبات استثمار مستنية موافقتك (${pend.length})</span></div>
+                ${pend.length ? pend.map(r => `<div class="mk-admin-item">
+                    <div class="mk-admin-name">${esc2(r.investorName || r.investorId)} ← ${esc2(r.playerName || r.playerId)}</div>
+                    <div class="mk-admin-holders">${r.pct}% بسعر ${money2(r.price)} = ${money2(r.cost)} نقطة</div>
+                    <div class="mk-admin-actions">
+                        <button class="mk-mini" type="button" style="background:#065f46;border-color:#10b981;color:#d1fae5;" onclick="mkAdminApproveReq('${esc2(r.id)}')">موافقة</button>
+                        <button class="mk-mini" type="button" style="background:#7f1d1d;border-color:#ef4444;color:#fee2e2;" onclick="mkAdminRejectReq('${esc2(r.id)}')">رفض</button>
+                    </div>
+                </div>`).join("") : `<div class="mk-admin-holders">مفيش طلبات مستنية</div>`}
+            </div>`;
+        })()}
+
+        <div class="mk-admin">
+            <div class="mk-admin-row"><span class="mk-admin-h">اللاعبين</span></div>
+            ${players.map(pl => {
+                const st = S.prices[pl.id] || { price: 0 };
+                const l = S.listings[pl.id] || {};
+                const holders = (S.holdings || []).filter(h => h.playerId === pl.id && Number(h.pct) > 0);
+                return `<div class="mk-admin-item">
+                    <div class="mk-admin-name">${esc2(pl.name)} <span class="mk-admin-state">${l.paused ? "موقوف" : "متاح"}</span></div>
+                    <div class="mk-admin-actions">
+                        <input id="mkPrice_${esc2(pl.id)}" class="mk-input" style="width:88px;padding:7px;margin:0;font-size:13px;" type="number" min="10" max="700" value="${Number(st.price) || 0}">
+                        <button class="mk-mini" type="button" onclick="mkAdminSetPrice('${esc2(pl.id)}')">تعيين السعر</button>
+                        <button class="mk-mini" type="button" onclick="mkAdminResetPrice('${esc2(pl.id)}')">سعر الأساس</button>
+                        <button class="mk-mini" type="button" onclick="mkAdminPause('${esc2(pl.id)}')">${l.paused ? "افتح" : "وقّف"}</button>
+                    </div>
+                    <div class="mk-admin-holders">${holders.length
+                        ? holders.map(h => `${esc2(h.investorName || h.investorId)} ${h.pct}% <button class="mk-mini" type="button" onclick="mkAdminBuyBack('${esc2(pl.id)}','${esc2(h.investorId)}')">اشتري منهم</button>`).join(" · ")
+                        : "مفيش مستثمرين"}</div>
+                </div>`;
+            }).join("")}
+        </div>
+    </div>`;
+}
+
+async function mkAdminFreeze() { await M.setFrozen(!(S.settings || {}).frozen); mkAdminRender(); }
+async function mkAdminSaveSettings() {
+    const maxInv = Math.max(1, Math.min(100, Number((document.getElementById("mkSetMax") || {}).value) || 60));
+    const fee = Math.max(0, Math.min(20, Number((document.getElementById("mkSetFee") || {}).value) || 3));
+    const hours = Math.max(1, Math.min(72, Number((document.getElementById("mkSetHours") || {}).value) || 10));
+    S.settings = Object.assign({}, S.settings, { maxInvestor: maxInv, sellFee: fee, offerHours: hours });
+    try {
+        await AB.setDoc(AB.doc(AB.db, "market_settings", "global"), { maxInvestor: maxInv, sellFee: fee, offerHours: hours, updatedAt: AB.serverTimestamp() }, { merge: true });
+        AB.showToast("إعدادات السوق اتحفظت");
+    } catch (e) { AB.showToast("ماحفظتش — جرّب تاني", true); }
+    mkAdminRender();
+}
+async function mkAdminSetPrice(id) {
+    const v = Number((document.getElementById("mkPrice_" + id) || {}).value) || 0;
+    if (v < 10 || v > 700) return AB.showToast("السعر من 10 لـ 700", true);
+    await M.setPrice(id, v);
+    AB.showToast("السعر اتظبط");
+    mkAdminRender();
+}
+async function mkAdminResetPrice(id) {
+    const pl = (AB.players || []).find(p => p && p.id === id);
+    if (!pl) return;
+    await M.setPrice(id, M.base(pl));
+    AB.showToast("رجع لسعر الأساس");
+    mkAdminRender();
+}
+async function mkAdminPause(id) { await M.setListing(id, { paused: !((S.listings[id] || {}).paused) }); mkAdminRender(); }
+async function mkAdminCancelOrder(orderId) {
+    const o = (S.orders || []).find(x => x.id === orderId);
+    if (!o) return;
+    o.status = "cancelled";
+    try { await AB.setDoc(AB.doc(AB.db, "market_orders", orderId), { status: "cancelled", cancelledAt: Date.now() }, { merge: true }); } catch (e) {}
+    AB.showToast("العرض اتلغى");
+    mkAdminRender();
+}
+/* المدير بيشتري حصة مستثمر بسعر السوق — الفلوس بتتنقل عادي */
+async function mkAdminBuyBack(playerId, investorId) {
+    const h = (S.holdings || []).find(x => x.playerId === playerId && x.investorId === investorId);
+    const pl = (AB.players || []).find(p => p && p.id === playerId);
+    const st = S.prices[playerId] || {};
+    if (!h || !pl) return;
+    const gross = M.buyCost(st.price, h.pct);
+    try {
+        await AB.adjustPoints(pl.id, pl.name, -gross, `شراء حصة ${h.pct}% من ${h.investorName || investorId}`, false);
+        await AB.adjustPoints(investorId, h.investorName || investorId, gross, `بيع حصتك ${h.pct}% في ${pl.name}`, false);
+        h.pct = 0; h.cost = 0;
+        await AB.setDoc(AB.doc(AB.db, "market_holdings", h.id), { pct: 0, cost: 0, updatedAt: AB.serverTimestamp() }, { merge: true });
+        AB.showToast(`اتشترت حصة ${h.investorName || investorId} بـ ${money2(gross)}`);
+    } catch (e) { AB.showToast("الشراء ماحصلش", true); }
+    mkAdminRender();
+}
+
+function mkAdminMount() {
+    try {
+        const tabs = document.querySelector(".admin-tabs");
+        if (tabs && !document.querySelector('.admin-tab-btn[data-atab="aTabMarket"]')) {
+            const btn = document.createElement("button");
+            btn.className = "admin-tab-btn";
+            btn.type = "button";
+            btn.dataset.atab = "aTabMarket";
+            btn.innerHTML = `<i data-lucide="trending-up" style="width:15px;height:15px;color:#34d399;"></i>السوق`;
+            btn.onclick = () => {
+                document.querySelectorAll(".admin-tab-btn").forEach(x => x.classList.remove("active"));
+                document.querySelectorAll(".admin-tab-pane").forEach(p => p.classList.add("hidden"));
+                btn.classList.add("active");
+                const pane = document.getElementById("aTabMarket");
+                if (pane) pane.classList.remove("hidden");
+                mkAdminRefresh();
+            };
+            tabs.appendChild(btn);
+        }
+        const adminSec = document.getElementById("adminSec");
+        if (adminSec && !document.getElementById("aTabMarket")) {
+            const pane = document.createElement("div");
+            pane.id = "aTabMarket";
+            pane.className = "admin-tab-pane hidden";
+            pane.innerHTML = `<div id="mkAdminBox"></div>`;
+            const panes = adminSec.querySelectorAll(".admin-tab-pane");
+            const last = panes[panes.length - 1];
+            if (last && last.parentElement) last.parentElement.insertBefore(pane, last.nextSibling);
+            else adminSec.appendChild(pane);
+        }
+        try { if (window.lucide && lucide.createIcons) lucide.createIcons(); } catch (e) {}
+    } catch (e) { console.warn("admin market mount", e); }
+}
+
+async function mkAdminRefresh() {
+    if (!S.loaded) { await M.load(true); await M.ensureAll(); }
+    mkAdminRender();
+}
+function mkAdminOpenSection() {
+    try { AB.go("adminSec"); } catch (e) {}
+    setTimeout(() => {
+        const btn = document.querySelector('.admin-tab-btn[data-atab="aTabMarket"]');
+        if (btn) btn.click(); else { mkAdminMount(); const b2 = document.querySelector('.admin-tab-btn[data-atab="aTabMarket"]'); if (b2) b2.click(); }
+    }, 350);
+}
+
+async function mkAdminApproveReq(id) {
+    if (!AB.isAdmin()) return;
+    await M.approveRequest(id);
+    mkAdminRender();
+}
+async function mkAdminRejectReq(id) {
+    if (!AB.isAdmin()) return;
+    await M.rejectRequest(id);
+    mkAdminRender();
+}
+
+Object.assign(window, {
+    mkAdminApproveReq, mkAdminRejectReq,
+    mkAdminRender, mkAdminRefresh, mkAdminFreeze, mkAdminSaveSettings, mkAdminSetPrice,
+    mkAdminResetPrice, mkAdminPause, mkAdminCancelOrder, mkAdminBuyBack, mkAdminOpenSection
+});
+
+(function mkAdminBoot() {
+    const tryMount = () => { mkAdminMount(); if (document.getElementById("mkAdminBox")) return true; return false; };
+    if (!tryMount()) {
+        let n = 0;
+        const t = setInterval(() => { n++; if (tryMount() || n > 20) clearInterval(t); }, 500);
+    }
+    /* أول ما قسم الإدارة يتفتح، بنحدّث البيانات */
+    document.addEventListener("click", (e) => {
+        const b = e.target && e.target.closest && e.target.closest('.drawer-item[data-sec="adminSec"], .admin-tab-btn[data-atab="aTabMarket"]');
+        if (b) setTimeout(() => { mkAdminRefresh(); }, 400);
+    }, true);
+})();
+}
+
 </script>
 
 <nav id="mobileDock" aria-label="التنقل السريع">

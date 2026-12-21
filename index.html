@@ -4204,7 +4204,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.21.26";
+        const PLH_APP_VERSION = "2026.12.21.27";
         function plhVerNum(v) { return String(v || "").split(/[^0-9]+/).filter(Boolean).map(Number); }
         function plhVerNewer(remote, local) {
             const a = plhVerNum(remote), b = plhVerNum(local);
@@ -5181,17 +5181,33 @@ window.plhDebugRole = () => {
         /* الصلاحية للداتا الباردة على جهاز جديد بس. اللي المستخدم بيكتبه بيتحدّث في نفس اللحظة
            من غير ما يستنى الصلاحية (شوف طبقة الكتابة المتفائلة تحت)، والمدد الطويلة دي بقت قصيرة
            عشان تغييرات الأجهزة التانية توصل بسرعة معقولة. */
+        /* الصلاحية للداتا الباردة بس. اللي المستخدم بيكتبه بيتحدّث في نفس اللحظة من طبقة الكتابة،
+           فمش محتاجين نقرا تاني عشان نشوفه — وده اللي بيوفّر القراءات. */
         const PLH_TTL_MS = {
-            players: 2 * 60000, seasons: 5 * 60000, competitions: 3 * 60000, comp_matches: 2 * 60000,
-            champions_finals: 3 * 60000, avatar_frames: 10 * 60000, reward_store: 5 * 60000, packs: 3 * 60000,
-            app_settings: 10 * 60000, notifications: 60000, posts: 2 * 60000, post_reactions: 2 * 60000,
-            post_comments: 2 * 60000, clip_reactions: 2 * 60000, points_log: 5 * 60000, pack_history: 5 * 60000,
-            join_requests: 60000, store_orders: 5 * 60000, friendly_requests: 60000,
-            clips: 60000, clip_votes: 60000, clip_rounds: 2 * 60000,
-            predictions: 2 * 60000, active_cards: 5 * 60000, match_comments: 2 * 60000, finals: 3 * 60000
+            players: 10 * 60000, seasons: 30 * 60000, competitions: 15 * 60000, comp_matches: 10 * 60000,
+            champions_finals: 10 * 60000, avatar_frames: 30 * 60000, reward_store: 15 * 60000, packs: 10 * 60000,
+            app_settings: 30 * 60000, notifications: 2 * 60000, posts: 5 * 60000, post_reactions: 5 * 60000,
+            post_comments: 5 * 60000, clip_reactions: 5 * 60000, points_log: 10 * 60000, pack_history: 10 * 60000,
+            join_requests: 2 * 60000, store_orders: 10 * 60000, friendly_requests: 2 * 60000,
+            clips: 60000, clip_votes: 60000, clip_rounds: 5 * 60000,
+            predictions: 10 * 60000, active_cards: 10 * 60000, match_comments: 5 * 60000, finals: 10 * 60000
+        };
+        /* مجموعات مش بتتقرا أول ما التطبيق يفتح — بتتقرا أول ما القسم اللي بيستخدمها يتفتح */
+        const PLH_DEFER_BOOT = {
+            comp_matches: 1, champions_finals: 1, avatar_frames: 1, reward_store: 1, packs: 1,
+            posts: 1, post_reactions: 1, post_comments: 1, clip_reactions: 1, points_log: 1,
+            pack_history: 1, match_comments: 1, predictions: 1, active_cards: 1, store_orders: 1,
+            friendly_requests: 1, join_requests: 1, presence: 1, vote_gate_penalties: 1,
+            market_prices: 1, market_holdings: 1, market_orders: 1, market_listings: 1,
+            market_trades: 1, market_settings: 1, market_requests: 1
         };
         const PLH_WATCH = [];
         let plhWatchPaused = false;
+
+        /* عدّاد قراءات الجلسة — للتشخيص ولحماية الحصة اليومية */
+        let PLH_READS_SESSION = 0, PLH_READS_CAP = 600;
+        function plhReads(n) { PLH_READS_SESSION += Number(n) || 1; return PLH_READS_SESSION; }
+        window.plhReads = () => PLH_READS_SESSION;
 
         function plhCacheGet(name) {
             try {
@@ -5244,6 +5260,7 @@ window.plhDebugRole = () => {
                 try {
                     entry.reads++;
                     const snap = await getDocs(ref);
+                    plhReads(snap.docs.length);
                     const docs = snap.docs.map(d => ({ id: d.id, data: d.data() }));
                     entry.readAt = Date.now();
                     plhCacheSet(name, docs);
@@ -5265,7 +5282,7 @@ window.plhDebugRole = () => {
                 }, (err) => { if (typeof errCb === "function") { try { errCb(err); } catch (_) {} } });
             };
             if (entry.wantLive) entry.attach();
-            if (Date.now() - entry.readAt > ttl) entry.read();          /* الكاش لسه طازة = مفيش قراءة */
+            if (!PLH_DEFER_BOOT[name] && Date.now() - entry.readAt > ttl) entry.read();   /* الكاش لسه طازة = مفيش قراءة */
             PLH_WATCH.push(entry);
             PLH_WATCH_BY_NAME[name] = entry;
             return () => { const i = entry.subs.indexOf(cb); if (i >= 0) entry.subs.splice(i, 1); };
@@ -5276,7 +5293,10 @@ window.plhDebugRole = () => {
             (PLH_WATCH || []).forEach(e => {
                 if (name && e.name !== name) return;
                 if (e.live) return;                                     /* الحيّ بيتحدّث لوحده */
-                if (!force && Date.now() - e.readAt < Math.min(Number(e.ttl || 0) || 30000, 30000)) return;
+                /* أرضية إعادة القراءة بقت 5 دقايق بدل 30 ثانية — التنقل بين الأقسام مايكلّفش قراءات */
+                if (!force && Date.now() - e.readAt < Math.min(Number(e.ttl || 0) || 300000, 300000)) return;
+                /* حماية: لو الجلسة قربت من السقف بنبطّل القراءات الاختيارية (الكتابة لسه بتشتغل) */
+                if (!force && PLH_READS_SESSION > PLH_READS_CAP) return;
                 try { e.read(); } catch (err) {}
             });
         }
@@ -5321,13 +5341,15 @@ window.plhDebugRole = () => {
         /* الأقسام: أي مجموعات تتحدث لما القسم يتفتح */
         const PLH_SEC_COLS = {
             homeSec: ["players", "notifications", "competitions", "comp_matches"],
+            statsSec: ["comp_matches", "players", "competitions", "seasons"],
+            notifsSec: ["notifications", "join_requests"],
             clipsSec: ["clips", "clip_votes", "clip_rounds", "posts", "post_comments", "post_reactions", "clip_reactions"],
             standingsSec: ["players", "seasons", "competitions", "comp_matches"],
             matchesSec: ["comp_matches", "competitions", "seasons"],
             compsSec: ["competitions", "seasons", "comp_matches"],
             storeSec: ["reward_store", "packs", "avatar_frames", "players"],
             profileSec: ["players", "seasons", "comp_matches", "pack_history", "points_log", "active_cards"],
-            adminSec: ["join_requests", "friendly_requests", "store_orders", "points_log", "pack_history", "players", "notifications"]
+            adminSec: ["join_requests", "friendly_requests", "store_orders", "points_log", "pack_history", "players", "notifications", "comp_matches", "vote_gate_penalties"]
         };
         function plhRefreshForSection(sec) {
             /* التوقعات وتعليقات المباريات كانت بتتقري في دالة محدش بينادي عليها — بقت تتقرا مع شاشتها */
@@ -14072,7 +14094,10 @@ window.PLH_BRIDGE = {
     go: (s) => switchSec(s),
     dayNum: (ms) => plhLocalDayNum(ms == null ? Date.now() : ms),
     money: (n) => (Math.round((Number(n) || 0) * 100) / 100).toLocaleString("en-US"),
-    refresh: () => { try { scheduleFullRender(); } catch (e) {} }
+    refresh: () => { try { scheduleFullRender(); } catch (e) {} },
+    settlePredictions: (m, hg, ag) => { try { return settleMatchPredictions(m, hg, ag); } catch (e) { return null; } },
+    settleWager: (m, w, l) => { try { return settleBountyAndWager(m, w, l); } catch (e) { return null; } },
+    render: () => { try { scheduleFullRender(); } catch (e) {} }
 };
 
 </script>
@@ -14253,9 +14278,10 @@ function mkHolders(playerId) { return S.holdings.filter(h => h.playerId === play
 
 /* ---------- قراءة السوق ---------- */
 function mkIdxHoldings() { /* المحفظة بقت مصفوفة مسطحة من مستندات السوق */ }
+const MK_LOAD_TTL = 10 * 60000;
 async function mkLoad(force) {
     if (S.loading) return;
-    if (S.loaded && !force) return;
+    if (S.loaded && (!force || Date.now() - (S.loadedAt || 0) < MK_LOAD_TTL)) return;
     S.loading = true; S.loadErr = "";
     try {
         const [pSnap, hSnap, oSnap, lSnap, tSnap, sSnap, rSnap] = await Promise.all([
@@ -14279,6 +14305,7 @@ async function mkLoad(force) {
         const setDocRow = sSnap.docs.find(d => d.id === "global");
         S.settings = setDocRow ? Object.assign({ frozen: false }, setDocRow.data() || {}) : { frozen: false };
         S.loaded = true;
+        S.loadedAt = Date.now();
     } catch (e) {
         S.loadErr = "مش قادرين نقرا السوق دلوقتي";
         console.warn("market load", e);
@@ -14440,7 +14467,9 @@ async function mkRequestBuy(playerId, pctWanted) {
     if (myPts < cost) return B.showToast(`رصيدك ${money(myPts)} مش كفاية (المطلوب ${money(cost)})`, true);
     const row = {
         playerId, playerName: pl.name, investorId: me.id, investorName: me.name,
-        pct, price: st.price, cost, status: "pending", at: Date.now(), createdAt: serverTimestamp()
+        pct, price: st.price, cost, status: "pending",
+        playerDecision: "pending", adminDecision: "pending",
+        at: Date.now(), createdAt: serverTimestamp()
     };
     try {
         const ref = doc(collection(db, "market_requests"));
@@ -14475,29 +14504,67 @@ async function mkExecuteBuy(req) {
     });
     return true;
 }
-async function mkApproveRequest(reqId) {
+/* موافقتين: اللاعب و المدير. مفيش تنفيذ غير لما الاتنين يبقوا تمام.
+   لو اللاعب رفض، المدير يقدر يوافق برضه وقراره هو النافذ (بيتجاوز الرفض). */
+function mkReqReady(req) {
+    /* قرار المدير لوحده بينفّذ — موافقة اللاعب أو رفضه مش شرط ومش بيمنع */
+    return !!(req && req.adminDecision === "approved");
+}
+async function mkMaybeExecute(req) {
+    if (!mkReqReady(req) || req.status === "executed") return false;
+    const ok = await mkExecuteBuy(req);
+    if (!ok) { B.showToast("رصيد المستثمر مش كفاية دلوقتي", true); return false; }
+    req.status = "executed";
+    await setDoc(doc(db, "market_requests", req.id), {
+        status: "executed", executedAt: Date.now(),
+        playerDecision: req.playerDecision, adminDecision: req.adminDecision
+    }, { merge: true });
+    try { await B.pushNotification("market", `✅ استثمار اتنفذ`, `${req.investorName} اشترى ${req.pct}% من ${req.playerName}`); } catch (e) {}
+    B.showToast(`اتنفذ: ${req.investorName} اشترى ${req.pct}% من ${req.playerName}`);
+    return true;
+}
+async function mkAdminDecide(reqId, decision) {
     const req = (S.requests || []).find(x => x.id === reqId);
     if (!req || req.status !== "pending") return B.showToast("الطلب مش موجود", true);
+    req.adminDecision = decision === "rejected" ? "rejected" : "approved";
     try {
-        const ok = await mkExecuteBuy(req);
-        if (!ok) { B.showToast("رصيد المستثمر مش كفاية دلوقتي", true); return; }
-        req.status = "approved";
-        await setDoc(doc(db, "market_requests", reqId), { status: "approved", decidedAt: Date.now(), decidedBy: B.user ? B.user.id : "" }, { merge: true });
-        try { await B.pushNotification("market", `✅ طلب استثمار اتوافق`, `${req.investorName} اشترى ${req.pct}% من ${req.playerName}`); } catch (e) {}
-        B.showToast(`اتوافق: ${req.investorName} اشترى ${req.pct}% من ${req.playerName}`);
-    } catch (e) { console.warn("approve request", e); B.showToast("الموافقة ماحصلتش", true); }
+        await setDoc(doc(db, "market_requests", reqId), {
+            adminDecision: req.adminDecision, adminDecidedAt: Date.now(), adminDecidedBy: B.user ? B.user.id : ""
+        }, { merge: true });
+        if (req.adminDecision === "rejected") {
+            req.status = "rejected";
+            await setDoc(doc(db, "market_requests", reqId), { status: "rejected" }, { merge: true });
+            B.showToast("الطلب اترفض");
+        } else {
+            /* موافقته لوحده بتنفّذ — مش بنستنى رد اللاعب */
+            try { await B.pushNotification("market", `📥 طلب استثمار في ${req.playerName}`, `${req.investorName} عايز ${req.pct}% — موافقة المدير نافذة`); } catch (e) {}
+            await mkMaybeExecute(req);
+        }
+    } catch (e) { console.warn("admin decide", e); B.showToast("الموافقة ماحصلتش", true); }
     mkRender();
     try { if (window.mkAdminRender) window.mkAdminRender(); } catch (e) {}
 }
-async function mkRejectRequest(reqId) {
+async function mkPlayerDecide(reqId, decision) {
     const req = (S.requests || []).find(x => x.id === reqId);
     if (!req || req.status !== "pending") return;
-    req.status = "rejected";
-    try { await setDoc(doc(db, "market_requests", reqId), { status: "rejected", decidedAt: Date.now(), decidedBy: B.user ? B.user.id : "" }, { merge: true }); } catch (e) {}
-    B.showToast("الطلب اترفض");
+    req.playerDecision = decision === "refused" ? "refused" : "approved";
+    try {
+        await setDoc(doc(db, "market_requests", reqId), {
+            playerDecision: req.playerDecision, playerDecidedAt: Date.now(), playerDecidedBy: B.user ? B.user.id : ""
+        }, { merge: true });
+        if (req.playerDecision === "approved") {
+            const done = await mkMaybeExecute(req);
+            if (!done) B.showToast("موافقتك اتسجلت — مستني موافقة المدير");
+        } else {
+            B.showToast("رفضت — المدير ممكن يتكلم معاك ويقرر");
+            try { await B.pushNotification("market", `🚫 ${req.playerName} رفض طلب استثمار`, `${req.investorName} عايز ${req.pct}% — قرارك انت في الآخر`); } catch (e) {}
+        }
+    } catch (e) { console.warn("player decide", e); }
     mkRender();
     try { if (window.mkAdminRender) window.mkAdminRender(); } catch (e) {}
 }
+async function mkApproveRequest(reqId) { return mkAdminDecide(reqId, "approved"); }
+async function mkRejectRequest(reqId) { return mkAdminDecide(reqId, "rejected"); }
 
 async function mkBuy(playerId, pctWanted) {
     const me = B.user;
@@ -15044,7 +15111,8 @@ Object.assign(window, {
     mkOpenMarket, mkOpenPlayer, mkBack, mkSetTab, mkSetRange,
     mkOpenBuy, mkOpenSell, mkConfirmBuy, mkConfirmSell, mkCloseSheet,
     mkBuyPreview, mkSellPreview, mkPlayerApprove, mkAdminApprove, mkAdminPause, mkToggleFreeze,
-    mkFillSell: (id) => mkFillSell(id)
+    mkFillSell: (id) => mkFillSell(id),
+    mkPlayerReq: (id, d) => mkPlayerDecide(id, d)
 });
 window.MKT = {
     MK, S, r2,
@@ -15056,7 +15124,8 @@ window.MKT = {
     open: mkOpenMarket, render: mkRender, expire: mkExpireOrders, setPrice: mkSetPrice,
     setListing: mkSetListing, holders: mkHolders, heldBy: mkHeldBy, listingState: mkListingState,
     setFrozen: mkSetFrozen, settings: () => S.settings,
-    requestBuy: mkRequestBuy, approveRequest: mkApproveRequest, rejectRequest: mkRejectRequest, executeBuy: mkExecuteBuy
+    requestBuy: mkRequestBuy, approveRequest: mkApproveRequest, rejectRequest: mkRejectRequest, executeBuy: mkExecuteBuy,
+    adminDecide: mkAdminDecide, playerDecide: mkPlayerDecide, reqReady: mkReqReady
 };
 
 /* ---------- تشغيل ---------- */
@@ -15395,6 +15464,8 @@ async function qzLoad() {
     const me = QB.user;
     if (!me) { qzState.phase = "login"; qzRender(); return; }
     qzState.dayKey = qzDayKey();
+    if (qzState.loadedFor === qzState.dayKey + ":" + me.id) { qzRender(); return; }
+    qzState.loadedFor = qzState.dayKey + ":" + me.id;
     try { qzState.seen = await qzSeenLoad(me.id); } catch (e) { qzState.seen = new Set(); }
     qzState.qs = qzDailySet(qzState.dayKey, qzState.seen);
     qzState.phase = "loading";
@@ -15682,7 +15753,7 @@ function mkAdminRender() {
                 <div class="mk-admin-row"><span class="mk-admin-h">طلبات استثمار مستنية موافقتك (${pend.length})</span></div>
                 ${pend.length ? pend.map(r => `<div class="mk-admin-item">
                     <div class="mk-admin-name">${esc2(r.investorName || r.investorId)} ← ${esc2(r.playerName || r.playerId)}</div>
-                    <div class="mk-admin-holders">${r.pct}% بسعر ${money2(r.price)} = ${money2(r.cost)} نقطة</div>
+                    <div class="mk-admin-holders">${r.pct}% بسعر ${money2(r.price)} = ${money2(r.cost)} نقطة • اللاعب: ${r.playerDecision === "approved" ? "✅ وافق" : r.playerDecision === "refused" ? "🚫 رفض (قرارك هو النافذ)" : "⏳ لسه ما ردش"} • موافقتك بتنفذ</div>
                     <div class="mk-admin-actions">
                         <button class="mk-mini" type="button" style="background:#065f46;border-color:#10b981;color:#d1fae5;" onclick="mkAdminApproveReq('${esc2(r.id)}')">موافقة</button>
                         <button class="mk-mini" type="button" style="background:#7f1d1d;border-color:#ef4444;color:#fee2e2;" onclick="mkAdminRejectReq('${esc2(r.id)}')">رفض</button>
@@ -15844,6 +15915,8 @@ Object.assign(window, {
 }
 
 </script>
+
+
 
 <nav id="mobileDock" aria-label="التنقل السريع">
                 <button class="dock-item drawer-item active" data-sec="homeSec" type="button"><i data-lucide="house"></i><span>الرئيسية</span></button>

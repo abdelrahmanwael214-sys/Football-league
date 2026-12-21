@@ -1670,7 +1670,7 @@ table{color:#263e59!important}th{background:#edf5ff!important;color:#24527f!impo
 #mobileDock{display:none}
 @media(max-width:900px){
  #mobileDock{position:fixed;left:0;right:0;bottom:0;width:100%;max-width:100vw;box-sizing:border-box;z-index:450;
-  display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:2px;
+  display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:2px;
   padding:8px calc(14px + env(safe-area-inset-right,0px)) calc(8px + env(safe-area-inset-bottom,0px)) calc(14px + env(safe-area-inset-left,0px));
   border:1px solid rgba(194,215,239,.95);border-bottom:0;border-radius:18px 18px 0 0;overflow:hidden;
   background:rgba(255,255,255,.97);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);
@@ -1699,29 +1699,29 @@ table{color:#263e59!important}th{background:#edf5ff!important;color:#24527f!impo
 .plh-gate-chip{display:inline-flex;align-items:center;gap:5px;padding:4px 10px;border-radius:99px;font-size:10.5px;font-weight:900;
  color:#9fb2cc;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.12);white-space:nowrap}
 .plh-gate-chip.on{color:#a7f3d0;background:rgba(34,197,94,.16);border-color:rgba(34,197,94,.5)}
-.plh-news{position:fixed;inset:0;z-index:99998;background:rgba(3,8,16,.92);backdrop-filter:blur(7px);
+.plh-newsx{position:fixed;inset:0;z-index:99998;background:rgba(3,8,16,.92);backdrop-filter:blur(7px);
  display:flex;align-items:flex-start;justify-content:center;padding:22px 12px;overflow-y:auto}
-.plh-news[hidden]{display:none}
-.plh-news-box{width:100%;max-width:480px;background:linear-gradient(180deg,#0e1727,#0a1220);border:1px solid rgba(56,189,248,.45);
+.plh-newsx[hidden]{display:none}
+.plh-newsx-box{width:100%;max-width:480px;background:linear-gradient(180deg,#0e1727,#0a1220);border:1px solid rgba(56,189,248,.45);
  border-radius:20px;padding:16px 14px;box-shadow:0 24px 60px -24px rgba(0,0,0,.9);position:relative}
-.plh-news-x{position:absolute;top:10px;left:10px;width:34px;height:34px;border-radius:99px;border:1px solid rgba(255,255,255,.18);
+.plh-newsx-x{position:absolute;top:10px;left:10px;width:34px;height:34px;border-radius:99px;border:1px solid rgba(255,255,255,.18);
  background:rgba(255,255,255,.07);color:#dbe7f5;font-size:16px;font-weight:900;display:flex;align-items:center;justify-content:center;cursor:pointer}
-.plh-news-x[disabled]{opacity:.45;cursor:not-allowed}
-.plh-news-h{font-size:17px;font-weight:900;color:#fff;margin:0 0 3px;text-align:center}
-.plh-news-sub{font-size:11.5px;font-weight:800;color:#9fb0c6;text-align:center;margin:0 0 12px}
-.plh-news-item{display:flex;gap:9px;align-items:center;padding:9px;border-radius:13px;background:rgba(255,255,255,.045);
+.plh-newsx-x[disabled]{opacity:.45;cursor:not-allowed}
+.plh-newsx-h{font-size:17px;font-weight:900;color:#fff;margin:0 0 3px;text-align:center}
+.plh-newsx-sub{font-size:11.5px;font-weight:800;color:#9fb0c6;text-align:center;margin:0 0 12px}
+.plh-newsx-item{display:flex;gap:9px;align-items:center;padding:9px;border-radius:13px;background:rgba(255,255,255,.045);
  border:1px solid rgba(255,255,255,.09);margin-bottom:8px}
-.plh-news-item .th{width:64px;height:40px;border-radius:9px;overflow:hidden;flex:0 0 auto;background:#0b1220;display:flex;align-items:center;justify-content:center;font-size:16px}
-.plh-news-item .th img{width:100%;height:100%;object-fit:cover}
-.plh-news-item .tx{min-width:0;flex:1 1 auto}
-.plh-news-item .tx b{display:block;font-size:12.5px;font-weight:900;color:#eaf6ff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.plh-news-item .tx span{display:block;font-size:10.5px;font-weight:800;color:#8fa1b8;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.plh-news-kind{font-size:10px;font-weight:900;padding:2px 8px;border-radius:99px;background:rgba(139,92,246,.2);color:#ddd6fe;border:1px solid rgba(167,139,250,.45)}
-.plh-news-kind.post{background:rgba(56,189,248,.16);color:#bae6fd;border-color:rgba(56,189,248,.45)}
-.plh-news-btn{display:block;width:100%;margin-top:6px;padding:11px;border-radius:13px;border:none;font-size:13px;font-weight:900;
+.plh-newsx-item .th{width:64px;height:40px;border-radius:9px;overflow:hidden;flex:0 0 auto;background:#0b1220;display:flex;align-items:center;justify-content:center;font-size:16px}
+.plh-newsx-item .th img{width:100%;height:100%;object-fit:cover}
+.plh-newsx-item .tx{min-width:0;flex:1 1 auto}
+.plh-newsx-item .tx b{display:block;font-size:12.5px;font-weight:900;color:#eaf6ff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.plh-newsx-item .tx span{display:block;font-size:10.5px;font-weight:800;color:#8fa1b8;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.plh-newsx-kind{font-size:10px;font-weight:900;padding:2px 8px;border-radius:99px;background:rgba(139,92,246,.2);color:#ddd6fe;border:1px solid rgba(167,139,250,.45)}
+.plh-newsx-kind.post{background:rgba(56,189,248,.16);color:#bae6fd;border-color:rgba(56,189,248,.45)}
+.plh-newsx-btn{display:block;width:100%;margin-top:6px;padding:11px;border-radius:13px;border:none;font-size:13px;font-weight:900;
  background:linear-gradient(120deg,#22d3ee,#22c55e);color:#04121c;cursor:pointer}
-.plh-news-btn.ghost{background:rgba(255,255,255,.08);color:#dbe7f5;border:1px solid rgba(255,255,255,.16)}
-.plh-news-pick{font-size:11.5px;font-weight:800;color:#c7d7e8;background:rgba(255,255,255,.05);border-radius:11px;padding:8px 10px;margin:4px 0 8px;text-align:center}
+.plh-newsx-btn.ghost{background:rgba(255,255,255,.08);color:#dbe7f5;border:1px solid rgba(255,255,255,.16)}
+.plh-newsx-pick{font-size:11.5px;font-weight:800;color:#c7d7e8;background:rgba(255,255,255,.05);border-radius:11px;padding:8px 10px;margin:4px 0 8px;text-align:center}
 .plh-gate-box{width:100%;max-width:520px;background:linear-gradient(180deg,#0e1727,#0a1220);border:1px solid rgba(139,92,246,.45);
  border-radius:20px;padding:16px 14px;box-shadow:0 24px 60px -24px rgba(0,0,0,.9)}
 .plh-gate-top h2{margin:8px 0 4px;font-size:18px;font-weight:900;color:#fff}
@@ -4180,7 +4180,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.21.10";
+        const PLH_APP_VERSION = "2026.12.21.11";
         function plhVerNum(v) { return String(v || "").split(/[^0-9]+/).filter(Boolean).map(Number); }
         function plhVerNewer(remote, local) {
             const a = plhVerNum(remote), b = plhVerNum(local);
@@ -12631,7 +12631,7 @@ function plhNewsEl() {
     if (el) return el;
     el = document.createElement("div");
     el.id = "plhNews";
-    el.className = "plh-news";
+    el.className = "plh-newsx";
     el.hidden = true;
     document.body.appendChild(el);
     return el;
@@ -12652,17 +12652,17 @@ function plhNewsShow(items) {
     if (!list.length) return;
     plhNewsShowing = true;
     plhMarkSeenItems(list.map(x => x.id));       /* شافها — البادج بيتشال على طول */
-    el.innerHTML = `<div class="plh-news-box">
-        <button class="plh-news-x" type="button" disabled data-news-x>3</button>
-        <h3 class="plh-news-h">جديد من اللاعبين</h3>
-        <p class="plh-news-sub">${list.length} حاجة جديدة من آخر مرة دخلت</p>
-        ${list.map(x => `<div class="plh-news-item">
+    el.innerHTML = `<div class="plh-newsx-box">
+        <button class="plh-newsx-x" type="button" disabled data-news-x>3</button>
+        <h3 class="plh-newsx-h">جديد من اللاعبين</h3>
+        <p class="plh-newsx-sub">${list.length} حاجة جديدة من آخر مرة دخلت</p>
+        ${list.map(x => `<div class="plh-newsx-item">
             <div class="th">${x.thumb ? `<img src="${esc(x.thumb)}" alt="">` : (x.kind === "clip" ? "🎬" : "💬")}</div>
             <div class="tx"><b>${esc(x.title)}</b><span>${esc(x.sub)}</span></div>
-            <span class="plh-news-kind${x.kind === "post" ? " post" : ""}">${x.kind === "clip" ? "كليب" : "بوست"}</span>
+            <span class="plh-newsx-kind${x.kind === "post" ? " post" : ""}">${x.kind === "clip" ? "كليب" : "بوست"}</span>
         </div>`).join("")}
-        <button class="plh-news-btn" type="button" onclick="plhNewsClose();try{plhGo('clipsSec')}catch(e){}">شوف الكليبات</button>
-        <button class="plh-news-btn ghost" type="button" onclick="plhNewsClose()">تمام، قفلني</button>
+        <button class="plh-newsx-btn" type="button" onclick="plhNewsClose();try{plhGo('clipsSec')}catch(e){}">شوف الكليبات</button>
+        <button class="plh-newsx-btn ghost" type="button" onclick="plhNewsClose()">تمام، قفلني</button>
     </div>`;
     el.hidden = false;
     const x = el.querySelector("[data-news-x]");
@@ -12683,18 +12683,18 @@ function plhNewClipPrompt(clip, group) {
     plhNewsShowing = true;
     plhMarkSeenItems([clip.id]);
     const pickClip = (clipsCache || []).find(c => c.id === group.myPick);
-    el.innerHTML = `<div class="plh-news-box">
-        <button class="plh-news-x" type="button" disabled data-news-x>3</button>
-        <h3 class="plh-news-h">كليب جديد في الجولة</h3>
-        <p class="plh-news-sub">${esc(clip.playerName || "لاعب")} نزّل لقطة جديدة — صوتك لسه زي ما هو</p>
-        <div class="plh-news-item">
+    el.innerHTML = `<div class="plh-newsx-box">
+        <button class="plh-newsx-x" type="button" disabled data-news-x>3</button>
+        <h3 class="plh-newsx-h">كليب جديد في الجولة</h3>
+        <p class="plh-newsx-sub">${esc(clip.playerName || "لاعب")} نزّل لقطة جديدة — صوتك لسه زي ما هو</p>
+        <div class="plh-newsx-item">
             <div class="th">${clip.thumb ? `<img src="${esc(clip.thumb)}" alt="">` : "🎬"}</div>
             <div class="tx"><b>${esc(clip.playerName || "لاعب")}</b><span>${esc(String(clip.caption || "كليب جديد").slice(0, 60))}</span></div>
-            <span class="plh-news-kind">كليب</span>
+            <span class="plh-newsx-kind">كليب</span>
         </div>
-        <div class="plh-news-pick">صوتك الحالي: ${esc(pickClip ? (pickClip.playerName || "لاعب") : "مسجل")}</div>
-        <button class="plh-news-btn" type="button" data-keep>خلّي صوتي زي ما هو</button>
-        <button class="plh-news-btn ghost" type="button" data-switch>غيّر صوتي للكليب الجديد</button>
+        <div class="plh-newsx-pick">صوتك الحالي: ${esc(pickClip ? (pickClip.playerName || "لاعب") : "مسجل")}</div>
+        <button class="plh-newsx-btn" type="button" data-keep>خلّي صوتي زي ما هو</button>
+        <button class="plh-newsx-btn ghost" type="button" data-switch>غيّر صوتي للكليب الجديد</button>
     </div>`;
     el.hidden = false;
     const x = el.querySelector("[data-news-x]");
@@ -12981,7 +12981,7 @@ window.plhGateSaveSettings = async () => {
    فالنبضة بتكلّف كتابة ومش بتعمل قراءات لباقي الأجهزة. القراءة مرة واحدة لما المدير يفتح القسم. */
 const PLH_PRESENCE_COL = "presence";
 const PLH_PRESENCE_TICK_MS = 3 * 60 * 1000;
-const PLH_PRESENCE_ONLINE_MS = 3 * 60 * 1000;
+const PLH_PRESENCE_ONLINE_MS = 8 * 60 * 1000;   /* أوسع من نبضة الـ3 دقايق عشان اللاعب ما يبانش غايب وهو موجود */
 let plhPresenceTimer = null, plhPresenceLoadedAt = 0, plhPresenceCache = [];
 
 async function plhPresenceBeat(extra) {
@@ -12990,6 +12990,7 @@ async function plhPresenceBeat(extra) {
         await setDoc(doc(db, PLH_PRESENCE_COL, String(currentUser.id)), Object.assign({
             playerId: String(currentUser.id),
             playerName: currentUser.name || String(currentUser.id),
+            appVersion: PLH_APP_VERSION,
             lastSeenAt: Date.now()
         }, extra || {}), { merge: true });
     } catch (e) { console.warn("presence", e); }
@@ -13025,8 +13026,8 @@ function plhPresenceMount() {
             box.id = "presenceBox";
             sec.insertBefore(box, sec.firstChild);
         }
-        /* بنعيد الرسم كل مرة القسم يتفتح — مش بنكتفي بوجوده، عشان صندوق فاضي ما يفضلش فاضي */
-        plhPresenceRender();
+        /* بنعيد الرسم كل مرة القسم يتفتح بقراءة جديدة — عشان يشوف اللي متواجد دلوقتي مش كاش قديم */
+        plhPresenceRender(true);
     } catch (e) { console.warn("presence mount", e); }
 }
 async function plhPresenceRender(force) {
@@ -13168,5 +13169,6 @@ function plhGateMountAdmin() {
                 <button class="dock-item drawer-item" data-sec="compsSec" type="button"><i data-lucide="trophy"></i><span>البطولات</span></button>
                 <button class="dock-item drawer-item" data-sec="standingsSec" type="button"><i data-lucide="chart-no-axes-column-increasing"></i><span>الترتيب</span></button>
                 <button class="dock-item drawer-item" data-sec="matchesSec" type="button"><i data-lucide="calendar-days"></i><span>المباريات</span></button>
+                <button class="dock-item drawer-item" data-sec="clipsSec" type="button"><i data-lucide="clapperboard"></i><span>الكليبس</span></button>
                 <button class="dock-item drawer-item" data-sec="profileSec" type="button"><i data-lucide="user-round"></i><span>حسابي</span></button>
             </nav>

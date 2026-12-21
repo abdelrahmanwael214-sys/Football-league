@@ -1777,6 +1777,9 @@ table{color:#263e59!important}th{background:#edf5ff!important;color:#24527f!impo
 #presenceBox .plh-pres-tags .badge-gold{background:rgba(245,158,11,.15);border-color:rgba(245,158,11,.45);color:#a16207}
 #presenceBox .plh-pres-tags .badge-emerald{color:#0f7a4f}
 .plh-gate-retry{margin-top:6px;padding:5px 11px;border-radius:9px;border:1px solid rgba(255,255,255,.28);background:rgba(255,255,255,.08);color:#fff;font-family:inherit;font-size:10.5px;font-weight:900;cursor:pointer}
+.plh-quota-banner{position:fixed;left:8px;right:8px;bottom:calc(64px + env(safe-area-inset-bottom,0px));z-index:100050;display:flex;align-items:center;gap:8px;justify-content:space-between;padding:10px 12px;border-radius:14px;background:#7f1d1d;border:1px solid #ef4444;color:#fee2e2;font-size:12px;font-weight:800;box-shadow:0 10px 30px rgba(0,0,0,.45)}
+.plh-quota-banner button{flex:0 0 auto;border:0;background:transparent;color:#fecaca;font-size:15px;font-weight:900;cursor:pointer}
+.plh-pending{display:inline-block;margin-inline-start:6px;font-size:9.5px;font-weight:800;color:#fbbf24;border:1px solid rgba(251,191,36,.5);border-radius:99px;padding:1px 6px;vertical-align:middle}
 .plh-gate-dismiss{margin-top:8px;padding:7px 12px;border-radius:10px;border:1px dashed rgba(255,255,255,.3);background:transparent;color:#cbd5e1;font-family:inherit;font-size:10.5px;font-weight:800;cursor:pointer}
 
 .plh-verline{margin:14px 4px 6px;padding:9px 12px;border-radius:12px;text-align:center;font-size:11.5px;font-weight:900;
@@ -4192,7 +4195,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.21.15";
+        const PLH_APP_VERSION = "2026.12.21.16";
         function plhVerNum(v) { return String(v || "").split(/[^0-9]+/).filter(Boolean).map(Number); }
         function plhVerNewer(remote, local) {
             const a = plhVerNum(remote), b = plhVerNum(local);
@@ -4590,19 +4593,99 @@ window.plhDebugRole = () => {
             catch (e) { console.error(e); }
         }
 
+        /* ===== قراءة فاشلة (429) + تعديل فوري على الشاشة قبل تأكيد السيرفر ===== */
+        let plhQuotaShown = false;
+        function plhIsQuotaErr(e) {
+            if (!e) return false;
+            const code = String(e.code || "").toLowerCase();
+            const msg = String(e.message || "");
+            return code === "resource-exhausted" || /quota/i.test(msg) || /RESOURCE_EXHAUSTED/i.test(msg);
+        }
+        function plhQuotaBanner() {
+            if (plhQuotaShown) return;
+            plhQuotaShown = true;
+            try {
+                const b = document.createElement("div");
+                b.id = "plhQuotaBanner";
+                b.className = "plh-quota-banner";
+                b.innerHTML = `<span>الداتابيز وصلت حد القرايات النهاردة — البيانات بتتحدث الساعة 10 الصبح</span><button type="button" aria-label="قفل">✕</button>`;
+                b.querySelector("button").onclick = () => b.remove();
+                document.body.appendChild(b);
+            } catch (e) {}
+        }
+        window.plhQuotaBanner = plhQuotaBanner;
+
+        /* القيم اللي اتغيرت على الشاشة ولسه السيرفر ما أكدهاش — بتتحفظ بالقيمة المطلقة */
+        const plhPendingSync = {};
+        function plhApplyPointsLocal(pid, delta, reason) {
+            try {
+                const p = (playersCache || []).find(x => x && normId(x.id) === normId(pid));
+                const base = plhPendingSync[pid] ? Number(plhPendingSync[pid].value || 0) : Number((p && p.points) || 0);
+                const value = base + Number(delta || 0);
+                if (p) p.points = value;
+                plhPendingSync[pid] = { value, at: Date.now() };
+                if (reason) {
+                    pointsLogCache = [{ id: "local_" + Date.now(), playerId: pid, playerName: (p && p.name) || pid, delta: Number(delta || 0), reason, createdAt: { seconds: Math.floor(Date.now() / 1000) }, local: true }, ...(pointsLogCache || [])].slice(0, 60);
+                }
+                /* الكاش المحلي بيتحدث من الكتابة نفسها — مش مستنيين قراءة */
+                try { plhCacheSet("players", (playersCache || []).map(x => ({ id: x.id, data: x }))); } catch (e) {}
+                try { plhCacheSet("points_log", (pointsLogCache || []).map(x => ({ id: x.id, data: x }))); } catch (e) {}
+                try { updateMyWalletUI(); } catch (e) {}
+                try { scheduleFullRender(); } catch (e) { try { renderAll(true); } catch (_) {} }
+            } catch (e) { console.warn("optimistic points", e); }
+        }
+        function plhPendingMark(pid) {
+            try {
+                const w = document.getElementById("topWallet");
+                if (!w) return;
+                const on = !!plhPendingSync[pid || (currentUser && currentUser.id)];
+                let tag = w.querySelector(".plh-pending");
+                if (on && !tag) { tag = document.createElement("span"); tag.className = "plh-pending"; tag.textContent = "لسه بيتأكد"; w.appendChild(tag); }
+                if (!on && tag) tag.remove();
+            } catch (e) {}
+        }
+        window.plhApplyPointsLocal = plhApplyPointsLocal;
+
         async function adjustPoints(pid, playerName, delta, reason, notify = true) {
             if (!pid || !delta) return;
-            await updateDoc(doc(db, "players", pid), { points: increment(delta) });
-            await addDoc(collection(db, "points_log"), {
-                playerId: pid, playerName: playerName || pid, delta,
-                reason: reason || (delta > 0 ? "إضافة نقاط" : "خصم نقاط"),
-                createdAt: serverTimestamp()
-            });
-            if (notify && delta > 0) {
-                await pushNotification("points", `💰 نقاط جديدة لـ ${playerName}`, `حصل ${playerName} على +${delta} نقطة • ${reason}`);
+            /* ١) الرقم بيتغير على الشاشة فورًا من الكتابة نفسها */
+            plhApplyPointsLocal(pid, delta, reason || (delta > 0 ? "إضافة نقاط" : "خصم نقاط"));
+            try { plhPendingMark(pid); } catch (e) {}
+            try {
+                /* ٢) والسيرفر بيأكد في الخلفية */
+                await updateDoc(doc(db, "players", pid), { points: increment(delta) });
+                await addDoc(collection(db, "points_log"), {
+                    playerId: pid, playerName: playerName || pid, delta,
+                    reason: reason || (delta > 0 ? "إضافة نقاط" : "خصم نقاط"),
+                    createdAt: serverTimestamp()
+                });
+                if (notify && delta > 0) {
+                    await pushNotification("points", `💰 نقاط جديدة لـ ${playerName}`, `حصل ${playerName} على +${delta} نقطة • ${reason}`);
+                }
+                /* ٣) تأكيد بقراءة واحدة للمستند نفسه: نجحت = الرقم النهائي من السيرفر، فشلت = نسيب الرقم المتفائل معلّم */
+                try {
+                    const conf = await getDoc(doc(db, "players", pid));
+                    if (conf.exists()) {
+                        const serverPts = Number(conf.data().points || 0);
+                        const pl = (playersCache || []).find(x => x && normId(x.id) === normId(pid));
+                        if (pl) pl.points = serverPts;
+                        try { plhCacheSet("players", (playersCache || []).map(x => ({ id: x.id, data: x }))); } catch (e) {}
+                    }
+                    delete plhPendingSync[pid];
+                    try { updateMyWalletUI(); } catch (e) {}
+                } catch (ce) {
+                    if (plhIsQuotaErr(ce)) plhQuotaBanner();
+                }
+                try { plhPendingMark(pid); } catch (e) {}
+                try { plhWatchRefresh("players"); plhWatchRefresh("points_log"); plhWatchRefresh("notifications"); } catch (e) {}
+            } catch (e) {
+                /* الكتابة نفسها فشلت أو القراءة مش متاحة: بنسيب الرقم الجديد معروض ومعلّم، مش بنرجّعه */
+                console.warn("adjustPoints", e);
+                if (plhIsQuotaErr(e)) plhQuotaBanner();
+                try { plhPendingMark(pid); } catch (_) {}
             }
-            try { plhWatchRefresh("players"); plhWatchRefresh("points_log"); plhWatchRefresh("notifications"); } catch (e) {}
         }
+        window.plhAdjustPoints = adjustPoints;
 
         // ===== BOUNTY SYSTEM 🎯 & CLASICO RADAR =====
         function computeBountyMap() {
@@ -5126,6 +5209,7 @@ window.plhDebugRole = () => {
                 } catch (e) {
                     entry.readAt = 0;
                     console.warn("watch read", name, e);
+                    if (plhIsQuotaErr(e)) { try { plhQuotaBanner(); } catch (_) {} }
                     if (typeof errCb === "function") { try { errCb(e); } catch (_) {} }
                 } finally { entry.busy = false; }
             };
@@ -5215,6 +5299,11 @@ window.plhDebugRole = () => {
             setTimeout(() => { try { plhApplyRoleUI(); } catch (e) {} }, 0);
             playersCache = snap.docs.map(d => ({ id: d.id, ...d.data() }))
                 .sort((a, b) => (b.points || 0) - (a.points || 0) || (b.trophies || 0) - (a.trophies || 0));
+            /* اللي لسه بيتأكد على الشاشة مش بيترجع للقديم لو القراءة سبقت الكتابة */
+            Object.keys(plhPendingSync).forEach(pid => {
+                const p = playersCache.find(x => x && normId(x.id) === normId(pid));
+                if (p) p.points = Number(plhPendingSync[pid].value || 0);
+            });
             playersLoadedOnce = true;
             try { plhScheduleHeal(); } catch (e) {}
 
@@ -7213,7 +7302,10 @@ window.plhDebugRole = () => {
                 if (liveOpens >= maxOpens) { isOpeningPack = false; return showToast("لقد فتحت هذا الباكدج بالفعل!", true); }
 
                 await updateDoc(doc(db, "packs", pk.id), { [`openedCounts.${me.id}`]: increment(1) });
-                if (useFree) await updateDoc(doc(db, "players", me.id), { freePacks: increment(-1) });
+                if (useFree) {
+                    try { const lp = (playersCache || []).find(x => x && normId(x.id) === normId(me.id)); if (lp) lp.freePacks = Math.max(0, Number(lp.freePacks || 0) - 1); updateMyWalletUI(); } catch (e) {}
+                    await updateDoc(doc(db, "players", me.id), { freePacks: increment(-1) });
+                }
                 else if (price > 0) await adjustPoints(me.id, me.name, -price, `فتح باكدج: ${pk.name}`, false);
 
                 const totalW = items.reduce((s, x) => s + Math.max(1, Number(x.weight || 1)), 0);

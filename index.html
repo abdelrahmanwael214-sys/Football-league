@@ -2974,6 +2974,9 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         </section>
 
         <!-- ===== 10. UPGRADED FULL-CONTROL ADMIN PANEL ===== -->
+        <section id="quizSec" class="sec hidden">
+            <div id="qzRoot"></div>
+        </section>
         <section id="marketSec" class="sec hidden">
             <div id="mkRoot"></div>
         </section>
@@ -4201,7 +4204,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.21.23";
+        const PLH_APP_VERSION = "2026.12.21.24";
         function plhVerNum(v) { return String(v || "").split(/[^0-9]+/).filter(Boolean).map(Number); }
         function plhVerNewer(remote, local) {
             const a = plhVerNum(remote), b = plhVerNum(local);
@@ -14398,8 +14401,9 @@ async function mkDistribute(playerId, deltaPoints, reason) {
             } catch (e) { console.warn("distribute investor", e); }
             done.push({ investorId: x.holder.investorId, gross: x.gross, fromPlayer: x.fromPlayer, fromApp: x.fromApp });
         }
-        /* اللاعب بيتحمّل 80% بس من اللي اداّه، و20% التطبيق بيغطيها */
-        if (playerCharge > 0) {
+        /* اللاعب بيتحمّل 80% بس من اللي اداّه، و20% التطبيق بيغطيها.
+           وفي الخسارة العكس: 80% من خسارة المستثمر بترجع للاعب، و20% التطبيق بيغطيها. */
+        if (Math.abs(playerCharge) > 0.001) {
             const pl = (B.players || []).find(p => p && B.normId(p.id) === B.normId(playerId));
             try { await B.adjustPoints(playerId, (pl && pl.name) || playerId, -r2(playerCharge), `حصة المستثمرين (80% من التوزيع)`, false); } catch (e) { console.warn("distribute player", e); }
         }
@@ -14562,7 +14566,7 @@ async function mkSetFrozen(on) {
 }
 
 /* ---------- تغيّر نقاط اللاعب بيوزّع على المستثمرين ---------- */
-const MK_NO_FLOW = /باكدج|جائزة|شراء .*%|بيع حصة|عرض |عمولة|توزيع|حصة المستثمرين|رجوع حصتك|إضافة يدوية|خصم يدوي|تعديل يدوي|تراجع عن خصم/;
+const MK_NO_FLOW = /شراء .*%|بيع حصة|عرض |عمولة|توزيع|حصة المستثمرين|رجوع حصتك|إضافة يدوية|خصم يدوي|تعديل يدوي|تراجع عن خصم/;
 window.mkOnPointsChange = async (pid, delta, reason) => {
     try {
         if (!S.loaded || mkDistributing) return;
@@ -14660,7 +14664,9 @@ function mkCard(pl) {
         <div class="mk-card-right">
             ${mkSpark(pl.id, 54, 26)}
             <div class="mk-card-price">${mkMoney(st.price)}</div>
-            <div class="mk-card-chg ${up ? "up" : "down"}">${up ? "▲" : "▼"} ${Math.abs(ch.pct).toFixed(2)}%</div>
+            ${Math.abs(ch.diff) < 0.005 && Math.abs(ch.pct) < 0.005
+                ? `<div class="mk-card-chg flat">بدون تغيير</div>`
+                : `<div class="mk-card-chg ${up ? "up" : "down"}">${up ? "▲" : "▼"} ${Math.abs(ch.pct).toFixed(2)}%</div>`}
         </div>
     </div>`;
 }
@@ -14700,7 +14706,7 @@ function mkMarketHTML() {
             <div class="mk-pill ${S.settings.frozen ? "off" : "on"}">${S.settings.frozen ? "⏸️ السوق متجمّد" : "● السوق مفتوح"}</div>
         </div>
         <div class="mk-tabs">
-            ${[["market", "السوق"], ["portfolio", "محفظتي"], ["log", "سجل العمليات"], ["leaders", "أفضل المستثمرين"]].map(([k, t]) =>
+            ${[["market", "السوق"], ["portfolio", "محفظتي"], ["log", "السجل"], ["leaders", "المتصدرين"]].map(([k, t]) =>
                 `<button class="mk-tab ${S.tab === k ? "on" : ""}" type="button" onclick="mkSetTab('${k}')">${t}</button>`).join("")}
         </div>
         ${S.tab === "market" ? mkAdminBar() + (S.loadErr ? `<div class="mk-empty">${mkEsc(S.loadErr)}</div>` : `<div class="mk-list">${list.map(mkCard).join("") || `<div class="mk-empty">مفيش لاعبين</div>`}</div>`) : ""}
@@ -14799,7 +14805,9 @@ function mkPlayerHTML() {
         </div>
         <div class="mk-pricebox">
             <div class="mk-price">${mkMoney(st.price)}</div>
-            <div class="mk-price-chg ${up ? "up" : "down"}">${up ? "↗" : "↘"} ${up ? "+" : ""}${mkMoney(ch.diff)} (${up ? "+" : ""}${ch.pct.toFixed(2)}%)</div>
+            ${Math.abs(ch.diff) < 0.005 && Math.abs(ch.pct) < 0.005
+                ? `<div class="mk-price-chg flat">بدون تغيير</div>`
+                : `<div class="mk-price-chg ${up ? "up" : "down"}">${up ? "↗" : "↘"} ${up ? "+" : ""}${mkMoney(ch.diff)} (${up ? "+" : ""}${ch.pct.toFixed(2)}%)</div>`}
             <div class="mk-price-sub">الفترة المختارة • آخر تحديث ${new Date(Number(st.lastTs) || Date.now()).toLocaleTimeString("ar-EG", { hour: "2-digit", minute: "2-digit" })}</div>
         </div>
         ${mkBigChart(pl.id)}
@@ -14982,7 +14990,8 @@ window.MKT = {
     .mk-pill { font-size:11px; font-weight:800; padding:4px 9px; border-radius:999px; white-space:nowrap; }
     .mk-pill.on { background:rgba(52,211,153,.14); color:#34d399; border:1px solid rgba(52,211,153,.3); }
     .mk-pill.off { background:rgba(248,113,113,.12); color:#f87171; border:1px solid rgba(248,113,113,.3); }
-    .mk-tabs { display:flex; gap:6px; overflow-x:auto; padding-bottom:2px; }
+    .mk-tabs { display:flex; gap:6px; overflow-x:auto; padding:2px 2px 4px; scroll-padding:0 12px; -webkit-overflow-scrolling:touch; }
+    .mk-tabs::-webkit-scrollbar { height:0; }
     .mk-tab { background:#ffffff; color:#475569; border:1px solid #cbd5e1; border-radius:999px; padding:7px 13px; font-size:12px; font-weight:800; white-space:nowrap; }
     .mk-tab.on { background:#fcd34d; color:#0b1220; border-color:#fcd34d; }
     .mk-list { display:flex; flex-direction:column; gap:8px; }
@@ -14994,7 +15003,7 @@ window.MKT = {
     .mk-card-right { text-align:left; display:flex; flex-direction:column; align-items:flex-end; gap:2px; }
     .mk-card-price { font-size:13px; font-weight:900; color:#f8fafc; }
     .mk-card-chg { font-size:10.5px; font-weight:800; }
-    .up { color:#34d399; } .down { color:#f87171; }
+    .up { color:#34d399; } .down { color:#f87171; } .flat { color:#94a3b8; }
     .mk-spark-empty { color:#475569; font-size:11px; }
     .mk-chart { display:block; width:100%; background:#0b1220; border:1px solid #1e293b; border-radius:12px; }
     .mk-chart-empty { background:#0f172a; border:1px dashed #334155; border-radius:12px; padding:22px 14px; text-align:center; }
@@ -15071,6 +15080,335 @@ window.MKT = {
 }
 
 </script>
+<script type="module">
+/* ===== كويز الكورة اليومي ===== */
+const QB = window.PLH_BRIDGE;
+if (QB) {
+/* بنك الأسئلة — ده بنك مؤقت للبناء والاختبار، والملف الحقيقي بيتحط مكانه بنفس الشكل */
+/* QUIZ_BANK_START */
+const QUIZ_BANK = [
+  { id: "q001", diff: "easy", q: "مين فاز بكأس العالم 2022؟", opts: ["الأرجنتين", "فرنسا", "البرازيل", "ألمانيا"], a: 0, why: "الأرجنتين فازت على فرنسا بالركلات الترجيحية." },
+  { id: "q002", diff: "easy", q: "كام لاعب في فريق كرة القدم على الملعب؟", opts: ["9", "10", "11", "12"], a: 2, why: "كل فريق بيلعب بـ11 لاعب منهم حارس." },
+  { id: "q003", diff: "easy", q: "مين هداف الدوري الإنجليزي التاريخي؟", opts: ["واين روني", "آلان شيرر", "محمد صلاح", "هاري كين"], a: 1, why: "آلان شيرر بـ260 هدف." },
+  { id: "q004", diff: "easy", q: "أنهي نادي مصري معروف بـ«القلعة الحمراء»؟", opts: ["الزمالك", "الأهلي", "الإسماعيلي", "المصري"], a: 1, why: "الأهلي هو القلعة الحمراء." },
+  { id: "q005", diff: "easy", q: "مدة الشوط في الماتش الرسمي؟", opts: ["30 دقيقة", "40 دقيقة", "45 دقيقة", "60 دقيقة"], a: 2, why: "الشوط 45 دقيقة." },
+  { id: "q006", diff: "easy", q: "مين أكثر لاعب فوزاً بالكرة الذهبية؟", opts: ["ميسي", "رونالدو", "بلاتيني", "بيليه"], a: 0, why: "ميسي بـ8 كرات ذهبية." },
+  { id: "q007", diff: "easy", q: "الفريق اللي بيلعب في «سان سيرو»؟", opts: ["إنتر وميلان", "روما ولاتسيو", "يوفنتوس", "نابولي"], a: 0, why: "إنتر وميلان بيتشاركوا الملعب." },
+  { id: "q008", diff: "easy", q: "كام مرة فازت البرازيل بكأس العالم؟", opts: ["3", "4", "5", "6"], a: 2, why: "خمس مرات." },
+  { id: "q009", diff: "easy", q: "أنهي مركز بيلعب فيه الحارس؟", opts: ["الهجوم", "الوسط", "الدفاع", "حراسة المرمى"], a: 3, why: "الحارس هو حارس المرمى." },
+  { id: "q010", diff: "easy", q: "الكارت الأحمر معناه؟", opts: ["تحذير", "طرد", "تبديل", "وقف الماتش"], a: 1, why: "الكارت الأحمر طرد من الملعب." },
+  { id: "q011", diff: "easy", q: "مين فاز بالدوري المصري أكثر مرة؟", opts: ["الزمالك", "الأهلي", "الإسماعيلي", "الترسانة"], a: 1, why: "الأهلي صاحب الرقم القياسي." },
+  { id: "q012", diff: "easy", q: "الفريق اللي بيلعب في «أنفيلد»؟", opts: ["إيفرتون", "ليفربول", "مانشستر يونايتد", "تشيلسي"], a: 1, why: "أنفيلد ملعب ليفربول." },
+  { id: "q013", diff: "medium", q: "مين سجل أسرع هدف في تاريخ كأس العالم؟", opts: ["هاكان شوكور", "بيليه", "رونالدو", "ميسي"], a: 0, why: "هاكان شوكور بعد 11 ثانية في 2002." },
+  { id: "q014", diff: "medium", q: "أنهي نادي فاز بدوري أبطال أوروبا أكثر مرة؟", opts: ["ميلان", "ريال مدريد", "بايرن", "ليفربول"], a: 1, why: "ريال مدريد هو الأكثر تتويجاً." },
+  { id: "q015", diff: "medium", q: "كام فريق بيصعد من دور المجموعات في دوري الأبطال؟", opts: ["2", "3", "4", "6"], a: 0, why: "أول اتنين من كل مجموعة." },
+  { id: "q016", diff: "medium", q: "مين المدرب اللي فاز بالثلاثية مع إنتر 2010؟", opts: ["مورينيو", "جوارديولا", "أنشيلوتي", "كونتي"], a: 0, why: "جوزيه مورينيو." },
+  { id: "q017", diff: "medium", q: "«الريمونتادا» الشهيرة كانت بين ليفربول وبرشلونة بنتيجة؟", opts: ["4-0", "3-0", "4-1", "5-0"], a: 0, why: "ليفربول فاز 4-0 بعد خسارة 3-0." },
+  { id: "q018", diff: "medium", q: "مين أول لاعب عربي يفوز بالكرة الذهبية؟", opts: ["حسين حجازي", "محمد صلاح", "محمود التونسي", "رابح ماجر"], a: 0, why: "حسين حجازي سنة 1934 (بحسب التوثيق التاريخي)." },
+  { id: "q019", diff: "medium", q: "عدد الفرق في الدوري الإنجليزي الممتاز؟", opts: ["18", "20", "22", "24"], a: 1, why: "20 فريق." },
+  { id: "q020", diff: "medium", q: "أنهي بلد استضاف كأس العالم 2010؟", opts: ["جنوب أفريقيا", "البرازيل", "ألمانيا", "روسيا"], a: 0, why: "جنوب أفريقيا 2010." },
+  { id: "q021", diff: "medium", q: "مين حارس مرمى فاز بالكرة الذهبية؟", opts: ["بوفون", "كاسياس", "ياشين", "نوير"], a: 2, why: "ليف ياشين سنة 1963." },
+  { id: "q022", diff: "medium", q: "«كلاسيكو» إسبانيا بين؟", opts: ["ريال وبرشلونة", "أتلتيكو وريال", "إشبيلية وبيتيس", "فالنسيا وليفانتي"], a: 0, why: "ريال مدريد وبرشلونة." },
+  { id: "q023", diff: "medium", q: "كام دقيقة في الوقت الإضافي الكامل؟", opts: ["15", "20", "30", "45"], a: 2, why: "شوطين × 15 = 30 دقيقة." },
+  { id: "q024", diff: "medium", q: "أنهي نادي معروف بـ«البيانكونيري»؟", opts: ["ميلان", "يوفنتوس", "إنتر", "روما"], a: 1, why: "يوفنتوس = البيانكونيري." },
+  { id: "q025", diff: "easy", q: "مين بيلعب في مركز «صانع ألعاب»؟", opts: ["حارس", "مدافع", "لاعب وسط مهاجم", "ظهير"], a: 2, why: "صانع الألعاب في الوسط." },
+  { id: "q026", diff: "easy", q: "كأس السوبر المصري بيتلعب بين؟", opts: ["بطل الدوري وبطل الكأس", "الأهلي والزمالك دايماً", "أول وثاني الدوري", "بطل أفريقيا"], a: 0, why: "بطل الدوري ضد بطل الكأس." },
+  { id: "q027", diff: "medium", q: "مين أكثر لاعب مشاركة في كأس العالم؟", opts: ["ميسي", "مارادونا", "رونالدو البرازيلي", "بوفون"], a: 0, why: "ميسي أكثر مشاركات." },
+  { id: "q028", diff: "easy", q: "الخطة 4-4-2 معناها؟", opts: ["4 دفاع 4 وسط 2 هجوم", "4 هجوم 4 وسط 2 دفاع", "4 وسط 2 دفاع 4 هجوم", "4 دفاع 2 وسط 4 هجوم"], a: 0, why: "أربعة دفاع وأربعة وسط ومهاجمين." },
+  { id: "q029", diff: "medium", q: "أنهي فريق فاز بالدوري الإنجليزي 2016 بشكل مفاجئ؟", opts: ["ليستر سيتي", "توتنهام", "أرسنال", "تشيلسي"], a: 0, why: "ليستر سيتي 2016." },
+  { id: "q030", diff: "medium", q: "كام فريق بيهبط من الدوري الإنجليزي كل موسم؟", opts: ["2", "3", "4", "5"], a: 1, why: "ثلاثة فرق تهبط." }
+];
+/* QUIZ_BANK_END */
+
+const QZ = {
+    PER_DAY: 10,
+    SEC_PER_Q: 20,
+    FEEDBACK_MS: 900,
+    BANDS: [[10, 5], [5, 3], [2, 2], [0, 1]]
+};
+
+/* خلفيات بتتغيّر كل يوم — تدرجات وأنماط CSS بس، مفيش صور خارجية */
+const QZ_THEMES = [
+    { id: "midnight", bg: "linear-gradient(160deg,#070d17 0%,#101c33 45%,#1d2f52 100%)", glow: "rgba(147,197,253,.18)", accent: "#fcd34d" },
+    { id: "emerald", bg: "linear-gradient(160deg,#03130d 0%,#0a2a1e 45%,#0f4634 100%)", glow: "rgba(52,211,153,.20)", accent: "#34d399" },
+    { id: "violet", bg: "linear-gradient(160deg,#0b0718 0%,#1d1233 45%,#2f1d52 100%)", glow: "rgba(167,139,250,.22)", accent: "#a78bfa" },
+    { id: "sunset", bg: "linear-gradient(160deg,#1a0709 0%,#3a1216 45%,#5a1f1c 100%)", glow: "rgba(251,146,60,.22)", accent: "#fb923c" },
+    { id: "ocean", bg: "linear-gradient(160deg,#03131a 0%,#082b3a 45%,#0d4a5c 100%)", glow: "rgba(34,211,238,.20)", accent: "#22d3ee" },
+    { id: "graphite", bg: "linear-gradient(160deg,#0a0a0c 0%,#1a1a20 45%,#2b2b33 100%)", glow: "rgba(226,232,240,.14)", accent: "#e2e8f0" },
+    { id: "royal", bg: "linear-gradient(160deg,#070a1f 0%,#121a45 45%,#1d2a6b 100%)", glow: "rgba(99,102,241,.22)", accent: "#818cf8" }
+];
+function qzThemeFor(dayKey) { return QZ_THEMES[Math.abs(Number(dayKey) || 0) % QZ_THEMES.length]; }
+function qzTheme() { return qzThemeFor(qzDayKey()); }
+
+const qzState = { dayKey: 0, attempt: null, qs: [], idx: 0, picked: null, locked: false, phase: "loading", left: 0, timer: null, score: 0, msg: "" };
+
+const qzEsc = (s) => QB.esc(String(s == null ? "" : s));
+const qzDayKey = () => QB.dayNum();
+
+/* ترتيب ثابت للبنك، واليوم بياخد 10 ورا بعض من غير تكرار لحد ما البنك يخلص، ونفس الـ10 لكل الناس */
+function qzOrder() {
+    const arr = QUIZ_BANK.map(x => x.id);
+    arr.sort((a, b) => {
+        const ha = qzHash(a + "|plh-quiz-v1"), hb = qzHash(b + "|plh-quiz-v1");
+        return ha - hb;
+    });
+    return arr;
+}
+function qzHash(s) {
+    let h = 2166136261;
+    for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); }
+    return h >>> 0;
+}
+function qzDailySet(dayKey) {
+    const order = qzOrder();
+    if (!order.length) return [];
+    const start = ((Number(dayKey) || 0) * QZ.PER_DAY) % order.length;
+    const ids = [];
+    for (let i = 0; i < Math.min(QZ.PER_DAY, order.length); i++) ids.push(order[(start + i) % order.length]);
+    const byId = {};
+    QUIZ_BANK.forEach(x => byId[x.id] = x);
+    const list = ids.map(id => byId[id]).filter(Boolean);
+    /* من السهل للصعب جوه اليوم */
+    list.sort((a, b) => (a.diff === b.diff ? 0 : a.diff === "easy" ? -1 : 1));
+    return list;
+}
+function qzBand(score) {
+    const s = Number(score) || 0;
+    if (s >= 10) return 5;
+    if (s >= 5) return 3;
+    if (s >= 2) return 2;
+    return 1;
+}
+function qzAttemptId(dayKey, pid) { return `${dayKey}__${pid}`; }
+
+async function qzLoad() {
+    const me = QB.user;
+    if (!me) { qzState.phase = "login"; qzRender(); return; }
+    qzState.dayKey = qzDayKey();
+    qzState.qs = qzDailySet(qzState.dayKey);
+    qzState.phase = "loading";
+    qzRender();
+    try {
+        const snap = await QB.getDoc(QB.doc(QB.db, "quiz_attempts", qzAttemptId(qzState.dayKey, me.id)));
+        qzState.attempt = snap.exists() ? Object.assign({ id: snap.id }, snap.data() || {}) : null;
+    } catch (e) { qzState.attempt = null; }
+    if (qzState.attempt && qzState.attempt.status === "done") { qzState.phase = "done"; qzState.score = Number(qzState.attempt.score || 0); }
+    else if (qzState.attempt && qzState.attempt.status === "playing") { qzState.idx = Number(qzState.attempt.idx || 0); qzState.phase = "question"; qzStartTimer(); }
+    else qzState.phase = "intro";
+    qzRender();
+}
+async function qzStart() {
+    const me = QB.user;
+    if (!me) return;
+    if (qzState.attempt && qzState.attempt.status !== "cancelled") return QB.showToast("محاولتك النهاردة بدأت خلاص", true);
+    const docRef = QB.doc(QB.db, "quiz_attempts", qzAttemptId(qzState.dayKey, me.id));
+    const row = {
+        dayKey: qzState.dayKey, playerId: me.id, playerName: me.name || me.id,
+        idx: 0, answers: [], score: 0, status: "playing", startedAt: Date.now(), createdAt: QB.serverTimestamp()
+    };
+    qzState.attempt = Object.assign({ id: docRef.id }, row);
+    qzState.idx = 0; qzState.score = 0; qzState.phase = "question";
+    qzRender();
+    qzStartTimer();
+    try { await QB.setDoc(docRef, row); } catch (e) { console.warn("quiz start", e); }
+}
+function qzStartTimer() {
+    clearInterval(qzState.timer);
+    qzState.left = QZ.SEC_PER_Q;
+    qzState.timer = setInterval(() => {
+        if (qzState.phase !== "question" || qzState.picked !== null) return;
+        qzState.left--;
+        if (qzState.left <= 0) { clearInterval(qzState.timer); qzAnswer(-1, true); return; }
+        qzTick();
+    }, 1000);
+    qzTick();
+}
+function qzTick() {
+    const el = document.getElementById("qzTimer");
+    if (!el) return;
+    const pctv = Math.max(0, Math.min(100, (qzState.left / QZ.SEC_PER_Q) * 100));
+    el.style.width = pctv + "%";
+    el.style.background = qzState.left <= 5 ? "#ef4444" : "#fcd34d";
+    const txt = document.getElementById("qzLeft");
+    if (txt) txt.textContent = String(Math.max(0, qzState.left));
+}
+async function qzAnswer(choice, byTimeout) {
+    if (qzState.phase !== "question" || qzState.picked !== null) return;
+    const q = qzState.qs[qzState.idx];
+    if (!q) return;
+    qzState.picked = choice;
+    clearInterval(qzState.timer);
+    const correct = Number(choice) === Number(q.a);
+    if (correct) qzState.score++;
+    qzPaintFeedback();
+    const me = QB.user;
+    const answers = (qzState.attempt && Array.isArray(qzState.attempt.answers)) ? qzState.attempt.answers.slice() : [];
+    answers[qzState.idx] = { qid: q.id, pick: Number(choice), ok: correct, timeout: !!byTimeout };
+    if (qzState.attempt) qzState.attempt.answers = answers;
+    try {
+        await QB.setDoc(QB.doc(QB.db, "quiz_attempts", qzState.attempt.id), {
+            idx: qzState.idx + 1, answers, score: qzState.score, status: "playing", updatedAt: QB.serverTimestamp()
+        }, { merge: true });
+    } catch (e) { console.warn("quiz answer", e); }
+    setTimeout(() => {
+        qzState.picked = null;
+        qzState.idx++;
+        if (qzState.idx >= qzState.qs.length) { qzFinish(); return; }
+        qzRender();
+        qzStartTimer();
+    }, QZ.FEEDBACK_MS);
+}
+function qzPaintFeedback() {
+    const q = qzState.qs[qzState.idx];
+    if (!q) return;
+    const opts = document.querySelectorAll("[data-qz-opt]");
+    opts.forEach((el) => {
+        const i = Number(el.dataset.qzOpt);
+        el.classList.remove("qz-ok", "qz-bad");
+        if (i === Number(q.a)) el.classList.add("qz-ok");
+        else if (i === Number(qzState.picked)) el.classList.add("qz-bad");
+    });
+    const why = document.getElementById("qzWhy");
+    if (why) {
+        why.hidden = false;
+        why.textContent = (Number(qzState.picked) === Number(q.a) ? "✅ صح — " : (Number(qzState.picked) === -1 ? "⏰ الوقت خلص — " : "❌ غلط — ")) + (q.why || "");
+    }
+}
+async function qzFinish() {
+    clearInterval(qzState.timer);
+    const me = QB.user;
+    const score = qzState.score;
+    const pts = qzBand(score);
+    qzState.phase = "done"; qzState.score = score;
+    qzRender();
+    try {
+        await QB.setDoc(QB.doc(QB.db, "quiz_attempts", qzState.attempt.id), {
+            status: "done", score, points: pts, finishedAt: Date.now(), updatedAt: QB.serverTimestamp()
+        }, { merge: true });
+        qzState.attempt.status = "done";
+        if (me) await QB.adjustPoints(me.id, me.name, pts, `كويز يومي: ${score}/${QZ.PER_DAY}`, false);
+        try { await QB.pushNotification("points", `🧠 كويز اليوم`, `${me.name}: ${score}/${QZ.PER_DAY} — +${pts} نقطة`); } catch (e) {}
+        QB.showToast(`خلصت الكويز: ${score}/${QZ.PER_DAY} — +${pts} نقطة`);
+    } catch (e) { console.warn("quiz finish", e); }
+    qzRender();
+}
+
+function qzRender() {
+    const root = document.getElementById("qzRoot");
+    if (!root) return;
+    const me = QB.user;
+    if (!me) { root.innerHTML = `<div class="qz-card"><div class="qz-h">سجّل دخول الأول</div></div>`; return; }
+    if (qzState.phase === "loading") { root.innerHTML = `<div class="qz-card"><div class="qz-h">بنحمّل كويز النهاردة…</div></div>`; return; }
+    const th = qzTheme();
+    const stage = (inner) => `<div class="qz-stage qz-${th.id}" style="background:${th.bg}">
+        <div class="qz-glow" style="background:radial-gradient(circle at 20% 0%, ${th.glow}, transparent 60%)"></div>
+        <div class="qz-stage-in">${inner}</div>
+    </div>`;
+    if (qzState.phase === "intro") {
+        root.innerHTML = stage(`<div class="qz-card">
+            <div class="qz-h">🧠 كويز الكورة اليومي</div>
+            <div class="qz-sub">10 أسئلة، 20 ثانية للسؤال، ومحاولة واحدة كل يوم. الأسئلة من السهل للصعب.</div>
+            <div class="qz-rows">
+                <div class="qz-row"><span>عدد الأسئلة</span><b>${qzState.qs.length}</b></div>
+                <div class="qz-row"><span>وقت السؤال</span><b>${QZ.SEC_PER_Q} ثانية</b></div>
+                <div class="qz-row"><span>النقاط</span><b>10 صح = 5 • 5-9 = 3 • 2-4 = 2 • 0-1 = 1</b></div>
+            </div>
+            <button class="qz-btn" type="button" onclick="qzStart()">ابدأ الكويز</button>
+        </div>`);
+        return;
+    }
+    if (qzState.phase === "done") {
+        const score = Number(qzState.score || 0), pts = Number((qzState.attempt || {}).points || qzBand(score));
+        root.innerHTML = stage(`<div class="qz-card">
+            <div class="qz-h">خلصت كويز النهاردة</div>
+            <div class="qz-score">${score}/${QZ.PER_DAY}</div>
+            <div class="qz-sub">+${pts} نقطة اتحسبت في حسابك</div>
+            <div class="qz-lock">محاولة واحدة بس في اليوم — كويز جديد الساعة 10 بالليل.</div>
+        </div>`);
+        return;
+    }
+    const q = qzState.qs[qzState.idx];
+    if (!q) { root.innerHTML = `<div class="qz-card"><div class="qz-h">مفيش أسئلة</div></div>`; return; }
+    root.innerHTML = stage(`<div class="qz-card">
+        <div class="qz-top">
+            <div class="qz-prog">سؤال ${qzState.idx + 1} / ${qzState.qs.length}</div>
+            <div class="qz-time">⏱ <span id="qzLeft">${qzState.left}</span>ث</div>
+        </div>
+        <div class="qz-bar"><div id="qzTimer" class="qz-bar-in"></div></div>
+        <div class="qz-q">${qzEsc(q.q)}</div>
+        <div class="qz-opts">
+            ${q.opts.map((o, i) => `<button class="qz-opt" type="button" data-qz-opt="${i}" onclick="qzAnswer(${i})"><span class="qz-letter">${["أ", "ب", "ج", "د"][i] || i + 1}</span><span class="qz-otext">${qzEsc(o)}</span></button>`).join("")}
+        </div>
+        <div id="qzWhy" class="qz-why" hidden></div>
+        <div class="qz-diff">${q.diff === "easy" ? "سهل" : "متوسط"}</div>
+    </div>`);
+    qzTick();
+}
+
+Object.assign(window, { qzStart, qzAnswer, qzLoad });
+window.QZ = {
+    QZ, qzState, band: qzBand, dailySet: qzDailySet, order: qzOrder, themeFor: qzThemeFor,
+    load: qzLoad, start: qzStart, answer: qzAnswer, bank: QUIZ_BANK,
+    open: async () => {
+        try { QB.go("quizSec"); } catch (e) {}
+        const r = document.getElementById("qzRoot");
+        if (r) r.innerHTML = `<div class="qz-card"><div class="qz-h">بنحمّل…</div></div>`;
+        await qzLoad();
+    }
+};
+
+(function qzBoot() {
+    const style = document.createElement("style");
+    style.textContent = `
+    #qzRoot { padding: 0; }
+    .qz-stage { min-height: calc(100vh - 130px); position:relative; overflow:hidden; border-radius:20px 20px 0 0; margin:2px 0 0; }
+    .qz-glow { position:absolute; inset:0; pointer-events:none; }
+    .qz-stage-in { position:relative; padding:14px 12px 96px; }
+    .qz-stage::after { content:""; position:absolute; inset:0; pointer-events:none;
+        background-image:radial-gradient(rgba(255,255,255,.05) 1px, transparent 1px);
+        background-size:18px 18px; opacity:.5; }
+    .qz-card { background:rgba(8,13,24,.62); border:1px solid rgba(255,255,255,.14); border-radius:18px; padding:16px; color:#e2e8f0;
+        backdrop-filter:blur(10px); -webkit-backdrop-filter:blur(10px); box-shadow:0 18px 40px rgba(0,0,0,.35); }
+    .qz-h { font-size:17px; font-weight:900; color:#f8fafc; margin-bottom:6px; }
+    .qz-sub { font-size:12px; color:#94a3b8; line-height:1.7; }
+    .qz-rows { margin:14px 0; display:flex; flex-direction:column; gap:6px; }
+    .qz-row { display:flex; justify-content:space-between; font-size:12.5px; color:#cbd5e1; }
+    .qz-btn { width:100%; background:#fcd34d; color:#0b1220; border:none; border-radius:12px; padding:13px; font-size:14px; font-weight:900; }
+    .qz-top { display:flex; justify-content:space-between; font-size:12px; font-weight:900; color:#94a3b8; margin-bottom:8px; }
+    .qz-bar { height:6px; background:#1e293b; border-radius:99px; overflow:hidden; margin-bottom:14px; }
+    .qz-bar-in { height:100%; width:100%; background:#fcd34d; transition:width .9s linear; }
+    .qz-q { font-size:15px; font-weight:900; color:#f8fafc; line-height:1.7; margin-bottom:12px; }
+    .qz-opts { display:flex; flex-direction:column; gap:8px; }
+    .qz-opt { display:flex; align-items:center; gap:10px; text-align:right; background:rgba(17,24,39,.72); border:1px solid rgba(148,163,184,.35); color:#e2e8f0; border-radius:14px; padding:12px 13px; font-size:13.5px; font-weight:800; }
+    .qz-letter { flex:0 0 26px; height:26px; border-radius:8px; background:rgba(255,255,255,.10); color:#fcd34d; display:flex; align-items:center; justify-content:center; font-size:12px; font-weight:900; }
+    .qz-otext { flex:1; }
+    .qz-opt.qz-ok { background:rgba(52,211,153,.22); border-color:#34d399; color:#a7f3d0; }
+    .qz-opt.qz-ok .qz-letter { background:#34d399; color:#04140f; }
+    .qz-opt.qz-bad { background:rgba(248,113,113,.22); border-color:#f87171; color:#fecaca; }
+    .qz-opt.qz-bad .qz-letter { background:#f87171; color:#1a0709; }
+    .qz-why { margin-top:12px; font-size:12px; color:#cbd5e1; background:#0b1220; border:1px solid #1e293b; border-radius:10px; padding:9px 11px; line-height:1.7; }
+    .qz-diff { margin-top:10px; font-size:10.5px; color:#64748b; }
+    .qz-score { font-size:34px; font-weight:900; color:#fcd34d; text-align:center; margin:8px 0; }
+    .qz-lock { margin-top:10px; font-size:11.5px; color:#94a3b8; text-align:center; }
+    `;
+    document.head.appendChild(style);
+    try {
+        const drawer = document.querySelector('.drawer-item[data-sec="marketSec"]') || document.querySelector('.drawer-item[data-sec="packsSec"]');
+        if (drawer && drawer.parentElement && !document.querySelector('.drawer-item[data-sec="quizSec"]')) {
+            const btn = document.createElement("button");
+            btn.className = "drawer-item";
+            btn.type = "button";
+            btn.dataset.sec = "quizSec";
+            btn.innerHTML = `<span class="drawer-item-left"><i data-lucide="brain" style="width:18px;height:18px;color:#a78bfa;"></i><span>كويز الكورة 🧠</span></span>`;
+            btn.addEventListener("click", () => { window.QZ.open(); });
+            drawer.parentElement.insertBefore(btn, drawer.nextSibling);
+            try { if (window.lucide && lucide.createIcons) lucide.createIcons(); } catch (e) {}
+        }
+    } catch (e) { console.warn("quiz nav", e); }
+})();
+}
+</script>
+
 <nav id="mobileDock" aria-label="التنقل السريع">
                 <button class="dock-item drawer-item active" data-sec="homeSec" type="button"><i data-lucide="house"></i><span>الرئيسية</span></button>
                 <button class="dock-item drawer-item" data-sec="compsSec" type="button"><i data-lucide="trophy"></i><span>البطولات</span></button>

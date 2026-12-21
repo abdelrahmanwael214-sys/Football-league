@@ -4196,7 +4196,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.21.18";
+        const PLH_APP_VERSION = "2026.12.21.19";
         function plhVerNum(v) { return String(v || "").split(/[^0-9]+/).filter(Boolean).map(Number); }
         function plhVerNewer(remote, local) {
             const a = plhVerNum(remote), b = plhVerNum(local);
@@ -4896,33 +4896,50 @@ window.plhDebugRole = () => {
             if (!/^\d{4,6}$/.test(enteredPin)) return $("loginErr").textContent = "أدخل رمزك السري (PIN) من 4 إلى 6 أرقام فقط.";
 
             try {
-                let matchedDoc = null;
-                const directSnap = await getDoc(doc(db, "players", pid));
-                if (directSnap.exists()) matchedDoc = { id: directSnap.id, ...directSnap.data() };
-                else {
+                let matchedDoc = null, offlineVerified = false;
+                try {
+                    const directSnap = await getDoc(doc(db, "players", pid));
+                    if (directSnap.exists()) matchedDoc = { id: directSnap.id, ...directSnap.data() };
+                } catch (rd) {
+                    /* القراءة مش متاحة (حد القرايات): بنتحقق من نسخة اللاعب المخزنة على الجهاز */
+                    console.warn("login read", rd);
+                    if (plhIsQuotaErr(rd)) { try { plhQuotaBanner(); } catch (_) {} }
+                    const cachedDocs = (plhCacheGet("players") || { docs: [] }).docs.map(d => d.data).filter(Boolean);
+                    const fromMem = (playersCache || []).find(p => p && normId(p.id) === normId(pid));
+                    const fromCache = cachedDocs.find(p => p && normId(p.id) === normId(pid));
+                    const hit = fromMem || fromCache;
+                    if (hit) { matchedDoc = hit; offlineVerified = true; }
+                }
+                if (!matchedDoc) {
                     const cleanU = rawName.toLowerCase().replace(/^@/, "");
-                    const byUser = playersCache.find(p => (p.username || "").toLowerCase() === cleanU || p.name.toLowerCase() === rawName.toLowerCase());
+                    const byUser = (playersCache || []).find(p => ((p.username || "").toLowerCase() === cleanU || (p.name || "").toLowerCase() === rawName.toLowerCase()));
                     if (byUser) matchedDoc = byUser;
                 }
 
                 if (matchedDoc) {
                     if (!matchedDoc.pin) {
-                        await updateDoc(doc(db, "players", matchedDoc.id), { pin: enteredPin });
-                        showToast("تم حفظ رمزك السري (PIN) لحماية حسابك!");
+                        try { await updateDoc(doc(db, "players", matchedDoc.id), { pin: enteredPin }); showToast("تم حفظ رمزك السري (PIN) لحماية حسابك!"); }
+                        catch (we) { console.warn("pin save", we); if (plhIsQuotaErr(we)) { try { plhQuotaBanner(); } catch (_) {} } }
                     } else if (String(matchedDoc.pin) !== enteredPin) {
                         return $("loginErr").textContent = "الرمز السري (PIN) غير صحيح! اطلب من المدير يعيد ضبطه من لوحة الأعضاء (تغيير الرمز السري) وبعدها ادخل بالرمز الجديد.";
                     }
                     /* الدور جاي من ملف اللاعب نفسه — مفيش أي رمز أو مسار خاص في الكود */
                     const isAdm = matchedDoc.role === "admin" || matchedDoc.isAdmin === true || matchedDoc.admin === true;
                     completeLogin({ id: matchedDoc.id, name: matchedDoc.name || rawName, role: isAdm ? "admin" : "player", k: enteredPin }, true, false);
+                    if (offlineVerified) showToast("دخلت من النسخة المحفوظة على جهازك — التطبيق هيتأكد من حسابك أول ما القراءة ترجع");
                     return;
                 }
 
                 const reqRef = doc(db, "join_requests", pid);
-                const reqSnap = await getDoc(reqRef);
-                if (reqSnap.exists() && reqSnap.data().status === "pending") {
-                    $("loginOk").textContent = "طلب انضمامك مُرسل بالفعل وبانتظار موافقة المدير (Abdelrahman).";
-                    $("loginOk").classList.remove("hidden"); return;
+                try {
+                    const reqSnap = await getDoc(reqRef);
+                    if (reqSnap.exists() && reqSnap.data().status === "pending") {
+                        $("loginOk").textContent = "طلب انضمامك مُرسل بالفعل وبانتظار موافقة المدير (Abdelrahman).";
+                        $("loginOk").classList.remove("hidden"); return;
+                    }
+                } catch (re) {
+                    console.warn("join read", re);                 /* القراءة مش متاحة: بنكتب الطلب عادي */
+                    if (plhIsQuotaErr(re)) { try { plhQuotaBanner(); } catch (_) {} }
                 }
                 await setDoc(reqRef, { name: rawName, pin: enteredPin, status: "pending", createdAt: serverTimestamp() });
                 $("loginOk").textContent = `تم إرسال طلب انضمامك باسم "${rawName}" مع رمزك السري إلى المدير للموافقة.`;
@@ -4982,11 +4999,15 @@ window.plhDebugRole = () => {
             try { plhSeenClear(); } catch (e) {}               /* مفيش لاعب = مفيش فرجة موروثة */
             currentSessionPin = "";
             try { clipsOnAuthChange(); } catch (e) { console.warn("clips auth", e); }
+            try { plhGateDismissClearAll(); } catch (e) {}      /* إقفال البوابة مش بيتورّث لحساب تاني */
             if (clearSaved) {
                 try {
                     localStorage.removeItem(SESSION_KEY);
                     localStorage.removeItem(LAST_SEC_KEY);
+                    localStorage.removeItem("plh_admin_comp");
                     LEGACY_SESSION_KEYS.forEach(k => localStorage.removeItem(k));
+                    /* كاش القراءة بيخص الحساب اللي كان داخل — بيتشال بالكامل */
+                    Object.keys(localStorage).filter(k => k.indexOf(PLH_CACHE_PREFIX) === 0).forEach(k => localStorage.removeItem(k));
                 } catch (_) {}
             }
             $("mainApp").classList.add("hidden");
@@ -7300,9 +7321,16 @@ window.plhDebugRole = () => {
 
             isOpeningPack = true;
             try {
-                const livePackSnap = await getDoc(doc(db, "packs", pk.id));
-                const liveOpens = Number(livePackSnap.data()?.openedCounts?.[me.id] || 0);
-                if (liveOpens >= maxOpens) { isOpeningPack = false; return showToast("لقد فتحت هذا الباكدج بالفعل!", true); }
+                /* حد الفتح بيتقري من الكاش الأول، والقراءة تأكيد اختياري */
+                let opensSoFar = Number((pk.openedCounts || {})[me.id] || 0);
+                try {
+                    const livePackSnap = await getDoc(doc(db, "packs", pk.id));
+                    opensSoFar = Number(livePackSnap.data()?.openedCounts?.[me.id] || opensSoFar);
+                } catch (pe) {
+                    console.warn("pack read", pe);
+                    if (plhIsQuotaErr(pe)) { try { plhQuotaBanner(); } catch (_) {} }
+                }
+                if (opensSoFar >= maxOpens) { isOpeningPack = false; return showToast("لقد فتحت هذا الباكدج بالفعل!", true); }
 
                 await updateDoc(doc(db, "packs", pk.id), { [`openedCounts.${me.id}`]: increment(1) });
                 if (useFree) {
@@ -11847,13 +11875,13 @@ function plhConfirmVote(playerName, isSwitch) {
 let clipVotingBusy = false;
 window.clipsVote = async (type, clipId) => {
     if (!currentUser) return showToast("سجّل دخول الأول", true);
-    const clip = clipsCache.find(c => c.id === clipId);
-    if (!clip) return showToast("مش لاقيين الكليب ده — حدّث الصفحة وجرّب تاني", true);
-    /* الجولة بتتحدد من الكليب نفسه — مش من "الجولة الحالية" — عشان الصوت ما يتحفظش في جولة غلط */
-    const round = clipsRoundById(clip.roundId) || clipsCurrentRound();
+    const clip = clipsCache.find(c => c.id === clipId) || null;
+    /* الكليب مش في الكاش؟ مش بنرفض: بنكمل بالجولة المفتوحة والنوع اللي جاي من الزرار،
+       والمستند مفتاحه جولة+لاعب فالتصويت آمن. */
+    const round = clip ? (clipsRoundById(clip.roundId) || clipsCurrentRound()) : clipsCurrentRound();
     if (!round || round.status !== "open") return showToast("التصويت مقفول", true);
     const kind = type === "save" ? "save" : "goal";
-    if (String(clip.type || "goal") !== kind) return showToast("الكليب ده في قسم تاني", true);
+    if (clip && String(clip.type || "goal") !== kind) return showToast("الكليب ده في قسم تاني", true);
     /* متقدرش تصوّت لكليبك — بنقارن بالـ id المطبّع مش بالاسم */
     if (normId(clip.playerId) === normId(currentUser.id)) return showToast("متقدرش تصوّت لكليبك", true);
     if (!plhWatched(clip.id)) return showToast("لازم تتفرج على الكليب الأول", true);
@@ -12052,11 +12080,21 @@ function clipsTallyRows(round, kind) {
     }).join("");
 }
 
+/* الجولة اللي المدير بيديرها: اختيار مستقل عن "أول جولة مفتوحة" */
+let adminRoundId = "";
+function adminSelectedRound() {
+    const picked = (clipRoundsCache || []).find(r => r && r.id === adminRoundId);
+    if (picked) return picked;
+    const fallback = clipsCurrentRound();
+    if (fallback) adminRoundId = fallback.id;
+    return fallback;
+}
+window.adminSelectedRound = adminSelectedRound;
 function clipsRenderAdmin() {
     const cur = $("clAdminCurrent");
     const roundsBox = $("clAdminRounds");
     if (!cur || !roundsBox) return;
-    const round = clipsCurrentRound();
+    const round = adminSelectedRound();
     if (!round) {
         cur.innerHTML = `<div class="cl-note">مفيش جولات لسه — افتح جولة من الفورم اللي جنبك.</div>`;
         roundsBox.innerHTML = "";
@@ -12072,7 +12110,9 @@ function clipsRenderAdmin() {
         `<option value="${esc(c.id)}" ${sel === c.id ? "selected" : ""}>${esc(c.playerName || "")} — ${clipsVoteCount(c)} صوت${c.matchLabel ? " • " + esc((c.matchLabel || "").slice(0, 22)) : ""}</option>`).join("");
     const winG = round.winners && round.winners.goal ? round.winners.goal.clipId : (gList[0] ? gList[0].id : "");
     const winS = round.winners && round.winners.save ? round.winners.save.clipId : (sList[0] ? sList[0].id : "");
-    cur.innerHTML = `
+    const allRds = clipsSortedRounds();
+    const roundSelHtml = allRds.length > 1 ? `<div class="cl-field" style="margin-bottom:8px;"><label>الجولة اللي بتديرها</label><select id="clAdminRoundSel">${allRds.map(r => `<option value="${esc(r.id)}" ${round && r.id === round.id ? "selected" : ""}>${esc(r.title || r.id)} — ${r.status === "open" ? "مفتوحة" : (r.status === "closed" ? "مقفولة" : "خلصت")}</option>`).join("")}</select></div>` : "";
+    cur.innerHTML = roundSelHtml + `
         <div class="cl-round-row" style="margin-bottom:10px;">
             <div class="cl-rr-t"><b>${esc(round.title || "جولة")}</b><small>${statusTxt}</small></div>
             ${round.status === "open" ? `<button class="cl-btn cl-btn-red" type="button" style="padding:8px 12px;font-size:12px;" onclick="clipsAdminClose('${escJs(round.id)}')">اقفل التصويت</button>` : ""}
@@ -12090,7 +12130,9 @@ function clipsRenderAdmin() {
             <div class="cl-note" style="margin-bottom:10px;">النقاط: ${Number(round.pointsGoal || 0)} لفايز الهدف و${Number(round.pointsSave || 0)} لفايز التصدي. الدروع بتتحسب آخر الموسم من مجموع الأصوات.</div>
             <button class="cl-btn cl-btn-main" type="button" style="width:100%" onclick="clipsAdminSettle('${escJs(round.id)}')">اعتمد الفايزين ووزّع النقاط</button>
         `}`;
-    const rounds = clipsSortedRounds();
+    const rounds = allRds;
+    const rSel = $("clAdminRoundSel");
+    if (rSel) rSel.onchange = () => { adminRoundId = rSel.value; try { clipsRenderAdmin(); } catch (e) {} };
     if ($("clRoundsBadge")) $("clRoundsBadge").textContent = String(rounds.length);
     roundsBox.innerHTML = rounds.map(r => {
         const st = r.status === "open" ? "مفتوحة" : (r.status === "closed" ? "مقفولة" : "خلصت");
@@ -12809,8 +12851,18 @@ function plhGateFail(clipId, msg) {
 
 /* البوابة مش بتقفل التطبيق للأبد لو الكليب نفسه بايظ: مخرج للجلسة دي بس، والتصويت بيفضل مطلوب */
 const PLH_GATE_DISMISS_KEY = "plh_gate_dismiss";
+/* المفتاح مربوط باللاعب: إقفال البوابة على جهاز مش بينتقل لحساب تاني */
+function plhGateDismissStoreKey() {
+    const uid = currentUser ? normId(currentUser.id || currentUser.name) : "guest";
+    return `${PLH_GATE_DISMISS_KEY}:${uid}`;
+}
 function plhGateDismissList() {
-    try { return String(sessionStorage.getItem(PLH_GATE_DISMISS_KEY) || "").split(",").filter(Boolean); } catch (e) { return []; }
+    try { return String(sessionStorage.getItem(plhGateDismissStoreKey()) || "").split(",").filter(Boolean); } catch (e) { return []; }
+}
+function plhGateDismissClearAll() {
+    try {
+        Object.keys(sessionStorage).filter(k => k.indexOf(PLH_GATE_DISMISS_KEY + ":") === 0).forEach(k => sessionStorage.removeItem(k));
+    } catch (e) {}
 }
 function plhGateIsDismissed(roundIds) {
     const d = plhGateDismissList();
@@ -12821,7 +12873,7 @@ function plhGateDismiss(roundIds) {
     try {
         const cur = plhGateDismissList();
         (roundIds || []).forEach(r => { if (r && cur.indexOf(r) < 0) cur.push(r); });
-        sessionStorage.setItem(PLH_GATE_DISMISS_KEY, cur.join(","));
+        sessionStorage.setItem(plhGateDismissStoreKey(), cur.join(","));
     } catch (e) {}
     try { showToast("قفلنا البوابة للجلسة دي — الكليب بايظ، والتصويت لسه مطلوب منك"); } catch (e) {}
     try { plhVoteGateClose(); } catch (e) {}

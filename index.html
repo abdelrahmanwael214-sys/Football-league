@@ -3058,6 +3058,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
 
                     <div class="panel">
                         <div class="sec-head"><div class="sec-title"><i data-lucide="sliders" style="color:#06b6d4;"></i><span>إدارة المسابقة المفتوحة</span></div></div>
+                        <div class="field"><label>المسابقة اللي بتديرها</label><select id="adminCompSel"></select></div>
                         <p id="adminCompLabel" style="font-size:13px;color:#6ee7b7;font-weight:800;margin-bottom:10px;"></p>
                         <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px;">
                             <button id="toggleRegBtn" class="btn btn-ghost btn-sm" type="button">إيقاف التسجيل</button>
@@ -4195,7 +4196,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.21.16";
+        const PLH_APP_VERSION = "2026.12.21.17";
         function plhVerNum(v) { return String(v || "").split(/[^0-9]+/).filter(Boolean).map(Number); }
         function plhVerNewer(remote, local) {
             const a = plhVerNum(remote), b = plhVerNum(local);
@@ -8702,6 +8703,26 @@ window.plhDebugRole = () => {
             el.innerHTML = `<details style="display:inline-block;vertical-align:middle;"><summary style="cursor:pointer;display:inline;font-weight:900;">اظهار</summary><span style="font-weight:900;color:#0f172a;letter-spacing:1px;">${esc(pin)}</span></details>`;
         }
         window.plhAdminShowCurrentPin = plhAdminShowCurrentPin;
+        /* المسابقة اللي المدير بيديرها: اختيار مستقل عن "المسابقة النشطة" اللي بتظهر للاعبين */
+        const PLH_ADMIN_COMP_KEY = "plh_admin_comp";
+        let adminCompId = (() => { try { return String(localStorage.getItem(PLH_ADMIN_COMP_KEY) || ""); } catch (e) { return ""; } })();
+        function plhAdminCompSet(id) {
+            adminCompId = String(id || "");
+            try { localStorage.setItem(PLH_ADMIN_COMP_KEY, adminCompId); } catch (e) {}
+            try { populateAdminSelectors(); } catch (e) {}
+            try { scheduleFullRender(); } catch (e) {}
+        }
+        window.plhAdminCompSet = plhAdminCompSet;
+        function adminSelectedComp() {
+            const list = (compsCache || []);
+            const picked = list.find(c => c && c.id === adminCompId);
+            if (picked) return picked;
+            const fallback = getActiveComp() || list.find(c => !isCompArchived(c)) || list[0] || null;
+            if (fallback) adminCompId = fallback.id;      /* بنثبّت الاختيار أول مرة بس */
+            return fallback;
+        }
+        window.adminSelectedComp = adminSelectedComp;
+
         function populateAdminSelectors() {
             const pOpts = `<option value="">اختر عضواً...</option>` + playersCache.map(p => `<option value="${p.id}">${esc(p.name)} (${p.points || 0} نقطة)</option>`).join("");
             const prevSquad = $("adminSquadPlayerSel").value, prevPts = $("ptsPlayerSel").value;
@@ -8726,7 +8747,17 @@ window.plhDebugRole = () => {
                 $("adminDirectFrameSel").innerHTML = `<option value="">بدون إطار (إزالة)</option>` + getAllFrames().map(f => `<option value="${esc(f.id)}">${esc(f.icon || "✨")} ${esc(f.name)}</option>`).join("");
             }
 
-            const comp = getActiveComp();
+            /* منتقي المسابقة: كل المسابقات، والاختيار مستقل */
+            const sel = $("adminCompSel");
+            if (sel) {
+                const list = (compsCache || []).slice();
+                sel.innerHTML = list.length
+                    ? list.map(c => `<option value="${esc(c.id)}">${esc(c.name)} — ${esc(typeLabels[c.type] || "")}${isCompArchived(c) ? " (مقفولة)" : ""}</option>`).join("")
+                    : `<option value="">لا توجد مسابقات</option>`;
+                if (adminCompId && list.some(c => c.id === adminCompId)) sel.value = adminCompId;
+                sel.onchange = () => plhAdminCompSet(sel.value);
+            }
+            const comp = adminSelectedComp();
             if (!comp) {
                 $("adminCompLabel").textContent = "لا توجد مسابقة مفتوحة حالياً.";
                 ["mHomeSel","mAwaySel","champSel1","champSel2","champSel3"].forEach(id => $(id).innerHTML = `<option value="">—</option>`);
@@ -8817,6 +8848,9 @@ window.plhDebugRole = () => {
                 championName: "", secondName: "", thirdName: "", createdAt: serverTimestamp()
             });
             activeCompId = ref.id;
+            adminCompId = ref.id;                                  /* اللوحة بتتابع المسابقة الجديدة */
+            try { localStorage.setItem(PLH_ADMIN_COMP_KEY, adminCompId); } catch (e) {}
+            try { populateAdminSelectors(); } catch (e) {}          /* المنتقي يروح للمسابقة الجديدة */
             const trophyAwardId = ($("cTrophySel") || {}).value || "";
             if (trophyAwardId) await trhSetCompAward(ref.id, trophyAwardId);
             await pushNotification("comp", `${scope === "special" ? "✨ بطولة خاصة جديدة" : "🏆 بطولة موسم جديدة"}: ${name}`, `${typeLabels[type]} • حد أقصى ${maxTeams} فرق`);
@@ -8866,14 +8900,14 @@ window.plhDebugRole = () => {
 
         $("toggleRegBtn").onclick = async () => {
             if (!isAdminUser()) return;
-            const comp = getActiveComp(); if (!comp) return;
+            const comp = adminSelectedComp(); if (!comp) return;
             await updateDoc(doc(db, "competitions", comp.id), { registrationPaused: !comp.registrationPaused });
             showToast(!comp.registrationPaused ? "تم إيقاف التسجيل." : "تم فتح التسجيل!");
         };
 
         $("randomDrawBtn").onclick = async () => {
             if (!isAdminUser()) return;
-            const comp = getActiveComp(); if (!comp) return;
+            const comp = adminSelectedComp(); if (!comp) return;
             const parts = [...(comp.participants || [])];
             if (parts.length < 2) return showToast("يلزم فريقان على الأقل!", true);
             if (!confirm(`إجراء قرعة عشوائية لـ ${parts.length} فرق في "${comp.name}"؟`)) return;
@@ -8909,7 +8943,7 @@ window.plhDebugRole = () => {
 
         $("nextRoundBtn").onclick = async () => {
             if (!isAdminUser()) return;
-            const comp = getActiveComp();
+            const comp = adminSelectedComp();
             if (!comp || comp.type === "league") return showToast("هذه الميزة لبطولات خروج المغلوب فقط!", true);
             const koMatches = matchesCache.filter(m => m.compId === comp.id && (comp.type === "knockout" || m.stage === "knockout"));
             if (!koMatches.length) return showToast("لا توجد مباريات خروج مغلوب حالية!", true);
@@ -8932,7 +8966,7 @@ window.plhDebugRole = () => {
 
         $("addPartBtn").onclick = async () => {
             if (!isAdminUser()) return;
-            const comp = getActiveComp(), pid = $("addPartSel").value; if (!comp || !pid) return showToast("اختر المسابقة والعضو!", true);
+            const comp = adminSelectedComp(), pid = $("addPartSel").value; if (!comp || !pid) return showToast("اختر المسابقة والعضو!", true);
             const pl = playersCache.find(p => p.id === pid);
             if ((comp.participants || []).some(p => p.id === pl.id || p.name === pl.name)) return showToast("موجود بالفعل!", true);
             await updateDoc(doc(db, "competitions", comp.id), { participants: arrayUnion({ id: pl.id, name: pl.name, group: comp.type === "groups_knockout" ? $("partGroupSel").value : "A" }) });
@@ -8948,7 +8982,7 @@ window.plhDebugRole = () => {
 
         $("schedMatchBtn").onclick = async () => {
             if (!isAdminUser()) return;
-            const comp = getActiveComp(); if (!comp) return showToast("أنشئ بطولة أولاً!", true);
+            const comp = adminSelectedComp(); if (!comp) return showToast("أنشئ بطولة أولاً!", true);
             const homeName = $("mHomeSel").value, awayName = $("mAwaySel").value;
             if (!homeName || !awayName || homeName === awayName) return showToast("اختر فريقين مختلفين!", true);
             const stage = $("mStage").value, groupName = stage === "group" ? $("mGroupSel").value : "";
@@ -8990,7 +9024,7 @@ window.plhDebugRole = () => {
 
         $("qualifyBtn").onclick = async () => {
             if (!isAdminUser()) return;
-            const comp = getActiveComp(); if (!comp || comp.type !== "groups_knockout") return;
+            const comp = adminSelectedComp(); if (!comp || comp.type !== "groups_knockout") return;
             const topN = parseInt($("qualifyTopN").value, 10) || 2, letters = Number(comp.groupsCount) === 4 ? ["A","B","C","D"] : ["A","B"];
             const compMatches = matchesCache.filter(m => m.compId === comp.id), parts = comp.participants || [], qualifiers = {};
             letters.forEach(g => { qualifiers[g] = calcTable(parts.filter(p => (p.group || "A") === g).map(p => p.name), compMatches.filter(m => m.stage === "group" && m.groupName === g)).slice(0, topN).map(r => r.name); });
@@ -9014,7 +9048,7 @@ window.plhDebugRole = () => {
 
         $("declarePodiumBtn").onclick = async () => {
             if (!isAdminUser()) return;
-            const comp = getActiveComp(), p1Id = $("champSel1").value, p2Id = $("champSel2").value, p3Id = $("champSel3").value;
+            const comp = adminSelectedComp(), p1Id = $("champSel1").value, p2Id = $("champSel2").value, p3Id = $("champSel3").value;
             if (!comp || !p1Id || comp.championName) return showToast("اختر البطل أو البطولة منتهية!", true);
             const p1 = playersCache.find(p => p.id === p1Id), p2 = p2Id ? playersCache.find(p => p.id === p2Id) : null, p3 = p3Id ? playersCache.find(p => p.id === p3Id) : null;
             const r1 = Number(comp.reward1 ?? comp.winnerPoints ?? 0), r2 = Number(comp.reward2 || 0), r3 = Number(comp.reward3 || 0);
@@ -9030,7 +9064,7 @@ window.plhDebugRole = () => {
 
         $("cancelCompBtn").onclick = async () => {
             if (!isAdminUser()) return;
-            const comp = getActiveComp(); if (!comp || !confirm(`إلغاء "${comp.name}"؟`)) return;
+            const comp = adminSelectedComp(); if (!comp || !confirm(`إلغاء "${comp.name}"؟`)) return;
             const fee = Number(comp.entryFee || 0);
             if (fee > 0 && (comp.participants || []).length && confirm(`استرجاع الرسوم (${fee}) للجميع؟`)) {
                 for (const pt of comp.participants) if (pt.id) await adjustPoints(pt.id, pt.name, fee, `استرجاع رسوم إلغاء: ${comp.name}`, false);
@@ -9041,12 +9075,14 @@ window.plhDebugRole = () => {
 
         $("deleteCompBtn").onclick = async () => {
             if (!isAdminUser()) return;
-            const comp = getActiveComp(); if (!comp) return;
+            const comp = adminSelectedComp(); if (!comp) return;
             const rel = matchesCache.filter(m => m.compId === comp.id);
             if (!confirm(`حذف "${comp.name}" وجميع مبارياتها (${rel.length}) نهائياً؟ سيتم إعادة حساب الجداول والأرقام أوتوماتيك.`)) return;
             for (const m of rel) await deleteDoc(doc(db, "comp_matches", m.id));
             await deleteDoc(doc(db, "competitions", comp.id));
-            activeCompId = null; showToast("تم الحذف وإعادة حساب الجداول والأرقام أوتوماتيك ✅");
+            activeCompId = null;
+            adminCompId = ""; try { localStorage.removeItem(PLH_ADMIN_COMP_KEY); } catch (e) {}
+            showToast("تم الحذف وإعادة حساب الجداول والأرقام أوتوماتيك ✅");
         };
 
         $("cleanOrphansBtn").onclick = async () => {

@@ -3295,6 +3295,9 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
                         <div style="padding-top:10px;border-top:1px dashed #334155;margin-bottom:12px;">
                             <div class="field">
                                 <label>تغيير الرمز السري (PIN) للعضو المختار</label>
+                                <div style="font-size:12px;font-weight:800;color:#526d8e;margin:2px 0 7px;">
+                                    الرمز الحالي: <span id="adminCurrentPin" style="font-weight:900;">—</span>
+                                </div>
                                 <div style="display:flex;gap:7px;">
                                     <input type="text" id="adminResetPinInput" inputmode="numeric" maxlength="6" placeholder="PIN جديد">
                                     <button id="adminResetPinBtn" class="btn btn-cyan btn-sm" type="button">تغيير PIN</button>
@@ -3862,7 +3865,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
 .cl-card video ~ .cl-more{display:none}
 
 /* ===== v11: شيت تأكيد الحذف ===== */
-.plh-sheet-bg{position:fixed;inset:0;z-index:9999;display:flex;align-items:flex-end;justify-content:center;
+.plh-sheet-bg{position:fixed;inset:0;z-index:100000;display:flex;align-items:flex-end;justify-content:center;
   background:rgba(3,8,16,.72);backdrop-filter:blur(3px);animation:plhFade .16s ease-out}
 .plh-sheet{width:100%;max-width:460px;background:linear-gradient(180deg,#111e33,#0a1421);border:1px solid rgba(239,68,68,.35);
   border-radius:22px 22px 0 0;padding:16px 16px calc(16px + env(safe-area-inset-bottom,0px));
@@ -4177,7 +4180,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.21.8";
+        const PLH_APP_VERSION = "2026.12.21.10";
         function plhVerNum(v) { return String(v || "").split(/[^0-9]+/).filter(Boolean).map(Number); }
         function plhVerNewer(remote, local) {
             const a = plhVerNum(remote), b = plhVerNum(local);
@@ -4808,7 +4811,7 @@ window.plhDebugRole = () => {
                         await updateDoc(doc(db, "players", matchedDoc.id), { pin: enteredPin });
                         showToast("تم حفظ رمزك السري (PIN) لحماية حسابك!");
                     } else if (String(matchedDoc.pin) !== enteredPin) {
-                        return $("loginErr").textContent = "الرمز السري (PIN) غير صحيح! تواصل مع المدير لو نسيته.";
+                        return $("loginErr").textContent = "الرمز السري (PIN) غير صحيح! اطلب من المدير يعيد ضبطه من لوحة الأعضاء (تغيير الرمز السري) وبعدها ادخل بالرمز الجديد.";
                     }
                     /* الدور جاي من ملف اللاعب نفسه — مفيش أي رمز أو مسار خاص في الكود */
                     const isAdm = matchedDoc.role === "admin" || matchedDoc.isAdmin === true || matchedDoc.admin === true;
@@ -7823,7 +7826,10 @@ window.plhDebugRole = () => {
         window.approveJoinRequest = async (reqId) => {
             if (!isAdminUser()) return;
             const req = requestsCache.find(r => r.id === reqId); if (!req) return;
-            await setDoc(doc(db, "players", reqId), { name: req.name, username: reqId, pin: req.pin || "1234", points: 0, trophies: 0, freePacks: 0, ownedFrames: [], createdAt: serverTimestamp() }, { merge: true });
+            /* مفيش رمز في الطلب = منكتبش رمز خالص؛ أول دخول للاعب هو اللي بيحفظ اللي يكتبه */
+            const newPlayerDoc = { name: req.name, username: reqId, points: 0, trophies: 0, freePacks: 0, ownedFrames: [], createdAt: serverTimestamp() };
+            if (req.pin && String(req.pin).trim()) newPlayerDoc.pin = String(req.pin).trim();
+            await setDoc(doc(db, "players", reqId), newPlayerDoc, { merge: true });
             await deleteDoc(doc(db, "join_requests", reqId));
             await pushNotification("comp", "✓ قبول عضو جديد", `تم قبول وإضافة "${req.name}" للمنظومة.`);
             showToast(`تمت الموافقة وإضافة "${req.name}"!`);
@@ -8406,12 +8412,28 @@ window.plhDebugRole = () => {
         }
 
         // ===== 11. ADMIN SELECTORS & REMAINING CONTROLS =====
+        /* الرمز الحالي للعضو المختار — مخفي ورا "اظهار" زي طلبات الانضمام */
+        function plhAdminShowCurrentPin() {
+            const el = $("adminCurrentPin");
+            if (!el) return;
+            const sel = $("ptsPlayerSel");
+            const pid = sel ? sel.value : "";
+            const p = (playersCache || []).find(x => x && normId(x.id) === normId(pid));
+            const pin = p && p.pin ? String(p.pin) : "";
+            if (!pin) {
+                el.innerHTML = `<span style="font-weight:900;color:#b45309;">مفيش رمز محفوظ — بيتحدد أول دخول للاعب</span>`;
+                return;
+            }
+            el.innerHTML = `<details style="display:inline-block;vertical-align:middle;"><summary style="cursor:pointer;display:inline;font-weight:900;">اظهار</summary><span style="font-weight:900;color:#0f172a;letter-spacing:1px;">${esc(pin)}</span></details>`;
+        }
+        window.plhAdminShowCurrentPin = plhAdminShowCurrentPin;
         function populateAdminSelectors() {
             const pOpts = `<option value="">اختر عضواً...</option>` + playersCache.map(p => `<option value="${p.id}">${esc(p.name)} (${p.points || 0} نقطة)</option>`).join("");
             const prevSquad = $("adminSquadPlayerSel").value, prevPts = $("ptsPlayerSel").value;
             ["ptsPlayerSel","addPartSel","adminSquadPlayerSel","fHomeSel","fAwaySel","mutePlayerSel"].forEach(id => { if ($(id)) $(id).innerHTML = pOpts; });
             if (prevSquad && playersCache.some(p => p.id === prevSquad)) $("adminSquadPlayerSel").value = prevSquad;
             if (prevPts && playersCache.some(p => p.id === prevPts)) $("ptsPlayerSel").value = prevPts;
+            try { plhAdminShowCurrentPin(); } catch (e) {}
 
             if ($("cSeasonSel")) {
                 const prevS = $("cSeasonSel").value;
@@ -8492,12 +8514,17 @@ window.plhDebugRole = () => {
             showToast("تم حفظ صور وتشكيلة العضو! 📸");
         };
 
+        if ($("ptsPlayerSel")) $("ptsPlayerSel").addEventListener("change", () => { try { plhAdminShowCurrentPin(); } catch (e) {} });
         $("adminResetPinBtn").onclick = async () => {
             if (!isAdminUser()) return;
             const pid = $("ptsPlayerSel").value, np = $("adminResetPinInput").value.trim();
             if (!pid) return showToast("اختر العضو!", true);
             if (!/^\d{4,6}$/.test(np)) return showToast("PIN من 4 إلى 6 أرقام!", true);
-            await updateDoc(doc(db, "players", pid), { pin: np }); $("adminResetPinInput").value = ""; showToast(`تم تغيير PIN إلى: ${np}`);
+            await updateDoc(doc(db, "players", pid), { pin: np }); $("adminResetPinInput").value = "";
+            const _p = (playersCache || []).find(x => x && normId(x.id) === normId(pid));
+            if (_p) _p.pin = np;
+            try { plhAdminShowCurrentPin(); } catch (e) {}
+            showToast(`تم تغيير PIN إلى: ${np}`);
         };
 
         $("createCompBtn").onclick = async () => {
@@ -8534,10 +8561,14 @@ window.plhDebugRole = () => {
 
         $("addPlayerBtn").onclick = async () => {
             if (!isAdminUser()) return;
-            const name = $("newPlayerName").value.trim(), pts = Math.max(0, parseInt($("newPlayerPts").value, 10) || 0), pin = $("newPlayerPin").value.trim() || "1234";
-            if (!name || !/^\d{4,6}$/.test(pin)) return showToast("تحقق من الاسم والـ PIN!", true);
+            const name = $("newPlayerName").value.trim(), pts = Math.max(0, parseInt($("newPlayerPts").value, 10) || 0), pin = $("newPlayerPin").value.trim();
+            if (!name) return showToast("اكتب اسم العضو!", true);
+            if (pin && !/^\d{4,6}$/.test(pin)) return showToast("PIN من 4 إلى 6 أرقام!", true);
             const pid = normId(name);
-            await setDoc(doc(db, "players", pid), { name, username: pid, pin, points: pts, trophies: 0, freePacks: 0, ownedFrames: [], createdAt: serverTimestamp() }, { merge: true });
+            /* لو المدير مكتبش رمز، منخترعش واحد — اللاعب بيحط رمزه أول دخول */
+            const addDocPayload = { name, username: pid, points: pts, trophies: 0, freePacks: 0, ownedFrames: [], createdAt: serverTimestamp() };
+            if (pin) addDocPayload.pin = pin;
+            await setDoc(doc(db, "players", pid), addDocPayload, { merge: true });
             if (pts > 0) await addDoc(collection(db, "points_log"), { playerId: pid, playerName: name, delta: pts, reason: "رصيد ابتدائي", createdAt: serverTimestamp() });
             $("newPlayerName").value = ""; $("newPlayerPts").value = "0"; showToast(`تم تسجيل "${name}"!`);
         };
@@ -11504,7 +11535,7 @@ let clipVotingBusy = false;
 window.clipsVote = async (type, clipId) => {
     if (!currentUser) return showToast("سجّل دخول الأول", true);
     const clip = clipsCache.find(c => c.id === clipId);
-    if (!clip) return;
+    if (!clip) return showToast("مش لاقيين الكليب ده — حدّث الصفحة وجرّب تاني", true);
     /* الجولة بتتحدد من الكليب نفسه — مش من "الجولة الحالية" — عشان الصوت ما يتحفظش في جولة غلط */
     const round = clipsRoundById(clip.roundId) || clipsCurrentRound();
     if (!round || round.status !== "open") return showToast("التصويت مقفول", true);
@@ -11513,7 +11544,7 @@ window.clipsVote = async (type, clipId) => {
     /* متقدرش تصوّت لكليبك — بنقارن بالـ id المطبّع مش بالاسم */
     if (normId(clip.playerId) === normId(currentUser.id)) return showToast("متقدرش تصوّت لكليبك", true);
     if (!plhWatched(clip.id)) return showToast("لازم تتفرج على الكليب الأول", true);
-    if (clipVotingBusy) return;   /* ضغطتين ورا بعض = صوت واحد */
+    if (clipVotingBusy) return showToast("استنى ثانية، بنسجل صوتك…");   /* ضغطتين ورا بعض = صوت واحد */
     clipVotingBusy = true;
     const voteRef = doc(db, "clip_votes", `${round.id}__${currentUser.id}`);
     try {

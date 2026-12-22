@@ -4204,7 +4204,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.21.30";
+        const PLH_APP_VERSION = "2026.12.21.31";
         function plhVerNum(v) { return String(v || "").split(/[^0-9]+/).filter(Boolean).map(Number); }
         function plhVerNewer(remote, local) {
             const a = plhVerNum(remote), b = plhVerNum(local);
@@ -14547,10 +14547,13 @@ async function mkExecuteBuy(req) {
     S.holdings = S.holdings.filter(h => h.id !== hId).concat([cur]);
     await setDoc(doc(db, "market_holdings", hId), { playerId: req.playerId, investorId: req.investorId, investorName: req.investorName, pct: cur.pct, cost: cur.cost, updatedAt: serverTimestamp() }, { merge: true });
     await mkApplyDemand(req.playerId, pct, +1);
-    await setDoc(doc(collection(db, "market_trades")), {
+    const trRef = doc(collection(db, "market_trades"));
+    const trRow = {
         type: "buy", playerId: req.playerId, playerName: pl.name, investorId: req.investorId, investorName: req.investorName,
         pct, price: req.price, gross: cost, at: Date.now(), createdAt: serverTimestamp()
-    });
+    };
+    await setDoc(trRef, trRow);
+    S.trades = [Object.assign({ id: trRef.id }, trRow)].concat(S.trades);
     return true;
 }
 /* موافقتين: اللاعب و المدير. مفيش تنفيذ غير لما الاتنين يبقوا تمام.
@@ -14662,9 +14665,11 @@ async function mkBuy(playerId, pctWanted) {
 }
 
 /* ---------- عرض بيع ---------- */
-async function mkCreateSell(playerId, pctWanted) {
+async function mkCreateSell(playerId, pctWanted, opts) {
     const me = B.user;
     if (!me) return B.showToast("سجّل دخول الأول", true);
+    /* مفيش عرض بيع من لمسة واحدة — لازم تأكيد صريح فيه اللاعب والنسبة والسعر */
+    if (!opts || opts.confirmed !== true) return B.showToast("العرض محتاج تأكيد صريح الأول", true);
     const st = S.prices[playerId];
     const pl = (B.players || []).find(p => p && p.id === playerId);
     if (!st || !pl) return;
@@ -14690,25 +14695,51 @@ async function mkCreateSell(playerId, pctWanted) {
     finally { S.busy = false; mkRender(); }
 }
 
+/* ---------- قفل التنفيذ: مفتاح ثابت لكل حركة فلوس ---------- */
+/* بنكتب مستند المفتاح الأول (market_fills/<key>) وبعد كده بنحرّك الفلوس.
+   لو المفتاح موجود أو مقدرناش نتأكد منه، بنرفض — مفيش دفع مكرر أبداً. */
+async function mkClaim(key, info) {
+    const ref = doc(db, "market_fills", key);
+    try {
+        const snap = await getDoc(ref);
+        if (snap && snap.exists()) return false;
+    } catch (e) { console.warn("claim read", e); return false; }
+    try {
+        await setDoc(ref, Object.assign({ at: Date.now(), createdAt: serverTimestamp() }, info || {}));
+        return true;
+    } catch (e) { console.warn("claim write", e); return false; }
+}
+
 /* ---------- تنفيذ عرض بيع ---------- */
 async function mkFillSell(orderId) {
     const me = B.user;
     const o = S.orders.find(x => x.id === orderId);
-    if (!me || !o || o.status !== "open") return;
+    if (!me || !o) return;
+    if (o.status !== "open") return B.showToast("العرض ده اتقفل خلاص", true);
     if (B.normId(o.investorId) === B.normId(me.id)) return B.showToast("ده عرضك انت", true);
-    const cap = mkCanBuy(o.playerId, me.id, Number(o.pct));
+    const pct = Number(o.pct) || 0;
+    if (pct <= 0) return B.showToast("العرض ده نسبة صفر — مش بيتنفذ", true);
+    /* لازم الحصة تكون لسه موجودة عند البائع */
+    const sH0 = S.holdings.find(h => h.playerId === o.playerId && h.investorId === o.investorId);
+    if (!sH0 || Number(sH0.pct) < pct) return B.showToast("البائع مامعاهوش الحصة دي دلوقتي — العرض مرفوض", true);
+    const cap = mkCanBuy(o.playerId, me.id, pct);
     if (!cap.ok) return B.showToast(`سقف المستثمر ${cap.max}%`, true);
     const pl = (B.players || []).find(p => p && p.id === o.playerId);
-    const q = mkSellQuote(o.price, o.pct);
-    const myPts = Number((B.players.find(p => p && B.normId(p.id) === B.normId(me.id)) || {}).points || 0);
-    if (myPts < q.gross) return B.showToast("رصيدك مش كفاية", true);
+    const q = mkSellQuote(o.price, pct);
+    const bal = await mkVerifyPoints(me.id);
+    if (!bal.ok) return B.showToast("مش قادرين نتأكد من رصيدك دلوقتي — التنفيذ اتقفل", true);
+    if (bal.points < q.gross) return B.showToast("رصيدك مش كفاية", true);
+    /* مفتاح التنفيذ: عرض + بائع + نسبة. تاني مرة بيرجع مرفوض */
+    const claimed = await mkClaim(`sell_${o.id}_${o.investorId}_${pct}`, { kind: "sell", orderId: o.id, playerId: o.playerId, investorId: o.investorId, pct, gross: q.gross });
+    if (!claimed) return B.showToast("العرض ده اتنفذ قبل كده — مفيش دفع تاني", true);
     S.busy = true;
     try {
         await B.adjustPoints(me.id, me.name, -q.gross, `شراء عرض ${o.pct}% من ${o.playerName}`, false);
         await B.adjustPoints(o.investorId, o.investorName, q.net, `بيع ${o.pct}% من ${o.playerName} (بعد عمولة 3%)`, false);
         if (pl) await B.adjustPoints(pl.id, pl.name, q.toPlayer, `عمولة بيع 2% من ${o.playerName}`, false);
         const sH = S.holdings.find(h => h.playerId === o.playerId && h.investorId === o.investorId);
-        if (sH) { sH.pct = r2(Number(sH.pct) - Number(o.pct)); await setDoc(doc(db, "market_holdings", sH.id), { pct: sH.pct, updatedAt: serverTimestamp() }, { merge: true }); }
+        const left = r2(Math.max(0, Number(sH ? sH.pct : 0) - pct));
+        if (sH) { sH.pct = left; await setDoc(doc(db, "market_holdings", sH.id), { pct: left, updatedAt: serverTimestamp() }, { merge: true }); }
         const hId = `${o.playerId}__${me.id}`;
         const cur = S.holdings.find(h => h.id === hId) || { id: hId, playerId: o.playerId, investorId: me.id, investorName: me.name, pct: 0, cost: 0 };
         cur.pct = r2(Number(cur.pct || 0) + Number(o.pct));
@@ -14716,13 +14747,16 @@ async function mkFillSell(orderId) {
         S.holdings = S.holdings.filter(h => h.id !== hId).concat([cur]);
         await setDoc(doc(db, "market_holdings", hId), { playerId: o.playerId, investorId: me.id, investorName: me.name, pct: cur.pct, cost: cur.cost, updatedAt: serverTimestamp() }, { merge: true });
         o.status = "filled";
-        await setDoc(doc(db, "market_orders", o.id), { status: "filled", filledBy: me.id, filledAt: Date.now() }, { merge: true });
+        await setDoc(doc(db, "market_orders", o.id), { status: "filled", filledBy: me.id, filledAt: Date.now(), filledPct: pct }, { merge: true });
         await mkApplyDemand(o.playerId, Number(o.pct), -1);
-        await setDoc(doc(collection(db, "market_trades")), {
+        const trRef2 = doc(collection(db, "market_trades"));
+        const trRow2 = {
             type: "sell", playerId: o.playerId, playerName: o.playerName, investorId: me.id, investorName: me.name,
             sellerId: o.investorId, sellerName: o.investorName, pct: o.pct, price: o.price,
             gross: q.gross, fee: q.fee, feePlayer: q.toPlayer, burned: q.burned, at: Date.now(), createdAt: serverTimestamp()
-        });
+        };
+        await setDoc(trRef2, trRow2);
+        S.trades = [Object.assign({ id: trRef2.id }, trRow2)].concat(S.trades);
         B.showToast(`اشتريت عرض ${o.pct}% بـ ${money(q.gross)}`);
     } catch (e) { console.warn("fill sell", e); B.showToast("التنفيذ ماحصلش", true); }
     finally { S.busy = false; mkRender(); }
@@ -14733,8 +14767,13 @@ async function mkExpireOrders() {
     const now = Date.now();
     const stale = S.orders.filter(o => o.status === "open" && Number(o.expiresAt || 0) > 0 && Number(o.expiresAt) <= now);
     for (const o of stale) {
+        const pct0 = Number(o.pct) || 0;
+        const sH0 = S.holdings.find(h => h.playerId === o.playerId && h.investorId === o.investorId);
+        if (pct0 <= 0 || !sH0 || Number(sH0.pct) < pct0) { o.status = "expired"; try { await setDoc(doc(db, "market_orders", o.id), { status: "expired", expiredAt: now, note: "no holding" }, { merge: true }); } catch (e) {} continue; }
+        const claimed = await mkClaim(`expire_${o.id}_${o.investorId}_${pct0}`, { kind: "expire", orderId: o.id, playerId: o.playerId, investorId: o.investorId, pct: pct0 });
+        if (!claimed) { o.status = "expired"; continue; }
         const pl = (B.players || []).find(p => p && p.id === o.playerId);
-        const q = mkSellQuote(o.price, o.pct);
+        const q = mkSellQuote(o.price, pct0);
         try {
             if (pl) await B.adjustPoints(pl.id, pl.name, -q.net, `شراء حصة ${o.pct}% رجعت من السوق`, false);
             await B.adjustPoints(o.investorId, o.investorName, q.net, `رجوع حصتك ${o.pct}% للاعب بعد 10 ساعات`, false);
@@ -14745,6 +14784,60 @@ async function mkExpireOrders() {
         } catch (e) { console.warn("expire order", e); }
     }
     return stale.length;
+}
+
+/* ---------- عكس صفقة (للمدير) ---------- */
+/* بيرجّع كل حاجة زي ما كانت: حصة البائع، فلوس المشتري، واللي اللاعب خده.
+   مرة واحدة بس — الصفقة بتتعلم reversed ومش بتتعكس تاني. */
+async function mkReverseTrade(tradeId) {
+    if (!B.isAdmin()) return B.showToast("للمدير بس", true);
+    let t = (S.trades || []).find(x => x.id === tradeId);
+    if (!t) {
+        try {
+            const snap = await getDoc(doc(db, "market_trades", tradeId));
+            if (snap.exists()) { t = Object.assign({ id: tradeId }, snap.data() || {}); S.trades = [t].concat(S.trades || []); }
+        } catch (e) { console.warn("trade read", e); }
+    }
+    if (!t) return B.showToast("الصفقة مش موجودة", true);
+    if (t.reversed) return B.showToast("الصفقة دي اتعكست قبل كده", true);
+    if (t.type !== "buy" && t.type !== "sell") return B.showToast("النوع ده مش بيتعكس من هنا", true);
+    const pct = Number(t.pct) || 0;
+    const gross = Number(t.gross) || 0;
+    const pl = (B.players || []).find(p => p && p.id === t.playerId);
+    t.reversed = true;
+    try {
+        await setDoc(doc(db, "market_trades", tradeId), {
+            reversed: true, reversedAt: Date.now(), reversedBy: B.user ? B.user.id : "", reversedByName: B.user ? B.user.name : ""
+        }, { merge: true });
+    } catch (e) { console.warn("reverse flag", e); }
+    try {
+        if (t.type === "buy") {
+            /* المشتري بيرجّع الحصة وياخد فلوسه، واللاعب بيرجّع اللي خده */
+            await setDoc(doc(db, "market_holdings", `${t.playerId}__${t.investorId}`), { pct: r2(Math.max(0, mkHeldBy(t.playerId, t.investorId) - pct)), cost: r2(Math.max(0, (S.holdings.find(h => h.playerId === t.playerId && h.investorId === t.investorId) || {}).cost - gross)), updatedAt: serverTimestamp() }, { merge: true });
+            const h = S.holdings.find(x => x.playerId === t.playerId && x.investorId === t.investorId);
+            if (h) { h.pct = r2(Math.max(0, Number(h.pct) - pct)); h.cost = r2(Math.max(0, Number(h.cost) - gross)); }
+            await B.adjustPoints(t.investorId, t.investorName, gross, `عكس صفقة شراء ${pct}% من ${t.playerName}`, false);
+            if (pl) await B.adjustPoints(pl.id, pl.name, -gross, `عكس صفقة: استرداد ${pct}% من ${t.investorName}`, false);
+        } else {
+            /* صفقة بيع: الحصة ترجع للبائع، المشتري ياخد فلوسه، والبائع واللاعب يرجّعوا اللي خدوه */
+            const buyerId = t.investorId, sellerId = t.sellerId;
+            const bH = S.holdings.find(x => x.playerId === t.playerId && x.investorId === buyerId);
+            if (bH) { bH.pct = r2(Math.max(0, Number(bH.pct) - pct)); bH.cost = r2(Math.max(0, Number(bH.cost) - gross)); await setDoc(doc(db, "market_holdings", bH.id), { pct: bH.pct, cost: bH.cost, updatedAt: serverTimestamp() }, { merge: true }); }
+            const sH = S.holdings.find(x => x.playerId === t.playerId && x.investorId === sellerId);
+            if (sH) { sH.pct = r2(Number(sH.pct) + pct); sH.cost = r2(Number(sH.cost) + Number(t.net || 0)); await setDoc(doc(db, "market_holdings", sH.id), { pct: sH.pct, cost: sH.cost, updatedAt: serverTimestamp() }, { merge: true }); }
+            else {
+                const id = `${t.playerId}__${sellerId}`;
+                S.holdings.push({ id, playerId: t.playerId, investorId: sellerId, investorName: t.sellerName || sellerId, pct, cost: Number(t.net || 0) });
+                await setDoc(doc(db, "market_holdings", id), { playerId: t.playerId, investorId: sellerId, investorName: t.sellerName || sellerId, pct, cost: Number(t.net || 0), updatedAt: serverTimestamp() }, { merge: true });
+            }
+            await B.adjustPoints(buyerId, t.investorName, gross, `عكس صفقة بيع ${pct}% من ${t.playerName}`, false);
+            await B.adjustPoints(sellerId, t.sellerName || sellerId, -Number(t.net || 0), `عكس صفقة بيع ${pct}% من ${t.playerName}`, false);
+            if (pl && Number(t.feePlayer || 0) > 0) await B.adjustPoints(pl.id, pl.name, -Number(t.feePlayer || 0), `عكس عمولة صفقة ${pct}%`, false);
+        }
+        B.showToast("الصفقة اتعكست — الحصص والفلوس رجعت");
+    } catch (e) { console.warn("reverse trade", e); B.showToast("العكس ماحصلش كامل — راجع السجل", true); }
+    mkRender();
+    try { if (window.mkAdminRender) window.mkAdminRender(); } catch (e) {}
 }
 
 /* ---------- الموافقات والتجميد ---------- */
@@ -15047,10 +15140,15 @@ function mkPlayerHTML() {
             <div class="mk-fine">كل اللاعبين بيدخلوا السوق تلقائيًا. الإيقاف أو التجميد قرار المدير بس.</div>
         </div>` : ""}
         ${offers.length ? `<div class="mk-offers"><div class="mk-pos-h">عروض بيع معروضة على السوق</div>
-            ${offers.map(o => `<div class="mk-offer">
-                <div><b>${o.pct}%</b> من ${mkEsc(o.investorName || o.investorId)} بـ ${mkMoney(o.gross)} نقطة</div>
-                <button class="mk-mini" type="button" onclick="mkFillSell('${mkEsc(o.id)}')">اشتري</button>
-            </div>`).join("")}</div>` : ""}
+            ${offers.map(o => {
+                const mineOffer = me && B.normId(o.investorId) === B.normId(me.id);
+                return `<div class="mk-offer">
+                    <div><b>${o.pct}%</b> من ${mkEsc(o.investorName || o.investorId)} بـ ${mkMoney(o.gross)} نقطة${mineOffer ? " <span style='color:#fcd34d;'>(عرضك)</span>" : ""}</div>
+                    ${mineOffer
+                        ? `<button class="mk-mini" type="button" style="background:#7f1d1d;border-color:#ef4444;color:#fee2e2;" onclick="mkCancelMyOffer('${mkEsc(o.id)}')">إلغاء العرض</button>`
+                        : `<button class="mk-mini" type="button" onclick="mkFillSell('${mkEsc(o.id)}')">اشتري</button>`}
+                </div>`;
+            }).join("")}</div>` : ""}
         <div class="mk-buybar">
             <button class="mk-buy" type="button" ${state.ok ? "" : "disabled"} onclick="mkOpenBuy()">شراء</button>
             <button class="mk-sell" type="button" ${held > 0 && state.ok ? "" : "disabled"} onclick="mkOpenSell()">بيع</button>
@@ -15153,11 +15251,48 @@ function mkSellPreview() {
     out.innerHTML = `الإجمالي <b>${mkMoney(q.gross)}</b> • عمولة ${mkMoney(q.fee)} (${mkMoney(q.toPlayer)} للاعب + ${mkMoney(q.burned)} محروق) • صافيك <b>${mkMoney(q.net)}</b>
         <div class="mk-fine">العرض بيتعرض على السوق 10 ساعات. لو محدش اشتراه، اللاعب بيشتريه تاني بنفس السعر.</div>`;
 }
-async function mkConfirmSell() {
+/* خطوة تانية صريحة: بتسمّي اللاعب والنسبة والسعر قبل ما العرض يتنشر */
+function mkConfirmSell() {
     const el = document.getElementById("mkSellPct");
-    const pct = Number(el && el.value) || 0;
+    const pct = Math.round((Number(el && el.value) || 0) * 100) / 100;
+    const pl = (B.players || []).find(p => p && p.id === S.playerId) || {};
+    const st = S.prices[S.playerId] || {};
+    const q = mkSellQuote(st.price, pct);
+    const box = document.getElementById("mkSheet");
+    if (!box || pct <= 0) return;
+    box.innerHTML = mkSheetHTML(`
+        <div class="mk-sheet-h">تأكيد عرض البيع</div>
+        <div class="mk-sheet-sub">اقرأ التفاصيل كويس — العرض بيتنشر على السوق لمدة ${Number((S.settings || {}).offerHours || 10)} ساعة.</div>
+        <div class="mk-confirm">
+            <div class="mk-pos-row"><span>اللاعب</span><b>${mkEsc(pl.name || S.playerId)}</b></div>
+            <div class="mk-pos-row"><span>النسبة</span><b>${pct}%</b></div>
+            <div class="mk-pos-row"><span>السعر</span><b>${mkMoney(st.price)} / نسبة</b></div>
+            <div class="mk-pos-row"><span>الإجمالي</span><b>${mkMoney(q.gross)}</b></div>
+            <div class="mk-pos-row"><span>عمولة 3%</span><b>${mkMoney(q.fee)} (${mkMoney(q.toPlayer)} للاعب + ${mkMoney(q.burned)} محروق)</b></div>
+            <div class="mk-pos-row"><span>صافيك</span><b>${mkMoney(q.net)}</b></div>
+        </div>
+        <div class="mk-fine">لو محدش اشترى العرض في المدة، اللاعب بيشتريه تاني وترجع حصتك. وتقدر تلغي العرض في أي وقت من صفحة اللاعب.</div>
+        <div class="mk-sheet-actions">
+            <button class="mk-btn mk-btn-ghost" type="button" onclick="mkOpenSell()">رجوع</button>
+            <button class="mk-btn mk-btn-danger" type="button" onclick="mkDoSell(${pct})">أكد عرض البيع</button>
+        </div>`);
+}
+async function mkDoSell(pct) {
     mkCloseSheet();
-    await mkCreateSell(S.playerId, pct);
+    await mkCreateSell(S.playerId, pct, { confirmed: true });
+}
+/* إلغاء عرضي أنا */
+async function mkCancelMyOffer(orderId) {
+    const me = B.user;
+    const o = (S.orders || []).find(x => x.id === orderId);
+    if (!me || !o || o.status !== "open") return;
+    if (B.normId(o.investorId) !== B.normId(me.id) && !B.isAdmin()) return B.showToast("ده مش عرضك", true);
+    o.status = "cancelled";
+    try {
+        await setDoc(doc(db, "market_orders", orderId), { status: "cancelled", cancelledAt: Date.now(), cancelledBy: me.id }, { merge: true });
+        B.showToast("العرض اتلغى — حصتك زي ما هي");
+    } catch (e) { B.showToast("الإلغاء ماحصلش — جرّب تاني", true); }
+    mkRender();
 }
 function mkCloseSheet() { const b = document.getElementById("mkSheet"); if (b) b.innerHTML = ""; }
 
@@ -15184,6 +15319,7 @@ Object.assign(window, {
     mkOpenMarket, mkOpenPlayer, mkBack, mkSetTab, mkSetRange,
     mkOpenBuy, mkOpenSell, mkConfirmBuy, mkConfirmSell, mkCloseSheet,
     mkBuyPreview, mkSellPreview, mkPlayerApprove, mkAdminApprove, mkAdminPause, mkToggleFreeze,
+    mkDoSell, mkCancelMyOffer,
     mkFillSell: (id) => mkFillSell(id),
     mkPlayerReq: (id, d) => mkPlayerDecide(id, d)
 });
@@ -15199,7 +15335,7 @@ window.MKT = {
     setFrozen: mkSetFrozen, settings: () => S.settings,
     requestBuy: mkRequestBuy, approveRequest: mkApproveRequest, rejectRequest: mkRejectRequest, executeBuy: mkExecuteBuy,
     verifyPoints: mkVerifyPoints,
-    adminDecide: mkAdminDecide, playerDecide: mkPlayerDecide, reqReady: mkReqReady
+    adminDecide: mkAdminDecide, playerDecide: mkPlayerDecide, reqReady: mkReqReady, reverseTrade: mkReverseTrade, claim: mkClaim
 };
 
 /* ---------- تشغيل ---------- */
@@ -15257,6 +15393,8 @@ window.MKT = {
     .mk-buy:disabled, .mk-sell:disabled { opacity:.4; }
     .mk-btn { border-radius:11px; padding:9px 14px; font-size:12.5px; font-weight:900; border:1px solid #334155; background:#111827; color:#e2e8f0; }
     .mk-btn-gold { background:#fcd34d; color:#0b1220; border-color:#fcd34d; }
+    .mk-btn-danger { background:#b91c1c; color:#fff; border-color:#ef4444; }
+    .mk-confirm { background:#0b1220; border:1px solid #334155; border-radius:12px; padding:10px 12px; margin-bottom:12px; }
     .mk-btn-ghost { background:#0b1220; color:#cbd5e1; }
     .mk-mini { background:#1e293b; color:#e2e8f0; border:1px solid #334155; border-radius:9px; padding:5px 9px; font-size:11px; font-weight:800; }
     .mk-sheet-bg { position:fixed; inset:0; background:rgba(2,6,23,.72); display:flex; align-items:flex-end; z-index:9999; }
@@ -15843,6 +15981,19 @@ function mkAdminRender() {
         })()}
 
         <div class="mk-admin">
+            <div class="mk-admin-row"><span class="mk-admin-h">آخر الصفقات</span></div>
+            ${(S.trades || []).filter(t => t.type === "buy" || t.type === "sell").slice(0, 12).map(t => `<div class="mk-admin-item">
+                <div class="mk-admin-name">${t.type === "buy" ? "شراء" : "بيع"} ${t.pct}% ${esc2(t.playerName || t.playerId)}</div>
+                <div class="mk-admin-holders">${esc2(t.investorName || t.investorId)} • ${money2(t.gross)} نقطة • ${new Date(Number(t.at) || 0).toLocaleString("ar-EG", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })}</div>
+                <div class="mk-admin-actions">
+                    ${t.reversed
+                        ? `<span class="mk-admin-state">اتعكست ${t.reversedByName ? "بواسطة " + esc2(t.reversedByName) : ""}</span>`
+                        : `<button class="mk-mini" type="button" style="background:#7f1d1d;border-color:#ef4444;color:#fee2e2;" onclick="mkAdminReverse('${esc2(t.id)}')">عكس الصفقة</button>`}
+                </div>
+            </div>`).join("") || `<div class="mk-admin-holders">مفيش صفقات لسه</div>`}
+        </div>
+
+        <div class="mk-admin">
             <div class="mk-admin-row"><span class="mk-admin-h">اللاعبين</span></div>
             ${players.map(pl => {
                 const st = S.prices[pl.id] || { price: 0 };
@@ -15907,6 +16058,9 @@ async function mkAdminBuyBack(playerId, investorId) {
     const st = S.prices[playerId] || {};
     if (!h || !pl) return;
     const gross = M.buyCost(st.price, h.pct);
+    if (Number(h.pct) <= 0) return AB.showToast("الحصة دي صفر — مفيش حاجة تتشترى", true);
+    const claimed = await M.claim(`buyback_${h.id}_${h.pct}_${gross}`, { kind: "buyback", playerId, investorId, pct: h.pct, gross });
+    if (!claimed) return AB.showToast("الحصة دي اتعملت قبل كده — مفيش دفع تاني", true);
     try {
         await AB.adjustPoints(pl.id, pl.name, -gross, `شراء حصة ${h.pct}% من ${h.investorName || investorId}`, false);
         await AB.adjustPoints(investorId, h.investorName || investorId, gross, `بيع حصتك ${h.pct}% في ${pl.name}`, false);
@@ -15963,6 +16117,12 @@ function mkAdminOpenSection() {
     }, 350);
 }
 
+async function mkAdminReverse(id) {
+    if (!AB.isAdmin()) return;
+    if (!confirm("عكس الصفقة دي وترجيع الحصص والفلوس؟")) return;
+    await M.reverseTrade(id);
+    mkAdminRender();
+}
 async function mkAdminApproveReq(id) {
     if (!AB.isAdmin()) return;
     await M.approveRequest(id);
@@ -15975,7 +16135,7 @@ async function mkAdminRejectReq(id) {
 }
 
 Object.assign(window, {
-    mkAdminApproveReq, mkAdminRejectReq,
+    mkAdminReverse, mkAdminApproveReq, mkAdminRejectReq,
     mkAdminRender, mkAdminRefresh, mkAdminFreeze, mkAdminSaveSettings, mkAdminSetPrice,
     mkAdminResetPrice, mkAdminPause, mkAdminCancelOrder, mkAdminBuyBack, mkAdminOpenSection
 });

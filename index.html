@@ -4204,7 +4204,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.21.35";
+        const PLH_APP_VERSION = "2026.12.21.36";
         function plhVerNum(v) { return String(v || "").split(/[^0-9]+/).filter(Boolean).map(Number); }
         function plhVerNewer(remote, local) {
             const a = plhVerNum(remote), b = plhVerNum(local);
@@ -9369,6 +9369,8 @@ window.plhDebugRole = () => {
             if (r1 > 0) await adjustPoints(p1.id, p1.name, r1, `جائزة المركز الأول في ${comp.name}`, true);
             if (p2 && r2 > 0) await adjustPoints(p2.id, p2.name, r2, `جائزة المركز الثاني في ${comp.name}`, true);
             if (p3 && r3 > 0) await adjustPoints(p3.id, p3.name, r3, `جائزة المركز الثالث في ${comp.name}`, true);
+            /* مكافأة السوق: أعلى لاعبين في نسبة الاستثمار فيهم — مرة واحدة لكل مسابقة */
+            try { if (window.MKT && window.MKT.demandBonus) await window.MKT.demandBonus(comp.id, comp.name); } catch (e) { console.warn("demand bonus", e); }
             await pushNotification("comp", `🏆 تتويج أبطال ${comp.name}!`, `🥇 ${p1.name}${p2 ? ` • 🥈 ${p2.name}` : ""}${p3 ? ` • 🥉 ${p3.name}` : ""}`);
             showToast("🏆 تم تتويج الأبطال وتحديث قاعة الأساطير!");
         };
@@ -14431,6 +14433,43 @@ async function mkPayPlayerProfitCut(playerId, playerName, investorName, pct, pri
     return pc;
 }
 
+/* مكافأة نهاية المسابقة: أعلى لاعبين في نسبة الاستثمار فيهم (أكبر نسبة متداولة) بياخدوا نقاط من التطبيق.
+   مربوطة بقفل المسابقة نفسها، مش بالشهر — ومستند واحد لكل مسابقة يمنع الدفع مرتين. */
+async function mkDemandBonus(compId, compName) {
+    if (!compId) return { paid: [] };
+    if (!S.loaded) { try { await mkLoad(true); } catch (e) {} }
+    if (!S.loaded) { B.showToast("مش قادرين نقرا السوق دلوقتي — المكافأة ما اتدفعتش", true); return { paid: [], error: true }; }
+    const claim = await mkClaim(`demand_bonus_${compId}`, { kind: "demand_bonus", compId, compName: compName || "" });
+    if (!claim) return { paid: [], already: true };
+    const totals = {};
+    (S.holdings || []).forEach(h => {
+        const pct = Number(h.pct) || 0;
+        if (pct <= 0) return;
+        const k = String(h.playerId || "");
+        if (!k) return;
+        totals[k] = r2((totals[k] || 0) + pct);
+    });
+    const rows = Object.keys(totals).map(k => ({ playerId: k, pct: totals[k] }))
+        .filter(x => x.pct > 0).sort((a, b) => b.pct - a.pct || String(a.playerId).localeCompare(String(b.playerId)));
+    const top = rows.slice(0, 2);
+    const base = Math.max(0, Number((S.settings || {}).demandBonus != null ? S.settings.demandBonus : 20));
+    const paid = [];
+    for (let i = 0; i < top.length; i++) {
+        const amount = r2(i === 0 ? base : base / 2);
+        if (amount <= 0) continue;
+        const pl = (B.players || []).find(p => p && B.normId(p.id) === B.normId(top[i].playerId));
+        const nm = (pl && pl.name) || top[i].playerId;
+        try {
+            await B.adjustPoints(top[i].playerId, nm, amount, `مكافأة أكثر لاعب مطلوب فيه — ${compName || "مسابقة"} (${top[i].pct}%)`, false);
+            paid.push({ playerId: top[i].playerId, name: nm, pct: top[i].pct, amount });
+        } catch (e) { console.warn("demand bonus pay", e); }
+    }
+    if (paid.length) {
+        try { await B.pushNotification("market", `🏅 مكافأة أكثر لاعب مطلوب فيه`, `${paid.map(x => `${x.name} ${x.pct}% (+${x.amount})`).join(" • ")} — ${compName || "مسابقة"}`); } catch (e) {}
+    }
+    return { paid };
+}
+
 /* توزيع تغيّر نقاط اللاعب على المستثمرين: 60% على اللاعب و40% على التطبيق */
 function mkDistributePlan(deltaPoints, holders) {
     return (holders || []).map(h => {
@@ -14521,7 +14560,7 @@ async function mkEnsurePlayer(pl) {
     let st = S.prices[id];
     if (!st) {
         const base = mkBasePrice(pl);
-        st = { playerId: id, price: base, prevClose: base, dayKey: mkDayKey(), dayMatchPct: 0, dayDemandPct: 0, lastTs: Date.now() };
+        st = { playerId: id, price: base, prevClose: base, dayOpen: base, dayKey: mkDayKey(), dayMatchPct: 0, dayDemandPct: 0, lastTs: Date.now() };
         S.prices[id] = st;
         await mkSavePrice(id);
         await mkHistoryPoint(id, base, Date.now());
@@ -14532,6 +14571,7 @@ async function mkEnsurePlayer(pl) {
         st.dayMatchPct = 0;
         st.dayDemandPct = 0;
         st.prevClose = Number(st.price);
+        st.dayOpen = Number(st.price);            /* سعر أول اليوم — عليه بيتحسب التغيّر المعروض */
         st.lastTs = Date.now();
         await mkSavePrice(id);
     }
@@ -15163,7 +15203,9 @@ function mkChange(playerId, range) {
     const pts = mkPoints(playerId, range);
     const st = S.prices[playerId] || {};
     const cur = Number(st.price || 0);
-    const first = pts.length ? Number(pts[0].price) : Number(st.prevClose || cur);
+    /* سعر البداية من مستند السعر نفسه: بيشتغل من غير ما نقرا تاريخ كل لاعب */
+    const openOf = (range === "day" || !range) ? Number(st.dayOpen || 0) : 0;
+    const first = pts.length ? Number(pts[0].price) : (openOf || Number(st.prevClose || cur));
     const diff = r2(cur - first);
     const pctv = first > 0 ? (diff / first) * 100 : 0;
     return { cur, first, diff, pct: r2(pctv), n: pts.length };
@@ -15506,8 +15548,10 @@ function mkRender() {
 /* ---------- التنقّل ---------- */
 async function mkOpenMarket() {
     try { B.go("marketSec"); } catch (e) {}
-    if (!S.loaded) {
-        document.getElementById("mkRoot").innerHTML = `<div class="mk-empty">بنفتح السوق…</div>`;
+    /* السوق مفتوح على بيانات قديمة؟ بنقراه تاني عشان سعر اتحرك من شراء حد تاني يبان */
+    const stale = S.loaded && (Date.now() - Number(S.loadedAt || 0) > 60000);
+    if (!S.loaded || stale) {
+        if (!S.loaded) document.getElementById("mkRoot").innerHTML = `<div class="mk-empty">بنفتح السوق…</div>`;
         await mkLoad(true);
         await mkEnsureAll();
     }
@@ -15681,7 +15725,8 @@ window.MKT = {
     verifyPoints: mkVerifyPoints,
     adminDecide: mkAdminDecide, playerDecide: mkPlayerDecide, reqReady: mkReqReady, reverseTrade: mkReverseTrade, claim: mkClaim,
     requestBuyback: mkRequestBuyback, buybackDecide: mkBuybackDecide,
-    blockBuyback: mkBlockBuyback, setBuybacksFrozen: mkSetBuybacksFrozen, toggleBuybacksFrozen: mkToggleBuybacksFrozen
+    blockBuyback: mkBlockBuyback, setBuybacksFrozen: mkSetBuybacksFrozen, toggleBuybacksFrozen: mkToggleBuybacksFrozen,
+    demandBonus: mkDemandBonus
 };
 
 /* ---------- تشغيل ---------- */
@@ -16279,6 +16324,7 @@ function mkAdminRender() {
     const fee = Number(settings.sellFee != null ? settings.sellFee : 3);
     const hours = Number(settings.offerHours || 10);
     const profitShare = Number(settings.profitShare != null ? settings.profitShare : 10);
+    const demandBonus = Number(settings.demandBonus != null ? settings.demandBonus : 20);
     box.innerHTML = `<div class="mk-wrap">
         <div class="mk-head">
             <div>
@@ -16324,6 +16370,7 @@ function mkAdminRender() {
                 <label class="mk-lbl">عمولة البيع %<input id="mkSetFee" class="mk-input" type="number" min="0" max="20" step="0.5" value="${fee}"></label>
                 <label class="mk-lbl">مدة العرض (ساعة)<input id="mkSetHours" class="mk-input" type="number" min="1" max="72" value="${hours}"></label>
                 <label class="mk-lbl">حصة اللاعب من ربح البيع %<input id="mkSetProfit" class="mk-input" type="number" min="0" max="50" step="1" value="${profitShare}"></label>
+                <label class="mk-lbl">مكافأة أكثر لاعب مطلوب فيه (نقاط)<input id="mkSetBonus" class="mk-input" type="number" min="0" max="500" step="5" value="${demandBonus}"></label>
             </div>
         </div>
 
@@ -16396,9 +16443,10 @@ async function mkAdminSaveSettings() {
     const fee = Math.max(0, Math.min(20, Number((document.getElementById("mkSetFee") || {}).value) || 3));
     const hours = Math.max(1, Math.min(72, Number((document.getElementById("mkSetHours") || {}).value) || 10));
     const profitShare = Math.max(0, Math.min(50, Number((document.getElementById("mkSetProfit") || {}).value) || 0));
-    S.settings = Object.assign({}, S.settings, { maxInvestor: maxInv, sellFee: fee, offerHours: hours, profitShare: profitShare });
+    const demandBonus = Math.max(0, Math.min(500, Number((document.getElementById("mkSetBonus") || {}).value) || 0));
+    S.settings = Object.assign({}, S.settings, { maxInvestor: maxInv, sellFee: fee, offerHours: hours, profitShare: profitShare, demandBonus: demandBonus });
     try {
-        await AB.setDoc(AB.doc(AB.db, "market_settings", "global"), { maxInvestor: maxInv, sellFee: fee, offerHours: hours, profitShare: profitShare, updatedAt: AB.serverTimestamp() }, { merge: true });
+        await AB.setDoc(AB.doc(AB.db, "market_settings", "global"), { maxInvestor: maxInv, sellFee: fee, offerHours: hours, profitShare: profitShare, demandBonus: demandBonus, updatedAt: AB.serverTimestamp() }, { merge: true });
         AB.showToast("إعدادات السوق اتحفظت");
     } catch (e) { AB.showToast("ماحفظتش — جرّب تاني", true); }
     mkAdminRender();

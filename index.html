@@ -4223,7 +4223,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.22.69";
+        const PLH_APP_VERSION = "2026.12.22.70";
         function plhVerNum(v) { return String(v || "").split(/[^0-9]+/).filter(Boolean).map(Number); }
         function plhVerNewer(remote, local) {
             const a = plhVerNum(remote), b = plhVerNum(local);
@@ -19224,7 +19224,11 @@ Object.assign(window, {
     } catch (e) { console.warn("coach reply", e); C.thread.msgs.push({ r: "c", t: "حصلت مشكلة وأنا بجهز الرد — جرّب تبعت السؤال تاني.", at: Date.now() }); }
     C.busy = false;
     render();
-    if (C.voiceOn && TTS_OK) { const last = (C.thread.msgs || []).length - 1; const lm = C.thread.msgs[last]; if (lm && lm.r === "c" && !lm.err) speakIndex(last); }
+    if (C.voiceOn && TTS_OK) {
+      const last = (C.thread.msgs || []).length - 1;
+      const lm = C.thread.msgs[last];
+      if (lm && lm.r === "c" && !lm.err && speakable(lm.t).length > 0 && speakable(lm.t).length <= TTS_MAX_CHARS) voiceTap(last);
+    }
   }
 
   /* ---------- الصوت (Web Speech) ---------- */
@@ -19271,8 +19275,36 @@ Object.assign(window, {
   }
   function stopSpeech() {
     try { if (window.speechSynthesis) window.speechSynthesis.cancel(); } catch (e) {}
+    try { stopVoiceBubbles(); } catch (e) {}
     try { if (TTS_AUDIO) { TTS_AUDIO.pause(); TTS_AUDIO = null; } } catch (e) {}
     if (C.speaking !== null) { C.speaking = null; render(); }
+  }
+  function ttsFetch(txt) {
+    return new Promise((resolve) => {
+      const hit = TTS_CACHE.get(txt);
+      if (hit) return resolve(hit);
+      const cb = "plhTts" + Date.now() + Math.floor(Math.random() * 10000);
+      const sc = document.createElement("script");
+      let settled = false;
+      const fin = (src) => {
+        if (settled) return;
+        settled = true; clearTimeout(timer);
+        try { delete window[cb]; } catch (e) { window[cb] = undefined; }
+        if (sc.parentNode) sc.parentNode.removeChild(sc);
+        resolve(src || null);
+      };
+      const timer = setTimeout(() => { TTS_NETFAILS++; fin(null); }, 30000);
+      window[cb] = (data) => {
+        if (!data || data.ok === false) return fin(null);
+        const src = audioFrom(data);
+        if (src) TTS_CACHE.set(txt, src);
+        fin(src);
+      };
+      sc.onerror = () => { TTS_NETFAILS++; fin(null); };
+      sc.src = COACH_PROXY_URL + "?action=tts&text=" + encodeURIComponent(txt) +
+        "&playerId=" + encodeURIComponent(C.pid || "") + "&callback=" + cb + "&_=" + Date.now();
+      document.body.appendChild(sc);
+    });
   }
   function audioFrom(d) {
     if (!d || d.ok === false) return null;
@@ -19406,6 +19438,78 @@ Object.assign(window, {
     if (st.free) return `<span class="co-pill on">● جلسة مجانية متاحة</span>`;
     return `<span class="co-pill off">⏳ الجلسة الجاية ${fmtLeft(st.freeAt)}</span>`;
   }
+  /* ---------- فويس نوت ---------- */
+  const VB = {};
+  function vbState(i) { return VB[i] || (VB[i] = { state: "idle", dur: 0, cur: 0, src: null, el: null }); }
+  function fmtDur(sec) {
+    const x = Math.max(0, Math.round(Number(sec) || 0));
+    return Math.floor(x / 60) + ":" + String(x % 60).padStart(2, "0");
+  }
+  function waveBars(i) {
+    let out = "";
+    for (let k = 0; k < 26; k++) {
+      const h = 6 + Math.round(Math.abs(Math.sin((i + 1) * 7 + k * 1.7)) * 16);
+      out += `<i style="height:${h}px"></i>`;
+    }
+    return out;
+  }
+  function vbHTML(i, m) {
+    const st = vbState(i);
+    const playing = st.state === "play";
+    const loading = st.state === "load";
+    const dur = st.dur ? fmtDur(playing || st.state === "pause" ? Math.max(0, st.dur - st.cur) : st.dur) : "--:--";
+    return `<div class="co-vb ${playing ? "play" : ""}" data-vb="${i}" onclick="coachVoiceTap(${i})">
+        <div class="co-vb-btn">${loading ? '<span class="co-vb-spin"></span>' : playing ? '<svg viewBox="0 0 24 24" width="15" height="15" fill="currentColor"><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></svg>' : '<svg viewBox="0 0 24 24" width="15" height="15" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>'}</div>
+        <div class="co-vb-wave">${waveBars(i)}</div>
+        <div class="co-vb-dur">${loading ? "…" : dur}</div>
+      </div>`;
+  }
+  function paintVB(i) {
+    const el = document.querySelector('[data-vb="' + i + '"]');
+    if (!el) return;
+    const st = vbState(i);
+    const playing = st.state === "play";
+    el.classList.toggle("play", playing);
+    const btn = el.querySelector(".co-vb-btn");
+    if (btn) btn.innerHTML = st.state === "load" ? '<span class="co-vb-spin"></span>' : playing
+      ? '<svg viewBox="0 0 24 24" width="15" height="15" fill="currentColor"><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></svg>'
+      : '<svg viewBox="0 0 24 24" width="15" height="15" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>';
+    const dur = el.querySelector(".co-vb-dur");
+    if (dur) dur.textContent = st.state === "load" ? "…" : (st.dur ? fmtDur(playing || st.state === "pause" ? Math.max(0, st.dur - st.cur) : st.dur) : "--:--");
+    const bars = el.querySelectorAll(".co-vb-wave i");
+    const frac = st.dur ? Math.min(1, st.cur / st.dur) : 0;
+    bars.forEach((b, k) => b.classList.toggle("on", k / bars.length < frac));
+  }
+  async function voiceTap(i) {
+    const m = (C.thread && C.thread.msgs || [])[i];
+    if (!m || m.r !== "c") return;
+    const st = vbState(i);
+    if (st.state === "play" && st.el) { try { st.el.pause(); } catch (e) {} st.state = "pause"; paintVB(i); return; }
+    if (st.state === "pause" && st.el) { try { st.el.play(); st.state = "play"; paintVB(i); } catch (e) {} return; }
+    if (st.el) { try { st.el.pause(); } catch (e) {} }
+    st.state = "load"; paintVB(i);
+    const txt = speakable(m.t);
+    const src = st.src || await ttsFetch(txt);
+    if (!src) { st.state = "fail"; paintVB(i); render(); return; }
+    st.src = src;
+    try {
+      const a = new Audio(src);
+      st.el = a; st.cur = 0; st.dur = 0;
+      a.onloadedmetadata = () => { st.dur = Number(a.duration) || 0; paintVB(i); };
+      a.ontimeupdate = () => { st.cur = Number(a.currentTime) || 0; paintVB(i); };
+      a.onended = () => { st.state = "idle"; st.cur = 0; paintVB(i); };
+      a.onerror = () => { st.state = "fail"; paintVB(i); render(); };
+      const pr = a.play();
+      if (pr && pr.then) pr.then(() => { st.state = "play"; paintVB(i); }).catch(() => { st.state = "fail"; paintVB(i); render(); });
+      else { st.state = "play"; paintVB(i); }
+    } catch (e) { st.state = "fail"; paintVB(i); render(); }
+  }
+  function stopVoiceBubbles() {
+    Object.keys(VB).forEach(k => { const st = VB[k]; try { if (st.el) st.el.pause(); } catch (e) {} if (st.state === "play") st.state = "pause"; });
+  }
+  window.coachVoiceTap = (i) => voiceTap(Number(i));
+  window.coachVoiceText = (i) => { C.vbOpen = C.vbOpen || {}; C.vbOpen[i] = !C.vbOpen[i]; render(); };
+
   function render() {
     const root = document.getElementById("coachRoot");
     if (!root) return;
@@ -19415,9 +19519,9 @@ Object.assign(window, {
     const th = C.thread || { msgs: [], open: false };
     const leftSec = C.liveLeft == null ? st.left : Math.max(0, C.liveLeft);
     const daysLeft = Math.max(0, st.days - st.daysUsed);
-    const quotaLine = st.open ? "مفتوح دايماً" : st.daysOut ? "خلصت أيام المدرب" : `متبقي ${mmss(leftSec)} النهاردة • فاضل ${daysLeft} ${daysLeft === 1 ? "يوم" : "أيام"}`;
+    const quotaLine = st.open ? "مفتوح دايماً" : st.daysOut ? "خلصت أيام المدرب" : `فاضل ${daysLeft} ${daysLeft === 1 ? "يوم" : "أيام"} من ${st.days}`;
     const timerChip = (th.open && !st.open) ? `<div class="co-tchip${leftSec <= 0 ? " zero" : leftSec < 60 ? " warn" : ""}" id="coTimer">متبقي ${mmss(leftSec)}</div>` : "";
-    const pauseBtn = (th.open && !st.open && leftSec > 0) ? `<button class="co-iconbtn co-pausebtn" type="button" onclick="coachPauseToggle()">${C.paused ? "استكمال" : "إيقاف"}</button>` : "";
+    const pauseBtn = (th.open && !st.open && leftSec > 0) ? `<button class="co-iconbtn co-pausebtn" type="button" onclick="coachPauseToggle()">${C.paused ? "كمل" : "وقف"}</button>` : "";
     const top = `<div class="co-top">
         <div class="co-top-l">
           <div class="co-ava-coach">م</div>
@@ -19467,13 +19571,18 @@ Object.assign(window, {
         : `<div class="co-ava-coach">م</div>`;
       const avaCell = lastOfGroup ? ava : `<div class="co-ava-ghost"></div>`;
       const body = `${m.img ? `<img class="co-img" src="${m.img}" alt="">` : ""}${fmt(m.t)}`;
+      const txtLen = mine ? 0 : speakable(m.t).length;
+      const vbOn = !mine && !m.err && TTS_OK && C.voiceOn && txtLen > 0 && txtLen <= TTS_MAX_CHARS && vbState(i).state !== "fail";
+      const bub = vbOn
+        ? `${vbHTML(i, m)}<button class="co-vbtxt" type="button" onclick="coachVoiceText(${i})">${(C.vbOpen || {})[i] ? "إخفاء النص" : "النص"}</button>${(C.vbOpen || {})[i] ? `<div class="co-bub coach">${body}</div>` : ""}`
+        : `<div class="co-bub ${mine ? "me" : "coach"} ${m.err ? "err" : ""}">${body}</div>`;
       const time = new Date(Number(m.at) || Date.now()).toLocaleTimeString("ar-EG", { hour: "2-digit", minute: "2-digit" });
-      const spk = (!mine && !m.err && TTS_OK && speakable(m.t).length > 0 && speakable(m.t).length <= TTS_MAX_CHARS) ? `<button class="co-spk${C.speaking === i ? " on" : ""}" type="button" onclick="coachSpeak(${i})" title="اسمع الرد"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${C.speaking === i ? '<rect x="7" y="7" width="10" height="10" rx="2" fill="currentColor" stroke="none"/>' : '<path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M18.5 5.5a9 9 0 0 1 0 13"/>'}</svg></button>` : "";
+      const spk = (!mine && !m.err && TTS_OK && !vbOn && txtLen > 0 && txtLen <= TTS_MAX_CHARS) ? `<button class="co-spk${C.speaking === i ? " on" : ""}" type="button" onclick="coachSpeak(${i})" title="اسمع الرد"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${C.speaking === i ? '<rect x="7" y="7" width="10" height="10" rx="2" fill="currentColor" stroke="none"/>' : '<path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M18.5 5.5a9 9 0 0 1 0 13"/>'}</svg></button>` : "";
       const meta = (lastOfGroup || spk) ? `<div class="co-time">${spk}${lastOfGroup ? time + (mine && answered ? ` <span class="co-read">مقروء</span>` : "") : ""}</div>` : "";
       return `<div class="co-row ${mine ? "me" : "coach"}${firstOfGroup ? " first" : ""}${lastOfGroup ? " last" : ""}">
           ${avaCell}
           <div class="co-bcol">
-            <div class="co-bub ${mine ? "me" : "coach"} ${m.err ? "err" : ""}">${body}</div>
+            ${bub}
             ${meta}
           </div>
         </div>`;
@@ -19705,6 +19814,15 @@ Object.assign(window, {
     .co-static-in{background:transparent;border:0;border-radius:0;padding:14px 2px}
     .co-start-pill{width:100%;height:52px;border-radius:26px;border:0;background:linear-gradient(135deg,#7c3aed,#5b21b6);color:#fff;font-weight:900;font-size:14.5px;cursor:pointer}
     .co-lockline{text-align:center;font-size:11.5px;color:#8b9ab0;padding:14px 0}
+    .co-vb{display:flex;align-items:center;gap:9px;background:#1a1d24;border-radius:18px;border-bottom-left-radius:6px;padding:9px 12px;min-width:190px;cursor:pointer}
+    .co-vb-btn{width:30px;height:30px;border-radius:50%;background:#e9eef7;color:#0b1220;display:flex;align-items:center;justify-content:center;flex:0 0 30px}
+    .co-vb-wave{display:flex;align-items:center;gap:2px;flex:1 1 auto;height:22px;overflow:hidden}
+    .co-vb-wave i{width:2.5px;border-radius:2px;background:#3d4757;display:block}
+    .co-vb-wave i.on{background:#a78bfa}
+    .co-vb-dur{font-size:10.5px;color:#94a3b8;font-variant-numeric:tabular-nums;flex:0 0 auto;min-width:32px;text-align:left}
+    .co-vb-spin{width:13px;height:13px;border-radius:50%;border:2px solid rgba(11,18,32,.25);border-top-color:#0b1220;animation:coSpin .8s linear infinite;display:block}
+    @keyframes coSpin{to{transform:rotate(360deg)}}
+    .co-vbtxt{background:transparent;border:0;color:#7c8aa0;font-size:10.5px;font-weight:800;padding:4px 2px;cursor:pointer;text-align:right}
     .co-tchip{font-size:11px;font-weight:900;color:#93c5fd;background:rgba(59,130,246,.14);border:1px solid rgba(59,130,246,.35);border-radius:999px;padding:4px 10px;white-space:nowrap;font-variant-numeric:tabular-nums}
     .co-tchip.warn{color:#fcd34d;background:rgba(245,158,11,.15);border-color:rgba(245,158,11,.45)}
     .co-tchip.zero{color:#fca5a5;background:rgba(239,68,68,.15);border-color:rgba(239,68,68,.45)}
@@ -19715,7 +19833,9 @@ Object.assign(window, {
     .co-voice.on{color:#6ee7b7 !important;border-color:rgba(52,211,153,.5) !important;background:rgba(16,185,129,.14) !important}
     .co-spk{width:24px;height:20px;border-radius:7px;border:0;background:transparent;color:#7c8aa0;display:inline-flex;align-items:center;justify-content:center;padding:0;cursor:pointer;vertical-align:-4px;margin-inline-end:5px}
     .co-spk.on{color:#a78bfa}
-    .co-top-sub{font-size:10.5px;color:#8b9ab0;margin-top:1px}
+    .co-top-sub{font-size:10.5px;color:#8b9ab0;margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:130px}
+    .co-top-l{min-width:0}
+    .co-top-txt{min-width:0}
     .co-drawer{flex:0 0 auto;max-height:44vh;overflow-y:auto}
     .co-drawer.hidden{display:none}
     .co-row{display:flex;align-items:flex-end;gap:8px;max-width:100%}

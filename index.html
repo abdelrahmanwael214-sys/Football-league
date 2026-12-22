@@ -4220,7 +4220,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.22.58";
+        const PLH_APP_VERSION = "2026.12.22.59";
         function plhVerNum(v) { return String(v || "").split(/[^0-9]+/).filter(Boolean).map(Number); }
         function plhVerNewer(remote, local) {
             const a = plhVerNum(remote), b = plhVerNum(local);
@@ -14786,8 +14786,8 @@ const { db, collection, doc, getDoc, getDocs, setDoc, updateDoc, deleteDoc, serv
 const MK = {
     FLOOR: 10,                 /* أرضية السعر */
     CEIL: 700,                 /* السقف بعيد المدى */
-    MATCH_DAY_CAP: 0.15,       /* أقصى حركة من الماتشات في اليوم */
-    DEMAND_DAY_CAP: 0.10,      /* أقصى حركة من الطلب في اليوم */
+    MATCH_DAY_CAP: 0.20,       /* أقصى طلوع في اليوم (مقاس من افتتاح اليوم) — النزول مفتوح */
+    DEMAND_DAY_CAP: 0.20,      /* الطلب بيمشي تحت نفس سقف الطلوع */
     DEMAND_PER_10: 0.01,       /* 1% لكل 10% متداولة */
     FRIENDLY_WEIGHT: 0.20,     /* الودية 20% من الرسمية */
     MAX_INVESTOR: 0.60,        /* سقف المستثمر في اللاعب */
@@ -14798,7 +14798,8 @@ const MK = {
     BALANCE_CAP: 0.015,        /* أقصى أثر للرصيد = 1.5% — أقل من فوز واحد (3%) */
     HOLDER_SPLIT: 0.20,        /* 20% من أي نقاط بيكسبها اللاعب بتتوزّع على حصصه، و80% ليه */
     OFFER_MS: 10 * 3600 * 1000,
-    HISTORY_MAX: 80
+    HISTORY_MAX: 80,
+    SERIES_MAX: 90            /* عدد نقاط السعر اللي بنحتفظ بيها على مستند اللاعب نفسه */
 };
 const r2 = (n) => Math.round((Number(n) || 0) * 100) / 100;
 const r4 = (n) => Math.round((Number(n) || 0) * 10000) / 10000;
@@ -14843,11 +14844,19 @@ function mkMatchPct(o) {
 function mkApplyPct(state, deltaPct, kind) {
     const st = Object.assign({}, state);
     let d = Number(deltaPct) || 0;
-    const cap = kind === "demand" ? MK.DEMAND_DAY_CAP : MK.MATCH_DAY_CAP;
-    const used = Math.abs(Number(kind === "demand" ? st.dayDemandPct : st.dayMatchPct) || 0);
-    const room = cap - used;
-    if (room <= 0 || d === 0) return { state: st, applied: 0, capped: room <= 0 };
-    if (Math.abs(d) > room) d = Math.sign(d) * room;
+    if (!d) return { state: st, applied: 0 };
+    /* السقف بيحد الطلوع بس، ومقاس من سعر افتتاح اليوم. النزول مش بيتقصّ أبداً. */
+    if (d > 0) {
+        let open = Number(st.dayOpen || 0);
+        const cur = Number(st.price || 0);
+        if (!(open > 0)) { open = cur; st.dayOpen = cur; }
+        if (open > 0 && cur > 0) {
+            const ceiling = open * (1 + MK.MATCH_DAY_CAP);
+            if (cur >= ceiling - 0.005) return { state: st, applied: 0, capped: true };
+            const maxD = (ceiling - cur) / cur;
+            if (d > maxD) d = maxD;
+        }
+    }
     if (kind === "demand") st.dayDemandPct = r4(Number(st.dayDemandPct || 0) + d);
     else st.dayMatchPct = r4(Number(st.dayMatchPct || 0) + d);
     st.price = Math.max(MK.FLOOR, Math.min(MK.CEIL, r2(Number(st.price) * (1 + d))));
@@ -15451,7 +15460,7 @@ async function mkEnsurePlayer(pl) {
     let st = S.prices[id];
     if (!st) {
         const base = mkBasePrice(pl);
-        st = { playerId: id, price: base, prevClose: base, dayOpen: base, dayKey: mkDayKey(), dayMatchPct: 0, dayDemandPct: 0, lastTs: Date.now() };
+        st = { playerId: id, price: base, prevClose: base, dayOpen: base, dayKey: mkDayKey(), dayMatchPct: 0, dayDemandPct: 0, lastTs: Date.now(), series: [{ ts: Date.now(), p: base }] };
         S.prices[id] = st;
         await mkSavePrice(id);
         await mkHistoryPoint(id, base, Date.now());
@@ -15465,6 +15474,9 @@ async function mkEnsurePlayer(pl) {
         st.dayOpen = Number(st.price);            /* سعر أول اليوم — عليه بيتحسب التغيّر المعروض */
         st.dayStart = Date.now();
         st.lastTs = Date.now();
+        const sarr = Array.isArray(st.series) ? st.series.slice() : [];
+        sarr.push({ ts: st.lastTs, p: Number(st.price) });
+        st.series = sarr.slice(-MK.SERIES_MAX);
         await mkSavePrice(id);
         await mkHistoryPoint(id, Number(st.price), Date.now());   /* نقطة بداية اليوم */
     }
@@ -15509,6 +15521,15 @@ async function mkSetPrice(playerId, newPrice, opts) {
     if (!st) return;
     st.price = Math.max(MK.FLOOR, Math.min(MK.CEIL, r2(newPrice)));
     st.lastTs = Date.now();
+    /* سلسلة النقاط بتتخزّن على مستند السعر نفسه: مرتبة وكاملة، وكل تغيير بيسيب نقطة */
+    if (!opts || opts.history !== false) {
+        const arr = Array.isArray(st.series) ? st.series.slice() : [];
+        const last = arr.length ? arr[arr.length - 1] : null;
+        if (!last || Number(last.p) !== st.price || Number(st.lastTs) - Number(last.ts) > 15000) {
+            arr.push({ ts: st.lastTs, p: st.price });
+        }
+        st.series = arr.slice(-MK.SERIES_MAX);
+    }
     await mkSavePrice(playerId);
     if (!opts || opts.history !== false) await mkHistoryPoint(playerId, st.price, Date.now());
 }
@@ -16198,36 +16219,90 @@ function mkRangeStart(range) {
     if (range === "season") return 0;
     return mkDayBoundary(now);
 }
+function mkRangeName(r) {
+    return r === "week" ? "أسبوع" : r === "month" ? "شهر" : r === "season" ? "الموسم" : "يوم";
+}
+/* تغطية التاريخ: لو أول نقطة عندنا بعد بداية الفترة المطلوبة، بنقولها بصراحة */
+function mkCoverLabel(firstTs) {
+    if (!firstTs) return "";
+    const d = new Date(Number(firstTs));
+    const b = new Date(); b.setHours(0, 0, 0, 0);
+    const f = new Date(d); f.setHours(0, 0, 0, 0);
+    const days = Math.round((b - f) / 86400000);
+    if (days <= 0) return "البيانات من النهاردة";
+    if (days === 1) return "البيانات من امبارح";
+    return `البيانات متاحة من ${d.toLocaleDateString("ar-EG", { day: "numeric", month: "long" })}`;
+}
+function mkSeries(playerId, range) {
+    const r = range || S.range || "day";
+    const st = S.prices[playerId] || {};
+    const map = {};
+    (S.history[playerId] || []).forEach(x => {
+        const ts = Number(x.ts) || 0, pr = Number(x.price) || 0;
+        if (ts && pr > 0) map[ts] = { ts, price: pr };
+    });
+    (Array.isArray(st.series) ? st.series : []).forEach(x => {
+        const ts = Number(x.ts) || 0, pr = Number(x.p) || 0;
+        if (ts && pr > 0) map[ts] = { ts, price: pr };
+    });
+    let merged = Object.keys(map).map(k => map[k]).sort((a, b) => a.ts - b.ts);
+    /* خطوة أكبر من 20% مستحيلة تحت سقف اليوم — يعني تصحيح قديم، فمش بنرسمها كحيطة */
+    let cut = 0;
+    for (let i = 1; i < merged.length; i++) {
+        const a = merged[i - 1].price, b = merged[i].price;
+        if (a > 0 && Math.abs(b / a - 1) > 0.25) cut = i;
+    }
+    if (cut > 0) merged = merged.slice(cut);
+    const from = mkRangeStart(r);
+    const pts = merged.filter(p => p.ts >= from);
+    const firstTs = merged.length ? merged[0].ts : 0;
+    const short = r !== "season" && !!firstTs && firstTs > (from + 3600000);
+    return { range: r, all: merged, pts, from, firstTs, short, corrected: cut > 0, label: short ? mkCoverLabel(firstTs) : "" };
+}
 function mkPoints(playerId, range) {
-    const all = (S.history[playerId] || []).slice().sort((a, b) => a.ts - b.ts);
-    const from = mkRangeStart(range || S.range);
-    const pts = all.filter(p => Number(p.ts) >= from);
-    /* أقل من نقطتين مش كفاية للرسم: بنكمّل من سعر فتح اليوم المخزّن على مستند السعر (قراءة صفر).
-       الرقمين حقيقيين — مش خط وهمي. */
-    if ((!range || range === "day") && pts.length < 2) {
-        const st = S.prices[playerId] || {};
-        const open = Number(st.dayOpen || 0), cur = Number(st.price || 0);
-        if (open > 0 && cur > 0) {
-            const start = Math.max(from, Number(st.dayStart || from));
-            const out = [];
-            if (pts.length && Number(pts[0].price) === open) out.push(pts[0]);
-            else out.push({ ts: start, price: open });
-            if (cur !== open) out.push({ ts: Date.now(), price: cur });
-            if (out.length >= 2) return out;
+    const r = range || S.range || "day";
+    const ser = mkSeries(playerId, r);
+    let pts = ser.pts.slice();
+    const st = S.prices[playerId] || {};
+    const cur = Number(st.price || 0);
+    if (r === "day" && cur > 0) {
+        const open = Number(st.dayOpen || 0);
+        const start = Math.max(ser.from, Number(st.dayStart || ser.from));
+        if (open > 0 && (!pts.length || Number(pts[0].price) !== open)) {
+            pts = [{ ts: Math.min(start, (pts.length ? pts[0].ts : start)), price: open }].concat(pts);
+        }
+        if (!pts.length || Number(pts[pts.length - 1].price) !== cur) {
+            pts = pts.concat([{ ts: Math.max(Date.now(), (pts.length ? pts[pts.length - 1].ts + 1000 : Date.now())), price: cur }]);
         }
     }
     return pts;
 }
 function mkChange(playerId, range) {
-    const pts = mkPoints(playerId, range);
+    const r = range || S.range || "day";
+    const ser = mkSeries(playerId, r);
+    const pts = mkPoints(playerId, r);
     const st = S.prices[playerId] || {};
     const cur = Number(st.price || 0);
-    /* سعر البداية من مستند السعر نفسه: بيشتغل من غير ما نقرا تاريخ كل لاعب */
-    const openOf = (range === "day" || !range) ? Number(st.dayOpen || 0) : 0;
+    const openOf = (r === "day") ? Number(st.dayOpen || 0) : 0;
     const first = pts.length ? Number(pts[0].price) : (openOf || Number(st.prevClose || cur));
     const diff = r2(cur - first);
     const pctv = first > 0 ? (diff / first) * 100 : 0;
-    return { cur, first, diff, pct: r2(pctv), n: pts.length };
+    return { cur, first, diff, pct: r2(pctv), n: pts.length, range: r, short: ser.short, label: ser.label, firstTs: ser.firstTs };
+}
+/* سهم ملوّن واضح: بيطلع أخضر لفوق وبينزل أحمر لتحت، وبياخد اتجاهه من الفترة المختارة */
+function mkTrendChip(ch, opts) {
+    opts = opts || {};
+    const flat = Math.abs(ch.diff) < 0.005 && Math.abs(ch.pct) < 0.005;
+    const up = ch.diff >= 0;
+    const cls = flat ? "flat" : (up ? "up" : "down");
+    const arrow = up
+        ? `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 19 L19 5"/><path d="M9 5 h10 v10"/></svg>`
+        : `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 5 L19 19"/><path d="M19 9 v10 h-10"/></svg>`;
+    const absDiff = Math.abs(Number(ch.diff) || 0);
+    const diffTxt = absDiff >= 100 ? String(Math.round(absDiff)) : (Math.round(absDiff * 100) / 100).toFixed(2);
+    const money = opts.money && !flat ? `<span class="mk-tr-m">${up ? "+" : "−"}${diffTxt}</span>` : "";
+    const pct = flat ? "0.00%" : `${up ? "+" : "−"}${Math.abs(ch.pct).toFixed(2)}%`;
+    return `<span class="mk-tr mk-tr-${cls}${opts.small ? " mk-tr-sm" : ""}">${flat ? `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M5 12 h14"/></svg>` : arrow}<b class="mk-tr-p">${pct}</b>${money}</span>`;
 }
 function mkSpark(playerId, w, h) {
     const pts = mkPoints(playerId, "day").length >= 2 ? mkPoints(playerId, "day") : (S.history[playerId] || []);
@@ -16242,13 +16317,19 @@ function mkSpark(playerId, w, h) {
     return `<svg class="mk-spark" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}"><path d="${d}" fill="none" stroke="${up ? "#34d399" : "#f87171"}" stroke-width="1.6" stroke-linejoin="round"/></svg>`;
 }
 function mkBigChart(playerId) {
-    const pts = mkPoints(playerId, S.range);
+    const r = S.range || "day";
+    const ser = mkSeries(playerId, r);
+    const pts = mkPoints(playerId, r);
+    const notes = [];
+    if (ser.short) notes.push(`📅 ${ser.label} — الفترة المختارة: ${mkRangeName(r)}`);
+    if (ser.corrected) notes.push("⤴️ التاريخ بيبدأ من سعر التصحيح");
+    const cover = notes.length ? `<div class="mk-cov">${notes.map(x => mkEsc(x)).join(" • ")}</div>` : "";
     if (pts.length < 2) {
         return `<div class="mk-chart-empty">
             <div style="font-size:30px;">📉</div>
-            <div style="font-weight:900;color:#cbd5e1;">لسه مفيش تاريخ كفاية</div>
+            <div style="font-weight:900;color:#cbd5e1;">لسه مفيش تاريخ كفاية للفترة دي</div>
             <div style="font-size:12px;color:#94a3b8;margin-top:4px;">الرسم بيبدأ يظهر بعد أول تغيير في السعر ونقطة الـ10 بالليل. مش هنرسم خط وهمي.</div>
-        </div>`;
+        </div>${cover}`;
     }
     const W = 330, H = 170;
     const xs = pts.map(p => Number(p.ts)), ys = pts.map(p => Number(p.price));
@@ -16260,22 +16341,37 @@ function mkBigChart(playerId) {
     const col = up ? "#34d399" : "#f87171";
     const d = pts.map((p, i) => `${i ? "L" : "M"}${sx(Number(p.ts)).toFixed(1)},${sy(Number(p.price)).toFixed(1)}`).join(" ");
     const hi = Math.max.apply(null, ys), lo = Math.min.apply(null, ys);
-    const hiP = pts[ys.indexOf(hi)], loP = pts[ys.indexOf(lo)];
     const hiTxt = mkMoney(hi), loTxt = mkMoney(lo);
     const chipW = Math.max(42, Math.max(hiTxt.length, loTxt.length) * 7 + 12);
+    const gid = "mkg_" + String(playerId).replace(/[^A-Za-z0-9]/g, "");
+    const areaD = `${d} L${sx(maxX).toFixed(1)},${H - 22} L${sx(minX).toFixed(1)},${H - 22} Z`;
+    const fmtX = (ts, isLast) => {
+        if (isLast) return "دلوقتي";
+        const dt = new Date(Number(ts));
+        if (r === "day") return `${dt.getHours() % 12 || 12}:${String(dt.getMinutes()).padStart(2, "0")}`;
+        return `${dt.getDate()}/${dt.getMonth() + 1}`;
+    };
+    const midX = (minX + maxX) / 2;
+    const midLbl = r === "day" ? "" : `<text x="${W / 2}" y="${H - 4}" text-anchor="middle" fill="#94a3b8" font-size="9">${fmtX(midX, false)}</text>`;
     return `<div class="mk-chart-wrap">
     <svg class="mk-chart" width="100%" height="${H}" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none">
+        <defs><linearGradient id="${gid}" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stop-color="${col}" stop-opacity="0.34"/>
+            <stop offset="1" stop-color="${col}" stop-opacity="0"/>
+        </linearGradient></defs>
         <line x1="5" y1="${sy(hi)}" x2="${W - 5}" y2="${sy(hi)}" stroke="#1f2a3a" stroke-dasharray="3 3"/>
         <line x1="5" y1="${sy(lo)}" x2="${W - 5}" y2="${sy(lo)}" stroke="#1f2a3a" stroke-dasharray="3 3"/>
-        <path d="${d}" fill="none" stroke="${col}" stroke-width="2" stroke-linejoin="round"/>
+        <path d="${areaD}" fill="url(#${gid})" stroke="none"/>
+        <path d="${d}" fill="none" stroke="${col}" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>
+        <circle cx="${sx(maxX).toFixed(1)}" cy="${sy(ys[ys.length - 1]).toFixed(1)}" r="3.4" fill="${col}" stroke="#0b1220" stroke-width="1.4"/>
         <rect x="${W - 8 - chipW}" y="${sy(hi) - 16}" width="${chipW}" height="16" rx="5" fill="#0b1220" opacity="0.95"/>
         <text x="${W - 11}" y="${sy(hi) - 4}" text-anchor="end" direction="ltr" fill="#f8fafc" font-size="11" font-weight="700">${hiTxt}</text>
         <rect x="${W - 8 - chipW}" y="${sy(lo) + 1}" width="${chipW}" height="16" rx="5" fill="#0b1220" opacity="0.95"/>
         <text x="${W - 11}" y="${sy(lo) + 13}" text-anchor="end" direction="ltr" fill="#f8fafc" font-size="11" font-weight="700">${loTxt}</text>
-        <text x="6" y="${H - 4}" text-anchor="start" direction="ltr" fill="#94a3b8" font-size="9">${new Date(minX).getHours() % 12 || 12}:${String(new Date(minX).getMinutes()).padStart(2, "0")}</text>
-        <text x="${W - 8}" y="${H - 4}" text-anchor="end" fill="#94a3b8" font-size="9">دلوقتي</text>
     </svg>
+    <div class="mk-axis"><span>${fmtX(minX, false)}</span>${r === "day" ? "" : `<span>${fmtX(midX, false)}</span>`}<span>دلوقتي</span></div>
     <div class="mk-hl"><span>أقل سعر: <b>${loTxt}</b></span><span>أعلى سعر: <b>${hiTxt}</b></span></div>
+    ${cover}
     </div>`;
 }
 
@@ -16652,8 +16748,7 @@ function mkMyHoldingsStrip() {
 
 function mkCard(pl) {
     const st = S.prices[pl.id] || { price: mkBasePrice(pl) };
-    const ch = mkChange(pl.id, "day");
-    const up = ch.pct >= 0;
+    const ch = mkChange(pl.id, S.range);
     const state = mkListingState(pl.id);
     return `<div class="mk-card">
         <div class="mk-ava">${mkEsc((pl.name || "?").trim().charAt(0))}</div>
@@ -16665,9 +16760,7 @@ function mkCard(pl) {
         <div class="mk-card-right">
             ${mkSpark(pl.id, 54, 26)}
             <div class="mk-card-price">${mkMoney(st.price)}</div>
-            ${Math.abs(ch.diff) < 0.005 && Math.abs(ch.pct) < 0.005
-                ? `<div class="mk-card-chg flat">بدون تغيير</div>`
-                : `<div class="mk-card-chg ${up ? "up" : "down"}">${up ? "▲" : "▼"} ${Math.abs(ch.pct).toFixed(2)}%</div>`}
+            <div class="mk-card-chg">${mkTrendChip(ch, { small: true })}</div>
         </div>
     </div>`;
 }
@@ -16710,6 +16803,7 @@ function mkMarketHTML() {
             ${[["market", "السوق"], ["portfolio", "محفظتي"], ["log", "السجل"], ["leaders", "المتصدرين"]].map(([k, t]) =>
                 `<button class="mk-tab ${S.tab === k ? "on" : ""}" type="button" onclick="mkSetTab('${k}')">${t}</button>`).join("")}
         </div>
+        <div class="mk-rangebar">${mkRangeChips()}<span class="mk-rangelbl">التغيّر في: ${mkRangeName(S.range)}</span></div>
         ${S.tab === "market" ? (S.loadErr ? `<div class="mk-empty">${mkEsc(S.loadErr)}</div>` : mkPendingHTML() + mkAuctionsHTML() + mkMyRequestsHTML() + mkMySharesHTML() + mkMyHoldingsStrip() + `<div class="mk-list">${list.map(mkCard).join("") || `<div class="mk-empty">مفيش لاعبين</div>`}</div>`) : ""}
         ${S.tab === "portfolio" ? mkPortfolioHTML() : ""}
         ${S.tab === "log" ? mkLogHTML() : ""}
@@ -16783,7 +16877,7 @@ function mkPortfolioHTML() {
             </div>
             <div class="mk-card-right">
                 <div class="mk-card-price ${Math.abs(pl2) < 0.005 ? "flat" : (up ? "up" : "down")}">${Math.abs(pl2) < 0.005 ? "بدون تغيير" : (up ? "+" : "") + mkMoney(pl2)}</div>
-                <div class="mk-card-chg ${Math.abs(pl2) < 0.005 ? "flat" : (up ? "up" : "down")}">${Math.abs(pl2) < 0.005 ? "—" : (up ? "▲" : "▼") + " " + Math.abs(pctv).toFixed(2) + "%"}</div>
+                <div class="mk-card-chg">${mkTrendChip({ diff: pl2, pct: r2(pctv) }, { small: true })}</div>
             </div>
         </div>`;
     }).join("");
@@ -16849,10 +16943,8 @@ function mkPlayerHTML() {
         </div>
         <div class="mk-pricebox">
             <div class="mk-price">${mkMoney(st.price)}</div>
-            ${Math.abs(ch.diff) < 0.005 && Math.abs(ch.pct) < 0.005
-                ? `<div class="mk-price-chg flat">بدون تغيير</div>`
-                : `<div class="mk-price-chg ${up ? "up" : "down"}">${up ? "↗" : "↘"} ${up ? "+" : ""}${mkMoney(ch.diff)} (${up ? "+" : ""}${ch.pct.toFixed(2)}%)</div>`}
-            <div class="mk-price-sub">الفترة المختارة • آخر تحديث ${new Date(Number(st.lastTs) || Date.now()).toLocaleTimeString("ar-EG", { hour: "2-digit", minute: "2-digit" })}</div>
+            <div class="mk-price-chg">${mkTrendChip(ch, { money: true })}</div>
+            <div class="mk-price-sub">التغيّر في ${mkRangeName(S.range)}${ch.short ? ` • ${mkEsc(ch.label)}` : ""} • آخر تحديث ${new Date(Number(st.lastTs) || Date.now()).toLocaleTimeString("ar-EG", { hour: "2-digit", minute: "2-digit" })}</div>
         </div>
         ${mkBigChart(pl.id)}
         ${mkRangeChips()}
@@ -17192,7 +17284,7 @@ async function mkRecalcFromResults(opts) {
     for (const id of Object.keys(per)) {
         const st = S.prices[id];
         if (!st) continue;
-        const pct = Math.max(-MK.MATCH_DAY_CAP, Math.min(MK.MATCH_DAY_CAP, per[id].pct));
+        const pct = Math.min(MK.MATCH_DAY_CAP, per[id].pct);   /* الطلوع بس تحت السقف، والنزول مفتوح */
         const before = Number(st.price) || 0;
         if (!(before > 0) || Math.abs(pct) < 0.0001) continue;
         const after = Math.max(MK.FLOOR, Math.min(MK.CEIL, r2(before * (1 + pct))));
@@ -17271,6 +17363,21 @@ window.MKT = {
     /* ===== جدول خروج المغلوب (موبايل: دور ورا دور لتحت) ===== */
     .bk-table-wrap { margin-top:8px; overflow:hidden; background:rgba(15,23,42,.9); border:1px solid rgba(148,163,184,.22); border-radius:13px; padding:8px 8px 6px; }
     .bk-table-h { font-size:11.5px; font-weight:900; color:#fcd34d; margin-bottom:6px; }
+    .mk-tr{display:inline-flex;align-items:center;gap:5px;padding:4px 9px 4px 7px;border-radius:999px;font-weight:900;line-height:1;border:1px solid transparent;direction:ltr;vertical-align:middle}
+    .mk-tr svg{width:15px;height:15px;flex:0 0 15px}
+    .mk-tr-up{color:#a7f3d0 !important;background:linear-gradient(135deg,rgba(16,185,129,.26),rgba(16,185,129,.06));border-color:rgba(52,211,153,.5);box-shadow:0 0 14px rgba(16,185,129,.22)}
+    .mk-tr-down{color:#fecaca !important;background:linear-gradient(135deg,rgba(239,68,68,.26),rgba(239,68,68,.06));border-color:rgba(248,113,113,.5);box-shadow:0 0 14px rgba(239,68,68,.22)}
+    .mk-tr-flat{color:#cbd5e1 !important;background:rgba(148,163,184,.12);border-color:rgba(148,163,184,.32)}
+    .mk-tr-p{font-size:12.5px;font-weight:900;letter-spacing:.2px}
+    .mk-tr-m{font-size:11px;font-weight:800;opacity:.9;padding-inline-start:4px;border-inline-start:1px solid rgba(255,255,255,.18)}
+    .mk-tr-sm{padding:2px 7px 2px 5px;gap:4px}
+    .mk-tr-sm svg{width:12px;height:12px;flex:0 0 12px}
+    .mk-tr-sm .mk-tr-p{font-size:11px}
+    .mk-rangebar{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin:2px 0 8px}
+    .mk-rangelbl{font-size:10.5px;font-weight:800;color:#94a3b8}
+    .mk-axis{display:flex;justify-content:space-between;align-items:center;gap:6px;margin-top:2px;font-size:9.5px;font-weight:700;color:#94a3b8;direction:ltr}
+    .mk-axis span:last-child{direction:rtl}
+    .mk-cov{margin-top:6px;font-size:10.5px;font-weight:800;color:#fcd34d;background:rgba(252,211,77,.1);border:1px solid rgba(252,211,77,.28);border-radius:9px;padding:5px 8px;text-align:center}
     .rr-wrap{display:flex;flex-direction:column;gap:8px}
     .rr-top{display:flex;justify-content:space-between;align-items:center;gap:8px;background:#fef3c7;border:1px solid #fcd34d;border-radius:12px;padding:8px 10px}
     .rr-top-t{font-size:12px;font-weight:900;color:#92400e !important}

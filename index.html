@@ -4223,7 +4223,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.22.66";
+        const PLH_APP_VERSION = "2026.12.22.67";
         function plhVerNum(v) { return String(v || "").split(/[^0-9]+/).filter(Boolean).map(Number); }
         function plhVerNewer(remote, local) {
             const a = plhVerNum(remote), b = plhVerNum(local);
@@ -19094,6 +19094,9 @@ Object.assign(window, {
 
   /* ---------- الصوت (Web Speech) ---------- */
   let TTS_VOICE = null, TTS_OK = false, TTS_TRIED = false, TTS_ENGINE = "none", TTS_AUDIO = null, TTS_PROXY_DEAD = false;
+  let TTS_NETFAILS = 0, TTS_WARNED = false;
+  const TTS_CACHE = new Map();
+  const TTS_MAX_CHARS = 1200;
   function speakable(t) {
     return String(t || "")
       .replace(/```[\s\S]*?```/g, " ")
@@ -19144,13 +19147,36 @@ Object.assign(window, {
     if (!cand || typeof cand !== "string") return null;
     if (/^data:audio\//.test(cand)) return cand;
     if (/^https?:\/\//.test(cand)) return cand;
-    return "data:audio/mpeg;base64," + cand;
+    const mime = String(d.mime || inner.mime || "audio/mpeg");
+    return "data:" + mime + ";base64," + cand;
   }
-  function ttsFail() {
+  function ttsWarnOnce() {
+    if (TTS_WARNED) return;
+    TTS_WARNED = true;
+    try { B.showToast("الصوت مش راضي يتحمل دلوقتي"); } catch (e) {}
+  }
+  function ttsSoftFail() {
+    try { if (TTS_AUDIO) { TTS_AUDIO.pause(); TTS_AUDIO = null; } } catch (e) {}
+    C.speaking = null;
+    render();
+    ttsWarnOnce();
+  }
+  function ttsHardFail() {
     TTS_PROXY_DEAD = true; TTS_OK = false; TTS_ENGINE = "none";
     try { if (TTS_AUDIO) { TTS_AUDIO.pause(); TTS_AUDIO = null; } } catch (e) {}
     C.speaking = null;
     render();
+  }
+  function playSrc(i, src) {
+    try {
+      const a = new Audio(src);
+      TTS_AUDIO = a;
+      a.onended = () => { if (C.speaking === i) { C.speaking = null; TTS_AUDIO = null; render(); } };
+      a.onerror = () => { if (C.speaking === i) ttsSoftFail(); };
+      const pr = a.play();
+      if (pr && pr.catch) pr.catch(() => { if (C.speaking === i) ttsSoftFail(); });
+      return true;
+    } catch (e) { ttsSoftFail(); return false; }
   }
   function proxySpeak(i, txt) {
     const cb = "plhTts" + Date.now() + Math.floor(Math.random() * 10000);
@@ -19162,23 +19188,22 @@ Object.assign(window, {
       clearTimeout(timer);
       try { delete window[cb]; } catch (e) { window[cb] = undefined; }
       if (sc.parentNode) sc.parentNode.removeChild(sc);
-      if (!ok) { ttsFail(); return; }
+      if (!ok) {
+        // فشل شبكة/سكربت: بعد مرتين مش بنوريهم تاني. ok:false مش هنا.
+        if (TTS_NETFAILS >= 2) { ttsHardFail(); return; }
+        if (C.speaking === i) ttsSoftFail();
+        return;
+      }
+      if (!data || data.ok === false) { if (C.speaking === i) ttsSoftFail(); return; }
       const src = audioFrom(data);
-      if (!src) { ttsFail(); return; }
-      try {
-        const a = new Audio(src);
-        TTS_AUDIO = a;
-        a.onended = () => { if (C.speaking === i) { C.speaking = null; TTS_AUDIO = null; render(); } };
-        a.onerror = () => { if (C.speaking === i) ttsFail(); };
-        const pr = a.play();
-        if (pr && pr.catch) pr.catch(() => { if (C.speaking === i) ttsFail(); });
-      } catch (e) { ttsFail(); }
+      if (!src) { if (C.speaking === i) ttsSoftFail(); return; }
+      TTS_CACHE.set(txt, src);
+      playSrc(i, src);
     };
-    const timer = setTimeout(() => finish(false), 30000);
+    const timer = setTimeout(() => { TTS_NETFAILS++; finish(false); }, 30000);
     window[cb] = (data) => finish(true, data);
-    sc.onerror = () => finish(false);
-    const cut = txt.length > 1500 ? txt.slice(0, 1500).replace(/\s+\S*$/, "") : txt;
-    sc.src = COACH_PROXY_URL + "?action=tts&text=" + encodeURIComponent(cut) +
+    sc.onerror = () => { TTS_NETFAILS++; finish(false); };
+    sc.src = COACH_PROXY_URL + "?action=tts&text=" + encodeURIComponent(txt) +
       "&playerId=" + encodeURIComponent(C.pid || "") + "&callback=" + cb + "&_=" + Date.now();
     document.body.appendChild(sc);
   }
@@ -19189,8 +19214,15 @@ Object.assign(window, {
     if (!m || m.r !== "c" || m.err) return;
     const txt = speakable(m.t);
     if (!txt) return;
+    if (txt.length > TTS_MAX_CHARS) return;
     if (C.speaking === i) { stopSpeech(); return; }
-    if (TTS_ENGINE === "proxy") { C.speaking = i; render(); proxySpeak(i, txt); return; }
+    if (TTS_ENGINE === "proxy") {
+      const hit = TTS_CACHE.get(txt);
+      C.speaking = i;
+      render();
+      if (hit) playSrc(i, hit); else proxySpeak(i, txt);
+      return;
+    }
     if (!window.speechSynthesis) { ttsFail(); return; }
     try { window.speechSynthesis.cancel(); } catch (e) {}
     const u = new SpeechSynthesisUtterance(txt);
@@ -19295,7 +19327,7 @@ Object.assign(window, {
       const avaCell = lastOfGroup ? ava : `<div class="co-ava-ghost"></div>`;
       const body = `${m.img ? `<img class="co-img" src="${m.img}" alt="">` : ""}${fmt(m.t)}`;
       const time = new Date(Number(m.at) || Date.now()).toLocaleTimeString("ar-EG", { hour: "2-digit", minute: "2-digit" });
-      const spk = (!mine && !m.err && TTS_OK) ? `<button class="co-spk${C.speaking === i ? " on" : ""}" type="button" onclick="coachSpeak(${i})" title="اسمع الرد"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${C.speaking === i ? '<rect x="7" y="7" width="10" height="10" rx="2" fill="currentColor" stroke="none"/>' : '<path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M18.5 5.5a9 9 0 0 1 0 13"/>'}</svg></button>` : "";
+      const spk = (!mine && !m.err && TTS_OK && speakable(m.t).length > 0 && speakable(m.t).length <= TTS_MAX_CHARS) ? `<button class="co-spk${C.speaking === i ? " on" : ""}" type="button" onclick="coachSpeak(${i})" title="اسمع الرد"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${C.speaking === i ? '<rect x="7" y="7" width="10" height="10" rx="2" fill="currentColor" stroke="none"/>' : '<path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M18.5 5.5a9 9 0 0 1 0 13"/>'}</svg></button>` : "";
       const meta = (lastOfGroup || spk) ? `<div class="co-time">${spk}${lastOfGroup ? time + (mine && answered ? ` <span class="co-read">مقروء</span>` : "") : ""}</div>` : "";
       return `<div class="co-row ${mine ? "me" : "coach"}${firstOfGroup ? " first" : ""}${lastOfGroup ? " last" : ""}">
           ${avaCell}

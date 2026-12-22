@@ -3212,7 +3212,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
                             <div class="field" style="margin:0;"><label>الرقم اللي كل لاعب ياخده</label><input type="number" id="freePackGrantIn" min="0" step="1" placeholder="اكتب الرقم"></div>
                             <button id="saveFreePackGrantBtn" class="btn btn-gold btn-sm" type="button" style="height:42px;">حفظ الرقم</button>
                         </div>
-                        <button id="resetFreePackAllBtn" class="btn btn-danger btn-full btn-sm" type="button" style="margin-top:8px;">تطبيق الرقم على كل اللاعبين 🔄</button>
+                        <button id="resetFreePackAllBtn" class="btn btn-danger btn-full btn-sm" type="button" style="margin-top:8px;">تصفير الفتحات 🔄</button>
                         <div id="freePackGrantStatus" style="font-size:12px;color:#94a3b8;margin-top:8px;line-height:1.6;"></div>
 
                         <hr style="border:0;border-top:1px solid var(--border);margin:12px 0;">
@@ -4215,7 +4215,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.22.47";
+        const PLH_APP_VERSION = "2026.12.22.48";
         function plhVerNum(v) { return String(v || "").split(/[^0-9]+/).filter(Boolean).map(Number); }
         function plhVerNewer(remote, local) {
             const a = plhVerNum(remote), b = plhVerNum(local);
@@ -7405,9 +7405,17 @@ window.plhDebugRole = () => {
                 }
             }
 
+            const mkPrev = matchObj ? { homeGoals: matchObj.homeGoals, awayGoals: matchObj.awayGoals, penHome: matchObj.penHome, penAway: matchObj.penAway, status: matchObj.status } : null;
             await updateDoc(doc(db, "comp_matches", matchId), {
                 homeGoals: hg, awayGoals: ag, htHome, htAway, penHome, penAway, isWalkover: false, status: "completed"
             });
+
+            /* النتيجة بتحرّك سعر الطرفين في السوق فوراً */
+            try {
+                if (matchObj && window.MKT && window.MKT.applyMatchToMatch) {
+                    await window.MKT.applyMatchToMatch({ homeName: matchObj.homeName, awayName: matchObj.awayName, homeGoals: hg, awayGoals: ag, penHome, penAway, compId: matchObj.compId, prev: mkPrev });
+                }
+            } catch (e) { console.warn("market result", e); }
 
             if (matchObj) {
                 const cName = matchObj.compId === FRIENDLY_COMP_ID ? "ودية" : (compsCache.find(c => c.id === matchObj.compId)?.name || "");
@@ -7427,7 +7435,13 @@ window.plhDebugRole = () => {
             const winner = side === "home" ? m.homeName : m.awayName, loser = side === "home" ? m.awayName : m.homeName;
             if (!confirm(`اعتماد فوز اعتباري (3-0) لصالح "${winner}"؟`)) return;
             const hg = side === "home" ? 3 : 0, ag = side === "away" ? 3 : 0;
+            const mkPrevW = { homeGoals: m.homeGoals, awayGoals: m.awayGoals, penHome: m.penHome, penAway: m.penAway, status: m.status };
             await updateDoc(doc(db, "comp_matches", matchId), { homeGoals: hg, awayGoals: ag, htHome: "", htAway: "", penHome: "", penAway: "", isWalkover: true, status: "completed" });
+            try {
+                if (window.MKT && window.MKT.applyMatchToMatch) {
+                    await window.MKT.applyMatchToMatch({ homeName: m.homeName, awayName: m.awayName, homeGoals: hg, awayGoals: ag, penHome: "", penAway: "", compId: m.compId, prev: mkPrevW });
+                }
+            } catch (e) { console.warn("market result", e); }
             const cName = m.compId === FRIENDLY_COMP_ID ? "ودية" : (compsCache.find(c => c.id === m.compId)?.name || "");
             await pushNotification("result", `فوز اعتباري (${cName})`, `فوز ${winner} اعتبارياً (3-0) ضد ${loser}.`);
             await settleBountyAndWager(m, winner, loser);
@@ -7574,8 +7588,8 @@ window.plhDebugRole = () => {
                             ${reachedLimit
                                 ? `<button class="btn btn-ghost btn-full btn-sm" disabled>✓ تم استخدام جميع فتحاتك (${myOpens}/${maxOpens})</button>`
                                 : `
-                                    ${(myFree > 0 && price > 0) ? `<button class="btn btn-gold btn-full btn-sm" onclick="openPackWithAnimation('${pk.id}', true)">🎁 فتح باستخدام تذكرة مجانية</button>` : ""}
-                                    <button class="btn ${myPts >= price ? "btn-emerald" : "btn-danger"} btn-full btn-sm" onclick="openPackWithAnimation('${pk.id}', false)">
+                                    ${(myFree > 0 && price > 0) ? `<button id="pkOpenF_${pk.id}" class="btn btn-gold btn-full btn-sm" onclick="openPackWithAnimation('${pk.id}', true)">🎁 فتح بتذكرة مجانية (متبقي ${myFree})</button>` : ""}
+                                    <button id="pkOpenP_${pk.id}" class="btn ${myPts >= price ? "btn-emerald" : "btn-danger"} btn-full btn-sm" onclick="openPackWithAnimation('${pk.id}', false)">
                                         ${price === 0 ? "فتح الباكدج مجاناً (مرة واحدة) ✨" : `فتح الباكدج (${price} نقطة) ✨`}
                                     </button>`}
                         </div>
@@ -7598,6 +7612,22 @@ window.plhDebugRole = () => {
             }).join("");
         }
 
+        /* زر الفتح بيتقفل لحظة الدوس ويفضل مقفول لحد ما الفتحة تخلص — دوسة واحدة = فتحة واحدة */
+        function plhPackBusy(packId, on) {
+            ["pkOpenF_", "pkOpenP_"].forEach(pre => {
+                const b = document.getElementById(pre + packId);
+                if (!b) return;
+                if (on) {
+                    if (!b.dataset.label) b.dataset.label = b.innerHTML;
+                    b.disabled = true; b.style.opacity = "0.6";
+                    b.innerHTML = "بيفتح… ⏳";
+                } else {
+                    b.disabled = false; b.style.opacity = "";
+                    if (b.dataset.label) { b.innerHTML = b.dataset.label; delete b.dataset.label; }
+                }
+            });
+        }
+        window.plhPackBusy = plhPackBusy;
         window.openPackWithAnimation = async (packId, useFree) => {
             if (!currentUser || isOpeningPack) return;
             const pk = packsCache.find(p => p.id === packId), me = getCurrentPlayerDoc();
@@ -7621,6 +7651,7 @@ window.plhDebugRole = () => {
             }
 
             isOpeningPack = true;
+            plhPackBusy(packId, true);
             try {
                 /* حد الفتح بيتقري من الكاش الأول، والقراءة تأكيد اختياري */
                 let opensSoFar = Number((pk.openedCounts || {})[meDocId] || 0);
@@ -7631,7 +7662,23 @@ window.plhDebugRole = () => {
                     console.warn("pack read", pe);
                     if (plhIsQuotaErr(pe)) { try { plhQuotaBanner(); } catch (_) {} }
                 }
-                if (opensSoFar >= maxOpens) { isOpeningPack = false; return showToast("لقد فتحت هذا الباكدج بالفعل!", true); }
+                if (opensSoFar >= maxOpens) { isOpeningPack = false; plhPackBusy(packId, false); return showToast("لقد فتحت هذا الباكدج بالفعل!", true); }
+                /* بصمة الفتحة على السيرفر: نفس الفتحة ما تتنفذش مرتين لو حد داس مرتين أو أعاد المحاولة */
+                const claimId = `${pk.id}__${meDocId}__${opensSoFar}`;
+                const claimRef = doc(db, "pack_claims", claimId);
+                let claimSnap = null;
+                try { claimSnap = await getDoc(claimRef); } catch (ce) { console.warn("pack claim read", ce); }
+                if (claimSnap && claimSnap.exists()) {
+                    isOpeningPack = false; plhPackBusy(packId, false);
+                    return showToast("الفتحة دي اتسجلت خلاص — اعمل تحديث للصفحة", true);
+                }
+                try {
+                    await setDoc(claimRef, { packId: pk.id, playerId: meDocId, openIndex: opensSoFar, usedFree: Boolean(useFree), at: Date.now(), createdAt: serverTimestamp() }, { merge: false });
+                } catch (ce) {
+                    console.warn("pack claim write", ce);
+                    isOpeningPack = false; plhPackBusy(packId, false);
+                    return showToast("مش قادرين نسجل الفتحة دلوقتي — الباكدج ما اتفتحش", true);
+                }
 
                 /* التذكرة بتتخصم الأول: بنتأكد من الرقم الحقيقي، ولو الكتابة فشلت بنقف قبل ما الباكدج يتفتح */
                 if (useFree) {
@@ -7641,16 +7688,17 @@ window.plhDebugRole = () => {
                         liveFree = Number(freeSnap.data()?.freePacks ?? 0);
                     } catch (fe) {
                         console.warn("free pack read", fe);
-                        isOpeningPack = false;
+                        isOpeningPack = false; plhPackBusy(packId, false);
                         return showToast("مقدرناش نتأكد من تذاكرك دلوقتي — الباكدج ما اتفتحش، جرّب تاني", true);
                     }
-                    if (liveFree <= 0) { isOpeningPack = false; return showToast("ليس لديك تذاكر باكدج مجانية!", true); }
+                    if (liveFree <= 0) { isOpeningPack = false; plhPackBusy(packId, false); try { await deleteDoc(claimRef); } catch (de) {} return showToast("ليس لديك تذاكر باكدج مجانية!", true); }
                     const left = liveFree - 1;
                     try {
                         await updateDoc(doc(db, "players", meDocId), { freePacks: increment(-1) });
                     } catch (fe) {
                         console.warn("free pack decrement", fe);
-                        isOpeningPack = false;
+                        isOpeningPack = false; plhPackBusy(packId, false);
+                        try { await deleteDoc(claimRef); } catch (de) {}
                         return showToast("مقدرناش نخصم التذكرة — الباكدج ما اتفتحش، جرّب تاني", true);
                     }
                     try {
@@ -7752,11 +7800,15 @@ window.plhDebugRole = () => {
                     rev.classList.remove("hidden");
                     $("closePackModalBtn").classList.remove("hidden");
                     isOpeningPack = false;
+                    /* بعد ما تخلص: الزر يرجع بس لو لسه فيه فتحات، وبيوري المتبقي */
+                    plhPackBusy(packId, false);
+                    try { renderPacks(); } catch (e) {}
                     announcePack();          /* الإعلان بعد ما الصورة اتفتحت */
                 }, 1400);
             } catch (e) {
                 console.error(e);
                 isOpeningPack = false;
+                plhPackBusy(packId, false);
                 $("packOpenModal").classList.add("hidden");
                 showToast("حدث خطأ أثناء فتح الباكدج!", true);
             }
@@ -9095,10 +9147,20 @@ window.plhDebugRole = () => {
                 try { await updateDoc(doc(db, "players", p.id), { freePacks: n }); p.freePacks = n; ok++; }
                 catch (e) { console.warn("freePacks reset", p.id, e); failed.push(p.name || p.id); }
             }
-            if (btn) { btn.disabled = false; btn.textContent = "تطبيق الرقم على كل اللاعبين 🔄"; }
+            /* تصفير الفتحات: عدّاد الفتح لكل لاعب بيرجع من الأول، فالفتحات المتاحة ترجع لحد أقصى الباكدج */
+            const packs = (packsCache || []).filter(x => x && x.id);
+            for (const pk of packs) {
+                try {
+                    const oc = Object.assign({}, pk.openedCounts || {});
+                    let changed = false;
+                    for (const p of list) { if (oc[p.id] != null) { delete oc[p.id]; changed = true; } }
+                    if (changed) { await updateDoc(doc(db, "packs", pk.id), { openedCounts: oc }); pk.openedCounts = oc; }
+                } catch (e) { console.warn("pack opens reset", pk.id, e); }
+            }
+            if (btn) { btn.disabled = false; btn.textContent = "تصفير الفتحات 🔄"; }
             try { renderFreePackGrantStatus(); updateMyWalletUI(); } catch (e) {}
             try { await pushNotification("points", `🎟️ تذاكر باكدج مجانية`, `المدير ظبّط ${ok} لاعب على ${n} فتحة مجانية`); } catch (e) {}
-            showToast(failed.length ? `اتظبط ${ok} لاعب — فشل ${failed.length} (${failed.slice(0, 3).join(", ")})` : `تم: ${ok} لاعب بقى معاهم ${n} فتحة 🎟️`, failed.length > 0);
+            showToast(failed.length ? `اتظبط ${ok} لاعب — فشل ${failed.length} (${failed.slice(0, 3).join(", ")})` : `تم: ${ok} لاعب بقى معاهم ${n} ${freePackWord(n)}، وفتحاتهم المتاحة رجعت من الأول 🎟️`, failed.length > 0);
         }
         window.__plhFreePackReset = (n) => { try { runFreePackReset(Math.max(0, Math.floor(Number(n) || 0))); } catch (e) { console.warn("freePacks reset", e); } };
         if ($("freePackGrantIn")) {
@@ -9148,10 +9210,10 @@ window.plhDebugRole = () => {
                     <div class="mk-dlg-row"><span>معاهم تذاكر دلوقتي</span><b>${withT}</b></div>
                 </div>
                 <div class="mk-dlg-hero">
-                    <div class="lbl">الرقم ده بيستبدل رصيد كل لاعب</div>
+                    <div class="lbl">الفتحات المتاحة بترجع لحد أقصى الباكدج</div>
                     <div class="num">${n} 🎟️</div>
                 </div>
-                <div class="mk-prev" style="font-size:11.5px;color:#94a3b8;text-align:center">اللي معاه أكتر هينزل للرقم ده، واللي معاه أقل هيطلع له. مش هيتخصم ولا يتزود على الرقم.</div>
+                <div class="mk-prev" style="font-size:11.5px;color:#94a3b8;text-align:center">التصفير بيرجّع لكل لاعب الفتحات المتاحة بحد أقصى الباكدج — اللي فتح خلاص بترجعله فتحاته تاني، ورصيد التذاكر بيبقى ${n} ${freePackWord(n)}.</div>
                 <div class="mk-dlg-actions">
                     <button class="mk-btn mk-btn-ghost" type="button" onclick="mkDialogClose()">إلغاء</button>
                     <button class="mk-btn mk-btn-gold" type="button" onclick="mkDialogClose();window.__plhFreePackReset(${n})">تأكيد التطبيق</button>
@@ -15152,6 +15214,13 @@ async function mkEnsureAll() {
     for (const pl of list) { try { await mkEnsurePlayer(pl); } catch (e) {} }
     await mkExpireOrders();
     try { await mkSettleDueAuctions(); } catch (e) { console.warn("auctions settle", e); }
+    /* تصحيح مرة واحدة: الأسعار اللي ما اتحركتش من النتائج بتلحق نفسها */
+    try {
+        if (B.isAdmin()) {
+            const r = await mkRecalcFromResults({});
+            if (r && !r.skipped && r.players > 0) B.showToast(`اتحرّك سعر ${r.players} لاعب من نتائجهم 🏆`);
+        }
+    } catch (e) { console.warn("price recalc", e); }
 }
 function mkParticipants() {
     return (B.players || []).filter(p => p && p.id && p.name && !p.deleted);
@@ -16685,8 +16754,98 @@ Object.assign(window, {
     mkAdminBlockBuyback: (id) => mkBlockBuyback(id),
     mkAdminBuybacksToggle: () => mkToggleBuybacksFrozen()
 });
+/* ===== النتيجة بتتحوّل لسعر: مين كسب ومين خسر، والأهداف، والودية 20% ===== */
+function mkOutcomeOf(gf, ga, penFor, penAgainst) {
+    const h = Number(gf) || 0, a = Number(ga) || 0;
+    if (h > a) return "win";
+    if (h < a) return "loss";
+    const pf = penFor === "" || penFor == null ? null : Number(penFor);
+    const pa = penAgainst === "" || penAgainst == null ? null : Number(penAgainst);
+    if (pf != null && pa != null && !isNaN(pf) && !isNaN(pa) && pf !== pa) return pf > pa ? "win" : "loss";
+    return "draw";
+}
+function mkIsFriendlyComp(compId) { return /friendly|ودي/i.test(String(compId || "")); }
+
+/* بتتنادى من شاشة اعتماد النتيجة: الطرفين بيتحركوا (كسبان لفوق وخسران لتحت) */
+async function mkApplyMatchToMatch(m) {
+    if (!m || !m.homeName || !m.awayName) return [];
+    const friendly = mkIsFriendlyComp(m.compId);
+    const sides = [
+        { name: m.homeName, gf: Number(m.homeGoals) || 0, ga: Number(m.awayGoals) || 0, pf: m.penHome, pa: m.penAway },
+        { name: m.awayName, gf: Number(m.awayGoals) || 0, ga: Number(m.homeGoals) || 0, pf: m.penAway, pa: m.penHome }
+    ];
+    const prev = m.prev && m.prev.status === "completed" ? m.prev : null;
+    const out = [];
+    for (const side of sides) {
+        const id = mkRealPlayerId(side.name);
+        if (!id) { out.push({ name: side.name, applied: 0, why: "no_player" }); continue; }
+        if (!S.prices[id]) {
+            const pl = (B.players || []).find(x => x && B.normId(x.id) === B.normId(id));
+            if (pl) { try { await mkEnsurePlayer(pl); } catch (e) {} }
+        }
+        if (!S.prices[id]) { out.push({ id, name: side.name, applied: 0, why: "no_price" }); continue; }
+        /* لو ده تعديل لنتيجة قديمة: بنشيل أثر النتيجة القديمة الأول */
+        if (prev) {
+            const oldResult = mkOutcomeOf(prev.homeGoals, prev.awayGoals, prev.penHome, prev.penAway);
+            const oldForSide = side.name === m.homeName ? oldResult : (oldResult === "win" ? "loss" : oldResult === "loss" ? "win" : "draw");
+            const oldPct = mkMatchPct({ result: oldForSide, gf: side.name === m.homeName ? Number(prev.homeGoals) || 0 : Number(prev.awayGoals) || 0, ga: side.name === m.homeName ? Number(prev.awayGoals) || 0 : Number(prev.homeGoals) || 0, friendly });
+            try { await mkApplyMatchResult(id, { result: oldForSide, gf: 0, ga: 0, friendly: false, _rawPct: -oldPct }); } catch (e) {}
+        }
+        const result = mkOutcomeOf(side.gf, side.ga, side.pf, side.pa);
+        const r = await mkApplyMatchResult(id, { result, gf: side.gf, ga: side.ga, friendly });
+        out.push({ id, name: side.name, result, applied: r.applied });
+    }
+    return out;
+}
+
+/* تصحيح مرة واحدة: بنحسب أثر كل النتائج المخزّنة على كل لاعب ونطبّقه على السعر الحالي.
+   كل لاعب بيتحرك بحد أقصى سقف اليوم (15%)، وبنعلّم إن التصحيح اتعمل عشان ما يتكررش. */
+async function mkRecalcFromResults(opts) {
+    opts = opts || {};
+    const KEY = "plh_mkt_recalc_v48";
+    if (!opts.force) {
+        if (S.recalcDone) return { skipped: true, players: 0 };
+        try { if (localStorage.getItem(KEY)) { S.recalcDone = true; return { skipped: true, players: 0 }; } } catch (e) {}
+    }
+    const matches = (B.matches || []).filter(m => m && m.status === "completed" && m.homeName && m.awayName);
+    const per = {};
+    const add = (name, gf, ga, pf, pa, friendly) => {
+        const id = mkRealPlayerId(name);
+        if (!id) return;
+        const result = mkOutcomeOf(gf, ga, pf, pa);
+        const p = mkMatchPct({ result, gf, ga, friendly, nth: 1 });
+        const b = per[id] || (per[id] = { pct: 0, n: 0 });
+        b.pct = r4(b.pct + p); b.n++;
+    };
+    matches.forEach(m => {
+        const friendly = mkIsFriendlyComp(m.compId);
+        add(m.homeName, Number(m.homeGoals) || 0, Number(m.awayGoals) || 0, m.penHome, m.penAway, friendly);
+        add(m.awayName, Number(m.awayGoals) || 0, Number(m.homeGoals) || 0, m.penAway, m.penHome, friendly);
+    });
+    let done = 0;
+    for (const id of Object.keys(per)) {
+        const st = S.prices[id];
+        if (!st) continue;
+        const pct = Math.max(-MK.MATCH_DAY_CAP, Math.min(MK.MATCH_DAY_CAP, per[id].pct));
+        const before = Number(st.price) || 0;
+        if (!(before > 0) || Math.abs(pct) < 0.0001) continue;
+        const after = Math.max(MK.FLOOR, Math.min(MK.CEIL, r2(before * (1 + pct))));
+        if (Math.abs(after - before) < 0.005) continue;
+        st.dayOpen = before;              /* أساس التغيّر المعروض = السعر قبل التصحيح */
+        st.dayMatchPct = r4(pct);
+        await mkSetPrice(id, after);
+        try { await mkNotifyPriceMove(id, before, after); } catch (e) {}
+        done++;
+    }
+    S.recalcDone = true;
+    try { localStorage.setItem(KEY, String(Date.now())); } catch (e) {}
+    try { await setDoc(doc(db, "app_settings", "market_recalc"), { at: Date.now(), players: done, matches: matches.length, cap: MK.MATCH_DAY_CAP }, { merge: true }); } catch (e) {}
+    return { skipped: false, players: done, matches: matches.length };
+}
+
 window.MKT = {
     MK, S, r2,
+    applyMatchToMatch: mkApplyMatchToMatch, recalcFromResults: mkRecalcFromResults,
     base: mkBasePrice, matchPct: mkMatchPct, applyPct: mkApplyPct,
     buyCost: mkBuyCost, sellQuote: mkSellQuote, distributePlan: mkDistributePlan,
     canBuy: mkCanBuy, dayKey: mkDayKey, dayBoundary: mkDayBoundary,

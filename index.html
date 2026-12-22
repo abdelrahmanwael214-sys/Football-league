@@ -4223,7 +4223,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.22.62";
+        const PLH_APP_VERSION = "2026.12.22.63";
         function plhVerNum(v) { return String(v || "").split(/[^0-9]+/).filter(Boolean).map(Number); }
         function plhVerNewer(remote, local) {
             const a = plhVerNum(remote), b = plhVerNum(local);
@@ -18600,7 +18600,7 @@ Object.assign(window, {
   window.__coachInit = true;
   const db = B.db, doc = B.doc, getDoc = B.getDoc, setDoc = B.setDoc, updateDoc = B.updateDoc, serverTimestamp = B.serverTimestamp;
   const GAP = 5 * 86400000;
-  const C = { pid: "", thread: null, playbook: null, ctx: null, busy: false, err: "", ready: false };
+  const C = { pid: "", thread: null, playbook: null, ctx: null, busy: false, err: "", ready: false, img: null, imgBusy: false };
   const esc = (s) => B.esc(String(s == null ? "" : s));
   const nid = (x) => B.normId(String(x == null ? "" : x));
 
@@ -18951,7 +18951,7 @@ Object.assign(window, {
     if (c.holdings && c.holdings.length) L.push(`حصصي في السوق: ${c.holdings.map(h => `${h.name} ${h.pct}%`).join("، ")}`);
     return L.join("\n");
   }
-  function jsonpAsk(question) {
+  function jsonpAsk(question, imageDoc) {
     return new Promise((resolve, reject) => {
       const cb = "plhCb" + Date.now() + Math.floor(Math.random() * 10000);
       const sc = document.createElement("script");
@@ -18968,28 +18968,76 @@ Object.assign(window, {
       window[cb] = (data) => finish(resolve, data);
       sc.onerror = () => finish(reject, new Error("network"));
       sc.src = COACH_PROXY_URL + "?q=" + encodeURIComponent(question) + "&callback=" + cb +
-        "&playerId=" + encodeURIComponent(C.pid || "") + "&_=" + Date.now();
+        "&playerId=" + encodeURIComponent(C.pid || "") +
+        (imageDoc ? "&imageDoc=" + encodeURIComponent(imageDoc) : "") + "&_=" + Date.now();
       document.body.appendChild(sc);
     });
   }
-  async function askProxy(q) {
+  /* ---------- الصور: ضغط في المتصفح، تخزين على فايرستور، والوسيط بيقراها ---------- */
+  function compressImage(file) {
+    return new Promise((resolve, reject) => {
+      const url = URL.createObjectURL(file);
+      const img = new Image();
+      img.onload = () => {
+        try {
+          const max = 1100;
+          let w = img.naturalWidth || img.width, h = img.naturalHeight || img.height;
+          if (Math.max(w, h) > max) { const k = max / Math.max(w, h); w = Math.round(w * k); h = Math.round(h * k); }
+          const cv = document.createElement("canvas");
+          cv.width = w; cv.height = h;
+          const ctx2 = cv.getContext("2d");
+          ctx2.fillStyle = "#ffffff"; ctx2.fillRect(0, 0, w, h);
+          ctx2.drawImage(img, 0, 0, w, h);
+          let q = 0.82, dataUrl = cv.toDataURL("image/jpeg", q);
+          while (dataUrl.length > 520000 && q > 0.4) { q -= 0.1; dataUrl = cv.toDataURL("image/jpeg", q); }
+          URL.revokeObjectURL(url);
+          if (dataUrl.length > 640000) return reject(new Error("الصورة كبيرة أوي — جرّب صورة أصغر."));
+          resolve({ dataUrl, mime: "image/jpeg", b64: dataUrl.split(",")[1] || "" });
+        } catch (e) { URL.revokeObjectURL(url); reject(e); }
+      };
+      img.onerror = () => { URL.revokeObjectURL(url); reject(new Error("الصورة مش مقروءة — جرّب صورة تانية.")); };
+      img.src = url;
+    });
+  }
+  async function uploadImage(img) {
+    const id = "ci_" + String(C.pid || "x") + "_" + Date.now();
+    await setDoc(doc(db, "coach_images", id), { playerId: C.pid, mime: img.mime, b64: img.b64, at: Date.now(), createdAt: serverTimestamp() });
+    return id;
+  }
+  async function askProxy(q, imageDoc) {
     const payload = q + "\n\n[سياق اللاعب من التطبيق]\n" + proxyContext(C.ctx);
-    const data = await jsonpAsk(payload);
+    const data = await jsonpAsk(payload, imageDoc);
     if (!data || data.ok !== true || !data.answer) throw new Error((data && data.error) || "رد المدرب مش مفهوم — جرّب تاني.");
     return String(data.answer);
   }
   async function sendMessage(txt) {
     const q = String(txt || "").trim();
-    if (!q || C.busy) return;
+    if ((!q && !C.img) || C.busy) return;
     if (!C.thread || !C.thread.open) return B.showToast("ابدأ جلسة الأول", true);
+    const img = C.img;
     C.busy = true;
-    C.thread.msgs.push({ r: "u", t: q, at: Date.now() });
+    let imageDoc = null;
+    if (img) {
+      C.imgBusy = true;
+      render();
+      try { imageDoc = await uploadImage(img); }
+      catch (e) {
+        console.warn("coach image upload", e);
+        C.busy = false; C.imgBusy = false;
+        B.showToast("الصورة ما اترفعتش — جرّب تاني أو صورة أصغر", true);
+        render();
+        return;
+      }
+      C.imgBusy = false;
+      C.img = null;
+    }
+    C.thread.msgs.push({ r: "u", t: q || "شوف الصورة دي", at: Date.now(), img: img ? img.dataUrl : null, imgDoc: imageDoc });
     render();
     try {
       await loadPlaybook();
       C.ctx = buildContext();
       let ans = null;
-      try { ans = await askProxy(q); }
+      try { ans = await askProxy(q || "شوف الصورة دي وقولي رأيك", imageDoc); }
       catch (e) {
         console.warn("coach proxy", e);
         const m = e && e.message === "timeout" ? "المدرب اتأخر في الرد — ابعت السؤال تاني."
@@ -19050,14 +19098,18 @@ Object.assign(window, {
       return;
     }
     const msgs = (th.msgs || []).map(m => `<div class="co-msg ${m.r === "u" ? "me" : "coach"}">
-        <div class="co-bub">${fmt(m.t)}</div>
+        <div class="co-bub">${m.img ? `<img class="co-img" src="${m.img}" alt="">` : ""}${fmt(m.t)}</div>
         <div class="co-time">${new Date(Number(m.at) || Date.now()).toLocaleTimeString("ar-EG", { hour: "2-digit", minute: "2-digit" })}</div>
       </div>`).join("");
     root.innerHTML = `<div class="co-wrap">${head}
       <div class="co-chat" id="coChat">${msgs}${C.busy ? `<div class="co-msg coach"><div class="co-bub co-typing">بيكتب…</div></div>` : ""}</div>
       <div class="co-quick">${["ايه رأيك في تشكيلتي", "أحسن تشكيلة ليّ", "إزاي أكسر الضغط العالي", "أنهي كارت أختار"].map(q => `<button class="co-chip" type="button" onclick="coachQuick('${esc(q)}')">${esc(q)}</button>`).join("")}</div>
+      ${C.img ? `<div class="co-prev"><img src="${C.img.dataUrl}" alt=""><div class="co-prev-x" onclick="coachClearImg()">✕</div><div class="co-prev-t">الصورة هتتبعت مع سؤالك</div></div>` : ""}
+      ${C.imgBusy ? `<div class="co-prev-t" style="text-align:center;">بنرفع الصورة…</div>` : ""}
       <div class="co-compose">
-        <input id="coInput" class="co-input" placeholder="اكتب سؤالك…" onkeydown="if(event.key==='Enter'){coachSend()}">
+        <button class="co-img-btn" type="button" onclick="coachPickImage()" title="ارفع صورة">🖼️</button>
+        <input type="file" id="coFile" accept="image/*" style="display:none" onchange="coachOnFile(this)">
+        <input id="coInput" class="co-input" placeholder="اكتب سؤالك… أو ارفع صورة" onkeydown="if(event.key==='Enter'){coachSend()}">
         <button class="co-btn co-btn-main co-send" type="button" onclick="coachSend()" ${C.busy ? "disabled" : ""}>ابعت</button>
       </div>
       <button class="co-btn co-btn-ghost" type="button" onclick="coachEnd()">خلصت — اقفل الجلسة</button>
@@ -19151,6 +19203,20 @@ Object.assign(window, {
   window.coachEnd = () => endSession();
   window.coachSend = () => { const el = document.getElementById("coInput"); const v = el ? el.value : ""; if (el) el.value = ""; sendMessage(v); };
   window.coachQuick = (q) => sendMessage(q);
+  window.coachPickImage = () => { const el = document.getElementById("coFile"); if (el) el.click(); };
+  window.coachClearImg = () => { C.img = null; render(); };
+  window.coachOnFile = async (input) => {
+    const f = input && input.files && input.files[0];
+    if (input) input.value = "";
+    if (!f) return;
+    if (!/^image\//.test(f.type || "")) return B.showToast("ده مش ملف صورة", true);
+    if (f.size > 12 * 1024 * 1024) return B.showToast("الصورة كبيرة أوي — الحد 12 ميجا", true);
+    try {
+      B.showToast("بنضغط الصورة…");
+      C.img = await compressImage(f);
+      render();
+    } catch (e) { B.showToast(e && e.message ? e.message : "الصورة مش مقروءة", true); }
+  };
   window.coachShowOld = () => { const b = document.getElementById("coOldBox"); if (b) b.style.display = b.style.display === "none" ? "block" : "none"; };
   window.coachAdminRender = coachAdminRender;
   window.coachAdminAct = (pid, kind) => coachAdminAct(pid, kind);
@@ -19183,6 +19249,12 @@ Object.assign(window, {
     .co-time{font-size:9px;color:#64748b;margin-top:3px}
     .co-typing{color:#94a3b8 !important;font-style:italic}
     .co-compose{display:flex;gap:6px;align-items:center}
+    .co-img-btn{flex:0 0 auto;width:42px;height:42px;border-radius:12px;border:1px solid #334155;background:rgba(255,255,255,.05);font-size:18px;line-height:1;display:flex;align-items:center;justify-content:center;cursor:pointer;padding:0}
+    .co-prev{position:relative;background:rgba(255,255,255,.04);border:1px solid #22304a;border-radius:14px;padding:8px;display:flex;flex-direction:column;align-items:center;gap:6px}
+    .co-prev img{max-width:100%;max-height:180px;border-radius:10px;object-fit:contain}
+    .co-prev-x{position:absolute;top:6px;left:6px;width:24px;height:24px;border-radius:50%;background:rgba(15,23,42,.85);color:#fca5a5;display:flex;align-items:center;justify-content:center;font-weight:900;font-size:12px;cursor:pointer;border:1px solid #475569}
+    .co-prev-t{font-size:10px;color:#94a3b8;font-weight:800}
+    .co-img{display:block;max-width:100%;max-height:240px;border-radius:10px;margin-bottom:6px;object-fit:contain}
     .co-input{flex:1;min-width:0;padding:11px 12px;border-radius:12px;border:1px solid #334155 !important;background:#0f172a !important;color:#f8fafc !important;font-size:13px}
     .co-send{width:auto;margin-top:0;padding:11px 16px;flex:0 0 auto}
     .co-quick{display:flex;flex-wrap:wrap;gap:6px;padding-bottom:2px}

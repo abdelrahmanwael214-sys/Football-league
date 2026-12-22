@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.22.74">
+    <meta name="plh-build" content="2026.12.22.75">
     <meta name="mobile-web-app-capable" content="yes">
     <title>دوري المحترفين | Pro League Hub</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -4236,7 +4236,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.22.74";
+        const PLH_APP_VERSION = "2026.12.22.75";
         function plhVerNum(v) { return String(v || "").split(/[^0-9]+/).filter(Boolean).map(Number); }
         function plhVerNewer(remote, local) {
             const a = plhVerNum(remote), b = plhVerNum(local);
@@ -18688,7 +18688,7 @@ Object.assign(window, {
   window.__coachInit = true;
   const db = B.db, doc = B.doc, getDoc = B.getDoc, setDoc = B.setDoc, updateDoc = B.updateDoc, serverTimestamp = B.serverTimestamp;
   const GAP = 5 * 86400000;
-  const C = { pid: "", thread: null, playbook: null, ctx: null, busy: false, err: "", ready: false, img: null, imgBusy: false, formation: null, speaking: null, voiceOn: (function(){ try { return localStorage.getItem("plh_coach_voice") === "1"; } catch(e){ return false; } })() };
+  const C = { adminMode: false, pendingCmd: null, pid: "", thread: null, playbook: null, ctx: null, busy: false, err: "", ready: false, img: null, imgBusy: false, formation: null, speaking: null, voiceOn: (function(){ try { return localStorage.getItem("plh_coach_voice") === "1"; } catch(e){ return false; } })() };
   const esc = (s) => B.esc(String(s == null ? "" : s));
   const nid = (x) => B.normId(String(x == null ? "" : x));
 
@@ -19227,6 +19227,7 @@ Object.assign(window, {
     const q = String(txt || "").trim();
     if ((!q && !C.img) || C.busy) return;
     stopSpeech();
+    if (C.adminMode && B.isAdmin()) { adminCommand(q || ""); return; }
     C.lastAct = Date.now();
     if (C.paused) { C.paused = false; timerStart(); try { saveCoachField(C.pid, { paused: false }); } catch (e) {} }
     const _st0 = cState(myPlayerDoc());
@@ -19488,6 +19489,112 @@ Object.assign(window, {
     if (st.free) return `<span class="co-pill on">● جلسة مجانية متاحة</span>`;
     return `<span class="co-pill off">⏳ الجلسة الجاية ${fmtLeft(st.freeAt)}</span>`;
   }
+  /* ---------- أوامر المدير ---------- */
+  function adminCtx() {
+    const players = (B.players || []).map(p => p && p.name).filter(Boolean);
+    const comps = (B.comps || []).map(c => ({ name: c && c.name, status: (c && c.status) || "active" }));
+    return { players, competitions: comps, today: dayKeyCairo() };
+  }
+  function adminAsk(cmd) {
+    return new Promise((resolve, reject) => {
+      const cb = "plhAdm" + Date.now() + Math.floor(Math.random() * 10000);
+      const sc = document.createElement("script");
+      let settled = false;
+      const fin = (fn, v) => {
+        if (settled) return;
+        settled = true; clearTimeout(timer);
+        try { delete window[cb]; } catch (e) { window[cb] = undefined; }
+        if (sc.parentNode) sc.parentNode.removeChild(sc);
+        fn(v);
+      };
+      const timer = setTimeout(() => fin(reject, new Error("timeout")), 45000);
+      window[cb] = (d) => fin(resolve, d);
+      sc.onerror = () => fin(reject, new Error("network"));
+      sc.src = COACH_PROXY_URL + "?action=admin&playerId=" + encodeURIComponent(C.pid || "") +
+        "&cmd=" + encodeURIComponent(cmd) + "&ctx=" + encodeURIComponent(JSON.stringify(adminCtx())) +
+        "&callback=" + cb + "&_=" + Date.now();
+      document.body.appendChild(sc);
+    });
+  }
+  function adminResolve(d) {
+    const players = B.players || [];
+    const comps = B.comps || [];
+    const findP = (n) => players.find(p => p && String(p.name || "").trim() === String(n || "").trim());
+    const findC = (n) => comps.find(c => c && String(c.name || "").trim() === String(n || "").trim());
+    const a = findP(d.playerA), b = findP(d.playerB), c = findC(d.competition);
+    const sa = Number(d.scoreA) || 0, sb = Number(d.scoreB) || 0;
+    let dup = null;
+    if (a && b && c) {
+      dup = (B.matches || []).find(m => m && m.compId === c.id && m.status === "completed" &&
+        ((m.homeName === a.name && m.awayName === b.name) || (m.homeName === b.name && m.awayName === a.name)));
+    }
+    return { a, b, c, sa, sb, dup, winner: sa > sb ? (a && a.name) : sb > sa ? (b && b.name) : "تعادل" };
+  }
+  function adminCardHTML() {
+    const pc = C.pendingCmd;
+    if (!pc) return "";
+    const { d, r } = pc;
+    const nm = (x) => x ? esc(x.name) : `<span style="color:#fca5a5">${esc("مش مطابق")}</span>`;
+    const ok = r.a && r.b && r.c;
+    return `<div class="co-admcard">
+      <div class="co-admcard-h">تأكيد النتيجة</div>
+      <div class="co-admcard-row"><span>البطولة</span><b>${r.c ? esc(r.c.name) : `<span style="color:#fca5a5">${esc(d.competition || "مش واضحة")}</span>`}</b></div>
+      <div class="co-admcard-row"><span>المباراة</span><b>${nm(r.a)} ${r.sa} - ${r.sb} ${nm(r.b)}</b></div>
+      <div class="co-admcard-row"><span>الفائز</span><b>${esc(r.winner || "—")}</b></div>
+      ${r.dup ? `<div class="co-admcard-warn">فيه مباراة مسجلة بينهم في البطولة دي بالفعل (${esc(r.dup.homeName)} ${Number(r.dup.homeGoals || 0)}-${Number(r.dup.awayGoals || 0)} ${esc(r.dup.awayName)}) — التأكيد هيعدّل النتيجة مش هيكررها.</div>` : ""}
+      ${ok ? "" : `<div class="co-admcard-warn">فيه اسم مش مطابق للاعب أو البطولة مش واضحة. عدّله من لوحة المدير أو اكتب الأمر تاني بالأسماء بالظبط.</div>`}
+      <div class="co-admcard-btns">
+        <button class="co-mini gold" type="button" onclick="coachAdminApply()" ${ok ? "" : "disabled"}>تأكيد</button>
+        <button class="co-mini" type="button" onclick="coachAdminCancel()">إلغاء</button>
+      </div>
+    </div>`;
+  }
+  async function adminCommand(cmd) {
+    C.thread.msgs.push({ r: "u", t: cmd, at: Date.now() });
+    render();
+    let d = null;
+    try { d = await adminAsk(cmd); }
+    catch (e) {
+      C.thread.msgs.push({ r: "c", t: e && e.message === "timeout" ? "الأمر اتأخر — جرّب تاني." : "مش قادرين نوصل للمدرب دلوقتي.", at: Date.now(), err: true });
+      render(); return;
+    }
+    if (!d || d.ok === false) {
+      C.thread.msgs.push({ r: "c", t: (d && d.error) ? String(d.error) : "الأمر مش واضح — اكتبه تاني بصيغة أوضح.", at: Date.now(), err: true });
+      render(); return;
+    }
+    if (d.action === "unknown" || d.action !== "match_result") {
+      C.thread.msgs.push({ r: "c", t: String(d.question || "مش فاهم الأمر — وضّحه أكتر."), at: Date.now() });
+      render(); return;
+    }
+    const r = adminResolve(d);
+    C.pendingCmd = { d, r, at: Date.now() };
+    C.thread.msgs.push({ r: "c", t: "تمام، راجع قبل ما أكتب:", at: Date.now(), card: true });
+    await saveThread();
+    render();
+  }
+  async function adminApply() {
+    const pc = C.pendingCmd;
+    if (!pc) return;
+    const { r } = pc;
+    if (!r.a || !r.b || !r.c) return B.showToast("فيه اسم مش مطابق — صحّحه من لوحة المدير", true);
+    const m = (B.matches || []).find(x => x && x.compId === r.c.id && x.status !== "completed" &&
+      ((x.homeName === r.a.name && x.awayName === r.b.name) || (x.homeName === r.b.name && x.awayName === r.a.name)));
+    const targetId = m ? m.id : null;
+    if (!targetId) return B.showToast("مفيش مباراة مفتوحة بينهم في البطولة دي", true);
+    const eh = document.getElementById("eh_" + targetId), ea = document.getElementById("ea_" + targetId);
+    if (!eh || !ea) return B.showToast("افتح شاشة المباريات في لوحة المدير الأول، وبعدها أكّد", true);
+    const homeIsA = (B.matches || []).find(x => x.id === targetId).homeName === r.a.name;
+    eh.value = homeIsA ? r.sa : r.sb;
+    ea.value = homeIsA ? r.sb : r.sa;
+    if (typeof window.saveMatchScore === "function") window.saveMatchScore(targetId, false);
+    C.pendingCmd = null;
+    C.thread.msgs.push({ r: "c", t: "اتسجلت النتيجة ✅", at: Date.now() });
+    render();
+  }
+  window.coachAdminApply = () => adminApply();
+  window.coachAdminCancel = () => { C.pendingCmd = null; render(); };
+  window.coachAdminToggle = () => { C.adminMode = !C.adminMode; render(); };
+
   /* ---------- فويس نوت ---------- */
   const VB = {};
   function vbState(i) { return VB[i] || (VB[i] = { state: "idle", dur: 0, cur: 0, src: null, el: null }); }
@@ -19619,6 +19726,7 @@ Object.assign(window, {
           </div>
         </div>
         <div class="co-top-r">
+          ${B.isAdmin() ? `<button class="co-iconbtn co-admbtn${C.adminMode ? " on" : ""}" type="button" onclick="coachAdminToggle()">أوامر</button>` : ""}
           ${timerChip}
           ${pauseBtn}
           ${TTS_OK ? `<button class="co-iconbtn co-voice${C.voiceOn ? " on" : ""}" type="button" onclick="toggleVoice()" title="سماع ردود المدرب">الصوت</button>` : ""}
@@ -19661,7 +19769,8 @@ Object.assign(window, {
       const body = `${m.img ? `<img class="co-img" src="${m.img}" alt="">` : ""}${fmt(m.t)}`;
       const txtLen = mine ? 0 : speakable(m.t).length;
       const vbOn = !mine && !m.err && TTS_OK && C.voiceOn && txtLen > 0 && txtLen <= TTS_MAX_CHARS && vbState(i).state !== "fail";
-      const bub = vbOn
+      const cardHTML = (m.card && C.pendingCmd) ? adminCardHTML() : "";
+      const bub = cardHTML ? cardHTML : vbOn
         ? `${vbHTML(i, m)}<button class="co-vbtxt" type="button" onclick="coachVoiceText(${i})">${(C.vbOpen || {})[i] ? "إخفاء النص" : "النص"}</button>${(C.vbOpen || {})[i] ? `<div class="co-bub coach">${body}</div>` : ""}`
         : `<div class="co-bub ${mine ? "me" : "coach"} ${m.err ? "err" : ""}">${body}</div>`;
       const time = new Date(Number(m.at) || Date.now()).toLocaleTimeString("ar-EG", { hour: "2-digit", minute: "2-digit" });
@@ -19915,6 +20024,14 @@ Object.assign(window, {
     .co-static-in{background:transparent;border:0;border-radius:0;padding:14px 2px}
     .co-start-pill{width:100%;height:52px;border-radius:26px;border:0;background:linear-gradient(135deg,#7c3aed,#5b21b6);color:#fff;font-weight:900;font-size:14.5px;cursor:pointer}
     .co-lockline{text-align:center;font-size:11.5px;color:#8b9ab0;padding:14px 0}
+    .co-admcard{background:#111827;border:1px solid rgba(124,58,237,.4);border-radius:16px;padding:12px 14px;min-width:240px}
+    .co-admcard-h{font-size:12.5px;font-weight:900;color:#c4b5fd;margin-bottom:8px}
+    .co-admcard-row{display:flex;justify-content:space-between;gap:10px;font-size:12px;color:#94a3b8;padding:3px 0}
+    .co-admcard-row b{color:#e2e8f0;font-weight:800}
+    .co-admcard-warn{font-size:11px;color:#fcd34d;line-height:1.7;margin-top:8px}
+    .co-admcard-btns{display:flex;gap:8px;margin-top:10px}
+    .co-admbtn{width:auto !important;padding:0 10px !important;font-size:11px;font-weight:900;border-radius:999px !important}
+    .co-admbtn.on{color:#c4b5fd !important;border-color:rgba(124,58,237,.6) !important;background:rgba(124,58,237,.18) !important}
     .co-vb{display:flex;align-items:center;gap:9px;background:#1a1d24;border-radius:18px;border-bottom-left-radius:6px;padding:9px 12px;min-width:190px;cursor:pointer}
     .co-vb-btn{width:30px;height:30px;border-radius:50%;background:#e9eef7;color:#0b1220;display:flex;align-items:center;justify-content:center;flex:0 0 30px}
     .co-vb-wave{display:flex;align-items:center;gap:2px;flex:1 1 auto;height:22px;overflow:hidden}

@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.22.86">
+    <meta name="plh-build" content="2026.12.22.87">
     <meta name="mobile-web-app-capable" content="yes">
     <title>دوري المحترفين | Pro League Hub</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -4244,7 +4244,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.22.86";
+        const PLH_APP_VERSION = "2026.12.22.87";
         function plhVerNum(v) { return String(v || "").split(/[^0-9]+/).filter(Boolean).map(Number); }
         function plhVerNewer(remote, local) {
             const a = plhVerNum(remote), b = plhVerNum(local);
@@ -17794,7 +17794,7 @@ const QUIZ_BANK = [
   {"id": "q110", "diff": "medium", "q": "مين كان أكبر لاعب في تاريخ كأس العالم ولعب لمصر 2018؟", "opts": ["أحمد فتحي", "حسام غالي", "وائل جمعة", "عصام الحضري"], "a": 3, "why": "الحضري لعب وهو عنده 45 سنة."},
   {"id": "q111", "diff": "medium", "q": "الأهلي كسب دوري أبطال أفريقيا 2020 في النهائي على حساب مين؟", "opts": ["الوداد", "الزمالك", "النجم الساحلي", "الترجي"], "a": 1, "why": "الأهلي كسب الزمالك 2-1 في نهائي 2020."},
   {"id": "q112", "diff": "medium", "q": "مين كان مدرب الأهلي في نهائي دوري أبطال أفريقيا 2020؟", "opts": ["رينيه فايلر", "حسام البدري", "مانويل جوزيه", "بيتسو موزيماني"], "a": 3, "why": "بيتسو موزيماني كسب النهائي مع الأهلي."},
-  {"id": "q113", "diff": "medium", "q": "مانويل جوزيه درّب الأهلي وكان من أنهي بلد؟", "opts": ["الأرجنتين", "البرتغال", "إسبانيا", "البرازيل"], "a": 3, "why": "مانويل جوزيه برتغالي، وكسب دوري الأبطال مع الأهلي كذا مرة."},
+  {"id": "q113", "diff": "medium", "q": "مانويل جوزيه درّب الأهلي وكان من أنهي بلد؟", "opts": ["الأرجنتين", "البرتغال", "إسبانيا", "البرازيل"], "a": 1, "why": "مانويل جوزيه برتغالي، وكسب دوري الأبطال مع الأهلي كذا مرة."},
   {"id": "q114", "diff": "medium", "q": "الأهلي كسب دوري أبطال أفريقيا 2012 على حساب مين؟", "opts": ["النجم الساحلي", "الترجي", "الوداد", "الزمالك"], "a": 1, "why": "الأهلي كسب الترجي في نهائي 2012."},
   {"id": "q115", "diff": "medium", "q": "الإسماعيلي كسب الدوري المصري كام مرة؟", "opts": ["3 مرات", "5 مرات", "7 مرات", "مرة"], "a": 0, "why": "الإسماعيلي كسب الدوري 3 مرات."},
   {"id": "q116", "diff": "medium", "q": "الإسماعيلي كسب دوري أبطال أفريقيا سنة كام؟", "opts": ["1999", "1985", "1975", "1969"], "a": 3, "why": "الإسماعيلي كسب البطولة الأفريقية 1969."},
@@ -18244,6 +18244,47 @@ async function qzFinish() {
     qzRender();
 }
 
+function qzAdminHTML() {
+    const u = QB.user;
+    if (!u || u.role !== "admin") return "";
+    return `<div class="qz-card" style="margin-top:12px;border-color:rgba(248,113,113,.35)">
+      <div class="qz-h" style="font-size:14px">إدارة الكويز</div>
+      <div class="qz-sub">تصفير المحاولة بيخلي اللاعب ياخد الكويز تاني النهاردة. النقاط اللي اتاخدت قبل كده مش بتتشال.</div>
+      <div style="display:flex;gap:8px;margin-top:10px">
+        <button class="qz-btn" style="background:#ef4444;color:#fff" type="button" onclick="qzResetAll()">تصفير محاولة كل اللاعبين النهاردة</button>
+      </div>
+      <div style="display:flex;gap:8px;margin-top:8px">
+        <select id="qzResetPid" style="flex:1;background:#0b1220;color:#e2e8f0;border:1px solid #334155;border-radius:10px;padding:9px">
+          ${(QB.players || []).map(p => `<option value="${String(p.id).replace(/"/g, '&quot;')}">${String(p.name || p.id).replace(/</g, '&lt;')}</option>`).join("")}
+        </select>
+        <button class="qz-btn" style="flex:0 0 auto;width:auto;padding:10px 14px;background:#f59e0b" type="button" onclick="qzResetOne()">صفّر اللاعب</button>
+      </div>
+    </div>`;
+}
+window.qzResetOne = async () => {
+    if (!QB.user || QB.user.role !== "admin") return;
+    const sel = document.getElementById("qzResetPid");
+    const pid = sel ? sel.value : "";
+    if (!pid) return QB.showToast("اختار لاعب", true);
+    if (!(await window.plhAsk("تصفير محاولة الكويز بتاعة اللاعب ده النهاردة؟"))) return;
+    try {
+        await QB.deleteDoc(QB.doc(QB.db, "quiz_attempts", qzAttemptId(qzDayKey(), pid)));
+        QB.showToast("اتصفّرت — يقدر يعيد الكويز دلوقتي");
+        try { await QB.pushNotification("comp", "🧠 الكويز", "اتصفّرت محاولتك النهاردة — تقدر تعيد الكويز بالبنك المصحح.", pid); } catch (e) {}
+    } catch (e) { QB.showToast("التصفير ماحصلش — جرّب تاني", true); }
+};
+window.qzResetAll = async () => {
+    if (!QB.user || QB.user.role !== "admin") return;
+    if (!(await window.plhAsk("تصفير محاولة الكويز لكل اللاعبين النهاردة؟ النقاط القديمة مش هتتشال."))) return;
+    try {
+        const day = qzDayKey();
+        const snap = await QB.getDocs(QB.query(QB.collection(QB.db, "quiz_attempts"), QB.where("dayKey", "==", day)));
+        let n = 0;
+        for (const d of snap.docs) { try { await QB.deleteDoc(d.ref || QB.doc(QB.db, "quiz_attempts", d.id)); n++; } catch (e) {} }
+        QB.showToast(`اتصفّرت ${n} محاولة — الكل يقدر يعيد الكويز`);
+        try { await QB.pushNotification("comp", "🧠 الكويز", "الكويز اتصفّر النهاردة — تقدر تعيده بالبنك المصحح."); } catch (e) {}
+    } catch (e) { console.warn("qz reset all", e); QB.showToast("التصفير ماحصلش — جرّب تاني", true); }
+};
 function qzRender() {
     const root = document.getElementById("qzRoot");
     if (!root) return;
@@ -18295,6 +18336,14 @@ function qzRender() {
         <div class="qz-diff">${q.diff === "easy" ? "سهل" : q.diff === "hard" ? "صعب" : "متوسط"}</div>
     </div>`);
     qzTick();
+    try {
+        if (QB.user && QB.user.role === "admin" && !document.getElementById("qzAdmCard")) {
+            const d = document.createElement("div");
+            d.id = "qzAdmCard";
+            d.innerHTML = qzAdminHTML();
+            root.appendChild(d);
+        }
+    } catch (e) {}
 }
 
 Object.assign(window, { qzStart, qzAnswer, qzLoad });

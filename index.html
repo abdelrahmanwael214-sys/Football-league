@@ -4204,7 +4204,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.21.44";
+        const PLH_APP_VERSION = "2026.12.21.45";
         function plhVerNum(v) { return String(v || "").split(/[^0-9]+/).filter(Boolean).map(Number); }
         function plhVerNewer(remote, local) {
             const a = plhVerNum(remote), b = plhVerNum(local);
@@ -15942,6 +15942,7 @@ function mkDialogClose() {
     try { document.querySelectorAll(".mk-dlg-bg").forEach(x => x.remove()); } catch (e) {}
 }
 window.mkDialogClose = mkDialogClose;
+window.mkDialog = mkDialog;
 
 function mkInstantExitUI(playerId, pct) {
     const pl = (B.players || []).find(p => p && p.id === playerId) || {};
@@ -17063,23 +17064,65 @@ async function mkAdminCancelOrder(orderId) {
     mkAdminRender();
 }
 /* المدير بيشتري حصة مستثمر بسعر السوق — الفلوس بتتنقل عادي */
-async function mkAdminBuyBack(playerId, investorId) {
+/* اشتري منهم: تأكيد مفصّل الأول، وبعدها تنفيذ بيتأكد من رصيد اللاعب الحقيقي */
+function mkAdminBuyBack(playerId, investorId) {
+    if (!AB.isAdmin()) return AB.showToast("للمدير بس", true);
     if (AB.normId(playerId) === AB.normId(investorId)) return AB.showToast("الحصة دي على اللاعب نفسه — مفيش شراء", true);
     const h = (S.holdings || []).find(x => x.playerId === playerId && x.investorId === investorId);
     const pl = (AB.players || []).find(p => p && p.id === playerId);
     const st = S.prices[playerId] || {};
-    if (!h || !pl) return;
-    const gross = M.buyCost(st.price, h.pct);
-    if (Number(h.pct) <= 0) return AB.showToast("الحصة دي صفر — مفيش حاجة تتشترى", true);
-    const claimed = await M.claim(`buyback_${h.id}_${h.pct}_${gross}`, { kind: "buyback", playerId, investorId, pct: h.pct, gross });
+    if (!h || !pl) return AB.showToast("الحصة دي مش موجودة دلوقتي", true);
+    const pct = Number(h.pct) || 0;
+    if (pct <= 0) return AB.showToast("الحصة دي صفر — مفيش حاجة تتشترى", true);
+    const price = Number(st.price) || 0;
+    const gross = M.buyCost(price, pct);
+    const invName = h.investorName || investorId;
+    const balNow = Number(pl.points || 0);
+    window.mkDialog(`
+        <div class="mk-dlg-h">شراء حصة من مستثمر</div>
+        <div class="mk-dlg-rows">
+            <div class="mk-dlg-row"><span>اللاعب</span><b>${AB.esc(pl.name)}</b></div>
+            <div class="mk-dlg-row"><span>المستثمر</span><b>${AB.esc(invName)}</b></div>
+            <div class="mk-dlg-row"><span>النسبة</span><b>${pct}%</b></div>
+            <div class="mk-dlg-row"><span>السعر</span><b>${money2(price)} للنسبة</b></div>
+            <div class="mk-dlg-row"><span>رصيد اللاعب دلوقتي</span><b>${money2(balNow)}</b></div>
+            <div class="mk-dlg-row total"><span>هيتخصم من ${AB.esc(pl.name)}</span><b>${money2(gross)} نقطة</b></div>
+            <div class="mk-dlg-row"><span>هيتضاف لـ ${AB.esc(invName)}</span><b>${money2(gross)} نقطة</b></div>
+        </div>
+        <div class="mk-dlg-actions">
+            <button class="mk-btn mk-btn-ghost" type="button" onclick="mkDialogClose()">إلغاء</button>
+            <button class="mk-btn mk-btn-gold" type="button" onclick="mkDialogClose();mkAdminBuyBackGo('${esc2(playerId)}','${esc2(investorId)}')">تأكيد</button>
+        </div>`);
+}
+async function mkAdminBuyBackGo(playerId, investorId) {
+    if (!AB.isAdmin()) return AB.showToast("للمدير بس", true);
+    const h = (S.holdings || []).find(x => x.playerId === playerId && x.investorId === investorId);
+    const pl = (AB.players || []).find(p => p && p.id === playerId);
+    const st = S.prices[playerId] || {};
+    if (!h || !pl) return AB.showToast("الحصة دي مش موجودة دلوقتي", true);
+    const pct = Number(h.pct) || 0;
+    if (pct <= 0) return AB.showToast("الحصة دي صفر — مفيش حاجة تتشترى", true);
+    const gross = M.buyCost(Number(st.price) || 0, pct);
+    const invName = h.investorName || investorId;
+    /* رصيد اللاعب الحقيقي — من غير قراءة مفيش شراء، ومن غير كفاية مفيش شراء */
+    let live = null;
+    try {
+        const snap = await AB.getDoc(AB.doc(AB.db, "players", pl.id));
+        if (snap && snap.exists()) live = Number((snap.data() || {}).points);
+    } catch (e) {
+        return AB.showToast("مش قادرين نتأكد من رصيد اللاعب دلوقتي — الشراء اتقفل", true);
+    }
+    if (live === null || !isFinite(live)) return AB.showToast("مش قادرين نتأكد من رصيد اللاعب دلوقتي — الشراء اتقفل", true);
+    if (live < gross) return AB.showToast(`رصيد ${pl.name} ${money2(live)} مش كفاية (المطلوب ${money2(gross)}) — الشراء اتقفل`, true);
+    const claimed = await M.claim(`buyback_${h.id}_${pct}_${gross}`, { kind: "buyback", playerId, investorId, pct, gross });
     if (!claimed) return AB.showToast("الحصة دي اتعملت قبل كده — مفيش دفع تاني", true);
     try {
-        await AB.adjustPoints(pl.id, pl.name, -gross, `شراء حصة ${h.pct}% من ${h.investorName || investorId}`, false);
-        await AB.adjustPoints(investorId, h.investorName || investorId, gross, `بيع حصتك ${h.pct}% في ${pl.name}`, false);
+        await AB.adjustPoints(pl.id, pl.name, -gross, `شراء حصة ${pct}% من ${invName}`, false);
+        await AB.adjustPoints(investorId, invName, gross, `بيع حصتك ${pct}% في ${pl.name}`, false);
         h.pct = 0; h.cost = 0;
         await AB.setDoc(AB.doc(AB.db, "market_holdings", h.id), { pct: 0, cost: 0, updatedAt: AB.serverTimestamp() }, { merge: true });
-        AB.showToast(`اتشترت حصة ${h.investorName || investorId} بـ ${money2(gross)}`);
-    } catch (e) { AB.showToast("الشراء ماحصلش", true); }
+        AB.showToast(`اتخصم ${money2(gross)} من ${pl.name} واتضافوا لـ ${invName} — حصة ${pct}% في ${pl.name} بقت للاعب`);
+    } catch (e) { AB.showToast("الشراء ماحصلش — مفيش حاجة اتغيرت، جرّب تاني", true); }
     mkAdminRender();
 }
 
@@ -17149,7 +17192,7 @@ async function mkAdminRejectReq(id) {
 Object.assign(window, {
     mkAdminReverse, mkAdminApproveReq, mkAdminRejectReq,
     mkAdminRender, mkAdminRefresh, mkAdminFreeze, mkAdminSaveSettings, mkAdminSetPrice,
-    mkAdminResetPrice, mkAdminPause, mkAdminCancelOrder, mkAdminBuyBack, mkAdminOpenSection
+    mkAdminResetPrice, mkAdminPause, mkAdminCancelOrder, mkAdminBuyBack, mkAdminBuyBackGo, mkAdminOpenSection
 });
 
 (function mkAdminBoot() {

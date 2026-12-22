@@ -4207,7 +4207,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.22.54";
+        const PLH_APP_VERSION = "2026.12.22.55";
         function plhVerNum(v) { return String(v || "").split(/[^0-9]+/).filter(Boolean).map(Number); }
         function plhVerNewer(remote, local) {
             const a = plhVerNum(remote), b = plhVerNum(local);
@@ -14551,6 +14551,9 @@ const MK = {
     MAX_INVESTOR: 0.60,        /* سقف المستثمر في اللاعب */
     SELL_FEE: 0.03, FEE_PLAYER: 0.02, FEE_BURN: 0.01,
     INVESTOR_COVER: 0.60,      /* قديم — مش مستخدم في التوزيع الجديد */
+    BALANCE_WEIGHT: 0.10,      /* وزن الرصيد في السعر = 10% من وزن التقدّم */
+    BALANCE_PER_POINT: 0.0002, /* 0.02% لكل نقطة رصيد — صغير ومقصود */
+    BALANCE_CAP: 0.015,        /* أقصى أثر للرصيد = 1.5% — أقل من فوز واحد (3%) */
     HOLDER_SPLIT: 0.20,        /* 20% من أي نقاط بيكسبها اللاعب بتتوزّع على حصصه، و80% ليه */
     OFFER_MS: 10 * 3600 * 1000,
     HISTORY_MAX: 80
@@ -16723,7 +16726,10 @@ async function mkApplyProgress(playerId, deltaPoints, kind) {
     const d = Number(deltaPoints) || 0;
     if (!d) return { applied: 0 };
     /* نقاط: 0.5% لكل نقطة. فوز كليبس: 2% مباشرة. الاتنين تحت سقف اليوم نفسه */
-    const pct = kind === "clip" ? 0.02 : kind === "trophy" ? 0.06 : r4(d * 0.005);
+    /* الرصيد بيأثر بنسبة صغيرة جداً (10% من وزن التقدّم) وبرضه تحت سقف اليوم */
+    const pct = kind === "clip" ? 0.02
+        : kind === "trophy" ? 0.06
+        : r4(d * 0.005) + r4(d * MK.BALANCE_PER_POINT);
     const before = Number(st.price) || 0;
     const res = mkApplyPct(st, pct, "match");
     S.prices[playerId] = res.state;
@@ -16818,6 +16824,16 @@ async function mkRecalcFromResults(opts) {
     });
     /* ملاحظة: الكؤوس مش بتتحسب تراكمي هنا — هي أصلاً داخل السعر الأساسي،
        وبتتحسب مرة واحدة وقت منح الكأس من شاشة الجوائز. */
+    /* الرصيد الفعلي: وزن صغير (10%) ومحدود بـ3% عشان ما يهزّش السعر لوحده */
+    (B.players || []).forEach(pl => {
+        if (!pl || !pl.id) return;
+        const pts = Math.max(0, Number(pl.points) || 0);
+        if (!pts) return;
+        const id = mkRealPlayerId(pl.id);
+        if (!id) return;
+        const b = per[id] || (per[id] = { pct: 0, n: 0 });
+        b.pct = r4(b.pct + Math.min(MK.BALANCE_CAP, pts * MK.BALANCE_PER_POINT));
+    });
     let done = 0;
     for (const id of Object.keys(per)) {
         const st = S.prices[id];

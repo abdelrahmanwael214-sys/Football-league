@@ -4204,7 +4204,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.21.34";
+        const PLH_APP_VERSION = "2026.12.21.35";
         function plhVerNum(v) { return String(v || "").split(/[^0-9]+/).filter(Boolean).map(Number); }
         function plhVerNewer(remote, local) {
             const a = plhVerNum(remote), b = plhVerNum(local);
@@ -14338,7 +14338,7 @@ const MK = {
     FRIENDLY_WEIGHT: 0.20,     /* الودية 20% من الرسمية */
     MAX_INVESTOR: 0.60,        /* سقف المستثمر في اللاعب */
     SELL_FEE: 0.03, FEE_PLAYER: 0.02, FEE_BURN: 0.01,
-    INVESTOR_COVER: 0.80,      /* 80% على اللاعب و20% على التطبيق */
+    INVESTOR_COVER: 0.60,      /* 60% على اللاعب و40% على التطبيق */
     OFFER_MS: 10 * 3600 * 1000,
     HISTORY_MAX: 80
 };
@@ -14406,7 +14406,32 @@ function mkSellQuote(price, pct) {
     const burned = r2(fee - toPlayer);
     return { gross, fee, toPlayer, burned, net: r2(gross - fee) };
 }
-/* توزيع تغيّر نقاط اللاعب على المستثمرين: 80% على اللاعب و20% على التطبيق */
+/* حصة اللاعب من ربح المستثمر لما يبيع: نسبة من الربح الصافي (بعد العمولة) فوق سعر شرائه.
+   بتتدفع من جهة التطبيق — مش بتاكل من مكسب المستثمر ولا بتنقص اللي بياخده. */
+function mkProfitSharePct() {
+    const v = Number((S.settings || {}).profitShare != null ? S.settings.profitShare : 10);
+    return Math.max(0, Math.min(50, isFinite(v) ? v : 10)) / 100;
+}
+function mkPlayerProfitCut(playerId, playerName, investorName, pct, price, holdingPct, holdingCost) {
+    const share = mkProfitSharePct();
+    const hp = Number(holdingPct) || 0;
+    if (!(share > 0) || hp <= 0) return { cut: 0, profit: 0 };
+    const avg = Number(holdingCost || 0) / hp;                 /* سعر الشراء للنسبة */
+    const costBasis = r2(avg * (Number(pct) || 0));
+    const q = mkSellQuote(price, pct);
+    const profit = r2(q.net - costBasis);                      /* مكسب المستثمر الصافي بعد العمولة */
+    if (profit <= 0) return { cut: 0, profit };
+    return { cut: r2(profit * share), profit };
+}
+async function mkPayPlayerProfitCut(playerId, playerName, investorName, pct, price, holdingPct, holdingCost) {
+    const pc = mkPlayerProfitCut(playerId, playerName, investorName, pct, price, holdingPct, holdingCost);
+    if (pc.cut > 0) {
+        try { await B.adjustPoints(playerId, playerName, pc.cut, `حصة من ربح بيع ${investorName} — ${pct}%`, false); } catch (e) { console.warn("profit share", e); }
+    }
+    return pc;
+}
+
+/* توزيع تغيّر نقاط اللاعب على المستثمرين: 60% على اللاعب و40% على التطبيق */
 function mkDistributePlan(deltaPoints, holders) {
     return (holders || []).map(h => {
         const share = Number(h.pct) || 0;
@@ -14836,6 +14861,7 @@ async function mkBuybackDecide(reqId, decision) {
     /* مفتاح التنفيذ: الطلب نفسه. تاني مرة بيرجع مرفوض — مفيش دفع تاني */
     const claimed = await mkClaim(`buyback_${reqId}`, { kind: "buyback", requestId: reqId, playerId: req.playerId, investorId: req.investorId, pct, gross: q.gross });
     if (!claimed) return B.showToast("الطلب ده اتنفذ قبل كده — مفيش دفع تاني", true);
+    const pcBB = await mkPayPlayerProfitCut(req.playerId, req.playerName, req.investorName, pct, req.price, h.pct, h.cost);
     try {
         await B.adjustPoints(req.playerId, req.playerName, -q.gross, `شراء حصتك ${pct}% من ${req.investorName}`, false);
         await B.adjustPoints(req.investorId, req.investorName, q.net, `بيع ${pct}% من ${req.playerName} للاعب (بعد عمولة 3%)`, false);
@@ -14849,7 +14875,7 @@ async function mkBuybackDecide(reqId, decision) {
             type: "buyback", playerId: req.playerId, playerName: req.playerName,
             investorId: req.investorId, investorName: req.investorName,
             sellerId: req.investorId, sellerName: req.investorName,
-            pct, price: req.price, gross: q.gross, fee: q.fee, feePlayer: q.toPlayer, burned: q.burned,
+            pct, price: req.price, gross: q.gross, fee: q.fee, feePlayer: q.toPlayer, burned: q.burned, profitCut: pcBB.cut,
             requestId: reqId, at: Date.now(), createdAt: serverTimestamp()
         };
         await setDoc(trRef, trRow);
@@ -14979,6 +15005,8 @@ async function mkFillSell(orderId) {
     /* مفتاح التنفيذ: عرض + بائع + نسبة. تاني مرة بيرجع مرفوض */
     const claimed = await mkClaim(`sell_${o.id}_${o.investorId}_${pct}`, { kind: "sell", orderId: o.id, playerId: o.playerId, investorId: o.investorId, pct, gross: q.gross });
     if (!claimed) return B.showToast("العرض ده اتنفذ قبل كده — مفيش دفع تاني", true);
+    /* حصة اللاعب من ربح البائع — من غير ما تنقص من اللي البائع بياخده */
+    const pc = await mkPayPlayerProfitCut(o.playerId, o.playerName, o.investorName, pct, o.price, sH0.pct, sH0.cost);
     S.busy = true;
     try {
         await B.adjustPoints(me.id, me.name, -q.gross, `شراء عرض ${o.pct}% من ${o.playerName}`, false);
@@ -15000,7 +15028,7 @@ async function mkFillSell(orderId) {
         const trRow2 = {
             type: "sell", playerId: o.playerId, playerName: o.playerName, investorId: me.id, investorName: me.name,
             sellerId: o.investorId, sellerName: o.investorName, pct: o.pct, price: o.price,
-            gross: q.gross, fee: q.fee, feePlayer: q.toPlayer, burned: q.burned, at: Date.now(), createdAt: serverTimestamp()
+            gross: q.gross, fee: q.fee, feePlayer: q.toPlayer, burned: q.burned, profitCut: pc.cut, at: Date.now(), createdAt: serverTimestamp()
         };
         await setDoc(trRef2, trRow2);
         S.trades = [Object.assign({ id: trRef2.id }, trRow2)].concat(S.trades);
@@ -15020,6 +15048,7 @@ async function mkExpireOrders() {
         const claimed = await mkClaim(`expire_${o.id}_${o.investorId}_${pct0}`, { kind: "expire", orderId: o.id, playerId: o.playerId, investorId: o.investorId, pct: pct0 });
         if (!claimed) { o.status = "expired"; continue; }
         const pl = (B.players || []).find(p => p && p.id === o.playerId);
+        await mkPayPlayerProfitCut(o.playerId, o.playerName, o.investorName, pct0, o.price, sH0.pct, sH0.cost);
         const q = mkSellQuote(o.price, pct0);
         try {
             if (pl) await B.adjustPoints(pl.id, pl.name, -q.net, `شراء حصة ${o.pct}% رجعت من السوق`, false);
@@ -15103,7 +15132,7 @@ async function mkSetFrozen(on) {
 }
 
 /* ---------- تغيّر نقاط اللاعب بيوزّع على المستثمرين ---------- */
-const MK_NO_FLOW = /شراء .*%|بيع حصة|عرض |عمولة|توزيع|حصة المستثمرين|رجوع حصتك|إضافة يدوية|خصم يدوي|تعديل يدوي|تراجع عن خصم/;
+const MK_NO_FLOW = /شراء .*%|بيع حصة|عرض |عمولة|توزيع|حصة المستثمرين|رجوع حصتك|حصة من ربح بيع|إضافة يدوية|خصم يدوي|تعديل يدوي|تراجع عن خصم/;
 window.mkOnPointsChange = async (pid, delta, reason) => {
     try {
         if (!S.loaded || mkDistributing) return;
@@ -16249,6 +16278,7 @@ function mkAdminRender() {
     const maxInv = Number(settings.maxInvestor || 60);
     const fee = Number(settings.sellFee != null ? settings.sellFee : 3);
     const hours = Number(settings.offerHours || 10);
+    const profitShare = Number(settings.profitShare != null ? settings.profitShare : 10);
     box.innerHTML = `<div class="mk-wrap">
         <div class="mk-head">
             <div>
@@ -16289,10 +16319,11 @@ function mkAdminRender() {
             <div class="mk-admin-row"><span class="mk-admin-h">إعدادات</span>
                 <button class="mk-btn mk-btn-gold" type="button" onclick="mkAdminSaveSettings()">حفظ</button>
             </div>
-            <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-top:8px;">
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px;">
                 <label class="mk-lbl">سقف المستثمر %<input id="mkSetMax" class="mk-input" type="number" min="1" max="100" value="${maxInv}"></label>
                 <label class="mk-lbl">عمولة البيع %<input id="mkSetFee" class="mk-input" type="number" min="0" max="20" step="0.5" value="${fee}"></label>
                 <label class="mk-lbl">مدة العرض (ساعة)<input id="mkSetHours" class="mk-input" type="number" min="1" max="72" value="${hours}"></label>
+                <label class="mk-lbl">حصة اللاعب من ربح البيع %<input id="mkSetProfit" class="mk-input" type="number" min="0" max="50" step="1" value="${profitShare}"></label>
             </div>
         </div>
 
@@ -16364,9 +16395,10 @@ async function mkAdminSaveSettings() {
     const maxInv = Math.max(1, Math.min(100, Number((document.getElementById("mkSetMax") || {}).value) || 60));
     const fee = Math.max(0, Math.min(20, Number((document.getElementById("mkSetFee") || {}).value) || 3));
     const hours = Math.max(1, Math.min(72, Number((document.getElementById("mkSetHours") || {}).value) || 10));
-    S.settings = Object.assign({}, S.settings, { maxInvestor: maxInv, sellFee: fee, offerHours: hours });
+    const profitShare = Math.max(0, Math.min(50, Number((document.getElementById("mkSetProfit") || {}).value) || 0));
+    S.settings = Object.assign({}, S.settings, { maxInvestor: maxInv, sellFee: fee, offerHours: hours, profitShare: profitShare });
     try {
-        await AB.setDoc(AB.doc(AB.db, "market_settings", "global"), { maxInvestor: maxInv, sellFee: fee, offerHours: hours, updatedAt: AB.serverTimestamp() }, { merge: true });
+        await AB.setDoc(AB.doc(AB.db, "market_settings", "global"), { maxInvestor: maxInv, sellFee: fee, offerHours: hours, profitShare: profitShare, updatedAt: AB.serverTimestamp() }, { merge: true });
         AB.showToast("إعدادات السوق اتحفظت");
     } catch (e) { AB.showToast("ماحفظتش — جرّب تاني", true); }
     mkAdminRender();

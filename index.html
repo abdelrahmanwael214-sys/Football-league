@@ -4204,7 +4204,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.21.32";
+        const PLH_APP_VERSION = "2026.12.21.33";
         function plhVerNum(v) { return String(v || "").split(/[^0-9]+/).filter(Boolean).map(Number); }
         function plhVerNewer(remote, local) {
             const a = plhVerNum(remote), b = plhVerNum(local);
@@ -14737,6 +14737,95 @@ async function mkPlayerDecide(reqId, decision) {
     mkRender();
     try { if (window.mkAdminRender) window.mkAdminRender(); } catch (e) {}
 }
+/* ---------- اللاعب بيشتري حصته من مستثمر ---------- */
+/* طلب على حصة مستثمر معيّن بسعر السوق الحالي. المستثمر هو اللي بيوافق أو يرفض،
+   ولو رفض أو سكت مفيش حاجة بتتحرك. التنفيذ بمفتاح ثابت لكل طلب — مستحيل يدفع مرتين. */
+async function mkRequestBuyback(playerId, investorId, pctWanted) {
+    const me = B.user;
+    if (!me) return B.showToast("سجّل دخول الأول", true);
+    if (B.normId(me.id) !== B.normId(playerId)) return B.showToast("ده مش حسابك", true);
+    const st = S.prices[playerId];
+    const pl = (B.players || []).find(p => p && p.id === playerId);
+    if (!st || !pl) return B.showToast("اللاعب مش في السوق", true);
+    const h = (S.holdings || []).find(x => x && B.normId(x.playerId) === B.normId(playerId) && B.normId(x.investorId) === B.normId(investorId));
+    if (!h || Number(h.pct) <= 0) return B.showToast("المستثمر ده مامعاهوش حصة فيك", true);
+    const pct = Math.round((Number(pctWanted || h.pct) || 0) * 100) / 100;
+    if (pct <= 0 || pct > Number(h.pct)) return B.showToast("النسبة مش صح", true);
+    const q = mkSellQuote(st.price, pct);
+    const bal = await mkVerifyPoints(me.id);
+    if (!bal.ok) return B.showToast("مش قادرين نتأكد من رصيدك دلوقتي — الطلب مش هيتبعت", true);
+    if (bal.points < q.gross) return B.showToast(`رصيدك ${money(bal.points)} مش كفاية (المطلوب ${money(q.gross)})`, true);
+    const row = {
+        type: "buyback", playerId, playerName: pl.name,
+        investorId, investorName: h.investorName || "", pct, price: st.price,
+        gross: q.gross, fee: q.fee, feePlayer: q.toPlayer, burned: q.burned, net: q.net,
+        status: "pending", investorDecision: "pending", adminDecision: "na",
+        at: Date.now(), createdAt: serverTimestamp()
+    };
+    try {
+        const ref = doc(collection(db, "market_requests"));
+        await setDoc(ref, row);
+        S.requests = [Object.assign({ id: ref.id }, row)].concat(S.requests || []);
+        try { await B.pushNotification("market", `📥 ${pl.name} عايز يشتري حصته منك`, `${pl.name} عايز ${pct}% بسعر ${money(st.price)} للنسبة = ${money(q.gross)} نقطة (تاخد ${money(q.net)} بعد العمولة). موافقتك بتنفّذ، ورفضك أو سكوتك مفيش حاجة بتتحرك.`, investorId); } catch (e) {}
+        B.showToast(`الطلب راح للمستثمر ${h.investorName || ""}`);
+    } catch (e) { console.warn("buyback req", e); B.showToast("الطلب ماحصلش — جرّب تاني", true); }
+    finally { mkRender(); }
+}
+
+async function mkBuybackDecide(reqId, decision) {
+    const me = B.user;
+    if (!me) return B.showToast("سجّل دخول الأول", true);
+    const req = (S.requests || []).find(x => x.id === reqId);
+    if (!req || req.type !== "buyback") return B.showToast("الطلب مش موجود", true);
+    if (B.normId(req.investorId) !== B.normId(me.id)) return B.showToast("الطلب ده مش عليك", true);
+    if (req.status !== "pending") return B.showToast("الطلب ده اتقفل خلاص", true);
+    if (decision !== "approved") {
+        req.investorDecision = "refused"; req.status = "refused";
+        try {
+            await setDoc(doc(db, "market_requests", reqId), { investorDecision: "refused", status: "refused", investorDecidedAt: Date.now(), investorDecidedBy: me.id }, { merge: true });
+            try { await B.pushNotification("market", `🚫 ${req.investorName} رفض بيع حصته`, `${req.playerName} طلب ${req.pct}% — مفيش حاجة اتحركت.`, req.playerId); } catch (e) {}
+            B.showToast("رفضت — مفيش حاجة اتحركت");
+        } catch (e) { console.warn("buyback refuse", e); B.showToast("الرفض ماحصلش — جرّب تاني", true); }
+        mkRender(); return;
+    }
+    const pct = Number(req.pct) || 0;
+    if (pct <= 0) return B.showToast("الطلب نسبة صفر — مرفوض", true);
+    const h = (S.holdings || []).find(x => x && B.normId(x.playerId) === B.normId(req.playerId) && B.normId(x.investorId) === B.normId(req.investorId));
+    if (!h || Number(h.pct) < pct) return B.showToast("الحصة دي مش موجودة دلوقتي — الطلب مرفوض", true);
+    const q = mkSellQuote(Number(req.price) || 0, pct);
+    /* رصيد اللاعب لازم قراءة حقيقية قبل أي فلوس */
+    const bal = await mkVerifyPoints(req.playerId);
+    if (!bal.ok) return B.showToast("مش قادرين نتأكد من رصيد اللاعب دلوقتي — التنفيذ اتقفل", true);
+    if (bal.points < q.gross) return B.showToast("رصيد اللاعب مش كفاية دلوقتي — التنفيذ اتقفل", true);
+    /* مفتاح التنفيذ: الطلب نفسه. تاني مرة بيرجع مرفوض — مفيش دفع تاني */
+    const claimed = await mkClaim(`buyback_${reqId}`, { kind: "buyback", requestId: reqId, playerId: req.playerId, investorId: req.investorId, pct, gross: q.gross });
+    if (!claimed) return B.showToast("الطلب ده اتنفذ قبل كده — مفيش دفع تاني", true);
+    try {
+        await B.adjustPoints(req.playerId, req.playerName, -q.gross, `شراء حصتك ${pct}% من ${req.investorName}`, false);
+        await B.adjustPoints(req.investorId, req.investorName, q.net, `بيع ${pct}% من ${req.playerName} للاعب (بعد عمولة 3%)`, false);
+        await B.adjustPoints(req.playerId, req.playerName, q.toPlayer, `عمولة بيع 2% — ${req.playerName}`, false);
+        const left = r2(Math.max(0, Number(h.pct) - pct));
+        h.pct = left;
+        await setDoc(doc(db, "market_holdings", h.id), { pct: left, updatedAt: serverTimestamp() }, { merge: true });
+        try { await mkApplyDemand(req.playerId, pct, -1); } catch (e) {}
+        const trRef = doc(collection(db, "market_trades"));
+        const trRow = {
+            type: "buyback", playerId: req.playerId, playerName: req.playerName,
+            investorId: req.investorId, investorName: req.investorName,
+            sellerId: req.investorId, sellerName: req.investorName,
+            pct, price: req.price, gross: q.gross, fee: q.fee, feePlayer: q.toPlayer, burned: q.burned,
+            requestId: reqId, at: Date.now(), createdAt: serverTimestamp()
+        };
+        await setDoc(trRef, trRow);
+        S.trades = [Object.assign({ id: trRef.id }, trRow)].concat(S.trades || []);
+        req.investorDecision = "approved"; req.status = "executed";
+        await setDoc(doc(db, "market_requests", reqId), { investorDecision: "approved", status: "executed", investorDecidedAt: Date.now(), investorDecidedBy: me.id, executedAt: Date.now(), tradeId: trRef.id }, { merge: true });
+        try { await B.pushNotification("market", `✅ ${req.playerName} اشترى حصته`, `${req.investorName} باع ${pct}% — خدت ${money(q.net)} نقطة.`, req.playerId); } catch (e) {}
+        B.showToast(`اتنفذ: بعت ${pct}% وخدت ${money(q.net)}`);
+    } catch (e) { console.warn("buyback exec", e); B.showToast("التنفيذ ماحصلش — جرّب تاني", true); }
+    finally { mkRender(); }
+}
+
 async function mkApproveRequest(reqId) { return mkAdminDecide(reqId, "approved"); }
 async function mkRejectRequest(reqId) { return mkAdminDecide(reqId, "rejected"); }
 
@@ -15089,6 +15178,43 @@ function mkMyRequestsHTML() {
     </div>`;
 }
 
+/* حصص المستثمرين في اللاعب نفسه + طلبات الشراء الجاية عليه كمستثمر */
+function mkMySharesHTML() {
+    const me = B.user;
+    if (!me) return "";
+    const inMe = (S.holdings || []).filter(h => h && B.normId(h.playerId) === B.normId(me.id) && Number(h.pct) > 0);
+    const askMe = (S.requests || []).filter(r => r && r.type === "buyback" && r.status === "pending" && B.normId(r.investorId) === B.normId(me.id));
+    if (!inMe.length && !askMe.length) return "";
+    const st = S.prices[me.id] || {};
+    return `${askMe.length ? `<div class="mk-mine" style="border-color:#f59e0b">
+        <div class="mk-mine-h">📥 طلبات شراء حصتك منك (${askMe.length})</div>
+        ${askMe.map(r => `<div class="mk-mine-row" style="flex-wrap:wrap">
+            <div class="mk-ava">${mkEsc(String(r.playerName || "?").charAt(0))}</div>
+            <div class="mk-card-mid">
+                <div class="mk-card-name">${mkEsc(r.playerName || "لاعب")}</div>
+                <div class="mk-card-sub">عايز ${r.pct}% بسعر ${mkMoney(r.price)} للنسبة = ${mkMoney(r.gross)} نقطة • انت تاخد ${mkMoney(r.net)}</div>
+            </div>
+            <div style="display:flex;gap:6px;width:100%;margin-top:7px">
+                <button class="mk-btn mk-btn-gold" type="button" style="flex:1" onclick="mkBuybackAns('${mkEsc(r.id)}','approved')">موافقة</button>
+                <button class="mk-btn mk-btn-ghost" type="button" style="flex:1" onclick="mkBuybackAns('${mkEsc(r.id)}','refused')">رفض</button>
+            </div>
+        </div>`).join("")}
+        <div class="mk-card-sub">لو رفضت أو سكتّ مفيش حاجة بتتحرك.</div>
+    </div>` : ""}
+    ${inMe.length ? `<div class="mk-mine">
+        <div class="mk-mine-h">حصص مستثمرين فيك (${inMe.length})</div>
+        ${inMe.map(h => `<div class="mk-mine-row">
+            <div class="mk-ava">${mkEsc(String(h.investorName || "?").charAt(0))}</div>
+            <div class="mk-card-mid">
+                <div class="mk-card-name">${mkEsc(h.investorName || "مستثمر")}</div>
+                <div class="mk-card-sub">ماسك ${h.pct}% • سعر السهم ${mkMoney(st.price || 0)}</div>
+            </div>
+            <button class="mk-openbtn" type="button" onclick="mkBuybackReq('${mkEsc(me.id)}','${mkEsc(h.investorId)}','${h.pct}')">اطلب شراها</button>
+        </div>`).join("")}
+        <div class="mk-card-sub">الطلب بيروح للمستثمر بسعر السوق الحالي — وبيتنفذ لما يوافق.</div>
+    </div>` : ""}`;
+}
+
 function mkMyHoldingsStrip() {
     const me = B.user;
     if (!me) return "";
@@ -15171,7 +15297,7 @@ function mkMarketHTML() {
             ${[["market", "السوق"], ["portfolio", "محفظتي"], ["log", "السجل"], ["leaders", "المتصدرين"]].map(([k, t]) =>
                 `<button class="mk-tab ${S.tab === k ? "on" : ""}" type="button" onclick="mkSetTab('${k}')">${t}</button>`).join("")}
         </div>
-        ${S.tab === "market" ? (S.loadErr ? `<div class="mk-empty">${mkEsc(S.loadErr)}</div>` : mkMyRequestsHTML() + mkMyHoldingsStrip() + `<div class="mk-list">${list.map(mkCard).join("") || `<div class="mk-empty">مفيش لاعبين</div>`}</div>`) : ""}
+        ${S.tab === "market" ? (S.loadErr ? `<div class="mk-empty">${mkEsc(S.loadErr)}</div>` : mkMyRequestsHTML() + mkMySharesHTML() + mkMyHoldingsStrip() + `<div class="mk-list">${list.map(mkCard).join("") || `<div class="mk-empty">مفيش لاعبين</div>`}</div>`) : ""}
         ${S.tab === "portfolio" ? mkPortfolioHTML() : ""}
         ${S.tab === "log" ? mkLogHTML() : ""}
         ${S.tab === "leaders" ? mkLeadersHTML() : ""}
@@ -15470,7 +15596,9 @@ Object.assign(window, {
     mkBuyPreview, mkSellPreview, mkPlayerApprove, mkAdminApprove, mkAdminPause, mkToggleFreeze,
     mkDoSell, mkCancelMyOffer,
     mkFillSell: (id) => mkFillSell(id),
-    mkPlayerReq: (id, d) => mkPlayerDecide(id, d)
+    mkPlayerReq: (id, d) => mkPlayerDecide(id, d),
+    mkBuybackReq: (pid, iid, pct) => mkRequestBuyback(pid, iid, pct),
+    mkBuybackAns: (id, d) => mkBuybackDecide(id, d)
 });
 window.MKT = {
     MK, S, r2,
@@ -15484,7 +15612,8 @@ window.MKT = {
     setFrozen: mkSetFrozen, settings: () => S.settings,
     requestBuy: mkRequestBuy, approveRequest: mkApproveRequest, rejectRequest: mkRejectRequest, executeBuy: mkExecuteBuy,
     verifyPoints: mkVerifyPoints,
-    adminDecide: mkAdminDecide, playerDecide: mkPlayerDecide, reqReady: mkReqReady, reverseTrade: mkReverseTrade, claim: mkClaim
+    adminDecide: mkAdminDecide, playerDecide: mkPlayerDecide, reqReady: mkReqReady, reverseTrade: mkReverseTrade, claim: mkClaim,
+    requestBuyback: mkRequestBuyback, buybackDecide: mkBuybackDecide
 };
 
 /* ---------- تشغيل ---------- */

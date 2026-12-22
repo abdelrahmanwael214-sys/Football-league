@@ -4204,7 +4204,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.21.38";
+        const PLH_APP_VERSION = "2026.12.21.39";
         function plhVerNum(v) { return String(v || "").split(/[^0-9]+/).filter(Boolean).map(Number); }
         function plhVerNewer(remote, local) {
             const a = plhVerNum(remote), b = plhVerNum(local);
@@ -15261,15 +15261,22 @@ function mkBigChart(playerId) {
     const d = pts.map((p, i) => `${i ? "L" : "M"}${sx(Number(p.ts)).toFixed(1)},${sy(Number(p.price)).toFixed(1)}`).join(" ");
     const hi = Math.max.apply(null, ys), lo = Math.min.apply(null, ys);
     const hiP = pts[ys.indexOf(hi)], loP = pts[ys.indexOf(lo)];
-    return `<svg class="mk-chart" width="100%" height="${H}" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none">
+    const hiTxt = mkMoney(hi), loTxt = mkMoney(lo);
+    const chipW = Math.max(42, Math.max(hiTxt.length, loTxt.length) * 7 + 12);
+    return `<div class="mk-chart-wrap">
+    <svg class="mk-chart" width="100%" height="${H}" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none">
         <line x1="5" y1="${sy(hi)}" x2="${W - 5}" y2="${sy(hi)}" stroke="#1f2a3a" stroke-dasharray="3 3"/>
         <line x1="5" y1="${sy(lo)}" x2="${W - 5}" y2="${sy(lo)}" stroke="#1f2a3a" stroke-dasharray="3 3"/>
         <path d="${d}" fill="none" stroke="${col}" stroke-width="2" stroke-linejoin="round"/>
-        <text x="${W - 8}" y="${sy(hi) - 4}" text-anchor="end" direction="ltr" fill="#94a3b8" font-size="9">${mkMoney(hi)}</text>
-        <text x="${W - 8}" y="${sy(lo) + 11}" text-anchor="end" direction="ltr" fill="#94a3b8" font-size="9">${mkMoney(lo)}</text>
-        <text x="6" y="${H - 4}" text-anchor="start" direction="ltr" fill="#64748b" font-size="8">${new Date(minX).getHours() % 12 || 12}:${String(new Date(minX).getMinutes()).padStart(2, "0")}</text>
-        <text x="${W - 8}" y="${H - 4}" text-anchor="end" fill="#64748b" font-size="8">دلوقتي</text>
-    </svg>`;
+        <rect x="${W - 8 - chipW}" y="${sy(hi) - 16}" width="${chipW}" height="16" rx="5" fill="#0b1220" opacity="0.95"/>
+        <text x="${W - 11}" y="${sy(hi) - 4}" text-anchor="end" direction="ltr" fill="#f8fafc" font-size="11" font-weight="700">${hiTxt}</text>
+        <rect x="${W - 8 - chipW}" y="${sy(lo) + 1}" width="${chipW}" height="16" rx="5" fill="#0b1220" opacity="0.95"/>
+        <text x="${W - 11}" y="${sy(lo) + 13}" text-anchor="end" direction="ltr" fill="#f8fafc" font-size="11" font-weight="700">${loTxt}</text>
+        <text x="6" y="${H - 4}" text-anchor="start" direction="ltr" fill="#94a3b8" font-size="9">${new Date(minX).getHours() % 12 || 12}:${String(new Date(minX).getMinutes()).padStart(2, "0")}</text>
+        <text x="${W - 8}" y="${H - 4}" text-anchor="end" fill="#94a3b8" font-size="9">دلوقتي</text>
+    </svg>
+    <div class="mk-hl"><span>أقل سعر: <b>${loTxt}</b></span><span>أعلى سعر: <b>${hiTxt}</b></span></div>
+    </div>`;
 }
 
 function mkRangeChips() {
@@ -15830,6 +15837,11 @@ window.MKT = {
     .up { color:#34d399; } .down { color:#f87171; } .flat { color:#94a3b8; }
     .mk-spark-empty { color:#475569; font-size:11px; }
     .mk-chart { display:block; width:100%; background:#0b1220; border:1px solid #1e293b; border-radius:12px; }
+    /* رسمة سريعة من غير تأخير ولا ease طويل */
+    .mk-chart path { stroke-dasharray: 1400; stroke-dashoffset: 1400; animation: mkDraw .35s linear forwards; }
+    @keyframes mkDraw { to { stroke-dashoffset: 0; } }
+    .mk-hl { display:flex; justify-content:space-between; gap:8px; margin-top:6px; padding:8px 12px; background:#0b1220; border:1px solid #1e293b; border-radius:10px; font-size:12.5px; font-weight:800; color:#cbd5e1; }
+    .mk-hl b { color:#f8fafc; font-weight:900; }
     .mk-chart-empty { background:#0f172a; border:1px dashed #334155; border-radius:12px; padding:22px 14px; text-align:center; }
     .mk-chips { display:flex; gap:6px; }
     .mk-chip { flex:1; background:#ffffff; border:1px solid #cbd5e1; color:#475569; border-radius:10px; padding:7px 0; font-size:11.5px; font-weight:800; }

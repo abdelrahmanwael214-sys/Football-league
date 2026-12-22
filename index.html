@@ -4204,7 +4204,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.21.36";
+        const PLH_APP_VERSION = "2026.12.21.37";
         function plhVerNum(v) { return String(v || "").split(/[^0-9]+/).filter(Boolean).map(Number); }
         function plhVerNewer(remote, local) {
             const a = plhVerNum(remote), b = plhVerNum(local);
@@ -14548,7 +14548,9 @@ async function mkHistoryPoint(playerId, price, ts) {
 }
 async function mkLoadHistory(playerId) {
     try {
-        const snap = await getDocs(query(collection(db, "market_history"), where("playerId", "==", playerId), orderBy("ts", "asc"), limit(MK.HISTORY_MAX)));
+        /* من غير orderBy: where + orderBy على حقلين مختلفين محتاج فهرس مركّب، ولو مش موجود القراءة بتفشل
+           والرسم بيفضل فاضي. بنجيب بنفس الشرط وبنرتّب في الجهاز. */
+        const snap = await getDocs(query(collection(db, "market_history"), where("playerId", "==", playerId), limit(MK.HISTORY_MAX)));
         S.history[playerId] = snap.docs.map(d => ({ ts: Number((d.data() || {}).ts) || 0, price: Number((d.data() || {}).price) || 0 })).sort((a, b) => a.ts - b.ts);
     } catch (e) { console.warn("history read", e); }
 }
@@ -14572,8 +14574,10 @@ async function mkEnsurePlayer(pl) {
         st.dayDemandPct = 0;
         st.prevClose = Number(st.price);
         st.dayOpen = Number(st.price);            /* سعر أول اليوم — عليه بيتحسب التغيّر المعروض */
+        st.dayStart = Date.now();
         st.lastTs = Date.now();
         await mkSavePrice(id);
+        await mkHistoryPoint(id, Number(st.price), Date.now());   /* نقطة بداية اليوم */
     }
     if (!S.listings[id]) {
         S.listings[id] = { playerId: id, playerApproved: false, adminApproved: false, paused: false };
@@ -15197,7 +15201,22 @@ function mkRangeStart(range) {
 function mkPoints(playerId, range) {
     const all = (S.history[playerId] || []).slice().sort((a, b) => a.ts - b.ts);
     const from = mkRangeStart(range || S.range);
-    return all.filter(p => Number(p.ts) >= from);
+    const pts = all.filter(p => Number(p.ts) >= from);
+    /* أقل من نقطتين مش كفاية للرسم: بنكمّل من سعر فتح اليوم المخزّن على مستند السعر (قراءة صفر).
+       الرقمين حقيقيين — مش خط وهمي. */
+    if ((!range || range === "day") && pts.length < 2) {
+        const st = S.prices[playerId] || {};
+        const open = Number(st.dayOpen || 0), cur = Number(st.price || 0);
+        if (open > 0 && cur > 0) {
+            const start = Math.max(from, Number(st.dayStart || from));
+            const out = [];
+            if (pts.length && Number(pts[0].price) === open) out.push(pts[0]);
+            else out.push({ ts: start, price: open });
+            if (cur !== open) out.push({ ts: Date.now(), price: cur });
+            if (out.length >= 2) return out;
+        }
+    }
+    return pts;
 }
 function mkChange(playerId, range) {
     const pts = mkPoints(playerId, range);
@@ -15262,7 +15281,7 @@ function mkRangeChips() {
 function mkMyRequestsHTML() {
     const me = B.user;
     if (!me) return "";
-    const mine = (S.requests || []).filter(r => r && r.status === "pending" && B.normId(r.playerId) === B.normId(me.id));
+    const mine = (S.requests || []).filter(r => r && r.status === "pending" && r.type !== "buyback" && B.normId(r.playerId) === B.normId(me.id));
     if (!mine.length) return "";
     return `<div class="mk-mine" style="border-color:#f59e0b">
         <div class="mk-mine-h">📥 طلبات استثمار فيك (${mine.length})</div>
@@ -15285,30 +15304,78 @@ function mkMyRequestsHTML() {
     </div>`;
 }
 
-/* حصص المستثمرين في اللاعب نفسه + طلبات الشراء الجاية عليه كمستثمر */
+function mkTimeLeft(ms) {
+    const d = Number(ms || 0) - Date.now();
+    if (d <= 0) return "خلص الوقت";
+    const h = Math.floor(d / 3600000), m = Math.floor((d % 3600000) / 60000);
+    if (h >= 1) return `${h} ساعة${m ? " و" + m + " دقيقة" : ""}`;
+    return `${Math.max(1, m)} دقيقة`;
+}
+
+/* ===== طلباتي المعلقة: كل حاجة لسه ما اتنفذتش وبتخص اللاعب — بتتشال أول ما تتنفذ أو تتلغي ===== */
+function mkPendingHTML() {
+    const me = B.user;
+    if (!me) return "";
+    const rows = [];
+    const mine = (v) => B.normId(v) === B.normId(me.id);
+    /* 1) طلبات استثمار بعتها ومستنية المدير */
+    (S.requests || []).filter(r => r && r.status === "pending" && r.type !== "buyback" && mine(r.investorId)).forEach(r => {
+        const pd = r.playerDecision === "approved" ? " • اللاعب وافق" : r.playerDecision === "refused" ? " • اللاعب رفض (قرار المدير هو النافذ)" : "";
+        rows.push({ k: "req", id: r.id, title: `طلب شراء ${r.pct}% في ${r.playerName || r.playerId}`, sub: `بسعر ${mkMoney(r.price)} للنسبة = ${mkMoney(r.cost)} نقطة`, state: `مستني موافقة المدير${pd}` });
+    });
+    /* 2) عروض البيع المفتوحة بتاعته */
+    (S.orders || []).filter(o => o && o.status === "open" && mine(o.investorId)).forEach(o => {
+        rows.push({
+            k: "offer", id: o.id, title: `عرض بيع ${o.pct}% من ${o.playerName || o.playerId}`,
+            sub: `بسعر ${mkMoney(o.price)} للنسبة — تاخد ${mkMoney(o.net)} بعد العمولة`,
+            state: `في السوق — باقي ${mkTimeLeft(o.expiresAt)}`,
+            action: `<button class="mk-mini" type="button" onclick="mkCancelMyOffer('${mkEsc(o.id)}')">إلغاء العرض</button>`
+        });
+    });
+    /* 3) طلبات شراء حصته اللي هو بعتها لمستثمر */
+    (S.requests || []).filter(r => r && r.type === "buyback" && r.status === "pending" && mine(r.playerId)).forEach(r => {
+        rows.push({ k: "bb-out", id: r.id, title: `شراء حصتك ${r.pct}% من ${r.investorName || r.investorId}`, sub: `بسعر ${mkMoney(r.price)} للنسبة = ${mkMoney(r.gross)} نقطة`, state: "مستني رد المستثمر" });
+    });
+    /* 4) طلبات شراء حصة جاية عليه كمستثمر */
+    (S.requests || []).filter(r => r && r.type === "buyback" && r.status === "pending" && mine(r.investorId)).forEach(r => {
+        rows.push({
+            k: "bb-in", id: r.id, title: `${r.playerName || r.playerId} عايز يشتري ${r.pct}% منك`,
+            sub: `بسعر ${mkMoney(r.price)} للنسبة = ${mkMoney(r.gross)} نقطة — انت تاخد ${mkMoney(r.net)}`,
+            state: "مستني ردك",
+            action: `<div style="display:flex;gap:6px">
+                <button class="mk-mini" type="button" style="background:#065f46;border-color:#10b981;color:#d1fae5;" onclick="mkBuybackAns('${mkEsc(r.id)}','approved')">موافقة</button>
+                <button class="mk-mini" type="button" style="background:#7f1d1d;border-color:#ef4444;color:#fee2e2;" onclick="mkBuybackAns('${mkEsc(r.id)}','refused')">رفض</button>
+            </div>`
+        });
+    });
+    /* 5) طلبات استثمار جاية عليه ومستنية قرار المدير */
+    (S.requests || []).filter(r => r && r.status === "pending" && r.type !== "buyback" && mine(r.playerId)).forEach(r => {
+        const pd = r.playerDecision === "approved" ? " • ✅ وافقت" : r.playerDecision === "refused" ? " • 🚫 رفضت" : " • مستني ردك";
+        rows.push({ k: "req-in", id: r.id, title: `${r.investorName || r.investorId} عايز ${r.pct}% منك`, sub: `بسعر ${mkMoney(r.price)} للنسبة = ${mkMoney(r.cost)} نقطة`, state: `قرار المدير${pd}` });
+    });
+    if (!rows.length) return "";
+    return `<div class="mk-mine" style="border-color:#38bdf8">
+        <div class="mk-mine-h">⏳ طلباتي المعلقة (${rows.length})</div>
+        ${rows.map(r => `<div class="mk-mine-row" style="flex-wrap:wrap">
+            <div class="mk-card-mid" style="flex:1">
+                <div class="mk-card-name">${mkEsc(r.title)}</div>
+                <div class="mk-card-sub">${mkEsc(r.sub)}</div>
+                <div class="mk-card-sub" style="margin-top:3px;color:#93c5fd">${mkEsc(r.state)}</div>
+            </div>
+            ${r.action || ""}
+        </div>`).join("")}
+        <div class="mk-card-sub">أي حاجة بتتنفذ أو تتلغي بتتشال من هنا على طول.</div>
+    </div>`;
+}
+
+/* حصص المستثمرين في اللاعب نفسه */
 function mkMySharesHTML() {
     const me = B.user;
     if (!me) return "";
     const inMe = (S.holdings || []).filter(h => h && B.normId(h.playerId) === B.normId(me.id) && Number(h.pct) > 0);
-    const askMe = (S.requests || []).filter(r => r && r.type === "buyback" && r.status === "pending" && B.normId(r.investorId) === B.normId(me.id));
-    if (!inMe.length && !askMe.length) return "";
+    if (!inMe.length) return "";
     const st = S.prices[me.id] || {};
-    return `${askMe.length ? `<div class="mk-mine" style="border-color:#f59e0b">
-        <div class="mk-mine-h">📥 طلبات شراء حصتك منك (${askMe.length})</div>
-        ${askMe.map(r => `<div class="mk-mine-row" style="flex-wrap:wrap">
-            <div class="mk-ava">${mkEsc(String(r.playerName || "?").charAt(0))}</div>
-            <div class="mk-card-mid">
-                <div class="mk-card-name">${mkEsc(r.playerName || "لاعب")}</div>
-                <div class="mk-card-sub">عايز ${r.pct}% بسعر ${mkMoney(r.price)} للنسبة = ${mkMoney(r.gross)} نقطة • انت تاخد ${mkMoney(r.net)}</div>
-            </div>
-            <div style="display:flex;gap:6px;width:100%;margin-top:7px">
-                <button class="mk-btn mk-btn-gold" type="button" style="flex:1" onclick="mkBuybackAns('${mkEsc(r.id)}','approved')">موافقة</button>
-                <button class="mk-btn mk-btn-ghost" type="button" style="flex:1" onclick="mkBuybackAns('${mkEsc(r.id)}','refused')">رفض</button>
-            </div>
-        </div>`).join("")}
-        <div class="mk-card-sub">لو رفضت أو سكتّ مفيش حاجة بتتحرك.</div>
-    </div>` : ""}
-    ${inMe.length ? `<div class="mk-mine">
+    return `${inMe.length ? `<div class="mk-mine">
         <div class="mk-mine-h">حصص مستثمرين فيك (${inMe.length})</div>
         ${inMe.map(h => `<div class="mk-mine-row">
             <div class="mk-ava">${mkEsc(String(h.investorName || "?").charAt(0))}</div>
@@ -15404,7 +15471,7 @@ function mkMarketHTML() {
             ${[["market", "السوق"], ["portfolio", "محفظتي"], ["log", "السجل"], ["leaders", "المتصدرين"]].map(([k, t]) =>
                 `<button class="mk-tab ${S.tab === k ? "on" : ""}" type="button" onclick="mkSetTab('${k}')">${t}</button>`).join("")}
         </div>
-        ${S.tab === "market" ? (S.loadErr ? `<div class="mk-empty">${mkEsc(S.loadErr)}</div>` : mkMyRequestsHTML() + mkMySharesHTML() + mkMyHoldingsStrip() + `<div class="mk-list">${list.map(mkCard).join("") || `<div class="mk-empty">مفيش لاعبين</div>`}</div>`) : ""}
+        ${S.tab === "market" ? (S.loadErr ? `<div class="mk-empty">${mkEsc(S.loadErr)}</div>` : mkPendingHTML() + mkMyRequestsHTML() + mkMySharesHTML() + mkMyHoldingsStrip() + `<div class="mk-list">${list.map(mkCard).join("") || `<div class="mk-empty">مفيش لاعبين</div>`}</div>`) : ""}
         ${S.tab === "portfolio" ? mkPortfolioHTML() : ""}
         ${S.tab === "log" ? mkLogHTML() : ""}
         ${S.tab === "leaders" ? mkLeadersHTML() : ""}

@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.22.79">
+    <meta name="plh-build" content="2026.12.22.80">
     <meta name="mobile-web-app-capable" content="yes">
     <title>دوري المحترفين | Pro League Hub</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -4236,7 +4236,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.22.79";
+        const PLH_APP_VERSION = "2026.12.22.80";
         function plhVerNum(v) { return String(v || "").split(/[^0-9]+/).filter(Boolean).map(Number); }
         function plhVerNewer(remote, local) {
             const a = plhVerNum(remote), b = plhVerNum(local);
@@ -19824,7 +19824,7 @@ Object.assign(window, {
     if (!root) return;
     root.innerHTML = `<div class="co-wrap">
       <div class="co-top">
-        <div class="co-top-l"><div class="co-ava-coach">م</div><div class="co-top-txt"><b>مدربك</b><div class="co-top-sub">جاهز</div></div></div>
+        <div class="co-top-l"><div class="co-ava-coach"><img src="coach_avatar_small.png" alt="" onload="this.parentNode.classList.add('on')" onerror="this.parentNode.classList.add('noimg');this.remove()"><span>م</span></div><div class="co-top-txt"><b>مدربك</b><div class="co-top-sub">جاهز</div></div></div>
       </div>
       <div class="co-chat"><div class="co-static"><div class="co-static-in"><div class="co-h2">مدربك</div><div class="co-sub">حصلت مشكلة في تحميل الجلسة. اسحب لتحديث الصفحة وهترجع.</div></div></div></div>
     </div>`;
@@ -19848,7 +19848,7 @@ Object.assign(window, {
     const pauseBtn = (th.open && !st.open && leftSec > 0) ? `<button class="co-iconbtn co-pausebtn${pausedNow ? " on" : ""}" type="button" onclick="coachPauseToggle()">${pausedNow ? "كمل" : "وقف"}</button>` : "";
     const top = `<div class="co-top">
         <div class="co-top-row1">
-          <div class="co-ava-coach">م</div>
+          <div class="co-ava-coach co-ava-big"><img src="coach_avatar.png" loading="lazy" alt="" onload="this.parentNode.classList.add('on')" onerror="this.parentNode.classList.add('noimg');this.remove()"><span>م</span></div>
           <div class="co-top-txt">
             <b>مدربك</b>
             <div class="co-top-sub">${esc(p.name || "")} • ${quotaLine}</div>
@@ -19895,7 +19895,7 @@ Object.assign(window, {
       const answered = mine && list.slice(i + 1).some(x => x.r === "c");
       const ava = mine
         ? `<div class="co-ava-me">${esc(String((p.name || "?").trim().charAt(0)))}</div>`
-        : `<div class="co-ava-coach">م</div>`;
+        : `<div class="co-ava-coach"><img src="coach_avatar_small.png" alt="" onload="this.parentNode.classList.add('on')" onerror="this.parentNode.classList.add('noimg');this.remove()"><span>م</span></div>`;
       const avaCell = lastOfGroup ? ava : `<div class="co-ava-ghost"></div>`;
       const body = `${m.img ? `<img class="co-img" src="${m.img}" alt="">` : ""}${m.voice ? `<div class="co-myvoice"><button class="co-myvoice-btn" type="button" onclick="coachPlayMine(${i})">${(window.__minePlaying === i) ? "■" : "▶"}</button><span class="co-myvoice-dur">${m.voice.dur ? m.voice.dur + "″" : "🎙️"}</span></div>${m.t ? `<div class="co-myvoice-txt">${fmt(m.t)}</div>` : ""}` : fmt(m.t)}`;
       const txtLen = mine ? 0 : speakable(m.t).length;
@@ -19916,7 +19916,7 @@ Object.assign(window, {
         </div>`;
     }).join("");
     const typing = C.busy ? `<div class="co-row coach" id="coTyping">
-        <div class="co-ava-coach">م</div>
+        <div class="co-ava-coach"><img src="coach_avatar_small.png" alt="" onload="this.parentNode.classList.add('on')" onerror="this.parentNode.classList.add('noimg');this.remove()"><span>م</span></div>
         <div class="co-bcol"><div class="co-bub coach co-typing"><span class="co-dots"><i></i><i></i><i></i></span></div></div>
       </div>` : "";
     root.innerHTML = `<div class="co-wrap">${top}
@@ -20158,6 +20158,13 @@ Object.assign(window, {
     .co-top-txt b{font-size:13.5px;color:#f8fafc}
     .co-top-txt small{font-size:10px;color:#94a3b8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
     .co-top-r{display:flex;align-items:center;gap:6px;flex:0 0 auto}
+    .co-ava-coach{position:relative;overflow:hidden;padding:0}
+    .co-ava-coach img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0;transition:opacity .25s;border-radius:50%}
+    .co-ava-coach.on img{opacity:1}
+    .co-ava-coach span{position:relative;z-index:0}
+    .co-ava-coach.on span,.co-ava-coach.noimg span{opacity:1}
+    .co-ava-coach.on:not(.noimg) span{opacity:0}
+    .co-ava-big{width:42px !important;height:42px !important;flex:0 0 42px !important;border-radius:50%}
     .co-ava-coach{width:30px;height:30px;border-radius:50%;background:linear-gradient(135deg,#2b3648,#1b2433);display:flex;align-items:center;justify-content:center;font-size:12.5px;font-weight:900;color:#cbd5e1;flex:0 0 30px;border:0}
     .co-ava-me{width:30px;height:30px;border-radius:50%;background:#2a2320;color:#e3c9a8;font-weight:900;font-size:12.5px;display:flex;align-items:center;justify-content:center;flex:0 0 30px;border:0}
     .co-iconbtn{width:34px !important;height:34px !important;border-radius:12px !important;border:1px solid rgba(255,255,255,.08) !important;background:rgba(255,255,255,.03) !important;color:#93a3b8 !important;display:flex;align-items:center;justify-content:center;padding:0;cursor:pointer;transition:background .15s,color .15s,transform .1s}

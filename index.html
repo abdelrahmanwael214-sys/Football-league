@@ -4223,7 +4223,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.22.68";
+        const PLH_APP_VERSION = "2026.12.22.69";
         function plhVerNum(v) { return String(v || "").split(/[^0-9]+/).filter(Boolean).map(Number); }
         function plhVerNewer(remote, local) {
             const a = plhVerNum(remote), b = plhVerNum(local);
@@ -18910,14 +18910,47 @@ Object.assign(window, {
     return book || NEED_SMART;
   }
 
-  /* ---------- الكوتة ---------- */
+  /* ---------- الوقت (ميزانية المدرب اليومية) ---------- */
+  function dayKeyCairo(d) {
+    try { return new Date(d || Date.now()).toLocaleDateString("en-CA", { timeZone: "Africa/Cairo" }); }
+    catch (e) { return new Date(d || Date.now()).toISOString().slice(0, 10); }
+  }
+  function msToMidnight() {
+    try {
+      const parts = new Intl.DateTimeFormat("en-GB", { timeZone: "Africa/Cairo", hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false }).formatToParts(new Date());
+      const g = (t) => Number((parts.find(p => p.type === t) || {}).value || 0);
+      return ((24 * 3600) - (g("hour") * 3600 + g("minute") * 60 + g("second"))) * 1000;
+    } catch (e) { return 0; }
+  }
+  function fmtToMidnight() {
+    const mins = Math.max(1, Math.ceil(msToMidnight() / 60000));
+    const h = Math.floor(mins / 60), m = mins % 60;
+    return h > 0 ? `${h} ساعة و${m} دقيقة` : `${m} دقيقة`;
+  }
+  function mmss(sec) {
+    const x = Math.max(0, Math.round(Number(sec) || 0));
+    return Math.floor(x / 60) + ":" + String(x % 60).padStart(2, "0");
+  }
   function cState(p) {
     const c = (p && p.coach) || {};
-    const credits = Number(c.credits || 0) || 0;
+    const S = C.settings || { dailyMin: 7, days: 5 };
+    const today = dayKeyCairo();
+    const sameDay = c.day === today;
+    const secUsed = sameDay ? (Number(c.secUsed || 0) || 0) : 0;
+    const daysUsed = Number(c.daysUsed || 0) || 0;
+    const extraSec = Number(c.extraSec || 0) || 0;
+    const total = Math.round(Number(S.dailyMin || 7) * 60) + extraSec;
+    const left = Math.max(0, total - secUsed);
     const open = !!c.open;
-    const freeAt = Number(c.freeAt || 0) || 0;
-    const free = !freeAt || Date.now() >= freeAt;
-    return { credits, open, freeAt, free, canStart: open || credits > 0 || free, mode: open ? "open" : credits > 0 ? "credit" : free ? "free" : "locked" };
+    const dayCounted = sameDay && secUsed > 0;
+    const daysOut = !open && daysUsed >= Number(S.days || 5) && !dayCounted;
+    return {
+      today, secUsed, daysUsed, extraSec, total, left, open, daysOut,
+      paused: !!c.paused,
+      dailyMin: Number(S.dailyMin || 7), days: Number(S.days || 5),
+      canStart: open || (!daysOut && left > 0),
+      mode: open ? "open" : (!daysOut && left > 0) ? "time" : "locked"
+    };
   }
   function myPlayerDoc() {
     const me = B.user;
@@ -18932,6 +18965,85 @@ Object.assign(window, {
     await updateDoc(ref, { coach: next });
     return next;
   }
+  async function loadCoachSettings() {
+    try {
+      const snap = await getDoc(doc(db, "app_settings", "coach"));
+      const d = (snap.exists() && snap.data()) || {};
+      const dailyMin = Number(d.dailyMin || 0) || 7;
+      const days = Number(d.days || 0) || 5;
+      C.settings = { dailyMin: Math.max(1, Math.min(60, dailyMin)), days: Math.max(1, Math.min(60, days)) };
+    } catch (e) { C.settings = C.settings || { dailyMin: 7, days: 5 }; }
+    return C.settings;
+  }
+  /* خصم الثواني على السيرفر — بيدير اليوم والعدّاد مع بعض */
+  async function chargeCoachSec(delta) {
+    const d = Math.round(Number(delta) || 0);
+    if (d <= 0) return null;
+    const ref = doc(db, "players", C.pid);
+    const snap = await getDoc(ref);
+    const cur = (snap.exists() && snap.data().coach) || {};
+    const today = dayKeyCairo();
+    const sameDay = cur.day === today;
+    const secUsed = (sameDay ? (Number(cur.secUsed || 0) || 0) : 0) + d;
+    const daysUsed = (Number(cur.daysUsed || 0) || 0) + (sameDay ? 0 : 1);
+    const next = Object.assign({}, cur, { day: today, secUsed, daysUsed, lastAt: Date.now() });
+    await updateDoc(ref, { coach: next });
+    return next;
+  }
+  let TIV = null;
+  function timerStop() { if (TIV) { clearInterval(TIV); TIV = null; } }
+  function timerStart() { if (TIV) return; TIV = setInterval(tick, 1000); }
+  function paintTimer() {
+    const el = document.getElementById("coTimer");
+    if (!el) return;
+    const st = cState(myPlayerDoc());
+    const left = C.liveLeft == null ? st.left : Math.max(0, C.liveLeft);
+    el.textContent = "متبقي " + mmss(left);
+    el.classList.toggle("warn", left > 0 && left < 60);
+    el.classList.toggle("zero", left <= 0);
+  }
+  async function persistTimer() {
+    const used = Math.round(C.usedLocal || 0);
+    if (used <= 0) return;
+    C.usedLocal = 0;
+    try { await chargeCoachSec(used); } catch (e) { console.warn("coach timer save", e); }
+  }
+  function tick() {
+    const th = C.thread;
+    if (!th || !th.open) { timerStop(); return; }
+    const sec = document.getElementById("coachSec");
+    if (!sec || sec.classList.contains("hidden")) return;
+    if (C.paused) return;
+    if (!(th.msgs || []).some(m => m && m.r === "u")) return;   /* الوقت يبدأ من أول سؤال */
+    if (C.liveLeft == null) C.liveLeft = cState(myPlayerDoc()).left;
+    if (C.liveLeft <= 0) { lockCoach(); return; }
+    if (Date.now() - (C.lastAct || 0) > 60000) { setPaused(true); return; }
+    C.liveLeft = Math.max(0, C.liveLeft - 1);
+    C.usedLocal = (C.usedLocal || 0) + 1;
+    paintTimer();
+    if (C.usedLocal >= 15) persistTimer();
+    if (C.liveLeft <= 0) lockCoach();
+  }
+  async function lockCoach() {
+    timerStop();
+    C.liveLeft = 0;
+    await persistTimer();
+    C.paused = true;
+    try { await saveCoachField(C.pid, { paused: true }); } catch (e) {}
+    render();
+  }
+  async function setPaused(v) {
+    C.paused = !!v;
+    if (!C.paused) { C.lastAct = Date.now(); timerStart(); }
+    try { await saveCoachField(C.pid, { paused: C.paused }); } catch (e) {}
+    render();
+  }
+  window.coachPauseToggle = async () => {
+    const st = cState(myPlayerDoc());
+    if (st.left <= 0) return B.showToast("خلص وقتك النهاردة", true);
+    await persistTimer();
+    setPaused(!C.paused);
+  };
 
   /* ---------- المحادثة ---------- */
   async function loadThread() {
@@ -18955,29 +19067,33 @@ Object.assign(window, {
   async function startSession() {
     const p = myPlayerDoc();
     const st = cState(p);
-    if (!st.canStart) return B.showToast("الكوتة مقفولة — استنى الجلسة المجانية أو المدير يفتحلك", true);
+    if (!st.canStart) return B.showToast(st.daysOut ? "خلصت أيام المدرب — كلّم المدير" : "خلص وقتك النهاردة، هيتفتح بكرة", true);
     C.thread = C.thread || { msgs: [], open: false };
     C.thread.open = true;
     C.thread.startedAt = C.thread.startedAt || Date.now();
     C.thread.mode = st.mode;
-    if (!C.thread.msgs.length) C.thread.msgs.push({ r: "c", t: "أهلاً يا " + (p.name || "") + " 👋\nأنا مدربك. اسألني عن تشكيلتك، مركز معيّن، كارت، أو إزاي تكسر أسلوب خصم. الجلسة دي مفتوحة لحد ما تقولي «خلصت».", at: Date.now() });
+    C.paused = false;
+    C.lastAct = Date.now();
+    C.liveLeft = st.left;
+    C.usedLocal = 0;
+    if (!C.thread.msgs.length) C.thread.msgs.push({ r: "c", t: "أهلاً يا " + (p.name || "") + " 👋\nأنا مدربك. اسألني عن تشكيلتك، مركز معيّن، كارت، أو إزاي تكسر أسلوب خصم. الوقت بيبدأ من أول سؤالك.", at: Date.now() });
     await saveThread();
+    try { await saveCoachField(C.pid, { paused: false }); } catch (e) {}
     render();
+    timerStart();
   }
-  async function endSession() {
+  async function endSession(why) {
     stopSpeech();
+    timerStop();
     if (!C.thread || !C.thread.open) return;
-    const p = myPlayerDoc();
-    const st = cState(p);
+    await persistTimer();
     C.thread.open = false;
     C.thread.endedAt = Date.now();
+    C.thread.msgs = C.thread.msgs || [];
+    C.thread.msgs.push({ r: "c", t: why === "idle" ? "قفلت الجلسة لعدم النشاط. لو رجعت كلمني تاني." : "خلصنا الجلسة — إجاباتك محفوظة، وارجعلي في أي وقت.", at: Date.now(), sys: true });
     await saveThread();
-    try {
-      if (st.open) { /* مفتوح دائم — مفيش خصم */ }
-      else if (st.credits > 0) { await saveCoachField(C.pid, { credits: Math.max(0, st.credits - 1), lastAt: Date.now() }); }
-      else { await saveCoachField(C.pid, { freeAt: Date.now() + GAP, lastAt: Date.now() }); }
-      B.showToast("الجلسة خلصت — إجاباتك محفوظة");
-    } catch (e) { console.warn("coach end", e); B.showToast("مش قادرين نقفل الجلسة — جرّب تاني", true); }
+    try { await saveCoachField(C.pid, { paused: true }); } catch (e) {}
+    B.showToast("الجلسة خلصت — إجاباتك محفوظة");
     C.ctx = buildContext();
     render();
   }
@@ -19062,6 +19178,10 @@ Object.assign(window, {
     const q = String(txt || "").trim();
     if ((!q && !C.img) || C.busy) return;
     stopSpeech();
+    C.lastAct = Date.now();
+    if (C.paused) { C.paused = false; timerStart(); try { saveCoachField(C.pid, { paused: false }); } catch (e) {} }
+    const _st0 = cState(myPlayerDoc());
+    if (_st0.left <= 0) return B.showToast("خلص وقتك النهاردة، هيتفتح بكرة", true);
     if (!C.thread || !C.thread.open) return B.showToast("ابدأ جلسة الأول", true);
     const img = C.img;
     C.busy = true;
@@ -19139,7 +19259,7 @@ Object.assign(window, {
     try {
       const sec = document.getElementById("coachSec");
       if (sec && !window.__coachVoiceObs) {
-        window.__coachVoiceObs = new MutationObserver(() => { if (sec.classList.contains("hidden")) stopSpeech(); });
+        window.__coachVoiceObs = new MutationObserver(() => { if (sec.classList.contains("hidden")) { stopSpeech(); try { persistTimer(); } catch (e) {} } });
         window.__coachVoiceObs.observe(sec, { attributes: true, attributeFilter: ["class"] });
       }
     } catch (e) {}
@@ -19293,7 +19413,11 @@ Object.assign(window, {
     const p = myPlayerDoc();
     const st = cState(p);
     const th = C.thread || { msgs: [], open: false };
-    const quotaLine = st.open ? "مفتوح دايماً" : st.credits > 0 ? `${st.credits} جلسة إضافية` : st.free ? "جلسة مجانية متاحة" : `الجلسة الجاية ${fmtDay(st.freeAt)}`;
+    const leftSec = C.liveLeft == null ? st.left : Math.max(0, C.liveLeft);
+    const daysLeft = Math.max(0, st.days - st.daysUsed);
+    const quotaLine = st.open ? "مفتوح دايماً" : st.daysOut ? "خلصت أيام المدرب" : `متبقي ${mmss(leftSec)} النهاردة • فاضل ${daysLeft} ${daysLeft === 1 ? "يوم" : "أيام"}`;
+    const timerChip = (th.open && !st.open) ? `<div class="co-tchip${leftSec <= 0 ? " zero" : leftSec < 60 ? " warn" : ""}" id="coTimer">متبقي ${mmss(leftSec)}</div>` : "";
+    const pauseBtn = (th.open && !st.open && leftSec > 0) ? `<button class="co-iconbtn co-pausebtn" type="button" onclick="coachPauseToggle()">${C.paused ? "استكمال" : "إيقاف"}</button>` : "";
     const top = `<div class="co-top">
         <div class="co-top-l">
           <div class="co-ava-coach">م</div>
@@ -19303,6 +19427,8 @@ Object.assign(window, {
           </div>
         </div>
         <div class="co-top-r">
+          ${timerChip}
+          ${pauseBtn}
           ${TTS_OK ? `<button class="co-iconbtn co-voice${C.voiceOn ? " on" : ""}" type="button" onclick="toggleVoice()" title="سماع ردود المدرب">الصوت</button>` : ""}
           <button class="co-iconbtn" type="button" onclick="coachToggleForm()" title="صورة تشكيلتك"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg></button>
           ${th.open ? `<button class="co-iconbtn co-end" type="button" onclick="coachEnd()" title="اقفل الجلسة">✕</button>` : ""}
@@ -19313,7 +19439,7 @@ Object.assign(window, {
       const body = st.canStart
         ? `<div class="co-static-in">
              <div class="co-h2">${th.msgs.length ? "جلسة جديدة" : "ابدأ جلستك"}</div>
-             <div class="co-sub">جلسة واحدة مجانية كل 5 أيام، وتفضل مفتوحة لحد ما تقول «خلصت». ${st.credits > 0 ? `معاك ${st.credits} جلسة إضافية من المدير.` : ""}</div>
+             <div class="co-sub">عندك ${st.dailyMin} دقيقة مع المدرب كل يوم، لمدة ${st.days} أيام. الوقت بيعد بس وانت بتتكلم، وبيقف لوحده بعد دقيقة سكوت.</div>
            </div>`
         : `<div class="co-static-in co-lock">
              <div class="co-lock-ico">🔒</div>
@@ -19361,14 +19487,14 @@ Object.assign(window, {
       <div class="co-bottom">
         ${C.img ? `<div class="co-prev"><img src="${C.img.dataUrl}" alt=""><div class="co-prev-x" onclick="coachClearImg()">✕</div></div>` : ""}
         ${C.imgBusy ? `<div class="co-prev-t" style="text-align:center;">بنجهّز الصورة…</div>` : ""}
-        <div class="co-compose">
+        ${leftSec <= 0 ? `<div class="co-lockbar">خلص وقتك النهاردة، هيتفتح بكرة<div class="co-lockbar-s">فاضل ${fmtToMidnight()}</div></div>` : `<div class="co-compose">
           <button class="co-send-round" type="button" onclick="coachSend()" ${C.busy ? "disabled" : ""} title="ابعت">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5"/><path d="M6 11l6-6 6 6"/></svg>
           </button>
           <input id="coInput" class="co-input" placeholder="اكتب رسالتك…" onkeydown="if(event.key==='Enter'){coachSend()}" onfocus="setTimeout(()=>coachScroll(),300)">
           <button class="co-plus" type="button" onclick="coachPickImage()" title="ارفع صورة">+</button>
           <input type="file" id="coFile" accept="image/*" style="display:none" onchange="coachOnFile(this)">
-        </div>
+        </div>`}
       </div>
     </div>`;
     paintFormationCards();
@@ -19391,23 +19517,42 @@ Object.assign(window, {
     const box = document.getElementById("coachAdminBox");
     if (!box) return;
     if (!B.isAdmin()) { box.innerHTML = `<div class="mk-empty">غير مصرح</div>`; return; }
+    const S = C.settings || { dailyMin: 7, days: 5 };
     const rows = (B.players || []).slice().sort((a, b) => String(a.name || "").localeCompare(String(b.name || ""), "ar"));
     box.innerHTML = `<div class="co-adm">
-        <div class="co-adm-h">مدرب اللاعبين — مين يقدر يفتح جلسة</div>
-        <div class="co-adm-note">كل لاعب عنده جلسة مجانية كل 5 أيام. من هنا تفتحله جلسة دلوقتي، تديله جلسات زيادة، أو تفتحهوله دايماً.</div>
+        <div class="co-adm-h">مدرب اللاعبين — الوقت</div>
+        <div class="co-adm-note">كل لاعب عنده ميزانية وقت يومية للمدرب. الوقت بيعد بس وهو بيتكلم، وبيقف لوحده بعد دقيقة سكوت.</div>
+        <div class="co-adm-set">
+          <label>دقايق في اليوم<input id="coAdmMin" type="number" min="1" max="60" value="${S.dailyMin}"></label>
+          <label>عدد الأيام<input id="coAdmDays" type="number" min="1" max="60" value="${S.days}"></label>
+          <button class="co-mini gold" type="button" onclick="coachAdminSaveSettings()">حفظ</button>
+        </div>
         ${rows.map(p => {
           const st = cState(p);
+          const usedMin = Math.round(st.secUsed / 60 * 10) / 10;
           return `<div class="co-adm-row">
-            <div class="co-adm-name">${esc(p.name || p.id)}<small>${st.open ? "مفتوح دايماً" : st.credits > 0 ? `${st.credits} جلسة إضافية` : st.free ? "جلسة مجانية متاحة" : `مقفول لحد ${fmtDay(st.freeAt)}`}</small></div>
+            <div class="co-adm-name">${esc(p.name || p.id)}<small>${st.open ? "مفتوح دايماً" : `${usedMin} دقيقة النهاردة • ${st.daysUsed}/${st.days} يوم`}</small></div>
             <div class="co-adm-btns">
-              <button class="co-mini" type="button" onclick="coachAdminAct('${esc(p.id)}','now')">افتح دلوقتي</button>
-              <button class="co-mini" type="button" onclick="coachAdminAct('${esc(p.id)}','one')">+1 جلسة</button>
+              <button class="co-mini" type="button" onclick="coachAdminAct('${esc(p.id)}','extra5')">+5 دقايق</button>
+              <button class="co-mini" type="button" onclick="coachAdminAct('${esc(p.id)}','reset')">تصفير</button>
               <button class="co-mini gold" type="button" onclick="coachAdminAct('${esc(p.id)}','forever')">${st.open ? "اقفل الدائم" : "افتح دايماً"}</button>
             </div>
           </div>`;
         }).join("")}
       </div>`;
   }
+  window.coachAdminSaveSettings = async () => {
+    if (!B.isAdmin()) return;
+    const mn = Number((document.getElementById("coAdmMin") || {}).value || 0) || 7;
+    const dy = Number((document.getElementById("coAdmDays") || {}).value || 0) || 5;
+    try {
+      await setDoc(doc(db, "app_settings", "coach"), { dailyMin: Math.max(1, Math.min(60, mn)), days: Math.max(1, Math.min(60, dy)), savedAtMs: Date.now(), savedBy: (B.user && B.user.id) || "" }, { merge: true });
+      await loadCoachSettings();
+      B.showToast("الإعدادات اتحفظت ✅");
+      coachAdminRender();
+      render();
+    } catch (e) { B.showToast("الإعدادات ما اتحفظتش", true); }
+  };
   function confirmDlg(title, body, okLabel) {
     return new Promise(resolve => {
       if (!window.mkDialog) return resolve(window.confirm(title));
@@ -19429,19 +19574,19 @@ Object.assign(window, {
     const p = (B.players || []).find(x => x && String(x.id) === String(pid));
     if (!p) return;
     const st = cState(p);
-    const labels = { now: "افتح جلسة دلوقتي", one: "زيد جلسة", forever: st.open ? "اقفل الفتح الدائم" : "افتح دايماً" };
+    const labels = { extra5: "زيادة 5 دقايق", reset: "تصفير وقت النهاردة", forever: st.open ? "اقفل الفتح الدائم" : "افتح دايماً" };
     const bodies = {
-      now: `هيتم فتح جلسة لـ <b>${esc(p.name)}</b> دلوقتي، ويقدر يبدأ محادثة فوراً.`,
-      one: `هيتم إضافة <b>جلسة واحدة</b> لرصيد <b>${esc(p.name)}</b> (يبقى ${st.credits + 1}).`,
-      forever: st.open ? `هيتم إلغاء الفتح الدائم لـ <b>${esc(p.name)}</b>، ويرجع للكوتة العادية.` : `هيتم فتح المدرب لـ <b>${esc(p.name)}</b> <b>دايماً</b> من غير كوتة.`
+      extra5: `هيتم إضافة <b>5 دقايق</b> لوقت <b>${esc(p.name)}</b> النهاردة.`,
+      reset: `هيتم تصفير وقت <b>${esc(p.name)}</b> النهاردة (يرجع ${st.dailyMin} دقيقة) — عدد الأيام المستخدمة مش هيتغير.`,
+      forever: st.open ? `هيتم إلغاء الفتح الدائم لـ <b>${esc(p.name)}</b>، ويرجع للميزانية اليومية.` : `هيتم فتح المدرب لـ <b>${esc(p.name)}</b> <b>دايماً</b> من غير وقت.`
     };
     const ok = await confirmDlg(labels[kind], bodies[kind], "أكد");
     if (!ok) return;
     try {
-      if (kind === "now") await saveCoachField(p.id, { freeAt: 0 });
-      else if (kind === "one") await saveCoachField(p.id, { credits: st.credits + 1 });
+      if (kind === "extra5") await saveCoachField(p.id, { extraSec: (Number((p.coach || {}).extraSec || 0) || 0) + 300 });
+      else if (kind === "reset") await saveCoachField(p.id, { day: dayKeyCairo(), secUsed: 0, paused: false });
       else await saveCoachField(p.id, { open: !st.open });
-      const msg = kind === "now" ? "المدرب اتفتح لك دلوقتي — تقدر تبدأ جلسة." : kind === "one" ? "المدير زادلك جلسة مع المدرب." : (st.open ? "الفتح الدائم للمدرب اتلغى." : "المدرب مفتوح لك دايماً 🎉");
+      const msg = kind === "extra5" ? "المدير زادلك 5 دقايق مع المدرب." : kind === "reset" ? "وقتك مع المدرب اتصفّر النهاردة." : (st.open ? "الفتح الدائم للمدرب اتلغى." : "المدرب مفتوح لك دايماً 🎉");
       try { await B.pushNotification("coach", "🤖 المدرب", msg, p.id); } catch (e) {}
       B.showToast(`تم — ${p.name}: ${msg}`);
       coachAdminRender();
@@ -19466,6 +19611,16 @@ Object.assign(window, {
     if (!C.pid) { render(); return; }
     try { await loadPlaybook(); } catch (e) {}
     try { await loadThread(); } catch (e) {}
+    try { await loadCoachSettings(); } catch (e) {}
+    try {
+      const _p = myPlayerDoc();
+      const _st = cState(_p);
+      C.liveLeft = _st.left;
+      C.paused = _st.paused || _st.left <= 0;
+      C.lastAct = Date.now();
+      C.usedLocal = 0;
+      if (C.thread && C.thread.open && !C.paused) timerStart();
+    } catch (e) {}
     try { ttsInit(); } catch (e) {}
     C.ctx = buildContext();
     try { C.formation = await coachFormationGet(); } catch (e) { C.formation = null; }
@@ -19523,6 +19678,7 @@ Object.assign(window, {
   window.coachShowOld = () => { const b = document.getElementById("coOldBox"); if (b) b.style.display = b.style.display === "none" ? "block" : "none"; };
   window.coachAdminRender = coachAdminRender;
   window.coachAdminAct = (pid, kind) => coachAdminAct(pid, kind);
+  window.coachAdminSetSettings = window.coachAdminSetSettings;
 
   /* ---------- الستايل ---------- */
   try {
@@ -19549,6 +19705,12 @@ Object.assign(window, {
     .co-static-in{background:transparent;border:0;border-radius:0;padding:14px 2px}
     .co-start-pill{width:100%;height:52px;border-radius:26px;border:0;background:linear-gradient(135deg,#7c3aed,#5b21b6);color:#fff;font-weight:900;font-size:14.5px;cursor:pointer}
     .co-lockline{text-align:center;font-size:11.5px;color:#8b9ab0;padding:14px 0}
+    .co-tchip{font-size:11px;font-weight:900;color:#93c5fd;background:rgba(59,130,246,.14);border:1px solid rgba(59,130,246,.35);border-radius:999px;padding:4px 10px;white-space:nowrap;font-variant-numeric:tabular-nums}
+    .co-tchip.warn{color:#fcd34d;background:rgba(245,158,11,.15);border-color:rgba(245,158,11,.45)}
+    .co-tchip.zero{color:#fca5a5;background:rgba(239,68,68,.15);border-color:rgba(239,68,68,.45)}
+    .co-pausebtn{width:auto !important;padding:0 9px !important;font-size:10.5px;font-weight:900;border-radius:999px !important}
+    .co-lockbar{width:100%;text-align:center;font-size:12.5px;font-weight:800;color:#fca5a5;background:rgba(239,68,68,.1);border:1px solid rgba(239,68,68,.3);border-radius:22px;padding:14px 12px;line-height:1.7}
+    .co-lockbar-s{font-size:10.5px;font-weight:700;color:#94a3b8;margin-top:3px}
     .co-voice{width:auto !important;padding:0 11px !important;font-size:11px;font-weight:900;border-radius:999px !important}
     .co-voice.on{color:#6ee7b7 !important;border-color:rgba(52,211,153,.5) !important;background:rgba(16,185,129,.14) !important}
     .co-spk{width:24px;height:20px;border-radius:7px;border:0;background:transparent;color:#7c8aa0;display:inline-flex;align-items:center;justify-content:center;padding:0;cursor:pointer;vertical-align:-4px;margin-inline-end:5px}

@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.22.82">
+    <meta name="plh-build" content="2026.12.22.83">
     <meta name="mobile-web-app-capable" content="yes">
     <title>دوري المحترفين | Pro League Hub</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -4244,7 +4244,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.22.82";
+        const PLH_APP_VERSION = "2026.12.22.83";
         function plhVerNum(v) { return String(v || "").split(/[^0-9]+/).filter(Boolean).map(Number); }
         function plhVerNewer(remote, local) {
             const a = plhVerNum(remote), b = plhVerNum(local);
@@ -19090,15 +19090,29 @@ Object.assign(window, {
   window.coachJumpNew = () => { C.newPill = false; C.holdScroll = 0; render(); setTimeout(() => coachScroll(), 30); };
   window.coachResumeFromComposer = async () => {
     try { B.showToast("شغّل الوقت الأول عشان تقدر تكتب"); } catch (e) {}
-    await persistTimer();
-    await setPaused(false);
-    setTimeout(() => { const i = document.getElementById("coInput"); if (i) i.focus(); }, 250);
+    await window.coachPauseToggle(true);
+    setTimeout(() => { const i = document.getElementById("coInput"); if (i) i.focus(); }, 200);
   };
-  window.coachPauseToggle = async () => {
+  /* التبديل بيحصل في نفس الفريم — الشبكة بعد كده */
+  window.coachPauseToggle = async (forceRun) => {
     const st = cState(myPlayerDoc());
     if (st.left <= 0) return B.showToast("خلص وقتك النهاردة", true);
-    await persistTimer();
-    setPaused(!C.paused);
+    if (C.pauseBusy) return;
+    C.pauseBusy = true;
+    const want = forceRun === true ? false : !C.paused;
+    const prev = C.paused;
+    C.paused = want;
+    if (!want) { C.lastAct = Date.now(); timerStart(); }
+    render();
+    try {
+      await persistTimer();
+      await saveCoachField(C.pid, { paused: want });
+    } catch (e) {
+      C.paused = prev;
+      if (prev) timerStop();
+      render();
+      B.showToast("مش قادرين نحفظ الحالة — جرّب تاني", true);
+    } finally { C.pauseBusy = false; }
   };
 
   /* ---------- المحادثة ---------- */
@@ -19141,10 +19155,10 @@ Object.assign(window, {
     C.liveLeft = st.left;
     C.usedLocal = 0;
     if (!C.thread.msgs.length) C.thread.msgs.push({ r: "c", t: "أهلاً يا " + (p.name || "") + " 👋\nأنا مدربك. اسألني عن تشكيلتك، مركز معيّن، كارت، أو إزاي تكسر أسلوب خصم. الوقت بيبدأ من أول سؤالك.", at: Date.now() });
-    await saveThread();
-    try { await saveCoachField(C.pid, { paused: false }); } catch (e) {}
     render();
     timerStart();
+    saveThread().catch(() => {});
+    saveCoachField(C.pid, { paused: false }).catch(() => {});
   }
   async function endSession(why) {
     stopSpeech();
@@ -20103,7 +20117,10 @@ Object.assign(window, {
     if (_cs && !_cs.classList.contains("hidden")) setTimeout(() => { try { coachOpen(); } catch (e) {} }, 60);
   } catch (e) {}
   window.coachStart = () => startSession();
-  window.coachEnd = () => endSession();
+  window.coachEnd = () => {
+    try { B.go("homeSec"); } catch (e) {}
+    endSession();
+  };
   window.coachSend = () => { const el = document.getElementById("coInput"); const v = el ? el.value : ""; if (el) el.value = ""; sendMessage(v); };
   window.coachQuick = (q) => sendMessage(q);
   window.coachSpeak = (i) => speakIndex(Number(i));

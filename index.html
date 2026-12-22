@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.22.85">
+    <meta name="plh-build" content="2026.12.22.86">
     <meta name="mobile-web-app-capable" content="yes">
     <title>دوري المحترفين | Pro League Hub</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -4244,7 +4244,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.22.85";
+        const PLH_APP_VERSION = "2026.12.22.86";
         function plhVerNum(v) { return String(v || "").split(/[^0-9]+/).filter(Boolean).map(Number); }
         function plhVerNewer(remote, local) {
             const a = plhVerNum(remote), b = plhVerNum(local);
@@ -17874,7 +17874,7 @@ const QUIZ_BANK = [
   {"id": "q190", "diff": "medium", "q": "الفريق اللي بيخلص آخر في الدوري المصري بيهبط لـ؟", "opts": ["الدوري الممتاز ب", "دوري الدرجة الثانية", "مفيش هبوط", "دوري الشباب"], "a": 2, "why": "آخر الفرق بتهبط للدوري الأدنى."},
   {"id": "q191", "diff": "medium", "q": "أنهي بطولة أوروبية بتلعب بين أبطال الدوريات؟", "opts": ["دوري أبطال أوروبا", "كأس السوبر", "كأس العالم للأندية", "الدوري الأوروبي"], "a": 0, "why": "دوري الأبطال بين أبطال الدوريات الأوروبية."},
   {"id": "q192", "diff": "medium", "q": "كأس العالم للأندية بتلعب بين أبطال أنهي قارات؟", "opts": ["أفريقيا بس", "أمريكا الجنوبية بس", "أوروبا بس", "كل القارات"], "a": 3, "why": "بتلعب بين أبطال كل القارات."},
-  {"id": "q193", "diff": "medium", "q": "الأهلي لعب كأس العالم للأندية كام مرة؟", "opts": ["3 مرات", "10 مرات", "مرة", "6 مرات"], "a": 3, "why": "الأهلي لعبها كذا مرة، وأشهرها 2006 و2021 و2022."},
+  {"id": "q193", "diff": "medium", "q": "الأهلي لعب كأس العالم للأندية كام مرة؟", "opts": ["3 مرات", "10 مرات", "مرة", "6 مرات"], "a": 1, "why": "الأهلي لعبها كذا مرة، وأشهرها 2006 و2021 و2022."},
   {"id": "q194", "diff": "medium", "q": "الأهلي كسب ميدالية برونزية في كأس العالم للأندية سنة كام؟", "opts": ["2015", "2006", "2010", "2019"], "a": 1, "why": "الأهلي أخد البرونزية في 2006."},
   {"id": "q195", "diff": "medium", "q": "مين اللاعب اللي سجل للأهلي في كأس العالم للأندية 2006 ضد أوكلاند؟", "opts": ["محمد بركات", "عماد متعب", "حسام غالي", "أبو تريكة"], "a": 3, "why": "أبو تريكة سجل في مونديال الأندية 2006."},
   {"id": "q196", "diff": "medium", "q": "ريال مدريد كسب دوري أبطال أوروبا 2022 على حساب مين؟", "opts": ["مانشستر سيتي", "بايرن", "ليفربول", "تشيلسي"], "a": 2, "why": "ريال مدريد كسب ليفربول 1-0 في باريس."},

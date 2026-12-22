@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.22.73">
+    <meta name="plh-build" content="2026.12.22.74">
     <meta name="mobile-web-app-capable" content="yes">
     <title>دوري المحترفين | Pro League Hub</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -4236,7 +4236,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.22.73";
+        const PLH_APP_VERSION = "2026.12.22.74";
         function plhVerNum(v) { return String(v || "").split(/[^0-9]+/).filter(Boolean).map(Number); }
         function plhVerNewer(remote, local) {
             const a = plhVerNum(remote), b = plhVerNum(local);
@@ -4841,6 +4841,7 @@ window.plhDebugRole = () => {
                 b.classList.toggle("active", b.dataset.sec === secId);
             });
             try { localStorage.setItem(LAST_SEC_KEY, secId); } catch (_) {}
+            try { sessionStorage.setItem("plh_sec", secId); } catch (_) {}
             if (!skipScroll && !plhNavPopping) {
                 try {
                     const _cur = plhNavViewOf(secId);
@@ -5082,7 +5083,7 @@ window.plhDebugRole = () => {
             let targetSec = "homeSec";
             if (isRestored) {
                 try {
-                    const savedSec = localStorage.getItem(LAST_SEC_KEY);
+                    const savedSec = (function(){ try { return sessionStorage.getItem("plh_sec") || localStorage.getItem(LAST_SEC_KEY); } catch (e) { return localStorage.getItem(LAST_SEC_KEY); } })();
                     if (savedSec && $(savedSec) && (savedSec !== "adminSec" || admin)) targetSec = savedSec;
                 } catch (_) {}
             }
@@ -19560,6 +19561,29 @@ Object.assign(window, {
   window.coachVoiceTap = (i) => voiceTap(Number(i));
   window.coachVoiceText = (i) => { C.vbOpen = C.vbOpen || {}; C.vbOpen[i] = !C.vbOpen[i]; render(); };
 
+  function saveCoachUI() {
+    try {
+      const ch = document.getElementById("coChat");
+      const inp = document.getElementById("coInput");
+      sessionStorage.setItem("plh_coach_ui", JSON.stringify({ scroll: ch ? ch.scrollTop : 0, draft: inp ? inp.value : (C.draft || "") }));
+    } catch (e) {}
+  }
+  function readCoachUI() {
+    try { return JSON.parse(sessionStorage.getItem("plh_coach_ui") || "{}") || {}; } catch (e) { return {}; }
+  }
+  function restoreCoachUI(first) {
+    try {
+      const ui = readCoachUI();
+      const inp = document.getElementById("coInput");
+      if (inp && ui.draft) { inp.value = ui.draft; C.draft = ui.draft; }
+      const ch = document.getElementById("coChat");
+      if (ch && first && typeof ui.scroll === "number" && ui.scroll > 0) { ch.scrollTop = ui.scroll; C.holdScroll = Date.now(); }
+      if (ch && !ch.__plhScroll) {
+        ch.__plhScroll = 1;
+        ch.addEventListener("scroll", () => { clearTimeout(window.__plhCs); window.__plhCs = setTimeout(saveCoachUI, 300); }, { passive: true });
+      }
+    } catch (e) {}
+  }
   function fallbackShell() {
     const root = document.getElementById("coachRoot");
     if (!root) return;
@@ -19664,16 +19688,18 @@ Object.assign(window, {
           <button class="co-send-round" type="button" onclick="coachSend()" ${C.busy ? "disabled" : ""} title="ابعت">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5"/><path d="M6 11l6-6 6 6"/></svg>
           </button>
-          <input id="coInput" class="co-input" placeholder="اكتب رسالتك…" onkeydown="if(event.key==='Enter'){coachSend()}" onfocus="setTimeout(()=>coachScroll(),300)">
+          <input id="coInput" class="co-input" placeholder="اكتب رسالتك…" onkeydown="if(event.key==='Enter'){coachSend()}" oninput="try{saveCoachUI()}catch(e){}" onfocus="setTimeout(()=>coachScroll(),300)">
           <button class="co-plus" type="button" onclick="coachPickImage()" title="ارفع صورة">+</button>
           <input type="file" id="coFile" accept="image/*" style="display:none" onchange="coachOnFile(this)">
         </div>`}
       </div>
     </div>`;
     paintFormationCards();
+    restoreCoachUI(false);
     coachScroll();
   }
   function coachScroll() {
+    if (C.holdScroll && Date.now() - C.holdScroll < 2500) return;
     const el = document.getElementById("coChat");
     if (el) el.scrollTop = el.scrollHeight;
     const a = document.getElementById("coAnchor");
@@ -19801,6 +19827,7 @@ Object.assign(window, {
       if (C.thread && C.thread.open && !C.paused) timerStart();
     } catch (e) {}
     try { ttsInit(); } catch (e) {}
+    try { restoreCoachUI(true); } catch (e) {}
     C.ctx = buildContext();
     try { C.formation = await coachFormationGet(); } catch (e) { C.formation = null; }
     render();

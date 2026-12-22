@@ -4223,7 +4223,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.22.67";
+        const PLH_APP_VERSION = "2026.12.22.68";
         function plhVerNum(v) { return String(v || "").split(/[^0-9]+/).filter(Boolean).map(Number); }
         function plhVerNewer(remote, local) {
             const a = plhVerNum(remote), b = plhVerNum(local);
@@ -4829,8 +4829,11 @@ window.plhDebugRole = () => {
             try { localStorage.setItem(LAST_SEC_KEY, secId); } catch (_) {}
             if (!skipScroll && !plhNavPopping) {
                 try {
-                    if (plhNavStack[plhNavStack.length - 1] !== secId) plhNavStack.push(secId);
-                    history.pushState({ plh: 1 }, "");
+                    const _cur = plhNavViewOf(secId);
+                    if (!plhNavSame(plhNavStack[plhNavStack.length - 1], _cur)) {
+                        plhNavStack.push(_cur);
+                        history.pushState({ plh: 1, sec: _cur.sec, comp: _cur.comp }, "");
+                    }
                 } catch (e) {}
             }
             try { plhRefreshForSection(secId); } catch (e) {}          /* قراءة عند الحاجة بس */
@@ -4844,11 +4847,21 @@ window.plhDebugRole = () => {
             setTimeout(() => { try { plhBkWires(); } catch (e) {} }, 150);
         }
         /* زر الرجوع في أندرويد: يرجع خطوة جوه التطبيق، وميقفلش غير من الرئيسية */
-        var plhNavStack = ["homeSec"];
+        var plhNavStack = [{ sec: "homeSec", comp: null }];
         var plhNavPopping = false;
         function plhNavCur() {
             const el = document.querySelector(".sec:not(.hidden)");
             return el ? el.id : "homeSec";
+        }
+        /* مفتاح الشاشة: القسم + البطولة المفتوحة جواه */
+        function plhNavViewOf(secId) {
+            let comp = null;
+            try { comp = (typeof activeCompId !== "undefined" && activeCompId) ? activeCompId : null; } catch (e) { comp = null; }
+            return { sec: secId || plhNavCur(), comp: comp };
+        }
+        function plhNavSame(a, b) {
+            if (!a || !b) return false;
+            return a.sec === b.sec && (a.comp || null) === (b.comp || null);
         }
         try { history.replaceState({ plh: 1 }, ""); } catch (e) {}
         /* حارس في الهيستوري: أول رجوع من الرئيسية بيتمسك ويسأل، مش بيقفل التطبيق على طول */
@@ -4857,11 +4870,12 @@ window.plhDebugRole = () => {
         var plhExitAsking = false, plhExitAllowed = false, plhExitResetTimer = null;
         /* بنظبط الاستاك على القسم الظاهر فعلاً — ده اللي كان بيخلي الرجوع يقفز قسمين */
         function plhNavSync() {
-            const cur = plhNavCur();
-            const i = plhNavStack.lastIndexOf(cur);
+            const cur = plhNavViewOf(plhNavCur());
+            let i = -1;
+            for (let k = plhNavStack.length - 1; k >= 0; k--) { if (plhNavSame(plhNavStack[k], cur)) { i = k; break; } }
             if (i >= 0) plhNavStack = plhNavStack.slice(0, i + 1);
             else plhNavStack.push(cur);
-            if (!plhNavStack.length) plhNavStack = ["homeSec"];
+            if (!plhNavStack.length) plhNavStack = [{ sec: "homeSec", comp: null }];
             return cur;
         }
         window.plhNavSync = plhNavSync;
@@ -4902,7 +4916,7 @@ window.plhDebugRole = () => {
                 if (ev && ev.state && ev.state.plhPlayer) return;          /* مشغل الكليب بيتصرف لوحده */
                 if (typeof clpState !== "undefined" && clpState && (clpState.expanded || clpState.menuOpen)) return;
                 const cur = plhNavSync();
-                if (cur === "homeSec" || plhNavStack.length <= 1) {
+                if (cur.sec === "homeSec" || plhNavStack.length <= 1) {
                     if (plhExitAllowed) return;                /* وافق على الخروج — الرجوع بيكمل وبيقفل */
                     try { history.pushState({ plhGuard: 1 }, ""); } catch (e) {}   /* بنمسك الرجوع */
                     plhAskExitApp();
@@ -4910,9 +4924,10 @@ window.plhDebugRole = () => {
                 }
                 plhNavPopping = true;
                 plhNavStack.pop();
-                const prev = plhNavStack[plhNavStack.length - 1] || "homeSec";
-                switchSec(prev, true);
-                try { history.pushState({ plh: 1 }, ""); } catch (e) {}
+                const prev = plhNavStack[plhNavStack.length - 1] || { sec: "homeSec", comp: null };
+                try { if (prev.comp && typeof activeCompId !== "undefined") activeCompId = prev.comp; } catch (e) {}
+                switchSec(prev.sec || "homeSec", true);
+                try { history.pushState({ plh: 1, sec: prev.sec, comp: prev.comp || null }, ""); } catch (e) {}
             } catch (e) { console.warn("back", e); }
             finally { plhNavPopping = false; }
         });

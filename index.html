@@ -398,6 +398,11 @@
 
         /* ===== LAYOUT & TOPBAR ===== */
         .app { max-width: 1180px; margin: 0 auto; padding: 11px 11px calc(90px + env(safe-area-inset-bottom, 12px)); }
+        .home-comps-entry{display:flex;align-items:center;gap:10px;justify-content:space-between;background:linear-gradient(160deg,rgba(17,28,51,.9),rgba(11,21,36,.9));border:1px solid rgba(255,255,255,.09);border-radius:16px;padding:12px 14px;margin:2px 0 10px}
+        .hce-main{min-width:0}
+        .hce-t{font-size:13.5px;font-weight:900;color:#fff}
+        .hce-s{font-size:10.5px;color:#94a3b8;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:210px}
+        .hce-b{flex:0 0 auto;border:0;border-radius:12px;padding:9px 16px;font-size:12px;font-weight:900;background:linear-gradient(135deg,#7c3aed,#5b21b6);color:#fff;cursor:pointer}
         .topbar {
             position: sticky;
             top: 8px;
@@ -2315,6 +2320,13 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         <!-- ===== 1. HOME / DASHBOARD (v2) ===== -->
         <section id="homeSec" class="sec">
             <div id="homeFinalSpotlight" class="hidden"></div>
+            <div class="home-comps-entry">
+                <div class="hce-main">
+                    <div class="hce-t">🏆 البطولات</div>
+                    <div class="hce-s" id="homeCompsSub">كل البطولات والجداول والنهائيات</div>
+                </div>
+                <button class="hce-b" type="button" onclick="try{PLH_BRIDGE.go('compsSec')}catch(e){}">افتح</button>
+            </div>
 
             <div class="plh-row-hero">
                 <section class="plh-hero">
@@ -4223,7 +4235,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.22.70";
+        const PLH_APP_VERSION = "2026.12.22.71";
         function plhVerNum(v) { return String(v || "").split(/[^0-9]+/).filter(Boolean).map(Number); }
         function plhVerNewer(remote, local) {
             const a = plhVerNum(remote), b = plhVerNum(local);
@@ -4823,6 +4835,7 @@ window.plhDebugRole = () => {
             try { if (typeof clpState !== "undefined" && clpState) clpStop(); } catch (e) {}
             document.querySelectorAll(".sec").forEach(s => s.classList.add("hidden"));
             $(secId).classList.remove("hidden");
+            if (secId === "coachSec") { try { if (window.coachOpen) window.coachOpen(); } catch (e) {} }
             document.querySelectorAll(".nav-tab, .drawer-item").forEach(b => {
                 b.classList.toggle("active", b.dataset.sec === secId);
             });
@@ -7142,7 +7155,16 @@ window.renderRRAdmin = renderRRAdmin;
 
         function predictionWidgetHTML(m) {
             if (!currentUser) return "";
-            const myPred = predictionsCache.find(p => p.matchId === m.id && p.userId === currentUser.id);
+            const _pid = String(currentUser.id || "");
+            const _docId = m.id + "_" + _pid;
+            let myPred = predictionsCache.find(p => p && p.matchId === m.id && String(p.userId || "") === _pid)
+                || predictionsCache.find(p => p && p.id === _docId);
+            if (!myPred) {
+                try {
+                    const lp = localStorage.getItem("plh_pred_" + m.id);
+                    if (lp) myPred = { pick: lp, userId: _pid, matchId: m.id, local: true };
+                } catch (e) {}
+            }
             const rewardPts = m.isPeak ? 2 : 1;
             if (myPred) {
                 const lbl = myPred.pick === "home" ? `فوز ${m.homeName}` : myPred.pick === "away" ? `فوز ${m.awayName}` : "تعادل";
@@ -7163,11 +7185,28 @@ window.renderRRAdmin = renderRRAdmin;
             if (!currentUser) return;
             const m = matchesCache.find(x => x.id === matchId);
             if (!m || m.status === "completed") return showToast("المباراة انتهت بالفعل!", true);
-            await setDoc(doc(db, "predictions", `${matchId}_${currentUser.id}`), {
-                matchId, userId: currentUser.id, userName: currentUser.name, pick,
-                isPeak: Boolean(m.isPeak), settled: false, createdAt: serverTimestamp()
-            });
-            showToast("تم تسجيل توقعك بنجاح! 🔮");
+            const _id = `${matchId}_${currentUser.id}`;
+            const _entry = {
+                id: _id, matchId, userId: currentUser.id, userName: currentUser.name, pick,
+                isPeak: Boolean(m.isPeak), settled: false
+            };
+            try {
+                const i = predictionsCache.findIndex(p => p && p.id === _id);
+                if (i >= 0) predictionsCache[i] = Object.assign({}, predictionsCache[i], _entry);
+                else predictionsCache.push(_entry);
+            } catch (e) {}
+            try { localStorage.setItem("plh_pred_" + matchId, pick); } catch (e) {}
+            try { if (typeof renderMatches === "function") renderMatches(); } catch (e) {}
+            try {
+                await setDoc(doc(db, "predictions", _id), {
+                    matchId, userId: currentUser.id, userName: currentUser.name, pick,
+                    isPeak: Boolean(m.isPeak), settled: false, createdAt: serverTimestamp()
+                });
+                showToast("تم تسجيل توقعك بنجاح! 🔮");
+            } catch (e) {
+                console.warn("pred save", e);
+                showToast("توقعك اتسجل على الجهاز — النت هيمنعه يتزامن دلوقتي", true);
+            }
         };
 
         async function settleMatchPredictions(matchObj, hg, ag) {
@@ -18632,7 +18671,7 @@ Object.assign(window, {
 
 <nav id="mobileDock" aria-label="التنقل السريع">
                 <button class="dock-item drawer-item active" data-sec="homeSec" type="button"><i data-lucide="house"></i><span>الرئيسية</span></button>
-                <button class="dock-item drawer-item" data-sec="compsSec" type="button"><i data-lucide="trophy"></i><span>البطولات</span></button>
+                <button class="dock-item drawer-item" data-sec="coachSec" type="button" onclick="try{coachOpen()}catch(e){}"><i data-lucide="bot"></i><span>المدرب</span></button>
                 <button class="dock-item drawer-item" data-sec="standingsSec" type="button"><i data-lucide="chart-no-axes-column-increasing"></i><span>الترتيب</span></button>
                 <button class="dock-item drawer-item" data-sec="matchesSec" type="button"><i data-lucide="calendar-days"></i><span>المباريات</span></button>
                 <button class="dock-item drawer-item" data-sec="clipsSec" type="button"><i data-lucide="clapperboard"></i><span>الكليبس</span></button>
@@ -19302,7 +19341,7 @@ Object.assign(window, {
       };
       sc.onerror = () => { TTS_NETFAILS++; fin(null); };
       sc.src = COACH_PROXY_URL + "?action=tts&text=" + encodeURIComponent(txt) +
-        "&playerId=" + encodeURIComponent(C.pid || "") + "&callback=" + cb + "&_=" + Date.now();
+        "&playerId=" + encodeURIComponent(C.pid || "") + "&voice=Charon&callback=" + cb + "&_=" + Date.now();
       document.body.appendChild(sc);
     });
   }
@@ -19704,6 +19743,11 @@ Object.assign(window, {
 
   /* ---------- فتح الشاشة ---------- */
   async function coachOpen() {
+    if (window.__coachOpening) return;
+    window.__coachOpening = true;
+    try { await coachOpenGo(); } finally { window.__coachOpening = false; }
+  }
+  async function coachOpenGo() {
     try { B.go("coachSec"); } catch (e) {}
     try {
       const bar = document.querySelector(".topbar");

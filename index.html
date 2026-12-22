@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.22.90">
+    <meta name="plh-build" content="2026.12.22.91">
     <meta name="mobile-web-app-capable" content="yes">
     <title>دوري المحترفين | Pro League Hub</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -4246,7 +4246,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.22.90";
+        const PLH_APP_VERSION = "2026.12.22.91";
         function plhVerNum(v) { return String(v || "").split(/[^0-9]+/).filter(Boolean).map(Number); }
         function plhVerNewer(remote, local) {
             const a = plhVerNum(remote), b = plhVerNum(local);
@@ -19697,7 +19697,6 @@ Object.assign(window, {
   window.coachAdminToggle = () => { C.adminMode = !C.adminMode; render(); };
 
   /* ---------- فويس من اللاعب ---------- */
-  const REC = { on: false, rec: null, chunks: [], t0: 0, iv: null, stream: null };
   function recPaint() {
     const lab = document.getElementById("coRecLabel");
     if (lab && !lab.textContent) lab.textContent = "";
@@ -19756,10 +19755,63 @@ Object.assign(window, {
     if (!j || j.ok === false) throw new Error((j && j.error) || "voice failed");
     return j;
   }
-  /* المايك بيفتح مسجل الموبايل نفسه — من غير أي إذن من الـ WebView */
+  /* المايك: تسجيل جوه التطبيق لو الإذن اتقبل، وإلا بيكمّل باختيار تسجيل جاهز */
+  const REC = { on: false, rec: null, chunks: [], t0: 0, iv: null, stream: null };
+  function micLog(p) { try { window.__micPath = p; console.log("[coach mic] " + p); } catch (e) {} }
+  function openAudioPicker() { const el = document.getElementById("coAudioFile"); if (el) el.click(); }
+  function recPaint() {
+    const b = document.getElementById("coMic");
+    const sp = b ? b.querySelector("span") : null;
+    if (sp) sp.textContent = REC.on ? "● " + Math.floor((Date.now() - REC.t0) / 1000) + "s" : "ارفع تسجيل";
+    if (b) b.classList.toggle("on", REC.on);
+  }
+  function recStopAll() {
+    clearInterval(REC.iv); REC.iv = null;
+    try { if (REC.stream) REC.stream.getTracks().forEach(t => t.stop()); } catch (e) {}
+    REC.stream = null; REC.on = false; recPaint();
+  }
+  async function startRecording() {
+    let stream;
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({ audio: true });   /* جوه اللمسة */
+    } catch (e) {
+      micLog("denied:" + (e && e.name ? e.name : "err"));
+      openAudioPicker();
+      return;
+    }
+    try {
+      const mime = (window.MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported("audio/webm")) ? "audio/webm" : "";
+      const rec = mime ? new MediaRecorder(stream, { mimeType: mime }) : new MediaRecorder(stream);
+      REC.stream = stream; REC.rec = rec; REC.chunks = []; REC.on = true; REC.t0 = Date.now();
+      rec.ondataavailable = (e) => { if (e.data && e.data.size) REC.chunks.push(e.data); };
+      rec.onstop = async () => {
+        const chunks = REC.chunks.slice();
+        const dur = Math.round((Date.now() - REC.t0) / 1000);
+        recStopAll();
+        if (!chunks.length) return;
+        const blob = new Blob(chunks, { type: chunks[0].type || "audio/webm" });
+        micLog("recorded:" + dur + "s");
+        await sendVoiceBlob(blob, dur);
+      };
+      rec.start();
+      REC.iv = setInterval(() => { recPaint(); if (Date.now() - REC.t0 >= 60000) { try { rec.stop(); } catch (e) {} } }, 500);
+      recPaint();
+      micLog("recording");
+    } catch (e) {
+      micLog("recorder-error:" + (e && e.name ? e.name : "err"));
+      recStopAll();
+      try { B.showToast("التسجيل مش راضي يشتغل — اختار تسجيل جاهز", true); } catch (x) {}
+      openAudioPicker();
+    }
+  }
   window.coachMic = () => {
-    const el = document.getElementById("coAudioFile");
-    if (el) el.click();
+    if (REC.on) { try { REC.rec.stop(); } catch (e) { recStopAll(); } return; }
+    if (!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia && window.MediaRecorder)) {
+      micLog("no-api");
+      openAudioPicker();
+      return;
+    }
+    startRecording();
   };
   function audioDuration(file) {
     return new Promise((resolve) => {

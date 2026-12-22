@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.22.88">
+    <meta name="plh-build" content="2026.12.22.89">
     <meta name="mobile-web-app-capable" content="yes">
     <title>دوري المحترفين | Pro League Hub</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -4246,7 +4246,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.22.88";
+        const PLH_APP_VERSION = "2026.12.22.89";
         function plhVerNum(v) { return String(v || "").split(/[^0-9]+/).filter(Boolean).map(Number); }
         function plhVerNewer(remote, local) {
             const a = plhVerNum(remote), b = plhVerNum(local);
@@ -19053,15 +19053,24 @@ Object.assign(window, {
     const secUsed = sameDay ? (Number(c.secUsed || 0) || 0) : 0;
     const daysUsed = Number(c.daysUsed || 0) || 0;
     const extraSec = Number(c.extraSec || 0) || 0;
-    const total = Math.round(Number(S.dailyMin || 7) * 60) + extraSec;
+    const minMin = Number(c.minMin || 0) || 0;
+    const daysOv = Number(c.days || 0) || 0;
+    const voiceOff = !!c.voiceOff;
+    const voiceLimit = (c.voiceLimit === undefined || c.voiceLimit === null || c.voiceLimit === "") ? -1 : (Number(c.voiceLimit) || 0);
+    const voiceDay = c.voiceDay === today ? today : today;
+    const voiceUsed = c.voiceDay === today ? (Number(c.voiceUsed || 0) || 0) : 0;
+    const total = Math.round((minMin || Number(S.dailyMin || 7)) * 60) + extraSec;
     const left = Math.max(0, total - secUsed);
     const open = !!c.open;
     const dayCounted = sameDay && secUsed > 0;
-    const daysOut = !open && daysUsed >= Number(S.days || 5) && !dayCounted;
+    const effDays = daysOv || Number(S.days || 5);
+    const daysOut = !open && daysUsed >= effDays && !dayCounted;
     return {
       today, secUsed, daysUsed, extraSec, total, left, open, daysOut,
       paused: !!c.paused,
-      dailyMin: Number(S.dailyMin || 7), days: Number(S.days || 5),
+      dailyMin: minMin || Number(S.dailyMin || 7), days: effDays,
+      voiceOff, voiceLimit, voiceUsed,
+      voiceLeft: voiceOff ? 0 : (voiceLimit < 0 ? Infinity : Math.max(0, voiceLimit - voiceUsed)),
       canStart: open || (!daysOut && left > 0),
       mode: open ? "open" : (!daysOut && left > 0) ? "time" : "locked"
     };
@@ -19428,7 +19437,7 @@ Object.assign(window, {
     try { if (TTS_AUDIO) { TTS_AUDIO.pause(); TTS_AUDIO = null; } } catch (e) {}
     if (C.speaking !== null) { C.speaking = null; render(); }
   }
-  function ttsFetch(txt) {
+  function ttsFetch(txt, _retry) {
     return new Promise((resolve) => {
       const hit = TTS_CACHE.get(txt);
       if (hit) return resolve(hit);
@@ -19444,7 +19453,15 @@ Object.assign(window, {
       };
       const timer = setTimeout(() => { TTS_NETFAILS++; fin(null); }, 30000);
       window[cb] = (data) => {
-        if (!data || data.ok === false) return fin(null);
+        if (!data || data.ok === false) {
+          const why = String((data && (data.error || data.message || data.reason)) || "");
+          if (!_retry && /429|quota|rate.?limit|too many/i.test(why)) {
+            fin(null);
+            setTimeout(() => { ttsFetch(txt, true).then(resolve); }, 2000);
+            return;
+          }
+          return fin(null);
+        }
         const src = audioFrom(data);
         if (src) TTS_CACHE.set(txt, src);
         fin(src);
@@ -19465,6 +19482,14 @@ Object.assign(window, {
     if (/^https?:\/\//.test(cand)) return cand;
     const mime = String(d.mime || inner.mime || "audio/mpeg");
     return "data:" + mime + ";base64," + cand;
+  }
+  async function chargeVoiceUse() {
+    const p = myPlayerDoc(); if (!p) return;
+    const c = p.coach || {};
+    const today = dayKeyCairo();
+    if (c.voiceLimit === undefined || c.voiceLimit === null || c.voiceLimit === "" || Number(c.voiceLimit) < 0) return;
+    const used = (c.voiceDay === today ? (Number(c.voiceUsed || 0) || 0) : 0) + 1;
+    try { await saveCoachField(C.pid, { voiceUsed: used, voiceDay: today }); } catch (e) {}
   }
   function ttsWarnOnce() {
     if (TTS_WARNED) return;
@@ -19516,6 +19541,7 @@ Object.assign(window, {
       if (!src) { if (C.speaking === i) ttsSoftFail(); return; }
       TTS_CACHE.set(txt, src);
       playSrc(i, src);
+      if (!VB[i] || !VB[i].counted) { if (VB[i]) VB[i].counted = true; try { chargeVoiceUse(); } catch (e) {} }
     };
     const timer = setTimeout(() => { TTS_NETFAILS++; finish(false); }, 30000);
     window[cb] = (data) => finish(true, data);
@@ -19524,33 +19550,9 @@ Object.assign(window, {
       "&playerId=" + encodeURIComponent(C.pid || "") + "&callback=" + cb + "&_=" + Date.now();
     document.body.appendChild(sc);
   }
+  /* المكبر الصغير والفويس نوت بيمشوا من نفس المكان: نفس الطلب، نفس الصوت، نفس الكاش */
   function speakIndex(i) {
-    if (!TTS_OK) return;
-    const msgs = (C.thread || {}).msgs || [];
-    const m = msgs[i];
-    if (!m || m.r !== "c" || m.err) return;
-    const txt = speakable(m.t);
-    if (!txt) return;
-    if (txt.length > TTS_MAX_CHARS) return;
-    if (C.speaking === i) { stopSpeech(); return; }
-    if (TTS_ENGINE === "proxy") {
-      const hit = TTS_CACHE.get(txt);
-      C.speaking = i;
-      render();
-      if (hit) playSrc(i, hit); else proxySpeak(i, txt);
-      return;
-    }
-    if (!window.speechSynthesis) { ttsFail(); return; }
-    try { window.speechSynthesis.cancel(); } catch (e) {}
-    const u = new SpeechSynthesisUtterance(txt);
-    u.lang = (TTS_VOICE && TTS_VOICE.lang) || "ar-EG";
-    try { if (TTS_VOICE) u.voice = TTS_VOICE; } catch (e) {}
-    u.rate = 0.98; u.pitch = 1;
-    u.onend = () => { if (C.speaking === i) { C.speaking = null; render(); } };
-    u.onerror = () => { if (C.speaking === i) { C.speaking = null; render(); } };
-    C.speaking = i;
-    render();
-    window.speechSynthesis.speak(u);
+    return voiceTap(i);
   }
   function toggleVoice() {
     C.voiceOn = !C.voiceOn;
@@ -19981,13 +19983,13 @@ Object.assign(window, {
       const avaCell = lastOfGroup ? ava : `<div class="co-ava-ghost"></div>`;
       const body = `${m.img ? `<img class="co-img" src="${m.img}" alt="">` : ""}${m.voice ? `<div class="co-myvoice"><button class="co-myvoice-btn" type="button" onclick="coachPlayMine(${i})">${(window.__minePlaying === i) ? "■" : "▶"}</button><span class="co-myvoice-dur">${m.voice.dur ? m.voice.dur + "″" : "🎙️"}</span></div>${m.t ? `<div class="co-myvoice-txt">${fmt(m.t)}</div>` : ""}` : fmt(m.t)}`;
       const txtLen = mine ? 0 : speakable(m.t).length;
-      const vbOn = !mine && !m.err && TTS_OK && C.voiceOn && txtLen > 0 && txtLen <= TTS_MAX_CHARS && vbState(i).state !== "fail";
+      const vbOn = !mine && !m.err && TTS_OK && C.voiceOn && st.voiceLeft > 0 && txtLen > 0 && txtLen <= TTS_MAX_CHARS && vbState(i).state !== "fail";
       const cardHTML = (m.card && C.pendingCmd) ? adminCardHTML() : "";
       const bub = cardHTML ? cardHTML : vbOn
         ? `${vbHTML(i, m)}<button class="co-vbtxt" type="button" onclick="coachVoiceText(${i})">${(C.vbOpen || {})[i] ? "إخفاء النص" : "النص"}</button>${(C.vbOpen || {})[i] ? `<div class="co-bub coach">${body}</div>` : ""}`
         : `<div class="co-bub ${mine ? "me" : "coach"} ${m.err ? "err" : ""}">${body}</div>`;
       const time = new Date(Number(m.at) || Date.now()).toLocaleTimeString("ar-EG", { hour: "2-digit", minute: "2-digit" });
-      const spk = (!mine && !m.err && TTS_OK && !vbOn && txtLen > 0 && txtLen <= TTS_MAX_CHARS) ? `<button class="co-spk${C.speaking === i ? " on" : ""}" type="button" onclick="coachSpeak(${i})" title="اسمع الرد"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${C.speaking === i ? '<rect x="7" y="7" width="10" height="10" rx="2" fill="currentColor" stroke="none"/>' : '<path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M18.5 5.5a9 9 0 0 1 0 13"/>'}</svg></button>` : "";
+      const spk = (!mine && !m.err && TTS_OK && st.voiceLeft > 0 && !vbOn && txtLen > 0 && txtLen <= TTS_MAX_CHARS) ? `<button class="co-spk${C.speaking === i ? " on" : ""}" type="button" onclick="coachSpeak(${i})" title="اسمع الرد"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${C.speaking === i ? '<rect x="7" y="7" width="10" height="10" rx="2" fill="currentColor" stroke="none"/>' : '<path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M18.5 5.5a9 9 0 0 1 0 13"/>'}</svg></button>` : "";
       const meta = (lastOfGroup || spk) ? `<div class="co-time">${spk}${lastOfGroup ? time + (mine && answered ? ` <span class="co-read">مقروء</span>` : "") : ""}</div>` : "";
       return `<div class="co-row ${mine ? "me" : "coach"}${firstOfGroup ? " first" : ""}${lastOfGroup ? " last" : ""}">
           ${avaCell}
@@ -20071,18 +20073,41 @@ Object.assign(window, {
         </div>
         ${rows.map(p => {
           const st = cState(p);
+          const c = p.coach || {};
           const usedMin = Math.round(st.secUsed / 60 * 10) / 10;
-          return `<div class="co-adm-row">
-            <div class="co-adm-name">${esc(p.name || p.id)}<small>${st.open ? "مفتوح دايماً" : `${usedMin} دقيقة النهاردة • ${st.daysUsed}/${st.days} يوم`}</small></div>
-            <div class="co-adm-btns">
-              <button class="co-mini" type="button" onclick="coachAdminAct('${esc(p.id)}','extra5')">+5 دقايق</button>
-              <button class="co-mini" type="button" onclick="coachAdminAct('${esc(p.id)}','reset')">تصفير</button>
-              <button class="co-mini gold" type="button" onclick="coachAdminAct('${esc(p.id)}','forever')">${st.open ? "اقفل الدائم" : "افتح دايماً"}</button>
+          const leftMin = Math.round(st.left / 60 * 10) / 10;
+          const vLim = (c.voiceLimit === undefined || c.voiceLimit === null || c.voiceLimit === "") ? "" : String(c.voiceLimit);
+          return `<div class="co-adm-row co-adm-p">
+            <div class="co-adm-name">${esc(p.name || p.id)}<small>${st.open ? "مفتوح دايماً" : `استخدم ${usedMin} د • فاضل ${leftMin} د • صوت ${st.voiceUsed}${st.voiceLimit >= 0 ? "/" + st.voiceLimit : ""} • ${st.daysUsed}/${st.days} يوم`}</small></div>
+            <div class="co-adm-fields">
+              <label>دقايق<input type="number" min="1" max="60" placeholder="${st.dailyMin}" value="${c.minMin || ""}" data-pid="${esc(p.id)}" data-f="minMin"></label>
+              <label>أيام<input type="number" min="1" max="60" placeholder="${st.days}" value="${c.days || ""}" data-pid="${esc(p.id)}" data-f="days"></label>
+              <label>حد الصوت<input type="number" min="0" max="99" placeholder="∞" value="${vLim}" data-pid="${esc(p.id)}" data-f="voiceLimit"></label>
+              <label class="co-adm-chk"><input type="checkbox" ${st.voiceOff ? "" : "checked"} data-pid="${esc(p.id)}" data-f="voiceOn">صوت</label>
+              <button class="co-mini gold" type="button" onclick="coachAdminSavePlayer('${esc(p.id)}')">حفظ</button>
+              <button class="co-mini" type="button" onclick="coachAdminAct('${esc(p.id)}','reset')">تصفير اليوم</button>
             </div>
           </div>`;
         }).join("")}
       </div>`;
   }
+  window.coachAdminSavePlayer = async (pid) => {
+    if (!B.isAdmin()) return;
+    const q = (f) => document.querySelector('[data-pid="' + pid + '"][data-f="' + f + '"]');
+    const minMin = q("minMin"), days = q("days"), vLim = q("voiceLimit"), vOn = q("voiceOn");
+    const patch = {
+      minMin: minMin && minMin.value ? Math.max(1, Math.min(60, Number(minMin.value) || 0)) : 0,
+      days: days && days.value ? Math.max(1, Math.min(60, Number(days.value) || 0)) : 0,
+      voiceLimit: vLim && vLim.value !== "" ? Math.max(0, Math.min(99, Number(vLim.value) || 0)) : -1,
+      voiceOff: vOn ? !vOn.checked : false
+    };
+    try {
+      await saveCoachField(pid, patch);
+      B.showToast("اتحفظ ✅");
+      coachAdminRender();
+      if (pid === C.pid) { const st = cState(myPlayerDoc()); C.liveLeft = st.left; render(); }
+    } catch (e) { B.showToast("ما اتحفظش — جرّب تاني", true); }
+  };
   window.coachAdminSaveSettings = async () => {
     if (!B.isAdmin()) return;
     const mn = Number((document.getElementById("coAdmMin") || {}).value || 0) || 7;
@@ -20126,7 +20151,7 @@ Object.assign(window, {
     if (!ok) return;
     try {
       if (kind === "extra5") await saveCoachField(p.id, { extraSec: (Number((p.coach || {}).extraSec || 0) || 0) + 300 });
-      else if (kind === "reset") await saveCoachField(p.id, { day: dayKeyCairo(), secUsed: 0, paused: false });
+      else if (kind === "reset") await saveCoachField(p.id, { day: dayKeyCairo(), secUsed: 0, paused: false, voiceUsed: 0, voiceDay: dayKeyCairo() });
       else await saveCoachField(p.id, { open: !st.open });
       const msg = kind === "extra5" ? "المدير زادلك 5 دقايق مع المدرب." : kind === "reset" ? "وقتك مع المدرب اتصفّر النهاردة." : (st.open ? "الفتح الدائم للمدرب اتلغى." : "المدرب مفتوح لك دايماً 🎉");
       try { await B.pushNotification("coach", "🤖 المدرب", msg, p.id); } catch (e) {}
@@ -20395,6 +20420,11 @@ Object.assign(window, {
     .co-adm{display:flex;flex-direction:column;gap:8px}
     .co-adm-h{font-size:13.5px;font-weight:900;color:#6d28d9}
     .co-adm-note{font-size:11px;color:#64748b;line-height:1.7;margin-bottom:4px}
+    .co-adm-p{flex-direction:column;align-items:stretch;gap:8px}
+    .co-adm-fields{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+    .co-adm-fields label{display:flex;align-items:center;gap:4px;font-size:10.5px;color:#94a3b8}
+    .co-adm-fields input[type=number]{width:52px;background:#0b1220;color:#e2e8f0;border:1px solid #334155;border-radius:8px;padding:5px 6px;font-size:11px}
+    .co-adm-chk input{width:auto}
     .co-adm-row{background:#ffffff;border:1px solid #e2e8f0;border-radius:12px;padding:10px}
     .co-adm-name{font-size:12.5px;font-weight:900;color:#0f172a !important;display:flex;justify-content:space-between;align-items:center;gap:8px}
     .co-adm-name small{font-size:10px;font-weight:700;color:#64748b !important}

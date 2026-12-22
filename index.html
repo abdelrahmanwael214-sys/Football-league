@@ -3072,6 +3072,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
                         </div>
                         <button id="editCompOpenBtn" class="btn btn-cyan btn-full btn-sm" type="button" style="margin-bottom:8px;">✏️ تعديل اسم/نوع/موسم المسابقة</button>
                         <button id="nextRoundBtn" class="btn btn-emerald btn-full btn-sm" type="button" style="margin-bottom:11px;">⚡ توليد الدور التالي بالمتأهلين (خروج المغلوب)</button>
+                        <div id="adminBracketBox" style="margin-bottom:11px;"></div>
                         <div class="field"><label>إضافة عضو يدوياً</label><select id="addPartSel"></select></div>
                         <div id="partGroupWrap" class="field hidden"><label>المجموعة</label><select id="partGroupSel"><option value="A">A</option><option value="B">B</option><option value="C">C</option><option value="D">D</option></select></div>
                         <button id="addPartBtn" class="btn btn-cyan btn-full btn-sm" type="button" style="margin-bottom:11px;">إضافة للمسابقة</button>
@@ -4207,7 +4208,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.22.56";
+        const PLH_APP_VERSION = "2026.12.22.57";
         function plhVerNum(v) { return String(v || "").split(/[^0-9]+/).filter(Boolean).map(Number); }
         function plhVerNewer(remote, local) {
             const a = plhVerNum(remote), b = plhVerNum(local);
@@ -6873,6 +6874,72 @@ window.plhDebugRole = () => {
         window.plhBkWires = plhBkWires;
         window.addEventListener("resize", () => { try { plhBkWires(); } catch (e) {} });
 
+/* ===== جدول خروج المغلوب: دور ورا دور، لتحت، ومقروء على 390px ===== */
+function renderBracketVerticalHTML(comp) {
+    const koMatches = matchesCache.filter(m => m && m.compId === comp.id && (comp.type === "knockout" || m.stage === "knockout"));
+    if (!koMatches.length) {
+        return `<div class="bk-wrap"><div class="bk-empty">مفيش مواجهات خروج مغلوب لسه — ابدأ بالقرعة أو ولّد الدور الأول.</div></div>`;
+    }
+    const ties = buildKnockoutTies(koMatches);
+    const rounds = [...new Set(ties.map(t => t.round))].sort((a, b) => roundSortWeight(a) - roundSortWeight(b));
+    const totalRounds = rounds.length;
+    const parts = rounds.map((rName, ri) => {
+        const list = ties.filter(t => t.round === rName);
+        const done = list.filter(t => t.winner).length;
+        const cards = list.map(t => {
+            const winA = t.winner && t.winner === t.teamA;
+            const winB = t.winner && t.winner === t.teamB;
+            const pen = (t.aPen !== null && t.aPen !== undefined && t.bPen !== null && t.bPen !== undefined)
+                ? `<div class="bk-pen">ترجيح ${t.aPen} - ${t.bPen}</div>` : "";
+            return `<div class="bk-tie${t.winner ? " done" : ""}">
+                <div class="bk-side${winA ? " win" : ""}"><span class="bk-nm">${esc(t.teamA || "—")}</span><b class="bk-sc">${t.doneCount ? t.aTotal : "–"}</b></div>
+                <div class="bk-side${winB ? " win" : ""}"><span class="bk-nm">${esc(t.teamB || "—")}</span><b class="bk-sc">${t.doneCount ? t.bTotal : "–"}</b></div>
+                ${pen}
+                <div class="bk-adv${t.winner ? "" : " wait"}">${t.winner ? `تأهل ${esc(t.winner)}` : "لسه ما اتحددش"}</div>
+            </div>`;
+        }).join("");
+        return `<div class="bk-round">
+            <div class="bk-round-h"><span class="bk-round-n">${esc(rName)}</span><span class="bk-round-c">${done}/${list.length} خلصوا</span></div>
+            <div class="bk-ties">${cards}</div>
+        </div>` + (ri < totalRounds - 1 ? `<div class="bk-conn"><i></i></div>` : "");
+    }).join("");
+    const lastTies = ties.filter(t => t.round === rounds[rounds.length - 1]);
+    const champion = comp.championName || ((lastTies[0] || {}).winner || "");
+    return `<div class="bk-wrap">
+        <div class="bk-head"><span>جدول خروج المغلوب</span><b>${totalRounds} دور</b></div>
+        ${parts}
+        ${champion ? `<div class="bk-champ">البطل: <b>${esc(champion)}</b></div>` : ""}
+    </div>`;
+}
+function renderAdminBracket(comp) {
+    const box = $("adminBracketBox");
+    if (!box) return;
+    if (!comp || comp.type === "league") { box.innerHTML = ""; return; }
+    box.innerHTML = renderBracketVerticalHTML(comp);
+}
+window.renderAdminBracket = renderAdminBracket;
+
+/* تأكيد جوه التطبيق بدل نافذة المتصفح */
+function plhConfirmDlg(title, bodyHTML, okLabel) {
+    return new Promise((resolve) => {
+        let settled = false;
+        const done = (v) => { if (!settled) { settled = true; resolve(v); } };
+        const okId = "plhCfOk" + Date.now();
+        window.__plhCfYes = (id) => { if (id !== okId) return; done(true); try { window.mkDialogClose(); } catch (e) {} };
+        window.mkDialog(`
+            <div class="mk-dlg-h">${esc(title)}</div>
+            <div class="mk-prev" style="font-size:12.5px;color:#cbd5e1;text-align:center;line-height:1.7">${bodyHTML}</div>
+            <div class="mk-dlg-actions">
+                <button class="mk-btn mk-btn-ghost" type="button" onclick="mkDialogClose()">إلغاء</button>
+                <button class="mk-btn mk-btn-gold" type="button" id="${okId}" onclick="window.__plhCfYes('${okId}')">${esc(okLabel || "تأكيد")}</button>
+            </div>`);
+        const obs = setInterval(() => {
+            if (!document.querySelector(".mk-dlg")) { clearInterval(obs); done(false); }
+        }, 250);
+        setTimeout(() => clearInterval(obs), 120000);
+    });
+}
+
         function renderStandings() {
             const area = $("standingsContent"), champArea = $("champBannerArea"), comp = getActiveComp();
             if (!comp) { champArea.innerHTML = ""; area.innerHTML = `<div class="panel"><div class="empty">اختر أو أنشئ بطولة أولاً.</div></div>`; return; }
@@ -9279,6 +9346,7 @@ window.plhDebugRole = () => {
                 $("partGroupWrap").classList.add("hidden"); $("qualifyBox").classList.add("hidden"); return;
             }
             $("adminCompLabel").textContent = `المسابقة الحالية: ${comp.name} (${typeLabels[comp.type]} • ${isCompSpecial(comp) ? "خاصة" : "موسم"})`;
+            try { renderAdminBracket(comp); } catch (e) { console.warn("bracket", e); }
             $("toggleRegBtn").textContent = comp.registrationPaused ? "فتح التسجيل" : "إيقاف التسجيل";
             const isGrp = comp.type === "groups_knockout";
             $("partGroupWrap").classList.toggle("hidden", !isGrp); $("qualifyBox").classList.toggle("hidden", !isGrp);
@@ -9425,7 +9493,7 @@ window.plhDebugRole = () => {
             const comp = adminSelectedComp(); if (!comp) return;
             const parts = [...(comp.participants || [])];
             if (parts.length < 2) return showToast("يلزم فريقان على الأقل!", true);
-            if (!confirm(`إجراء قرعة عشوائية لـ ${parts.length} فرق في "${comp.name}"؟`)) return;
+            if (!(await plhConfirmDlg("قرعة عشوائية", `توليد قرعة لـ <b>${parts.length}</b> فرق في «${esc(comp.name)}»؟<br>المواجهات الحالية للدور ده هتتولّد من جديد.`, "اعمل القرعة"))) return;
             for (let i = parts.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [parts[i], parts[j]] = [parts[j], parts[i]]; }
             const legs = Number(comp.legs || 1);
 
@@ -9469,7 +9537,7 @@ window.plhDebugRole = () => {
             const winners = latestTies.map(t => t.winner);
             if (winners.length < 2) return showToast("تم الوصول للنهائي بالفعل!", true);
             const nextRoundName = winners.length === 2 ? "النهائي" : winners.length <= 4 ? "نصف النهائي" : winners.length <= 8 ? "ربع النهائي" : "الدور التالي";
-            if (!confirm(`توليد (${nextRoundName}) بالمتأهلين: ${winners.join(" ، ")}؟`)) return;
+            if (!(await plhConfirmDlg(`توليد ${nextRoundName}`, `المتأهلون: <b>${winners.map(w => esc(w)).join(" • ")}</b><br>هيتم توليد المواجهات الجديدة للدور ده.`, `ولّد ${nextRoundName}`))) return;
             const legs = nextRoundName === "النهائي" ? 1 : Number(comp.legs || 1);
             for (let i = 0; i + 1 < winners.length; i += 2) {
                 await addDoc(collection(db, "comp_matches"), { compId: comp.id, stage: "knockout", groupName: "", roundName: nextRoundName, leg: legs === 2 ? 1 : 0, homeName: winners[i], awayName: winners[i+1], isPeak: nextRoundName === "النهائي", status: "scheduled", createdAt: serverTimestamp() });
@@ -9489,7 +9557,8 @@ window.plhDebugRole = () => {
         };
 
         window.removePart = async (compId, teamName) => {
-            if (!isAdminUser() || !confirm(`إزالة "${teamName}"؟`)) return;
+            if (!isAdminUser()) return;
+            if (!(await plhConfirmDlg("إزالة عضو", `إزالة <b>${esc(teamName)}</b> من المسابقة؟`, "إزالة"))) return;
             const comp = compsCache.find(c => c.id === compId); if (!comp) return;
             await updateDoc(doc(db, "competitions", compId), { participants: (comp.participants || []).filter(p => p.name !== teamName) });
             showToast("تمت الإزالة.");
@@ -17026,6 +17095,28 @@ window.MKT = {
     /* رسمة سريعة من غير تأخير ولا ease طويل */
     .mk-chart path { stroke-dasharray: 1400; stroke-dashoffset: 1400; animation: mkDraw .35s linear forwards; }
     @keyframes mkDraw { to { stroke-dashoffset: 0; } }
+    /* ===== جدول خروج المغلوب (موبايل: دور ورا دور لتحت) ===== */
+    .bk-wrap { background:linear-gradient(165deg,rgba(30,41,59,.96),rgba(11,18,32,.98)); border:1px solid rgba(148,163,184,.2); border-radius:16px; padding:12px 10px; }
+    .bk-head { display:flex; align-items:center; justify-content:space-between; font-size:13px; font-weight:900; color:#fcd34d; margin-bottom:10px; }
+    .bk-head b { background:rgba(252,211,77,.14); border:1px solid rgba(252,211,77,.35); border-radius:999px; padding:2px 9px; font-size:11.5px; color:#fcd34d; }
+    .bk-empty { font-size:12.5px; color:#94a3b8; text-align:center; padding:10px; }
+    .bk-round { display:flex; flex-direction:column; gap:8px; }
+    .bk-round-h { display:flex; align-items:center; justify-content:space-between; font-size:12px; font-weight:900; color:#e2e8f0; padding:2px 2px 0; }
+    .bk-round-c { font-size:11px; font-weight:800; color:#94a3b8; }
+    .bk-ties { display:flex; flex-direction:column; gap:8px; }
+    .bk-tie { background:rgba(15,23,42,.9); border:1px solid rgba(148,163,184,.22); border-radius:13px; padding:8px 10px; display:flex; flex-direction:column; gap:4px; }
+    .bk-tie.done { border-color:rgba(52,211,153,.35); }
+    .bk-side { display:flex; align-items:center; justify-content:space-between; gap:8px; font-size:13px; font-weight:800; color:#cbd5e1; padding:3px 0; }
+    .bk-side.win { color:#a7f3d0; }
+    .bk-side.win .bk-sc { background:#10b981; color:#052e1b; }
+    .bk-nm { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+    .bk-sc { flex:0 0 auto; min-width:26px; text-align:center; background:rgba(148,163,184,.18); color:#e2e8f0; border-radius:8px; padding:1px 7px; font-size:12.5px; }
+    .bk-pen { font-size:10.5px; color:#fbbf24; font-weight:800; }
+    .bk-adv { font-size:10.5px; font-weight:900; color:#34d399; margin-top:2px; }
+    .bk-adv.wait { color:#64748b; }
+    .bk-conn { display:flex; justify-content:center; padding:2px 0; }
+    .bk-conn i { display:block; width:2px; height:16px; background:linear-gradient(180deg,rgba(252,211,77,.65),rgba(252,211,77,.15)); border-radius:2px; }
+    .bk-champ { margin-top:10px; text-align:center; font-size:13px; font-weight:900; color:#fde68a; background:rgba(252,211,77,.12); border:1px solid rgba(252,211,77,.35); border-radius:12px; padding:8px; }
     .mk-auc-wrap { display:flex; flex-direction:column; gap:10px; }
     .mk-auc-title { font-size:13px; font-weight:900; color:#fcd34d; display:flex; align-items:center; gap:6px; }
     .mk-auc-title b { background:rgba(252,211,77,.16); border:1px solid rgba(252,211,77,.35); color:#fcd34d; border-radius:999px; padding:1px 8px; font-size:12px; }

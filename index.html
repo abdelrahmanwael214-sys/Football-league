@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.22.76">
+    <meta name="plh-build" content="2026.12.22.77">
     <meta name="mobile-web-app-capable" content="yes">
     <title>دوري المحترفين | Pro League Hub</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -4236,7 +4236,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.22.76";
+        const PLH_APP_VERSION = "2026.12.22.77";
         function plhVerNum(v) { return String(v || "").split(/[^0-9]+/).filter(Boolean).map(Number); }
         function plhVerNewer(remote, local) {
             const a = plhVerNum(remote), b = plhVerNum(local);
@@ -20067,7 +20067,10 @@ Object.assign(window, {
     .co-compose-off{flex-direction:column;gap:8px;padding:12px;cursor:pointer}
     .co-paused-hint{font-size:11.5px;color:#94a3b8;text-align:center}
     .co-resume-inline{border:0;border-radius:999px;padding:9px 18px;font-size:12px;font-weight:900;background:#10b981;color:#04120c;cursor:pointer}
-    .co-chat{padding-bottom:16px !important}
+    .co-chat{padding-bottom:16px !important;overscroll-behavior:contain;overscroll-behavior-y:contain;touch-action:pan-y;-webkit-overflow-scrolling:touch}
+    .co-scroll,.co-wrap{overscroll-behavior:contain;overscroll-behavior-y:contain;-webkit-overflow-scrolling:touch}
+    .sec,.mk-dlg-bg,.drawer,.plh-scroll,#notifsList,#schedList,#doneList,#rrPublicBox{overscroll-behavior:contain;overscroll-behavior-y:contain;-webkit-overflow-scrolling:touch}
+    html,body{overscroll-behavior:none !important;overscroll-behavior-y:none !important}
     .co-tchip{font-size:11px;font-weight:900;color:#93c5fd;background:rgba(59,130,246,.14);border:1px solid rgba(59,130,246,.35);border-radius:999px;padding:4px 10px;white-space:nowrap;font-variant-numeric:tabular-nums}
     .co-tchip.warn{color:#fcd34d;background:rgba(245,158,11,.15);border-color:rgba(245,158,11,.45)}
     .co-tchip.zero{color:#fca5a5;background:rgba(239,68,68,.15);border-color:rgba(239,68,68,.45)}

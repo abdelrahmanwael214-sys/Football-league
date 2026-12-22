@@ -4204,7 +4204,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.21.37";
+        const PLH_APP_VERSION = "2026.12.21.38";
         function plhVerNum(v) { return String(v || "").split(/[^0-9]+/).filter(Boolean).map(Number); }
         function plhVerNewer(remote, local) {
             const a = plhVerNum(remote), b = plhVerNum(local);
@@ -15265,10 +15265,10 @@ function mkBigChart(playerId) {
         <line x1="5" y1="${sy(hi)}" x2="${W - 5}" y2="${sy(hi)}" stroke="#1f2a3a" stroke-dasharray="3 3"/>
         <line x1="5" y1="${sy(lo)}" x2="${W - 5}" y2="${sy(lo)}" stroke="#1f2a3a" stroke-dasharray="3 3"/>
         <path d="${d}" fill="none" stroke="${col}" stroke-width="2" stroke-linejoin="round"/>
-        <text x="${W - 6}" y="${sy(hi) - 4}" text-anchor="end" fill="#94a3b8" font-size="9">${mkMoney(hi)}</text>
-        <text x="${W - 6}" y="${sy(lo) + 11}" text-anchor="end" fill="#94a3b8" font-size="9">${mkMoney(lo)}</text>
-        <text x="5" y="${H - 4}" fill="#64748b" font-size="8">${new Date(minX).getHours() % 12 || 12}:${String(new Date(minX).getMinutes()).padStart(2, "0")}</text>
-        <text x="${W - 5}" y="${H - 4}" text-anchor="end" fill="#64748b" font-size="8">دلوقتي</text>
+        <text x="${W - 8}" y="${sy(hi) - 4}" text-anchor="end" direction="ltr" fill="#94a3b8" font-size="9">${mkMoney(hi)}</text>
+        <text x="${W - 8}" y="${sy(lo) + 11}" text-anchor="end" direction="ltr" fill="#94a3b8" font-size="9">${mkMoney(lo)}</text>
+        <text x="6" y="${H - 4}" text-anchor="start" direction="ltr" fill="#64748b" font-size="8">${new Date(minX).getHours() % 12 || 12}:${String(new Date(minX).getMinutes()).padStart(2, "0")}</text>
+        <text x="${W - 8}" y="${H - 4}" text-anchor="end" fill="#64748b" font-size="8">دلوقتي</text>
     </svg>`;
 }
 

@@ -4220,7 +4220,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.22.59";
+        const PLH_APP_VERSION = "2026.12.22.60";
         function plhVerNum(v) { return String(v || "").split(/[^0-9]+/).filter(Boolean).map(Number); }
         function plhVerNewer(remote, local) {
             const a = plhVerNum(remote), b = plhVerNum(local);
@@ -16375,6 +16375,9 @@ function mkBigChart(playerId) {
     </div>`;
 }
 
+function mkRangeBar() {
+    return `<div class="mk-rangebar"><div class="mk-rangelbl">التغيّر في: <b>${mkRangeName(S.range)}</b></div>${mkRangeChips()}</div>`;
+}
 function mkRangeChips() {
     const items = [["day", "يوم"], ["week", "أسبوع"], ["month", "شهر"], ["season", "الموسم"]];
     return `<div class="mk-chips">${items.map(([k, t]) => `<button class="mk-chip ${S.range === k ? "on" : ""}" type="button" onclick="mkSetRange('${k}')">${t}</button>`).join("")}</div>`;
@@ -16803,7 +16806,7 @@ function mkMarketHTML() {
             ${[["market", "السوق"], ["portfolio", "محفظتي"], ["log", "السجل"], ["leaders", "المتصدرين"]].map(([k, t]) =>
                 `<button class="mk-tab ${S.tab === k ? "on" : ""}" type="button" onclick="mkSetTab('${k}')">${t}</button>`).join("")}
         </div>
-        <div class="mk-rangebar">${mkRangeChips()}<span class="mk-rangelbl">التغيّر في: ${mkRangeName(S.range)}</span></div>
+        ${mkRangeBar()}
         ${S.tab === "market" ? (S.loadErr ? `<div class="mk-empty">${mkEsc(S.loadErr)}</div>` : mkPendingHTML() + mkAuctionsHTML() + mkMyRequestsHTML() + mkMySharesHTML() + mkMyHoldingsStrip() + `<div class="mk-list">${list.map(mkCard).join("") || `<div class="mk-empty">مفيش لاعبين</div>`}</div>`) : ""}
         ${S.tab === "portfolio" ? mkPortfolioHTML() : ""}
         ${S.tab === "log" ? mkLogHTML() : ""}
@@ -16947,7 +16950,7 @@ function mkPlayerHTML() {
             <div class="mk-price-sub">التغيّر في ${mkRangeName(S.range)}${ch.short ? ` • ${mkEsc(ch.label)}` : ""} • آخر تحديث ${new Date(Number(st.lastTs) || Date.now()).toLocaleTimeString("ar-EG", { hour: "2-digit", minute: "2-digit" })}</div>
         </div>
         ${mkBigChart(pl.id)}
-        ${mkRangeChips()}
+        ${mkRangeBar()}
         <div class="mk-pos">
             <div class="mk-pos-h">موقفك</div>
             ${held > 0 ? `<div class="mk-pos-row"><span>حصتك</span><b>${held}%</b></div>
@@ -17373,8 +17376,11 @@ window.MKT = {
     .mk-tr-sm{padding:2px 7px 2px 5px;gap:4px}
     .mk-tr-sm svg{width:12px;height:12px;flex:0 0 12px}
     .mk-tr-sm .mk-tr-p{font-size:11px}
-    .mk-rangebar{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin:2px 0 8px}
-    .mk-rangelbl{font-size:10.5px;font-weight:800;color:#94a3b8}
+    .mk-rangebar{display:block;width:100%;box-sizing:border-box;margin:2px 0 10px}
+    .mk-rangelbl{display:block;font-size:10.5px;font-weight:800;color:#94a3b8;margin-bottom:6px}
+    .mk-rangelbl b{color:#fcd34d;font-weight:900}
+    .mk-rangebar .mk-chips{display:grid !important;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;width:100%}
+    .mk-rangebar .mk-chip{min-width:0 !important;width:100%;box-sizing:border-box;padding:7px 2px;font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
     .mk-axis{display:flex;justify-content:space-between;align-items:center;gap:6px;margin-top:2px;font-size:9.5px;font-weight:700;color:#94a3b8;direction:ltr}
     .mk-axis span:last-child{direction:rtl}
     .mk-cov{margin-top:6px;font-size:10.5px;font-weight:800;color:#fcd34d;background:rgba(252,211,77,.1);border:1px solid rgba(252,211,77,.28);border-radius:9px;padding:5px 8px;text-align:center}

@@ -4223,7 +4223,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.22.64";
+        const PLH_APP_VERSION = "2026.12.22.65";
         function plhVerNum(v) { return String(v || "").split(/[^0-9]+/).filter(Boolean).map(Number); }
         function plhVerNewer(remote, local) {
             const a = plhVerNum(remote), b = plhVerNum(local);
@@ -18603,7 +18603,7 @@ Object.assign(window, {
   window.__coachInit = true;
   const db = B.db, doc = B.doc, getDoc = B.getDoc, setDoc = B.setDoc, updateDoc = B.updateDoc, serverTimestamp = B.serverTimestamp;
   const GAP = 5 * 86400000;
-  const C = { pid: "", thread: null, playbook: null, ctx: null, busy: false, err: "", ready: false, img: null, imgBusy: false, formation: null };
+  const C = { pid: "", thread: null, playbook: null, ctx: null, busy: false, err: "", ready: false, img: null, imgBusy: false, formation: null, speaking: null, voiceOn: (function(){ try { return localStorage.getItem("plh_coach_voice") === "1"; } catch(e){ return false; } })() };
   const esc = (s) => B.esc(String(s == null ? "" : s));
   const nid = (x) => B.normId(String(x == null ? "" : x));
 
@@ -18921,6 +18921,7 @@ Object.assign(window, {
     render();
   }
   async function endSession() {
+    stopSpeech();
     if (!C.thread || !C.thread.open) return;
     const p = myPlayerDoc();
     const st = cState(p);
@@ -19016,6 +19017,7 @@ Object.assign(window, {
   async function sendMessage(txt) {
     const q = String(txt || "").trim();
     if ((!q && !C.img) || C.busy) return;
+    stopSpeech();
     if (!C.thread || !C.thread.open) return B.showToast("ابدأ جلسة الأول", true);
     const img = C.img;
     C.busy = true;
@@ -19057,6 +19059,74 @@ Object.assign(window, {
       await saveThread();
     } catch (e) { console.warn("coach reply", e); C.thread.msgs.push({ r: "c", t: "حصلت مشكلة وأنا بجهز الرد — جرّب تبعت السؤال تاني.", at: Date.now() }); }
     C.busy = false;
+    render();
+    if (C.voiceOn && TTS_OK) { const last = (C.thread.msgs || []).length - 1; const lm = C.thread.msgs[last]; if (lm && lm.r === "c" && !lm.err) speakIndex(last); }
+  }
+
+  /* ---------- الصوت (Web Speech) ---------- */
+  let TTS_VOICE = null, TTS_OK = false, TTS_TRIED = false;
+  function speakable(t) {
+    return String(t || "")
+      .replace(/```[\s\S]*?```/g, " ")
+      .replace(/\[([^\]]*)\]\([^)]*\)/g, "$1")
+      .replace(/[*_`#>~|]/g, " ")
+      .replace(/[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\u{2190}-\u{21FF}\u{FE0F}\u{2B00}-\u{2BFF}]/gu, " ")
+      .replace(/[\u2022\u25AA\u25CF]/g, " ")
+      .replace(/\s+/g, " ")
+      .trim();
+  }
+  function pickVoice() {
+    if (!window.speechSynthesis || !window.speechSynthesis.getVoices) return null;
+    const vs = window.speechSynthesis.getVoices() || [];
+    if (!vs.length) return null;
+    const ar = vs.filter(v => /^ar/i.test(String(v.lang || "")));
+    if (!ar.length) return null;
+    return ar.find(v => /^ar[-_]EG/i.test(v.lang)) || ar.find(v => /^ar[-_]eg/i.test(v.lang)) || ar[0];
+  }
+  function ttsInit() {
+    if (!window.speechSynthesis) { TTS_OK = false; return; }
+    try {
+      const sec = document.getElementById("coachSec");
+      if (sec && !window.__coachVoiceObs) {
+        window.__coachVoiceObs = new MutationObserver(() => { if (sec.classList.contains("hidden")) stopSpeech(); });
+        window.__coachVoiceObs.observe(sec, { attributes: true, attributeFilter: ["class"] });
+      }
+    } catch (e) {}
+    TTS_VOICE = pickVoice();
+    TTS_OK = !!TTS_VOICE;
+    if (!TTS_OK && !TTS_TRIED) {
+      TTS_TRIED = true;
+      try { window.speechSynthesis.onvoiceschanged = () => { const v = pickVoice(); if (v) { TTS_VOICE = v; TTS_OK = true; render(); } }; } catch (e) {}
+      setTimeout(() => { const v = pickVoice(); if (v) { TTS_VOICE = v; TTS_OK = true; render(); } }, 1200);
+    }
+  }
+  function stopSpeech() {
+    try { if (window.speechSynthesis) window.speechSynthesis.cancel(); } catch (e) {}
+    if (C.speaking !== null) { C.speaking = null; render(); }
+  }
+  function speakIndex(i) {
+    if (!TTS_OK || !window.speechSynthesis) return;
+    const msgs = (C.thread || {}).msgs || [];
+    const m = msgs[i];
+    if (!m || m.r !== "c" || m.err) return;
+    const txt = speakable(m.t);
+    if (!txt) return;
+    if (C.speaking === i) { stopSpeech(); return; }
+    try { window.speechSynthesis.cancel(); } catch (e) {}
+    const u = new SpeechSynthesisUtterance(txt);
+    u.lang = (TTS_VOICE && TTS_VOICE.lang) || "ar-EG";
+    try { if (TTS_VOICE) u.voice = TTS_VOICE; } catch (e) {}
+    u.rate = 0.98; u.pitch = 1;
+    u.onend = () => { if (C.speaking === i) { C.speaking = null; render(); } };
+    u.onerror = () => { if (C.speaking === i) { C.speaking = null; render(); } };
+    C.speaking = i;
+    render();
+    window.speechSynthesis.speak(u);
+  }
+  function toggleVoice() {
+    C.voiceOn = !C.voiceOn;
+    try { localStorage.setItem("plh_coach_voice", C.voiceOn ? "1" : "0"); } catch (e) {}
+    if (!C.voiceOn) stopSpeech(); else B.showToast("الصوت شغال — هسمعك كل رد");
     render();
   }
 
@@ -19106,6 +19176,7 @@ Object.assign(window, {
           </div>
         </div>
         <div class="co-top-r">
+          ${TTS_OK ? `<button class="co-iconbtn co-voice${C.voiceOn ? " on" : ""}" type="button" onclick="toggleVoice()" title="سماع ردود المدرب">الصوت</button>` : ""}
           <button class="co-iconbtn" type="button" onclick="coachToggleForm()" title="صورة تشكيلتك"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg></button>
           ${th.open ? `<button class="co-iconbtn co-end" type="button" onclick="coachEnd()" title="اقفل الجلسة">✕</button>` : ""}
         </div>
@@ -19144,7 +19215,8 @@ Object.assign(window, {
       const avaCell = lastOfGroup ? ava : `<div class="co-ava-ghost"></div>`;
       const body = `${m.img ? `<img class="co-img" src="${m.img}" alt="">` : ""}${fmt(m.t)}`;
       const time = new Date(Number(m.at) || Date.now()).toLocaleTimeString("ar-EG", { hour: "2-digit", minute: "2-digit" });
-      const meta = lastOfGroup ? `<div class="co-time">${time}${mine && answered ? ` <span class="co-read">مقروء</span>` : ""}</div>` : "";
+      const spk = (!mine && !m.err && TTS_OK) ? `<button class="co-spk${C.speaking === i ? " on" : ""}" type="button" onclick="coachSpeak(${i})" title="اسمع الرد"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${C.speaking === i ? '<rect x="7" y="7" width="10" height="10" rx="2" fill="currentColor" stroke="none"/>' : '<path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M18.5 5.5a9 9 0 0 1 0 13"/>'}</svg></button>` : "";
+      const meta = (lastOfGroup || spk) ? `<div class="co-time">${spk}${lastOfGroup ? time + (mine && answered ? ` <span class="co-read">مقروء</span>` : "") : ""}</div>` : "";
       return `<div class="co-row ${mine ? "me" : "coach"}${firstOfGroup ? " first" : ""}${lastOfGroup ? " last" : ""}">
           ${avaCell}
           <div class="co-bcol">
@@ -19267,6 +19339,7 @@ Object.assign(window, {
     if (!C.pid) { render(); return; }
     try { await loadPlaybook(); } catch (e) {}
     try { await loadThread(); } catch (e) {}
+    try { ttsInit(); } catch (e) {}
     C.ctx = buildContext();
     try { C.formation = await coachFormationGet(); } catch (e) { C.formation = null; }
     render();
@@ -19277,6 +19350,9 @@ Object.assign(window, {
   window.coachEnd = () => endSession();
   window.coachSend = () => { const el = document.getElementById("coInput"); const v = el ? el.value : ""; if (el) el.value = ""; sendMessage(v); };
   window.coachQuick = (q) => sendMessage(q);
+  window.coachSpeak = (i) => speakIndex(Number(i));
+  window.coachStopVoice = () => stopSpeech();
+  window.coachToggleVoice = () => toggleVoice();
   window.coachToggleForm = () => {
     const d = document.getElementById("coFormDrawer");
     if (!d) return;
@@ -19346,6 +19422,10 @@ Object.assign(window, {
     .co-static-in{background:transparent;border:0;border-radius:0;padding:14px 2px}
     .co-start-pill{width:100%;height:52px;border-radius:26px;border:0;background:linear-gradient(135deg,#7c3aed,#5b21b6);color:#fff;font-weight:900;font-size:14.5px;cursor:pointer}
     .co-lockline{text-align:center;font-size:11.5px;color:#8b9ab0;padding:14px 0}
+    .co-voice{width:auto !important;padding:0 11px !important;font-size:11px;font-weight:900;border-radius:999px !important}
+    .co-voice.on{color:#6ee7b7 !important;border-color:rgba(52,211,153,.5) !important;background:rgba(16,185,129,.14) !important}
+    .co-spk{width:24px;height:20px;border-radius:7px;border:0;background:transparent;color:#7c8aa0;display:inline-flex;align-items:center;justify-content:center;padding:0;cursor:pointer;vertical-align:-4px;margin-inline-end:5px}
+    .co-spk.on{color:#a78bfa}
     .co-top-sub{font-size:10.5px;color:#8b9ab0;margin-top:1px}
     .co-drawer{flex:0 0 auto;max-height:44vh;overflow-y:auto}
     .co-drawer.hidden{display:none}

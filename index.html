@@ -4204,7 +4204,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.21.39";
+        const PLH_APP_VERSION = "2026.12.21.40";
         function plhVerNum(v) { return String(v || "").split(/[^0-9]+/).filter(Boolean).map(Number); }
         function plhVerNewer(remote, local) {
             const a = plhVerNum(remote), b = plhVerNum(local);
@@ -14615,22 +14615,83 @@ async function mkSetPrice(playerId, newPrice, opts) {
     await mkSavePrice(playerId);
     if (!opts || opts.history !== false) await mkHistoryPoint(playerId, st.price, Date.now());
 }
+/* ===== إشعارات حركة السوق ===== */
+/* للاعب: سعره طلع أو نزل. إشعار واحد في اليوم للتغيير العادي، والتغيير الكبير (4%+) بيفتح إشعار
+   كل ساعة على الأكثر — عشان مفيش سبام. */
+function mkPxNotifKey(id) { return `plh_mkt_px:${id}`; }
+async function mkNotifyPriceMove(playerId, fromPrice, toPrice) {
+    const st = S.prices[playerId] || {};
+    const open = Number(st.dayOpen || fromPrice || 0);
+    const cur = Number(toPrice || 0);
+    if (!(open > 0) || !(cur > 0)) return;
+    const dayPct = r2(((cur - open) / open) * 100);
+    const abs = Math.abs(dayPct);
+    if (abs < 1) return;
+    const day = mkDayKey();
+    let rec = {};
+    try { rec = JSON.parse(localStorage.getItem(mkPxNotifKey(playerId)) || "{}") || {}; } catch (e) { rec = {}; }
+    const now = Date.now();
+    const large = abs >= 4;
+    if (large) { if (rec.lastLarge && now - Number(rec.lastLarge) < 60 * 60000) return; }
+    else if (rec.day === day && rec.sent) return;
+    const pl = (B.players || []).find(p => p && B.normId(p.id) === B.normId(playerId));
+    const up = dayPct > 0;
+    const num = abs >= 10 ? Math.round(abs) : Math.round(abs * 10) / 10;
+    const title = up ? `سعرك طلع ${num}%` : `سعرك نزل ${num}%`;
+    const diff = r2(cur - open);
+    const body = `سعرك دلوقتي ${mkMoney(cur)} (${diff > 0 ? "+" : "−"}${mkMoney(Math.abs(diff))} عن أول اليوم)`;
+    try { await B.pushNotification("market", title, body, playerId); } catch (e) { console.warn("price notif", e); }
+    try { localStorage.setItem(mkPxNotifKey(playerId), JSON.stringify({ day, sent: true, lastLarge: large ? now : Number(rec.lastLarge || 0) })); } catch (e) {}
+}
+
+/* للمستثمر: حصصه كسبت أو خسرت من تغيّر نقاط اللاعب — بنلم كل التغييرات ونبعت إشعار واحد مجمّع */
+var mkInvBuf = {};
+function mkQueueInvestorNotif(investorId, investorName, playerName, delta) {
+    const d = r2(Number(delta) || 0);
+    if (!investorId || !d) return;
+    const b = mkInvBuf[investorId] || (mkInvBuf[investorId] = { total: 0, parts: [], timer: null, name: investorName || "" });
+    b.total = r2(b.total + d);
+    b.parts.push({ p: playerName || "", d });
+    if (!b.timer) b.timer = setTimeout(() => { try { mkFlushInvestorNotif(investorId); } catch (e) {} }, 90000);
+}
+async function mkFlushInvestorNotif(investorId) {
+    const b = mkInvBuf[investorId];
+    if (!b) return;
+    delete mkInvBuf[investorId];
+    if (b.timer) { try { clearTimeout(b.timer); } catch (e) {} }
+    if (!b.total) return;
+    const up = b.total > 0;
+    const one = b.parts.length === 1 ? b.parts[0] : null;
+    const title = up ? "📈 حصصك كسبت" : "📉 حصصك خسرت";
+    const body = one
+        ? `حصتك في ${one.p} ${up ? "كسبت" : "خسرت"} ${up ? "+" : "−"}${mkMoney(Math.abs(one.d))} نقطة`
+        : `${up ? "كسبت" : "خسرت"} ${up ? "+" : "−"}${mkMoney(Math.abs(b.total))} نقطة — ${b.parts.slice(0, 4).map(x => `${x.p} ${x.d > 0 ? "+" : "−"}${mkMoney(Math.abs(x.d))}`).join(" • ")}${b.parts.length > 4 ? " وغيرهم" : ""}`;
+    try { await B.pushNotification("market", title, body, investorId); } catch (e) { console.warn("inv notif", e); }
+}
+async function mkFlushAllInvestorNotifs() {
+    const ids = Object.keys(mkInvBuf);
+    for (const id of ids) { try { await mkFlushInvestorNotif(id); } catch (e) {} }
+    return ids.length;
+}
+
 async function mkApplyMatchResult(playerId, o) {
     const st = S.prices[playerId];
     if (!st) return { applied: 0 };
     const p = mkMatchPct(o);
+    const before = Number(st.price) || 0;
     const res = mkApplyPct(st, p, "match");
     S.prices[playerId] = res.state;
-    if (res.applied !== 0) await mkSetPrice(playerId, res.state.price);
+    if (res.applied !== 0) { await mkSetPrice(playerId, res.state.price); try { await mkNotifyPriceMove(playerId, before, res.state.price); } catch (e) {} }
     return res;
 }
 async function mkApplyDemand(playerId, tradedPct, dir) {
     const st = S.prices[playerId];
     if (!st) return { applied: 0 };
     const d = (Math.abs(Number(tradedPct)) / 10) * MK.DEMAND_PER_10 * (dir < 0 ? -1 : 1);
+    const before = Number(st.price) || 0;
     const res = mkApplyPct(st, d, "demand");
     S.prices[playerId] = res.state;
-    if (res.applied !== 0) await mkSetPrice(playerId, res.state.price);
+    if (res.applied !== 0) { await mkSetPrice(playerId, res.state.price); try { await mkNotifyPriceMove(playerId, before, res.state.price); } catch (e) {} }
     return res;
 }
 
@@ -14654,6 +14715,7 @@ async function mkDistribute(playerId, deltaPoints, reason) {
                 await B.adjustPoints(x.holder.investorId, invName, x.gross,
                     `توزيع أرباح ${x.holder.playerId === playerId ? "" : ""}من ${(B.players.find(p => p.id === playerId) || {}).name || playerId} (${reason || "تغيّر نقاط"})`, false);
             } catch (e) { console.warn("distribute investor", e); }
+            try { mkQueueInvestorNotif(x.holder.investorId, invName, (B.players.find(p => p.id === playerId) || {}).name || playerId, x.gross); } catch (e) {}
             done.push({ investorId: x.holder.investorId, gross: x.gross, fromPlayer: x.fromPlayer, fromApp: x.fromApp });
         }
         /* اللاعب بيتحمّل 80% بس من اللي اداّه، و20% التطبيق بيغطيها.
@@ -15800,7 +15862,7 @@ window.MKT = {
     adminDecide: mkAdminDecide, playerDecide: mkPlayerDecide, reqReady: mkReqReady, reverseTrade: mkReverseTrade, claim: mkClaim,
     requestBuyback: mkRequestBuyback, buybackDecide: mkBuybackDecide,
     blockBuyback: mkBlockBuyback, setBuybacksFrozen: mkSetBuybacksFrozen, toggleBuybacksFrozen: mkToggleBuybacksFrozen,
-    demandBonus: mkDemandBonus
+    demandBonus: mkDemandBonus, flushInvestorNotifs: mkFlushAllInvestorNotifs
 };
 
 /* ---------- تشغيل ---------- */

@@ -4207,7 +4207,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.22.49";
+        const PLH_APP_VERSION = "2026.12.22.50";
         function plhVerNum(v) { return String(v || "").split(/[^0-9]+/).filter(Boolean).map(Number); }
         function plhVerNewer(remote, local) {
             const a = plhVerNum(remote), b = plhVerNum(local);
@@ -8895,7 +8895,7 @@ window.plhDebugRole = () => {
                     <div class="lbl">الفتحات المتاحة بترجع لحد أقصى الباكدج</div>
                     <div class="num">${n} 🎟️</div>
                 </div>
-                <div class="mk-prev" style="font-size:11.5px;color:#94a3b8;text-align:center">كل لاعب بياخد ${n} فتحة، واللي فتح خلاص بترجعله فتحاته تاني. الرقم ده بيتحفظ وبيظهر في خانة حد الفتح.</div>
+                <div class="mk-prev" style="font-size:11.5px;color:#94a3b8;text-align:center">كل لاعب بياخد ${n} ${n === 1 ? "فتحة" : n === 2 ? "فتحتين" : n <= 10 ? "فتحات" : "فتحة"}، واللي فتح خلاص بترجعله فتحاته تاني. الرقم ده بيتحفظ وبيظهر في خانة حد الفتح.</div>
                 <div class="mk-dlg-actions">
                     <button class="mk-btn mk-btn-ghost" type="button" onclick="mkDialogClose()">إلغاء</button>
                     <button class="mk-btn mk-btn-gold" type="button" onclick="mkDialogClose();window.__plhResetPackOpens()">تأكيد التصفير</button>

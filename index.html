@@ -4207,7 +4207,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.22.52";
+        const PLH_APP_VERSION = "2026.12.22.53";
         function plhVerNum(v) { return String(v || "").split(/[^0-9]+/).filter(Boolean).map(Number); }
         function plhVerNewer(remote, local) {
             const a = plhVerNum(remote), b = plhVerNum(local);
@@ -8632,6 +8632,7 @@ window.plhDebugRole = () => {
             });
             const p1Obj = findPlayerByName(p1Name);
             if (p1Obj) await updateDoc(doc(db, "players", p1Obj.id), { trophies: increment(1) });
+            try { if (window.MKT && window.MKT.applyProgress) window.MKT.applyProgress(p1Obj.id, 1, "trophy"); } catch (e) {}
 
             await addDoc(collection(db, "champions_finals"), {
                 seasonId: s.id, title, prize, bonusPts, p1Name, p2Name,
@@ -8670,6 +8671,7 @@ window.plhDebugRole = () => {
             const wPl = findPlayerByName(winnerName);
             if (wPl) {
                 await updateDoc(doc(db, "players", wPl.id), { trophies: increment(1) });
+                try { if (window.MKT && window.MKT.applyProgress) window.MKT.applyProgress(wPl.id, 1, "trophy"); } catch (e) {}
                 if (Number(fin.bonusPts || 0) > 0) {
                     await adjustPoints(wPl.id, wPl.name, Number(fin.bonusPts), `👑 التتويج بـ ${fin.title}`, true);
                 }
@@ -9568,6 +9570,7 @@ window.plhDebugRole = () => {
             if (!confirm(`اعتماد النتائج النهائية لـ "${comp.name}"؟\n🥇 ${p1.name} (+${r1})`)) return;
             await updateDoc(doc(db, "competitions", comp.id), { championName: p1.name, secondName: p2 ? p2.name : "", thirdName: p3 ? p3.name : "", status: "completed", completedAt: serverTimestamp() });
             await updateDoc(doc(db, "players", p1.id), { trophies: increment(1) });
+            try { if (window.MKT && window.MKT.applyProgress) window.MKT.applyProgress(p1.id, 1, "trophy"); } catch (e) {}
             if (r1 > 0) await adjustPoints(p1.id, p1.name, r1, `جائزة المركز الأول في ${comp.name}`, true);
             if (p2 && r2 > 0) await adjustPoints(p2.id, p2.name, r2, `جائزة المركز الثاني في ${comp.name}`, true);
             if (p3 && r3 > 0) await adjustPoints(p3.id, p3.name, r3, `جائزة المركز الثالث في ${comp.name}`, true);
@@ -14453,6 +14456,7 @@ window.PLH_BRIDGE = {
     get user() { return currentUser; },
     get players() { return (playersCache || []).slice(); },
     get matches() { return (typeof matchesCache !== "undefined" ? matchesCache : []); },
+    get clipRounds() { return (typeof clipRoundsCache !== "undefined" ? clipRoundsCache : []).slice(); },
     isAdmin: () => isAdminUser(),
     adjustPoints, pushNotification, showToast, esc, normId,
     go: (s) => switchSec(s),
@@ -15859,6 +15863,13 @@ window.mkOnPointsChange = async (pid, delta, reason) => {
         if (!Number(delta)) return;
         if (MK_NO_FLOW.test(String(reason || ""))) return;
         await mkDistribute(pid, Number(delta), reason);
+        /* أي نقاط كسبها اللاعب بترفع سعره — تحت سقف اليوم */
+        try {
+            const realId = mkRealPlayerId(pid) || pid;
+            mkProgressBusy = true;
+            await mkApplyProgress(realId, Number(delta), "points");
+        } catch (e) { console.warn("price progress", e); }
+        finally { mkProgressBusy = false; }
         mkRender();
     } catch (e) { console.warn("points flow", e); }
 };
@@ -16702,6 +16713,25 @@ Object.assign(window, {
     mkAdminBlockBuyback: (id) => mkBlockBuyback(id),
     mkAdminBuybacksToggle: () => mkToggleBuybacksFrozen()
 });
+/* ===== أي تقدّم للاعب بيحرّك سعره: نقاط جديدة أو فوز بجولة كليبس ===== */
+let mkProgressBusy = false;
+async function mkApplyProgress(playerId, deltaPoints, kind) {
+    const st = S.prices[playerId];
+    if (!st || mkProgressBusy) return { applied: 0 };
+    const d = Number(deltaPoints) || 0;
+    if (!d) return { applied: 0 };
+    /* نقاط: 0.5% لكل نقطة. فوز كليبس: 2% مباشرة. الاتنين تحت سقف اليوم نفسه */
+    const pct = kind === "clip" ? 0.02 : kind === "trophy" ? 0.06 : r4(d * 0.005);
+    const before = Number(st.price) || 0;
+    const res = mkApplyPct(st, pct, "match");
+    S.prices[playerId] = res.state;
+    if (res.applied !== 0) {
+        await mkSetPrice(playerId, res.state.price);
+        try { await mkNotifyPriceMove(playerId, before, res.state.price); } catch (e) {}
+    }
+    return res;
+}
+
 /* ===== النتيجة بتتحوّل لسعر: مين كسب ومين خسر، والأهداف، والودية 20% ===== */
 function mkOutcomeOf(gf, ga, penFor, penAgainst) {
     const h = Number(gf) || 0, a = Number(ga) || 0;
@@ -16750,7 +16780,7 @@ async function mkApplyMatchToMatch(m) {
    كل لاعب بيتحرك بحد أقصى سقف اليوم (15%)، وبنعلّم إن التصحيح اتعمل عشان ما يتكررش. */
 async function mkRecalcFromResults(opts) {
     opts = opts || {};
-    const KEY = "plh_mkt_recalc_v48";
+    const KEY = "plh_mkt_recalc_v53";
     if (!opts.force) {
         if (S.recalcDone) return { skipped: true, players: 0 };
         try { if (localStorage.getItem(KEY)) { S.recalcDone = true; return { skipped: true, players: 0 }; } } catch (e) {}
@@ -16770,6 +16800,22 @@ async function mkRecalcFromResults(opts) {
         add(m.homeName, Number(m.homeGoals) || 0, Number(m.awayGoals) || 0, m.penHome, m.penAway, friendly);
         add(m.awayName, Number(m.awayGoals) || 0, Number(m.homeGoals) || 0, m.penAway, m.penHome, friendly);
     });
+    /* جولات الكليبس اللي اتعمدت: كل فوز (+2%) */
+    const addPct = (name, pct) => {
+        const id = mkRealPlayerId(name);
+        if (!id) return;
+        const b = per[id] || (per[id] = { pct: 0, n: 0 });
+        b.pct = r4(b.pct + pct); b.n++;
+    };
+    (B.clipRounds || []).forEach(rd => {
+        if (!rd || rd.status !== "settled" || !rd.winners) return;
+        ["goal", "save"].forEach(k => {
+            const w = rd.winners[k];
+            if (w && w.playerName) addPct(w.playerName, 0.02);
+        });
+    });
+    /* ملاحظة: الكؤوس مش بتتحسب تراكمي هنا — هي أصلاً داخل السعر الأساسي،
+       وبتتحسب مرة واحدة وقت منح الكأس من شاشة الجوائز. */
     let done = 0;
     for (const id of Object.keys(per)) {
         const st = S.prices[id];
@@ -16793,7 +16839,7 @@ async function mkRecalcFromResults(opts) {
 
 window.MKT = {
     MK, S, r2,
-    applyMatchToMatch: mkApplyMatchToMatch, recalcFromResults: mkRecalcFromResults,
+    applyMatchToMatch: mkApplyMatchToMatch, recalcFromResults: mkRecalcFromResults, applyProgress: mkApplyProgress,
     base: mkBasePrice, matchPct: mkMatchPct, applyPct: mkApplyPct,
     buyCost: mkBuyCost, sellQuote: mkSellQuote, distributePlan: mkDistributePlan,
     canBuy: mkCanBuy, dayKey: mkDayKey, dayBoundary: mkDayBoundary,

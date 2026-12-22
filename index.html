@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.22.78">
+    <meta name="plh-build" content="2026.12.22.79">
     <meta name="mobile-web-app-capable" content="yes">
     <title>دوري المحترفين | Pro League Hub</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -4236,7 +4236,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.22.78";
+        const PLH_APP_VERSION = "2026.12.22.79";
         function plhVerNum(v) { return String(v || "").split(/[^0-9]+/).filter(Boolean).map(Number); }
         function plhVerNewer(remote, local) {
             const a = plhVerNum(remote), b = plhVerNum(local);
@@ -19224,7 +19224,11 @@ Object.assign(window, {
     return id;
   }
   async function askProxy(q, imageDocs, imageUrls) {
-    const payload = q + "\n\n[سياق اللاعب من التطبيق]\n" + proxyContext(C.ctx);
+    const payload = q + "\n\n[أسلوب الرد المطلوب]\n" +
+      "اتكلم مصري طبيعي ودود، واسأل سؤال متابعة واحد بس لما تحتاج معلومة ناقصة. " +
+      "اشرح سبب نصيحتك في سطر، وبعدها خطوات محددة قابلة للتنفيذ (٢-٤ خطوات)، ومعاها مثال من ماتشات اللاعب أو من الكروت اللي عنده. " +
+      "متجاوبش بجملة واحدة جافة على سؤال حقيقي، ومتطولش في كلام ملهوش لازمة. " +
+      "لو السؤال مش واضح اسأل سؤال توضيح واحد بدل ما تخمّن.\n\n[سياق اللاعب من التطبيق]\n" + proxyContext(C.ctx);
     const data = await jsonpAsk(payload, imageDocs, imageUrls);
     if (!data || data.ok !== true || !data.answer) throw new Error((data && data.error) || "رد المدرب مش مفهوم — جرّب تاني.");
     return String(data.answer);
@@ -19601,6 +19605,111 @@ Object.assign(window, {
   window.coachAdminCancel = () => { C.pendingCmd = null; render(); };
   window.coachAdminToggle = () => { C.adminMode = !C.adminMode; render(); };
 
+  /* ---------- فويس من اللاعب ---------- */
+  const REC = { on: false, rec: null, chunks: [], t0: 0, iv: null, stream: null };
+  function recSupported() {
+    return !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia && window.MediaRecorder);
+  }
+  function recPaint() {
+    const b = document.getElementById("coMic");
+    if (b) b.classList.toggle("on", REC.on);
+    const lab = document.getElementById("coRecLabel");
+    if (lab) lab.textContent = REC.on ? "● " + Math.floor((Date.now() - REC.t0) / 1000) + "s / 60s" : "";
+  }
+  async function recStart() {
+    if (REC.on) return;
+    if (!recSupported()) return recFallback();
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      REC.stream = stream;
+      const mime = (window.MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported("audio/webm")) ? "audio/webm" : "";
+      const rec = mime ? new MediaRecorder(stream, { mimeType: mime }) : new MediaRecorder(stream);
+      REC.chunks = []; REC.rec = rec; REC.on = true; REC.t0 = Date.now();
+      rec.ondataavailable = (e) => { if (e.data && e.data.size) REC.chunks.push(e.data); };
+      rec.onstop = () => { recFinish(); };
+      rec.start();
+      REC.iv = setInterval(() => { recPaint(); if (Date.now() - REC.t0 >= 60000) recStop(); }, 500);
+      recPaint();
+    } catch (e) {
+      recFallback(e);
+    }
+  }
+  function recStop() {
+    if (!REC.on) return;
+    try { REC.rec.stop(); } catch (e) {}
+  }
+  function recCleanup() {
+    clearInterval(REC.iv); REC.iv = null;
+    try { if (REC.stream) REC.stream.getTracks().forEach(t => t.stop()); } catch (e) {}
+    REC.stream = null; REC.rec = null; REC.on = false; recPaint();
+  }
+  async function recFinish() {
+    const chunks = REC.chunks.slice();
+    const dur = Math.round((Date.now() - REC.t0) / 1000);
+    recCleanup();
+    if (!chunks.length) return B.showToast("مفيش صوت اتسجل — جرّب تاني", true);
+    const blob = new Blob(chunks, { type: chunks[0].type || "audio/webm" });
+    await sendVoiceBlob(blob, dur);
+  }
+  function recFallback(err) {
+    recCleanup();
+    try { B.showToast("المايك مش متاح هنا — اختار تسجيل من الموبايل", true); } catch (e) {}
+    const el = document.getElementById("coAudioFile");
+    if (el) el.click();
+  }
+  function blobToBase64(blob) {
+    return new Promise((resolve, reject) => {
+      const r = new FileReader();
+      r.onload = () => { const s2 = String(r.result || ""); resolve(s2.indexOf(",") >= 0 ? s2.split(",")[1] : s2); };
+      r.onerror = reject;
+      r.readAsDataURL(blob);
+    });
+  }
+  async function sendVoiceBlob(blob, dur) {
+    if (!C.thread || !C.thread.open) return B.showToast("ابدأ الجلسة الأول", true);
+    const st0 = cState(myPlayerDoc());
+    if (st0.left <= 0) return B.showToast("خلص وقتك النهاردة، هيتفتح بكرة", true);
+    C.busy = true; render();
+    try {
+      const b64 = await blobToBase64(blob);
+      const mime = blob.type || "audio/webm";
+      const dataUrl = "data:" + mime + ";base64," + b64;
+      const res = await voiceAsk(b64, mime, "");
+      const transcript = (res && (res.transcript || res.text)) || "";
+      C.thread.msgs.push({ r: "u", t: transcript || "🎙️ فويس", at: Date.now(), voice: { src: dataUrl, dur } });
+      const ans = (res && (res.answer || (res.data && res.data.answer))) || "";
+      if (ans) C.thread.msgs.push({ r: "c", t: String(ans), at: Date.now() });
+      else C.thread.msgs.push({ r: "c", t: "وصلني الصوت بس مش قادر أرد دلوقتي — جرّب تاني.", at: Date.now(), err: true });
+      await saveThread();
+    } catch (e) {
+      C.thread.msgs.push({ r: "u", t: "🎙️ فويس", at: Date.now() });
+      C.thread.msgs.push({ r: "c", t: "الفويس ما اتبعتش — جرّب تاني أو اكتب سؤالك.", at: Date.now(), err: true });
+    }
+    C.busy = false; render();
+  }
+  async function voiceAsk(audioBase64, mime, text) {
+    const body = JSON.stringify({
+      action: "voiceask", playerId: C.pid || "", audioBase64, mime, text: text || "",
+      ctx: adminCtx()
+    });
+    const r = await fetch(COACH_PROXY_URL, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body });
+    const raw = await r.text();
+    let j = null;
+    try { j = JSON.parse(raw); } catch (e) {
+      const m = raw.match(/^[^(]*\(([\s\S]*)\)\s*;?\s*$/);
+      if (m) { try { j = JSON.parse(m[1]); } catch (e2) { j = null; } }
+    }
+    if (!j || j.ok === false) throw new Error((j && j.error) || "voice failed");
+    return j;
+  }
+  window.coachMic = () => { if (REC.on) recStop(); else recStart(); };
+  window.coachAudioFile = async (input) => {
+    const f = input && input.files && input.files[0];
+    if (input) input.value = "";
+    if (!f) return;
+    await sendVoiceBlob(f, 0);
+  };
+
   /* ---------- فويس نوت ---------- */
   const VB = {};
   function vbState(i) { return VB[i] || (VB[i] = { state: "idle", dur: 0, cur: 0, src: null, el: null }); }
@@ -19671,6 +19780,19 @@ Object.assign(window, {
   function stopVoiceBubbles() {
     Object.keys(VB).forEach(k => { const st = VB[k]; try { if (st.el) st.el.pause(); } catch (e) {} if (st.state === "play") st.state = "pause"; });
   }
+  window.coachPlayMine = (i) => {
+    const m = (C.thread && C.thread.msgs || [])[i];
+    if (!m || !m.voice || !m.voice.src) return;
+    try {
+      if (window.__mineAudio) { window.__mineAudio.pause(); window.__mineAudio = null; }
+      if (window.__minePlaying === i) { window.__minePlaying = null; render(); return; }
+      const a = new Audio(m.voice.src);
+      try { a.volume = 0.8; } catch (e) {}
+      window.__mineAudio = a; window.__minePlaying = i; render();
+      a.onended = () => { window.__minePlaying = null; window.__mineAudio = null; render(); };
+      a.play().catch(() => {});
+    } catch (e) {}
+  };
   window.coachVoiceTap = (i) => voiceTap(Number(i));
   window.coachVoiceText = (i) => { C.vbOpen = C.vbOpen || {}; C.vbOpen[i] = !C.vbOpen[i]; render(); };
 
@@ -19775,7 +19897,7 @@ Object.assign(window, {
         ? `<div class="co-ava-me">${esc(String((p.name || "?").trim().charAt(0)))}</div>`
         : `<div class="co-ava-coach">م</div>`;
       const avaCell = lastOfGroup ? ava : `<div class="co-ava-ghost"></div>`;
-      const body = `${m.img ? `<img class="co-img" src="${m.img}" alt="">` : ""}${fmt(m.t)}`;
+      const body = `${m.img ? `<img class="co-img" src="${m.img}" alt="">` : ""}${m.voice ? `<div class="co-myvoice"><button class="co-myvoice-btn" type="button" onclick="coachPlayMine(${i})">${(window.__minePlaying === i) ? "■" : "▶"}</button><span class="co-myvoice-dur">${m.voice.dur ? m.voice.dur + "″" : "🎙️"}</span></div>${m.t ? `<div class="co-myvoice-txt">${fmt(m.t)}</div>` : ""}` : fmt(m.t)}`;
       const txtLen = mine ? 0 : speakable(m.t).length;
       const vbOn = !mine && !m.err && TTS_OK && C.voiceOn && txtLen > 0 && txtLen <= TTS_MAX_CHARS && vbState(i).state !== "fail";
       const cardHTML = (m.card && C.pendingCmd) ? adminCardHTML() : "";
@@ -19811,7 +19933,12 @@ Object.assign(window, {
           </button>
           <input id="coInput" class="co-input" placeholder="اكتب رسالتك…" onkeydown="if(event.key==='Enter'){coachSend()}" oninput="try{saveCoachUI()}catch(e){}" onfocus="setTimeout(()=>coachScroll(),300)">
           <button class="co-plus" type="button" onclick="coachPickImage()" title="ارفع صورة">+</button>
+          <button class="co-mic" id="coMic" type="button" onclick="coachMic()" title="سجّل فويس">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3z"/><path d="M19 10v1a7 7 0 0 1-14 0v-1"/><path d="M12 19v3"/></svg>
+          </button>
+          <span id="coRecLabel" class="co-rec-label"></span>
           <input type="file" id="coFile" accept="image/*" style="display:none" onchange="coachOnFile(this)">
+          <input type="file" id="coAudioFile" accept="audio/*" capture style="display:none" onchange="coachAudioFile(this)">
         </div>`}
       </div>
     </div>`;
@@ -20138,6 +20265,14 @@ Object.assign(window, {
     .co-send-round{flex:0 0 auto;width:40px;height:40px;border-radius:50%;border:0;background:#e9eef7;color:#0b1220;display:flex;align-items:center;justify-content:center;padding:0;cursor:pointer}
     .co-send-round svg{width:20px;height:20px}
     .co-send-round:disabled{opacity:.45}
+    .co-mic{flex:0 0 auto;width:40px;height:40px;border-radius:50%;border:1px solid rgba(255,255,255,.14);background:transparent;color:#cbd5e1;display:flex;align-items:center;justify-content:center;padding:0;cursor:pointer;order:4}
+    .co-mic.on{background:#ef4444;border-color:#ef4444;color:#fff;animation:coPulse 1s infinite}
+    @keyframes coPulse{50%{opacity:.6}}
+    .co-rec-label{order:5;font-size:10.5px;color:#fca5a5;font-weight:800;min-width:0}
+    .co-myvoice{display:flex;align-items:center;gap:8px}
+    .co-myvoice-btn{width:30px;height:30px;border-radius:50%;border:0;background:rgba(0,0,0,.25);color:#f7e9dc;font-size:12px;display:flex;align-items:center;justify-content:center;cursor:pointer}
+    .co-myvoice-dur{font-size:11px;color:#e6cfb8;font-variant-numeric:tabular-nums}
+    .co-myvoice-txt{font-size:12px;color:#d8c6b6;margin-top:6px;line-height:1.7}
     .co-plus{flex:0 0 auto;width:40px;height:40px;border-radius:50%;border:1px solid rgba(255,255,255,.14);background:transparent;color:#cbd5e1;font-size:22px;line-height:1;display:flex;align-items:center;justify-content:center;padding:0;cursor:pointer}
     .co-img-btn{flex:0 0 auto;width:42px;height:42px;border-radius:12px;border:1px solid #334155;background:rgba(255,255,255,.05);font-size:18px;line-height:1;display:flex;align-items:center;justify-content:center;cursor:pointer;padding:0}
     .co-prev{position:relative;background:rgba(255,255,255,.04);border:1px solid #22304a;border-radius:14px;padding:8px;display:flex;flex-direction:column;align-items:center;gap:6px}
@@ -20248,6 +20383,20 @@ Object.assign(window, {
   var errs = [];
   window.addEventListener("error", function(e){ errs.push(String((e && e.message) || "error")); });
   window.addEventListener("unhandledrejection", function(e){ errs.push("REJ: " + String((e && e.reason && (e.reason.message || e.reason)) || "")); });
+  /* مراقب: لو القسم الظاهر فاضي بعد الدخول، بنعيد رسمه بدل ما يفضل أسود */
+  var tries = 0;
+  var wd = setInterval(function(){
+    tries++;
+    try {
+      var login2 = document.getElementById("loginScreen");
+      if (login2 && !login2.classList.contains("hidden")) { clearInterval(wd); return; }
+      var v = document.querySelector(".sec:not(.hidden)");
+      var t2 = v ? String(v.innerText || "").replace(/\s+/g, "").length : 0;
+      if (v && t2 > 40) { clearInterval(wd); return; }
+      if (v && window.PLH_BRIDGE && window.PLH_BRIDGE.go) window.PLH_BRIDGE.go(v.id);
+    } catch (e) {}
+    if (tries > 10) clearInterval(wd);
+  }, 700);
   setTimeout(function(){
     try {
       var secs = document.querySelectorAll(".sec");

@@ -4223,7 +4223,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.22.65";
+        const PLH_APP_VERSION = "2026.12.22.66";
         function plhVerNum(v) { return String(v || "").split(/[^0-9]+/).filter(Boolean).map(Number); }
         function plhVerNewer(remote, local) {
             const a = plhVerNum(remote), b = plhVerNum(local);
@@ -7626,7 +7626,7 @@ window.renderRRAdmin = renderRRAdmin;
             if (!isAdminUser()) return;
             const m = matchesCache.find(x => x.id === matchId); if (!m) return;
             const winner = side === "home" ? m.homeName : m.awayName, loser = side === "home" ? m.awayName : m.homeName;
-            if (!confirm(`اعتماد فوز اعتباري (3-0) لصالح "${winner}"؟`)) return;
+            if (!await plhAsk(`اعتماد فوز اعتباري (3-0) لصالح "${winner}"؟`)) return;
             const hg = side === "home" ? 3 : 0, ag = side === "away" ? 3 : 0;
             const mkPrevW = { homeGoals: m.homeGoals, awayGoals: m.awayGoals, penHome: m.penHome, penAway: m.penAway, status: m.status };
             await updateDoc(doc(db, "comp_matches", matchId), { homeGoals: hg, awayGoals: ag, htHome: "", htAway: "", penHome: "", penAway: "", isWalkover: true, status: "completed" });
@@ -7645,7 +7645,7 @@ window.renderRRAdmin = renderRRAdmin;
         };
 
         window.delMatch = async (matchId) => {
-            if (!isAdminUser() || !confirm("حذف هذه المباراة نهائياً؟ سيتم إعادة حساب الجداول والأرقام أوتوماتيك.")) return;
+            if (!isAdminUser() || !await plhAsk("حذف هذه المباراة نهائياً؟ سيتم إعادة حساب الجداول والأرقام أوتوماتيك.")) return;
             const m = matchesCache.find(x => x.id === matchId);
             if (m && Number(m.wager || 0) > 0 && m.wagerEscrowed && !m.wagerSettled) {
                 const w = Number(m.wager), hPl = findPlayerByName(m.homeName), aPl = findPlayerByName(m.awayName);
@@ -8324,7 +8324,7 @@ window.renderRRAdmin = renderRRAdmin;
             const cost = Number(fr.price || 0);
             if (!Number.isFinite(Number(me.points))) return showToast("رصيدك مش متأكد منه دلوقتي (القريّات واقفة) — جرّب بعد شوية ومش هيتم خصم حاجة", true);
             if (Number(me.points) < cost) return showToast(`رصيدك (${me.points}) لا يكفي! المطلوب ${cost} نقطة.`, true);
-            if (!confirm(`إرسال طلب شراء "${fr.name}" مقابل ${cost} نقطة؟\n(لن تُخصم النقاط إلا عند موافقة المدير)`)) return;
+            if (!await plhAsk(`إرسال طلب شراء "${fr.name}" مقابل ${cost} نقطة؟\n(لن تُخصم النقاط إلا عند موافقة المدير)`)) return;
             await addDoc(collection(db, "store_orders"), {
                 playerId: me.id, playerName: me.name, cardType: "avatar_frame", frameId: fr.id,
                 itemName: `🖼️ ${fr.name}`, cost, detail: `شراء وتركيب إطار: ${fr.name}`,
@@ -8421,7 +8421,7 @@ window.renderRRAdmin = renderRRAdmin;
             const item = storeItemsCache.find(i => i.id === itemId), me = getCurrentPlayerDoc();
             if (!item || !me) return;
             if ((me.points || 0) < Number(item.cost)) return showToast(`المطلوب ${item.cost} نقطة!`, true);
-            if (!confirm(`طلب "${item.name}" مقابل ${item.cost} نقطة؟ (الخصم عند موافقة المدير فقط)`)) return;
+            if (!await plhAsk(`طلب "${item.name}" مقابل ${item.cost} نقطة؟ (الخصم عند موافقة المدير فقط)`)) return;
             await addDoc(collection(db, "store_orders"), { playerId: me.id, playerName: me.name, cardType: "custom_item", itemName: item.name, cost: Number(item.cost), detail: item.desc || "", status: "pending", createdAt: serverTimestamp() });
             showToast("تم إرسال طلبك للمدير!");
         };
@@ -8624,7 +8624,7 @@ window.renderRRAdmin = renderRRAdmin;
             if (!isAdminUser() || !pid) return;
             if (pid === ADMIN_ID) return showToast("لا يمكن حذف حساب المدير!", true);
             const pl = playersCache.find(p => p.id === pid), name = pl ? pl.name : pid;
-            if (!confirm(`حذف "${name}" نهائياً من قاعدة البيانات؟`)) return;
+            if (!await plhAsk(`حذف "${name}" نهائياً من قاعدة البيانات؟`)) return;
             await deleteDoc(doc(db, "players", pid));
             try { await deleteDoc(doc(db, "join_requests", pid)); } catch (_) {}
             for (const c of compsCache) {
@@ -8737,7 +8737,7 @@ window.renderRRAdmin = renderRRAdmin;
         };
         window.rejectJoinRequest = async (id) => { if (!isAdminUser()) return; await deleteDoc(doc(db, "join_requests", id)); showToast("تم رفض الطلب."); };
         window.delNotif = async (id) => { if (!isAdminUser()) return; await deleteDoc(doc(db, "notifications", id)); };
-        $("clearNotifsBtn").onclick = async () => { if (!isAdminUser() || !confirm("مسح جميع الإشعارات؟")) return; for (const n of notifsCache) await deleteDoc(doc(db, "notifications", n.id)); showToast("تم المسح."); };
+        $("clearNotifsBtn").onclick = async () => { if (!isAdminUser() || !await plhAsk("مسح جميع الإشعارات؟")) return; for (const n of notifsCache) await deleteDoc(doc(db, "notifications", n.id)); showToast("تم المسح."); };
         $("sendAnnBtn").onclick = async () => {
             if (!isAdminUser()) return;
             const t = $("annTitle").value.trim(), b = $("annBody").value.trim();
@@ -8883,13 +8883,13 @@ window.renderRRAdmin = renderRRAdmin;
         };
 
         window.deleteChampionsFinal = async (finId) => {
-            if (!isAdminUser() || !confirm("حذف نهائي الأبطال هذا؟ سيتم تحديث قاعة الأساطير أوتوماتيك.")) return;
+            if (!isAdminUser() || !await plhAsk("حذف نهائي الأبطال هذا؟ سيتم تحديث قاعة الأساطير أوتوماتيك.")) return;
             await deleteDoc(doc(db, "champions_finals", finId));
             showToast("تم حذف النهائي وتحديث الأرقام تلقائياً ✅");
         };
 
         window.reopenSeason = async (sid) => {
-            if (!isAdminUser() || !confirm("إعادة فتح هذا الموسم؟")) return;
+            if (!isAdminUser() || !await plhAsk("إعادة فتح هذا الموسم؟")) return;
             await updateDoc(doc(db, "seasons", sid), { status: "open", closedAt: null });
             showToast("تم إعادة فتح الموسم 🟢");
         };
@@ -8913,7 +8913,7 @@ window.renderRRAdmin = renderRRAdmin;
         };
 
         window.deleteSeason = async (sid) => {
-            if (!isAdminUser() || !confirm("حذف هذا الموسم؟ (البطولات المرتبطة به ستظل محفوظة ويمكن ربطها بموسم آخر)")) return;
+            if (!isAdminUser() || !await plhAsk("حذف هذا الموسم؟ (البطولات المرتبطة به ستظل محفوظة ويمكن ربطها بموسم آخر)")) return;
             for (const f of finalsCache.filter(x => x.seasonId === sid)) await deleteDoc(doc(db, "champions_finals", f.id));
             await deleteDoc(doc(db, "seasons", sid));
             if (activeSeasonId === sid) activeSeasonId = "ALL";
@@ -9080,7 +9080,7 @@ window.renderRRAdmin = renderRRAdmin;
             if (!list.length) return showToast("قايمة اللاعبين لسه ما اتحمّلتش — استنى ثانية وجرّب", true);
             const pk = packsCache.find(p => p.id === ($("pkEditSel") || {}).value) || null;
             if (!window.mkDialog) {
-                if (!confirm(`تصفير الفتحات: هيتكتب ${n} فتحة لكل ${list.length} لاعب، وعدّاد فتح الباكدج يرجع من الأول؟`)) return;
+                if (!await plhAsk(`تصفير الفتحات: هيتكتب ${n} فتحة لكل ${list.length} لاعب، وعدّاد فتح الباكدج يرجع من الأول؟`)) return;
                 return plhResetPackOpensRun();
             }
             const word = n === 1 ? "فتحة واحدة" : n === 2 ? "فتحتين" : n <= 10 ? "فتحات" : "فتحة";
@@ -9114,7 +9114,7 @@ window.renderRRAdmin = renderRRAdmin;
         };
 
         window.delPack = async (packId) => {
-            if (!isAdminUser() || !confirm("حذف هذا الباكدج نهائياً؟")) return;
+            if (!isAdminUser() || !await plhAsk("حذف هذا الباكدج نهائياً؟")) return;
             await deleteDoc(doc(db, "packs", packId));
             showToast("تم حذف الباكدج.");
         };
@@ -9305,7 +9305,7 @@ window.renderRRAdmin = renderRRAdmin;
         };
 
         window.deleteAdminFrame = async (frameId) => {
-            if (!isAdminUser() || !confirm("حذف/إخفاء هذا الإطار من المعرض؟")) return;
+            if (!isAdminUser() || !await plhAsk("حذف/إخفاء هذا الإطار من المعرض؟")) return;
             await setDoc(doc(db, "avatar_frames", frameId), { deleted: true, enabled: false }, { merge: true });
             showToast("تمت إزالة الإطار من المعرض.");
         };
@@ -9342,7 +9342,7 @@ window.renderRRAdmin = renderRRAdmin;
             btn.dataset.busy = "1"; btn.disabled = true;
             try {
                 if (target === "ALL") {
-                    if (!confirm(`إرسال +${cnt} تذكرة باكدج مجاني لجميع الأعضاء (${playersCache.length})؟`)) return;
+                    if (!await plhAsk(`إرسال +${cnt} تذكرة باكدج مجاني لجميع الأعضاء (${playersCache.length})؟`)) return;
                     let ok = 0; const failed = [];
                     for (const p of playersCache) {
                         if (!p || !p.id) continue;
@@ -9812,7 +9812,7 @@ window.renderRRAdmin = renderRRAdmin;
             if (!comp || !p1Id || comp.championName) return showToast("اختر البطل أو البطولة منتهية!", true);
             const p1 = playersCache.find(p => p.id === p1Id), p2 = p2Id ? playersCache.find(p => p.id === p2Id) : null, p3 = p3Id ? playersCache.find(p => p.id === p3Id) : null;
             const r1 = Number(comp.reward1 ?? comp.winnerPoints ?? 0), r2 = Number(comp.reward2 || 0), r3 = Number(comp.reward3 || 0);
-            if (!confirm(`اعتماد النتائج النهائية لـ "${comp.name}"؟\n🥇 ${p1.name} (+${r1})`)) return;
+            if (!await plhAsk(`اعتماد النتائج النهائية لـ "${comp.name}"؟\n🥇 ${p1.name} (+${r1})`)) return;
             await updateDoc(doc(db, "competitions", comp.id), { championName: p1.name, secondName: p2 ? p2.name : "", thirdName: p3 ? p3.name : "", status: "completed", completedAt: serverTimestamp() });
             await updateDoc(doc(db, "players", p1.id), { trophies: increment(1) });
             try { if (window.MKT && window.MKT.applyProgress) window.MKT.applyProgress(p1.id, 1, "trophy"); } catch (e) {}
@@ -9831,9 +9831,9 @@ window.renderRRAdmin = renderRRAdmin;
 
         $("cancelCompBtn").onclick = async () => {
             if (!isAdminUser()) return;
-            const comp = adminSelectedComp(); if (!comp || !confirm(`إلغاء "${comp.name}"؟`)) return;
+            const comp = adminSelectedComp(); if (!comp || !await plhAsk(`إلغاء "${comp.name}"؟`)) return;
             const fee = Number(comp.entryFee || 0);
-            if (fee > 0 && (comp.participants || []).length && confirm(`استرجاع الرسوم (${fee}) للجميع؟`)) {
+            if (fee > 0 && (comp.participants || []).length && await plhAsk(`استرجاع الرسوم (${fee}) للجميع؟`)) {
                 for (const pt of comp.participants) if (pt.id) await adjustPoints(pt.id, pt.name, fee, `استرجاع رسوم إلغاء: ${comp.name}`, false);
             }
             await updateDoc(doc(db, "competitions", comp.id), { status: "cancelled", registrationPaused: true });
@@ -9844,7 +9844,7 @@ window.renderRRAdmin = renderRRAdmin;
             if (!isAdminUser()) return;
             const comp = adminSelectedComp(); if (!comp) return;
             const rel = matchesCache.filter(m => m.compId === comp.id);
-            if (!confirm(`حذف "${comp.name}" وجميع مبارياتها (${rel.length}) نهائياً؟ سيتم إعادة حساب الجداول والأرقام أوتوماتيك.`)) return;
+            if (!await plhAsk(`حذف "${comp.name}" وجميع مبارياتها (${rel.length}) نهائياً؟ سيتم إعادة حساب الجداول والأرقام أوتوماتيك.`)) return;
             for (const m of rel) await deleteDoc(doc(db, "comp_matches", m.id));
             await deleteDoc(doc(db, "competitions", comp.id));
             activeCompId = null;
@@ -9856,7 +9856,7 @@ window.renderRRAdmin = renderRRAdmin;
             if (!isAdminUser()) return;
             const orphans = getOrphanedMatches();
             if (!orphans.length) return showToast("قاعدة البيانات نظيفة تماماً!");
-            if (!confirm(`حذف ${orphans.length} مباراة قديمة نهائياً؟`)) return;
+            if (!await plhAsk(`حذف ${orphans.length} مباراة قديمة نهائياً؟`)) return;
             for (const m of orphans) await deleteDoc(doc(db, "comp_matches", m.id));
             showToast(`تم تنظيف ${orphans.length} مباراة قديمة!`);
         };
@@ -9893,8 +9893,10 @@ window.renderRRAdmin = renderRRAdmin;
             const blob = new Blob([buildBackupPayload()], { type: "application/json;charset=utf-8" });
             const url = URL.createObjectURL(blob), a = document.createElement("a");
             a.href = url; a.download = `pro-league-backup-${new Date().toISOString().slice(0,10)}.json`;
+            let okDl = false;
+            try { okDl = (typeof a.download !== "undefined"); } catch (e) { okDl = false; }
             document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(url);
-            showToast("تم تحميل النسخة الاحتياطية!");
+            showToast(okDl ? "تم تحميل النسخة الاحتياطية! لو الملف مانزلش، استخدم زر «انسخ»." : "لو الملف مانزلش، اضغط «انسخ» عشان تاخد النسخة نص.");
         };
         $("copyBackupBtn").onclick = async () => {
             if (!isAdminUser()) return;
@@ -9910,7 +9912,7 @@ window.renderRRAdmin = renderRRAdmin;
             if (!isAdminUser()) return;
             const raw = $("restoreTextInput").value.trim(); if (!raw) return showToast("ارفع ملفاً أو الصق النص أولاً!", true);
             let parsed; try { parsed = JSON.parse(raw); } catch { return showToast("صيغة غير صالحة!", true); }
-            if (!confirm("استعادة جميع البيانات من هذه النسخة؟")) return;
+            if (!await plhAsk("استعادة جميع البيانات من هذه النسخة؟")) return;
             const cols = ["players","seasons","champions_finals","competitions","comp_matches","notifications","points_log","reward_store","store_orders","active_cards","friendly_requests","packs","pack_history","avatar_frames"];
             for (const colName of cols) {
                 if (!Array.isArray(parsed[colName])) continue;
@@ -11020,7 +11022,7 @@ window.renderRRAdmin = renderRRAdmin;
 
         window.deleteTrophyAward = async (awardId) => {
             if (!isAdminUser()) return;
-            if (!confirm("حذف نوع الكأس ده من كل القاعات؟ (المنح اليدوي المسجل هيتشال)")) return;
+            if (!await plhAsk("حذف نوع الكأس ده من كل القاعات؟ (المنح اليدوي المسجل هيتشال)")) return;
             const list = trhCustomAwards.filter(a => a.id !== awardId);
             try {
                 await setDoc(doc(db, "app_settings", "trophy_awards"), { list }, { merge: true });
@@ -11106,7 +11108,7 @@ window.renderRRAdmin = renderRRAdmin;
                 if (!isAdminUser()) return;
                 const p = playersCache.find(x => x.id === ($("trhAdminPlayerSel") || {}).value);
                 if (!p) return showToast("اختر العضو أولاً!", true);
-                if (!confirm(`تصفير كل المنح اليدوي لـ ${p.name}؟ (الكؤوس المحسوبة تلقائياً مش هتتأثر)`)) return;
+                if (!await plhAsk(`تصفير كل المنح اليدوي لـ ${p.name}؟ (الكؤوس المحسوبة تلقائياً مش هتتأثر)`)) return;
                 try {
                     await updateDoc(doc(db, "players", p.id), { trophyBonus: {} });
                     showToast("تم تصفير المنح اليدوي.");
@@ -12732,7 +12734,7 @@ window.clipsAdminOpenRound = async () => {
 
 window.clipsAdminClose = async (roundId) => {
     if (!isAdminUser()) return;
-    if (!confirm("تقفل التصويت في الجولة دي؟")) return;
+    if (!await plhAsk("تقفل التصويت في الجولة دي؟")) return;
     try {
         await updateDoc(doc(db, "clip_rounds", roundId), { status: "closed", closedAt: Date.now() });
         showToast("التصويت اتقفل");
@@ -12751,7 +12753,7 @@ window.clipsAdminSettle = async (roundId) => {
     const goalId = ($("clWinGoalSel_" + roundId) || {}).value || "";
     const saveId = ($("clWinSaveSel_" + roundId) || {}).value || "";
     if (!goalId && !saveId) return showToast("اختار فايز على الأقل في قسم واحد", true);
-    if (!confirm("تعتمد النتيجة وتوزّع النقاط والكؤوس؟ الخطوة دي مش بترجع.")) return;
+    if (!await plhAsk("تعتمد النتيجة وتوزّع النقاط والكؤوس؟ الخطوة دي مش بترجع.")) return;
     const kinds = [["goal", goalId], ["save", saveId]].filter(k => k[1]);
     /* قفل الاعتماد: مستند جايزة باسم ثابت لكل قسم. لو موجود يبقى النتيجة اتوزعت قبل كده */
     for (const [kind] of kinds) {
@@ -16837,6 +16839,33 @@ function mkDialogClose() {
 window.mkDialogClose = mkDialogClose;
 window.mkDialog = mkDialog;
 
+/* تأكيد جوه التطبيق — بيشتغل في الـ WebView كمان (مش بيعتمد على نافذة المتصفح) */
+function plhAskRaw(msg) {
+    return String(msg == null ? "" : msg).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c])).replace(/\n/g, "<br>");
+}
+function plhAsk(msg) {
+    return new Promise((resolve) => {
+        if (typeof mkDialog !== "function") {
+            try { return resolve(!!window.__nativeConfirm(msg)); } catch (e) { return resolve(false); }
+        }
+        const id = "ask" + Date.now() + Math.floor(Math.random() * 1000);
+        let done = false;
+        const fin = (v) => { if (done) return; done = true; try { mkDialogClose(); } catch (e) {} resolve(v); };
+        window.__plhAskYes = (x) => { if (x === id) fin(true); };
+        try {
+            mkDialog(`<div class="mk-dlg-h">تأكيد</div>
+              <div class="mk-prev" style="font-size:12.5px;color:#cbd5e1;text-align:center;line-height:1.8">${plhAskRaw(msg)}</div>
+              <div class="mk-dlg-actions">
+                <button class="mk-btn mk-btn-ghost" type="button" onclick="mkDialogClose()">إلغاء</button>
+                <button class="mk-btn mk-btn-gold" type="button" onclick="window.__plhAskYes('${id}')">تأكيد</button>
+              </div>`);
+        } catch (e) { return resolve(false); }
+        const obs = setInterval(() => { if (!document.querySelector(".mk-dlg-bg")) { clearInterval(obs); if (!done) fin(false); } }, 250);
+        setTimeout(() => { clearInterval(obs); if (!done) fin(false); }, 120000);
+    });
+}
+window.plhAsk = plhAsk;
+
 function mkInstantExitUI(playerId, pct) {
     const pl = (B.players || []).find(p => p && p.id === playerId) || {};
     const st = S.prices[playerId] || {};
@@ -18547,7 +18576,7 @@ function mkAdminOpenSection() {
 
 async function mkAdminReverse(id) {
     if (!AB.isAdmin()) return;
-    if (!confirm("عكس الصفقة دي وترجيع الحصص والفلوس؟")) return;
+    if (!await plhAsk("عكس الصفقة دي وترجيع الحصص والفلوس؟")) return;
     await M.reverseTrade(id);
     mkAdminRender();
 }
@@ -19064,7 +19093,7 @@ Object.assign(window, {
   }
 
   /* ---------- الصوت (Web Speech) ---------- */
-  let TTS_VOICE = null, TTS_OK = false, TTS_TRIED = false;
+  let TTS_VOICE = null, TTS_OK = false, TTS_TRIED = false, TTS_ENGINE = "none", TTS_AUDIO = null, TTS_PROXY_DEAD = false;
   function speakable(t) {
     return String(t || "")
       .replace(/```[\s\S]*?```/g, " ")
@@ -19084,7 +19113,11 @@ Object.assign(window, {
     return ar.find(v => /^ar[-_]EG/i.test(v.lang)) || ar.find(v => /^ar[-_]eg/i.test(v.lang)) || ar[0];
   }
   function ttsInit() {
-    if (!window.speechSynthesis) { TTS_OK = false; return; }
+    TTS_VOICE = pickVoice();
+    if (window.speechSynthesis && TTS_VOICE) { TTS_ENGINE = "native"; TTS_OK = true; }
+    else if (!TTS_PROXY_DEAD) { TTS_ENGINE = "proxy"; TTS_OK = true; }
+    else { TTS_ENGINE = "none"; TTS_OK = false; }
+    if (!window.speechSynthesis) { TTS_OK = TTS_ENGINE === "proxy"; return; }
     try {
       const sec = document.getElementById("coachSec");
       if (sec && !window.__coachVoiceObs) {
@@ -19092,26 +19125,73 @@ Object.assign(window, {
         window.__coachVoiceObs.observe(sec, { attributes: true, attributeFilter: ["class"] });
       }
     } catch (e) {}
-    TTS_VOICE = pickVoice();
-    TTS_OK = !!TTS_VOICE;
-    if (!TTS_OK && !TTS_TRIED) {
+    if (!TTS_VOICE && !TTS_TRIED) {
       TTS_TRIED = true;
-      try { window.speechSynthesis.onvoiceschanged = () => { const v = pickVoice(); if (v) { TTS_VOICE = v; TTS_OK = true; render(); } }; } catch (e) {}
-      setTimeout(() => { const v = pickVoice(); if (v) { TTS_VOICE = v; TTS_OK = true; render(); } }, 1200);
+      try { window.speechSynthesis.onvoiceschanged = () => { const v = pickVoice(); if (v) { TTS_VOICE = v; TTS_ENGINE = "native"; TTS_OK = true; render(); } }; } catch (e) {}
+      setTimeout(() => { const v = pickVoice(); if (v) { TTS_VOICE = v; TTS_ENGINE = "native"; TTS_OK = true; render(); } }, 1200);
     }
   }
   function stopSpeech() {
     try { if (window.speechSynthesis) window.speechSynthesis.cancel(); } catch (e) {}
+    try { if (TTS_AUDIO) { TTS_AUDIO.pause(); TTS_AUDIO = null; } } catch (e) {}
     if (C.speaking !== null) { C.speaking = null; render(); }
   }
+  function audioFrom(d) {
+    if (!d || d.ok === false) return null;
+    const inner = d.data && typeof d.data === "object" ? d.data : {};
+    const cand = d.audio || d.audioUrl || d.url || d.dataUrl || d.src || d.base64 || d.mp3 ||
+      inner.audio || inner.audioUrl || inner.url || inner.dataUrl || inner.base64;
+    if (!cand || typeof cand !== "string") return null;
+    if (/^data:audio\//.test(cand)) return cand;
+    if (/^https?:\/\//.test(cand)) return cand;
+    return "data:audio/mpeg;base64," + cand;
+  }
+  function ttsFail() {
+    TTS_PROXY_DEAD = true; TTS_OK = false; TTS_ENGINE = "none";
+    try { if (TTS_AUDIO) { TTS_AUDIO.pause(); TTS_AUDIO = null; } } catch (e) {}
+    C.speaking = null;
+    render();
+  }
+  function proxySpeak(i, txt) {
+    const cb = "plhTts" + Date.now() + Math.floor(Math.random() * 10000);
+    const sc = document.createElement("script");
+    let settled = false;
+    const finish = (ok, data) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      try { delete window[cb]; } catch (e) { window[cb] = undefined; }
+      if (sc.parentNode) sc.parentNode.removeChild(sc);
+      if (!ok) { ttsFail(); return; }
+      const src = audioFrom(data);
+      if (!src) { ttsFail(); return; }
+      try {
+        const a = new Audio(src);
+        TTS_AUDIO = a;
+        a.onended = () => { if (C.speaking === i) { C.speaking = null; TTS_AUDIO = null; render(); } };
+        a.onerror = () => { if (C.speaking === i) ttsFail(); };
+        const pr = a.play();
+        if (pr && pr.catch) pr.catch(() => { if (C.speaking === i) ttsFail(); });
+      } catch (e) { ttsFail(); }
+    };
+    const timer = setTimeout(() => finish(false), 30000);
+    window[cb] = (data) => finish(true, data);
+    sc.onerror = () => finish(false);
+    const cut = txt.length > 1500 ? txt.slice(0, 1500).replace(/\s+\S*$/, "") : txt;
+    sc.src = COACH_PROXY_URL + "?action=tts&text=" + encodeURIComponent(cut) +
+      "&playerId=" + encodeURIComponent(C.pid || "") + "&callback=" + cb + "&_=" + Date.now();
+    document.body.appendChild(sc);
+  }
   function speakIndex(i) {
-    if (!TTS_OK || !window.speechSynthesis) return;
+    if (!TTS_OK) return;
     const msgs = (C.thread || {}).msgs || [];
     const m = msgs[i];
     if (!m || m.r !== "c" || m.err) return;
     const txt = speakable(m.t);
     if (!txt) return;
     if (C.speaking === i) { stopSpeech(); return; }
+    if (TTS_ENGINE === "proxy") { C.speaking = i; render(); proxySpeak(i, txt); return; }
+    if (!window.speechSynthesis) { ttsFail(); return; }
     try { window.speechSynthesis.cancel(); } catch (e) {}
     const u = new SpeechSynthesisUtterance(txt);
     u.lang = (TTS_VOICE && TTS_VOICE.lang) || "ar-EG";

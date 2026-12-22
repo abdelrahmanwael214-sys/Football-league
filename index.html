@@ -4204,7 +4204,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.21.45";
+        const PLH_APP_VERSION = "2026.12.22.46";
         function plhVerNum(v) { return String(v || "").split(/[^0-9]+/).filter(Boolean).map(Number); }
         function plhVerNewer(remote, local) {
             const a = plhVerNum(remote), b = plhVerNum(local);
@@ -4470,8 +4470,19 @@ window.plhDebugRole = () => {
             return p.role === "admin" || p.isAdmin === true || p.admin === true;
         }
 
+        /* مستند اللاعب الحقيقي: بنطابق بالـ id، وبعد كده بالـ username، وبعد كده بالاسم — كلهم بـ normId */
+        function plhRealPlayerDoc(ref) {
+            const k = normId(ref);
+            if (!k) return null;
+            const list = playersCache || [];
+            return list.find(p => p && normId(p.id) === k)
+                || list.find(p => p && normId(p.username) === k)
+                || list.find(p => p && normId(p.name) === k)
+                || null;
+        }
         function getCurrentPlayerDoc() {
-            return currentUser ? playersCache.find(p => p.id === currentUser.id) : null;
+            if (!currentUser) return null;
+            return plhRealPlayerDoc(currentUser.id) || plhRealPlayerDoc(currentUser.name);
         }
 
         function isCurrentUserMuted() {
@@ -5111,7 +5122,7 @@ window.plhDebugRole = () => {
 
         function updateMyWalletUI() {
             if (!currentUser) return;
-            const me = playersCache.find(p => p.id === currentUser.id);
+            const me = getCurrentPlayerDoc();
             /* رصيد مش معروف ≠ صفر: لو مستند اللاعب مش محمّل (قراءة فاشلة) بنعرض آخر رقم معروف أو "—" */
             const pend = (typeof plhPendingSync !== "undefined" && plhPendingSync) ? plhPendingSync[currentUser.id] : null;
             const knownPts = me && Number.isFinite(Number(me.points));
@@ -7571,17 +7582,19 @@ window.plhDebugRole = () => {
             if (!currentUser || isOpeningPack) return;
             const pk = packsCache.find(p => p.id === packId), me = getCurrentPlayerDoc();
             if (!pk || !me) return;
+            /* مستند اللاعب الحقيقي — كل كتابة تحت بتستخدمه، مش الـ id اللي جاي من الجلسة */
+            const meDocId = String(me.id);
             const items = pk.items || [];
             if (!items.length) return showToast("هذا الباكدج فارغ حالياً!", true);
 
             const maxOpens = Math.max(1, Number(pk.maxOpens ?? 1));
-            const currentOpens = Number(pk.openedCounts?.[me.id] || 0);
+            const currentOpens = Number(pk.openedCounts?.[meDocId] || 0);
             if (currentOpens >= maxOpens) return showToast(`لقد استنفدت عدد الفتحات المسموح بها لهذا الباكدج (${maxOpens})!`, true);
 
             const price = Number(pk.price || 0);
             if (useFree) {
                 if (Number(me.freePacks || 0) <= 0) return showToast("ليس لديك تذاكر باكدج مجانية!", true);
-            } else if (price > 0 && !plhBalanceKnown(me.id)) {
+            } else if (price > 0 && !plhBalanceKnown(meDocId)) {
                 return showToast("رصيدك مش متأكد منه دلوقتي (القريّات واقفة) — مفيش خصم حصل", true);
             } else if (price > 0 && Number(me.points || 0) < price) {
                 return showToast(`رصيدك (${me.points || 0}) غير كافي لفتح الباكدج (${price} نقطة)!`, true);
@@ -7590,22 +7603,44 @@ window.plhDebugRole = () => {
             isOpeningPack = true;
             try {
                 /* حد الفتح بيتقري من الكاش الأول، والقراءة تأكيد اختياري */
-                let opensSoFar = Number((pk.openedCounts || {})[me.id] || 0);
+                let opensSoFar = Number((pk.openedCounts || {})[meDocId] || 0);
                 try {
                     const livePackSnap = await getDoc(doc(db, "packs", pk.id));
-                    opensSoFar = Number(livePackSnap.data()?.openedCounts?.[me.id] || opensSoFar);
+                    opensSoFar = Number(livePackSnap.data()?.openedCounts?.[meDocId] || opensSoFar);
                 } catch (pe) {
                     console.warn("pack read", pe);
                     if (plhIsQuotaErr(pe)) { try { plhQuotaBanner(); } catch (_) {} }
                 }
                 if (opensSoFar >= maxOpens) { isOpeningPack = false; return showToast("لقد فتحت هذا الباكدج بالفعل!", true); }
 
-                await updateDoc(doc(db, "packs", pk.id), { [`openedCounts.${me.id}`]: increment(1) });
+                /* التذكرة بتتخصم الأول: بنتأكد من الرقم الحقيقي، ولو الكتابة فشلت بنقف قبل ما الباكدج يتفتح */
                 if (useFree) {
-                    try { const lp = (playersCache || []).find(x => x && normId(x.id) === normId(me.id)); if (lp) lp.freePacks = Math.max(0, Number(lp.freePacks || 0) - 1); updateMyWalletUI(); } catch (e) {}
-                    await updateDoc(doc(db, "players", me.id), { freePacks: increment(-1) });
+                    let liveFree = Number(me.freePacks || 0);
+                    try {
+                        const freeSnap = await getDoc(doc(db, "players", meDocId));
+                        liveFree = Number(freeSnap.data()?.freePacks ?? 0);
+                    } catch (fe) {
+                        console.warn("free pack read", fe);
+                        isOpeningPack = false;
+                        return showToast("مقدرناش نتأكد من تذاكرك دلوقتي — الباكدج ما اتفتحش، جرّب تاني", true);
+                    }
+                    if (liveFree <= 0) { isOpeningPack = false; return showToast("ليس لديك تذاكر باكدج مجانية!", true); }
+                    const left = liveFree - 1;
+                    try {
+                        await updateDoc(doc(db, "players", meDocId), { freePacks: increment(-1) });
+                    } catch (fe) {
+                        console.warn("free pack decrement", fe);
+                        isOpeningPack = false;
+                        return showToast("مقدرناش نخصم التذكرة — الباكدج ما اتفتحش، جرّب تاني", true);
+                    }
+                    try {
+                        const lp = plhRealPlayerDoc(meDocId);
+                        if (lp) lp.freePacks = Math.max(0, left);
+                        updateMyWalletUI();
+                    } catch (e) {}
                 }
-                else if (price > 0) await adjustPoints(me.id, me.name, -price, `فتح باكدج: ${pk.name}`, false);
+                await updateDoc(doc(db, "packs", pk.id), { [`openedCounts.${meDocId}`]: increment(1) });
+                if (!useFree && price > 0) await adjustPoints(meDocId, me.name, -price, `فتح باكدج: ${pk.name}`, false);
 
                 const totalW = items.reduce((s, x) => s + Math.max(1, Number(x.weight || 1)), 0);
                 let roll = Math.random() * totalW, won = items[items.length - 1];
@@ -7624,42 +7659,42 @@ window.plhDebugRole = () => {
 
                 if (won.type === "points") {
                     const pts = Math.max(1, parseInt(won.value, 10) || 1);
-                    await adjustPoints(me.id, me.name, pts, `جائزة باكدج (${pk.name}): ${won.label}`, false);
+                    await adjustPoints(meDocId, me.name, pts, `جائزة باكدج (${pk.name}): ${won.label}`, false);
                     subDesc = `تمت إضافة +${pts} نقطة لرصيدك فوراً! 💰`;
                 } else if (won.type === "deduct_points") {
                     isNegative = true;
                     const rawDed = Math.max(1, Math.abs(parseInt(won.value, 10) || 1));
                     const actualDed = Math.min(ptsAfterEntry, rawDed);
                     if (actualDed > 0) {
-                        await adjustPoints(me.id, me.name, -actualDed, `⚠️ فخ باكدج (${pk.name}): ${won.label}`, false);
+                        await adjustPoints(meDocId, me.name, -actualDed, `⚠️ فخ باكدج (${pk.name}): ${won.label}`, false);
                         subDesc = `أوبس! تم خصم ${actualDed} نقطة من رصيدك فوراً! 💸`;
                     } else subDesc = `وقع عليك خصم ${rawDed} نقطة — وحظك رصيدك صفر حالياً! 😅`;
                 } else if (won.type === "timed_title" || won.type === "title") {
                     const tVal = String(won.value || won.label).trim();
                     const hrs = Math.max(0, Number(won.hours || 0));
                     const expiresAt = hrs > 0 ? (Date.now() + hrs * 3600000) : 0;
-                    await updateDoc(doc(db, "players", me.id), { customTitle: tVal, customTitleExpiresAt: expiresAt });
+                    await updateDoc(doc(db, "players", meDocId), { customTitle: tVal, customTitleExpiresAt: expiresAt });
                     subDesc = hrs > 0 ? `تم وضع اللقب (${tVal}) جنب اسمك تلقائياً لمدة ${hrs} ساعة! ⏱️👑` : `تم وضع اللقب الدائم (${tVal}) جنب اسمك تلقائياً! 👑`;
                 } else if (won.type === "frame" || won.type === "gold_frame") {
                     const fid = won.type === "gold_frame" ? "gold_imperial" : String(won.value || "gold_imperial");
                     const fr = getFrameById(fid);
-                    await updateDoc(doc(db, "players", me.id), { ownedFrames: arrayUnion(fid), activeFrameId: fid, goldFrame: fid === "gold_imperial" });
+                    await updateDoc(doc(db, "players", meDocId), { ownedFrames: arrayUnion(fid), activeFrameId: fid, goldFrame: fid === "gold_imperial" });
                     subDesc = `مبروك! كسبت "${fr?.name || "إطار فخم"}" مجاناً وتم تركيبه على صورتك فوراً! 🖼️✨`;
                 } else if (won.type === "store_item") {
                     const refId = String(won.value || "");
                     if (refId === "builtin_cert") {
-                        await updateDoc(doc(db, "players", me.id), { certificates: arrayUnion({ title: `فائز ${pk.name}`, at: Date.now() }) });
+                        await updateDoc(doc(db, "players", meDocId), { certificates: arrayUnion({ title: `فائز ${pk.name}`, at: Date.now() }) });
                         subDesc = "كسبت شهادة تقدير رسمية مجاناً وأضيفت لصفحة إنجازاتك! 🏅";
                     } else {
-                        await addDoc(collection(db, "active_cards"), { playerId: me.id, playerName: me.name, compId: "", cardTitle: `🛍️ جائزة مجانية من الباكدج: ${won.label}`, detail: `مكسب مجاني من (${pk.name}) بدون خصم نقاط`, createdAt: serverTimestamp() });
+                        await addDoc(collection(db, "active_cards"), { playerId: meDocId, playerName: me.name, compId: "", cardTitle: `🛍️ جائزة مجانية من الباكدج: ${won.label}`, detail: `مكسب مجاني من (${pk.name}) بدون خصم نقاط`, createdAt: serverTimestamp() });
                         subDesc = `مبروك! كسبت "${won.label}" من سوق العملات مجاناً وسُجّل في لوحة الكروت المفعّلة! 🛍️🎉`;
                     }
                 } else if (won.type === "free_pack") {
                     const cnt = Math.max(1, parseInt(won.value, 10) || 1);
-                    await updateDoc(doc(db, "players", me.id), { freePacks: increment(cnt) });
+                    await updateDoc(doc(db, "players", meDocId), { freePacks: increment(cnt) });
                     subDesc = `حصلت على +${cnt} تذكرة باكدج مجاني! 🎁`;
                 } else if (won.type === "custom") {
-                    await addDoc(collection(db, "active_cards"), { playerId: me.id, playerName: me.name, compId: "", cardTitle: `🎁 جائزة باكدج: ${won.label}`, detail: won.value || pk.name, createdAt: serverTimestamp() });
+                    await addDoc(collection(db, "active_cards"), { playerId: meDocId, playerName: me.name, compId: "", cardTitle: `🎁 جائزة باكدج: ${won.label}`, detail: won.value || pk.name, createdAt: serverTimestamp() });
                     subDesc = "تم تسجيل الجائزة في لوحة الكروت المفعّلة وإشعار المدير! 🎉";
                 } else {
                     isNegative = true;
@@ -7667,7 +7702,7 @@ window.plhDebugRole = () => {
                 }
 
                 await addDoc(collection(db, "pack_history"), {
-                    playerId: me.id, playerName: me.name, packName: pk.name, icon: pk.icon || "🎁",
+                    playerId: meDocId, playerName: me.name, packName: pk.name, icon: pk.icon || "🎁",
                     rewardLabel: won.label, itemType: won.type, usedFree: Boolean(useFree), createdAt: serverTimestamp()
                 });
                 /* الإعلان عن الجايزة مربوط بفتح صورة الباكدج نفسها — مش بلحظة الكتابة */
@@ -8965,19 +9000,50 @@ window.plhDebugRole = () => {
         // ===== GIFT PACKS, BOUNTY & CHAT MODERATION =====
         $("sendGiftPackBtn").onclick = async () => {
             if (!isAdminUser()) return;
-            const target = $("giftPackTargetSel").value, cnt = Math.max(1, parseInt($("giftPackCount").value, 10) || 1);
+            const btn = $("sendGiftPackBtn"), sel = $("giftPackTargetSel");
+            if (btn.dataset.busy === "1") return showToast("الهدية بتتبعت… استنى ثانية", true);
+            const cnt = Math.max(1, parseInt($("giftPackCount").value, 10) || 1);
             const reason = $("giftPackReason").value.trim() || "هدية من المدير 🎁";
+            /* القايمة بتتبني من الكاش لحظة الإرسال، والاختيار الحالي بيتحفظ */
+            const prevTarget = sel ? sel.value : "";
+            if (sel) {
+                const opts = playersCache.filter(p => p && p.id);
+                sel.innerHTML = `<option value="ALL">🎉 جميع الأعضاء (${opts.length})</option>` + opts.map(p => `<option value="${esc(p.id)}">${esc(p.name || p.id)}</option>`).join("");
+                if (prevTarget && (prevTarget === "ALL" || opts.some(p => p.id === prevTarget))) sel.value = prevTarget;
+            }
+            if (!playersCache.length) return showToast("قايمة اللاعبين لسه ما اتحمّلتش — استنى ثانية وجرّب تاني", true);
+            const target = sel ? sel.value : "";
             if (!target) return showToast("اختر العضو أو الجميع!", true);
-            if (target === "ALL") {
-                if (!confirm(`إرسال +${cnt} تذكرة باكدج مجاني لجميع الأعضاء (${playersCache.length})؟`)) return;
-                for (const p of playersCache) await updateDoc(doc(db, "players", p.id), { freePacks: increment(cnt) });
-                await pushNotification("points", `🎁 هدية باكدج مجاني للجميع!`, `أهدى المدير كل الأعضاء +${cnt} باكدج مجاني • ${reason}`);
-                showToast("تم إرسال الهدية للجميع! 🎉");
-            } else {
-                const pl = playersCache.find(p => p.id === target); if (!pl) return;
-                await updateDoc(doc(db, "players", pl.id), { freePacks: increment(cnt) });
-                await pushNotification("points", `🎁 هدية باكدج مجاني لـ ${pl.name}`, `حصل ${pl.name} على +${cnt} باكدج مجاني • ${reason}`);
-                showToast(`تم إرسال +${cnt} هدية إلى ${pl.name}!`);
+            btn.dataset.busy = "1"; btn.disabled = true;
+            try {
+                if (target === "ALL") {
+                    if (!confirm(`إرسال +${cnt} تذكرة باكدج مجاني لجميع الأعضاء (${playersCache.length})؟`)) return;
+                    let ok = 0; const failed = [];
+                    for (const p of playersCache) {
+                        if (!p || !p.id) continue;
+                        try { await updateDoc(doc(db, "players", p.id), { freePacks: increment(cnt) }); ok++; }
+                        catch (e) { console.warn("gift pack all", p.id, e); failed.push(p.name || p.id); }
+                    }
+                    try { await pushNotification("points", `🎁 هدية باكدج مجاني للجميع!`, `أهدى المدير كل الأعضاء +${cnt} باكدج مجاني • ${reason}`); } catch (e) {}
+                    showToast(failed.length ? `اتبعتت لـ ${ok} عضو — فشلت لـ ${failed.length} (${failed.slice(0, 3).join(", ")})` : `تم إرسال الهدية لـ ${ok} عضو! 🎉`, failed.length > 0);
+                } else {
+                    const pl = plhRealPlayerDoc(target);
+                    if (!pl) return showToast("مش لاقيين اللاعب ده في القايمة — حدّث الصفحة وجرّب تاني", true);
+                    await updateDoc(doc(db, "players", pl.id), { freePacks: increment(cnt) });
+                    /* تأكيد بالقراءة: الرقم لازم يكون زاد فعلاً */
+                    let nowFree = null;
+                    try { const snap = await getDoc(doc(db, "players", pl.id)); nowFree = Number(snap.data()?.freePacks ?? NaN); } catch (e) { console.warn("gift verify", e); }
+                    if (nowFree != null && Number.isFinite(nowFree)) pl.freePacks = nowFree;
+                    try { updateMyWalletUI(); } catch (e) {}
+                    try { await pushNotification("points", `🎁 هدية باكدج مجاني لـ ${pl.name || pl.id}`, `حصل ${pl.name || pl.id} على +${cnt} باكدج مجاني • ${reason}`); } catch (e) {}
+                    if (nowFree != null && Number.isFinite(nowFree)) showToast(`تم إرسال +${cnt} لـ ${pl.name || pl.id} — بقى معاه ${nowFree} تذكرة 🎁`);
+                    else showToast(`اتبعتت +${cnt} لـ ${pl.name || pl.id}، بس مش قادرين نتأكد من الرقم — افتح الباكدجات وشوف`, true);
+                }
+            } catch (e) {
+                console.warn("gift pack", e);
+                showToast("الهدية ما اتبعتتش: " + (e && e.message ? e.message : e), true);
+            } finally {
+                btn.dataset.busy = ""; btn.disabled = false;
             }
         };
 
@@ -14457,6 +14523,20 @@ function mkAuctionHours() {
     return Math.max(1, Math.min(168, isFinite(v) ? v : 24));
 }
 function mkAuctionOpen(a) { return !!(a && a.status === "open" && Date.now() < Number(a.closesAt || 0)); }
+function mkAuctionBids(a) { return Array.isArray(a && a.bids) ? a.bids : []; }
+/* أعلى مزايدة من المزايدات اللي لسه واقفة — المسحوبة مش بتتحسب */
+function mkAuctionTop(a) {
+    const live = mkAuctionBids(a).filter(b => b && !b.withdrawn && Number(b.amount) > 0);
+    if (!live.length) return null;
+    return live.slice().sort((x, y) => Number(y.amount) - Number(x.amount) || Number(x.at || 0) - Number(y.at || 0))[0];
+}
+function mkMyBidIn(a) {
+    const me = B.user;
+    if (!me) return null;
+    const mine = mkAuctionBids(a).filter(b => b && !b.withdrawn && B.normId(b.bidderId) === B.normId(me.id));
+    if (!mine.length) return null;
+    return mine.slice().sort((x, y) => Number(y.amount) - Number(x.amount))[0];
+}
 function mkAuctionMinBid(a) {
     const top = Number((a && a.topBid && a.topBid.amount) || 0);
     const start = Number((a && a.startPrice) || 0);
@@ -14518,20 +14598,108 @@ async function mkPlaceBid(auctionId, amountWanted) {
     const claimed = await mkClaim(`bid_${auctionId}_${me.id}_${amount}`, { kind: "bid", auctionId, bidderId: me.id, amount });
     if (!claimed) return B.showToast("المزايدة دي اتسجلت قبل كده", true);
     try {
+        const at = Date.now();
         const ref = doc(collection(db, "market_bids"));
-        await setDoc(ref, { auctionId, playerId: a.playerId, bidderId: me.id, bidderName: me.name, amount, at: Date.now(), createdAt: serverTimestamp() });
-        a.topBid = { bidderId: me.id, bidderName: me.name, amount };
+        await setDoc(ref, { auctionId, playerId: a.playerId, bidderId: me.id, bidderName: me.name, amount, at, createdAt: serverTimestamp() });
+        a.bids = mkAuctionBids(a).concat([{ bidderId: me.id, bidderName: me.name, amount, at, withdrawn: false }]);
+        a.topBid = mkAuctionTop(a);
         a.bidCount = Number(a.bidCount || 0) + 1;
-        await setDoc(doc(db, "market_auctions", auctionId), { topBid: a.topBid, bidCount: a.bidCount }, { merge: true });
+        await setDoc(doc(db, "market_auctions", auctionId), { bids: a.bids, topBid: a.topBid, bidCount: a.bidCount }, { merge: true });
         try { await B.pushNotification("market", `🔨 مزايدة جديدة على ${a.playerName}`, `${me.name} زايد ${money(amount)} نقطة على ${a.pct}%.`, a.investorId); } catch (e) {}
         B.showToast(`مزايدتك اتسجلت: ${money(amount)}`);
     } catch (e) { console.warn("bid", e); B.showToast("المزايدة ماحصلتش — جرّب تاني", true); }
     finally { mkRender(); }
 }
+/* سحب مزايدة: قبل الإقفال بس. لو كان الأعلى، اللي بعده بيبقى الأعلى وبيتبعتله إشعار */
+async function mkWithdrawBid(auctionId) {
+    const me = B.user;
+    if (!me) return B.showToast("سجّل دخول الأول", true);
+    const a = (S.auctions || []).find(x => x && x.id === auctionId);
+    if (!a) return B.showToast("المزاد مش موجود", true);
+    if (!mkAuctionOpen(a)) return B.showToast("المزاد اتقفل — مفيش سحب", true);
+    const mine = mkMyBidIn(a);
+    if (!mine) return B.showToast("مفيش مزايدة ليك في المزاد ده", true);
+    const wasTop = !!(a.topBid && B.normId(a.topBid.bidderId) === B.normId(me.id));
+    const claimed = await mkClaim(`unbid_${auctionId}_${me.id}_${mine.amount}`, { kind: "bid_withdraw", auctionId, bidderId: me.id, amount: mine.amount });
+    if (!claimed) return B.showToast("المزايدة دي اتسحبت قبل كده", true);
+    try {
+        a.bids = mkAuctionBids(a).map(b => (b && B.normId(b.bidderId) === B.normId(me.id) && Number(b.amount) === Number(mine.amount) && !b.withdrawn) ? Object.assign({}, b, { withdrawn: true, withdrawnAt: Date.now() }) : b);
+        a.topBid = mkAuctionTop(a);
+        await setDoc(doc(db, "market_auctions", auctionId), { bids: a.bids, topBid: a.topBid }, { merge: true });
+        if (wasTop && a.topBid && a.topBid.bidderId) {
+            try { await B.pushNotification("market", `🔨 انت أعلى مزايدة على ${a.playerName}`, `${me.name} سحب مزايدته — مزايدتك ${money(a.topBid.amount)} نقطة بقت الأعلى. المزاد بيقفل بعد ${mkTimeLeft(a.closesAt)}.`, a.topBid.bidderId); } catch (e) {}
+        }
+        B.showToast("مزايدتك اتسحبت — مش هتدفع حاجة");
+    } catch (e) { console.warn("withdraw bid", e); B.showToast("السحب ماحصلش — جرّب تاني", true); }
+    finally { mkRender(); }
+}
+/* إلغاء المزاد من البائع قبل الإقفال: مفيش أي فلوس بتتحرك */
+async function mkCancelAuction(auctionId) {
+    const me = B.user;
+    if (!me) return B.showToast("سجّل دخول الأول", true);
+    const a = (S.auctions || []).find(x => x && x.id === auctionId);
+    if (!a) return B.showToast("المزاد مش موجود", true);
+    if (B.normId(a.investorId) !== B.normId(me.id)) return B.showToast("ده مش مزادك", true);
+    if (a.status !== "open") return B.showToast("المزاد مش مفتوح خلاص", true);
+    if (Date.now() >= Number(a.closesAt || 0)) return B.showToast("المزاد اتقفل — مفيش إلغاء", true);
+    const claimed = await mkClaim(`aucancel_${auctionId}`, { kind: "auction_cancel", auctionId });
+    if (!claimed) return B.showToast("المزاد اتلغى قبل كده", true);
+    try {
+        a.status = "cancelled";
+        await setDoc(doc(db, "market_auctions", auctionId), { status: "cancelled", cancelledAt: Date.now(), cancelledBy: me.id }, { merge: true });
+        const bidders = {};
+        mkAuctionBids(a).forEach(b => { if (b && !b.withdrawn && b.bidderId) bidders[String(b.bidderId)] = b.bidderName || ""; });
+        for (const bid of Object.keys(bidders)) {
+            try { await B.pushNotification("market", `⛔ مزاد ${a.playerName} اتلغى`, `${a.investorName} لغى المزاد على ${a.pct}% — مفيش أي مبلغ اتخصم منك.`, bid); } catch (e) {}
+        }
+        B.showToast("المزاد اتلغى — مفيش فلوس اتحركت");
+    } catch (e) { console.warn("cancel auction", e); B.showToast("الإلغاء ماحصلش — جرّب تاني", true); }
+    finally { mkRender(); }
+}
+/* تأكيدات صغيرة */
+function mkWithdrawBidUI(auctionId) {
+    const a = (S.auctions || []).find(x => x && x.id === auctionId);
+    if (!a) return;
+    const mine = mkMyBidIn(a);
+    if (!mine) return B.showToast("مفيش مزايدة ليك", true);
+    const wasTop = !!(a.topBid && B.user && B.normId(a.topBid.bidderId) === B.normId(B.user.id));
+    mkDialog(`
+        <div class="mk-dlg-h">سحب مزايدتك؟</div>
+        <div class="mk-dlg-rows">
+            <div class="mk-dlg-row"><span>اللاعب</span><b>${mkEsc(a.playerName || a.playerId)}</b></div>
+            <div class="mk-dlg-row"><span>مزايدتك</span><b>${money(mine.amount)} نقطة</b></div>
+            <div class="mk-dlg-row total"><span>هيحصل</span><b>${wasTop ? "تسحب مزايدتك واللي بعدك يبقى الأعلى" : "تسحب مزايدتك"}</b></div>
+        </div>
+        <div class="mk-prev" style="font-size:11.5px;color:#94a3b8">مفيش أي مبلغ اتخصم منك أصلاً — الفلوس بتتحرك وقت الإقفال بس.</div>
+        <div class="mk-dlg-actions">
+            <button class="mk-btn mk-btn-ghost" type="button" onclick="mkDialogClose()">رجوع</button>
+            <button class="mk-btn mk-btn-gold" type="button" onclick="mkDialogClose();mkWithdrawBid('${mkEsc(auctionId)}')">اسحب</button>
+        </div>`);
+}
+function mkCancelAuctionUI(auctionId) {
+    const a = (S.auctions || []).find(x => x && x.id === auctionId);
+    if (!a) return;
+    const n = mkAuctionBids(a).filter(b => b && !b.withdrawn).length;
+    mkDialog(`
+        <div class="mk-dlg-h">إلغاء المزاد؟</div>
+        <div class="mk-dlg-rows">
+            <div class="mk-dlg-row"><span>اللاعب</span><b>${mkEsc(a.playerName || a.playerId)}</b></div>
+            <div class="mk-dlg-row"><span>النسبة</span><b>${a.pct}%</b></div>
+            <div class="mk-dlg-row"><span>مزايدات واقفة</span><b>${n}</b></div>
+            <div class="mk-dlg-row total"><span>هيحصل</span><b>المزاد يتلغي ومفيش حد بيدفع</b></div>
+        </div>
+        <div class="mk-dlg-actions">
+            <button class="mk-btn mk-btn-ghost" type="button" onclick="mkDialogClose()">رجوع</button>
+            <button class="mk-btn mk-btn-gold" type="button" onclick="mkDialogClose();mkCancelAuction('${mkEsc(auctionId)}')">الغي المزاد</button>
+        </div>`);
+}
+
 async function mkSettleAuction(auctionId) {
     const a = (S.auctions || []).find(x => x && x.id === auctionId);
-    if (!a || a.status !== "open") return false;
+    if (!a || a.status !== "open") return false;               /* ملغي أو متسلم = مفيش تسليم */
     if (Date.now() < Number(a.closesAt || 0)) return false;
+    const liveTop = mkAuctionTop(a) || a.topBid;                /* المزايدات المسحوبة مش بتتحسب */
+    a.topBid = liveTop;
     const claimed = await mkClaim(`auction_settle_${auctionId}`, { kind: "auction_settle", auctionId, playerId: a.playerId, pct: a.pct });
     if (!claimed) return false;
     const bid = a.topBid;
@@ -15699,66 +15867,192 @@ function mkTimeLeft(ms) {
 }
 
 /* المزادات المفتوحة */
-function mkAuctionsHTML() {
+function mkAucPlural(n, one, two, few, many) {
+    n = Number(n) || 0;
+    if (n === 1) return one;
+    if (n === 2) return two;
+    if (n >= 3 && n <= 10) return `${n} ${few}`;
+    return `${n} ${many}`;
+}
+function mkAucTimeInfo(a) {
+    const now = Date.now(), closes = Number(a.closesAt || 0), opens = Number(a.opensAt || (closes - 3600000));
+    const total = Math.max(1, closes - opens);
+    const left = Math.max(0, closes - now);
+    const pctLeft = Math.max(0, Math.min(100, (left / total) * 100));
+    const mins = Math.floor(left / 60000);
+    const tone = left < 10 * 60000 ? "red" : left < 60 * 60000 ? "amber" : "ok";
+    let words;
+    if (left <= 0) words = "اتقفل";
+    else if (mins >= 60) {
+        const h = Math.floor(mins / 60), r = mins % 60;
+        words = "باقي " + mkAucPlural(h, "ساعة", "ساعتين", "ساعات", "ساعة") + (r ? " و" + mkAucPlural(r, "دقيقة", "دقيقتين", "دقايق", "دقيقة") : "");
+    } else words = "باقي " + mkAucPlural(Math.max(1, mins), "دقيقة", "دقيقتين", "دقايق", "دقيقة");
+    return { pctLeft, tone, words };
+}
+/* كارت المزاد: جلس-ستايل، والمزايدة الأعلى هي أعلى صوت في الكارت */
+function mkAuctionCard(a) {
     const me = B.user;
-    const list = (S.auctions || []).filter(a => a && a.status === "open");
-    if (!list.length) return "";
-    return `<div class="mk-mine" style="border-color:#a78bfa">
-        <div class="mk-mine-h">🔨 مزادات مفتوحة (${list.length})</div>
-        ${list.map(a => {
-            const top = a.topBid && a.topBid.amount ? a.topBid : null;
-            const minBid = mkAuctionMinBid(a);
-            const mine = me && (B.normId(a.investorId) === B.normId(me.id));
-            const lead = top ? `${mkEsc(top.bidderName)} بـ ${mkMoney(top.amount)}` : "مفيش مزايدات لسه";
-            return `<div class="mk-mine-row" style="flex-wrap:wrap">
-                <div class="mk-card-mid" style="flex:1">
-                    <div class="mk-card-name">${mkEsc(a.playerName || a.playerId)} — ${a.pct}%</div>
-                    <div class="mk-card-sub">البائع ${mkEsc(a.investorName || a.investorId)} • أعلى مزايدة: ${lead}</div>
-                    <div class="mk-card-sub" style="margin-top:3px;color:#c4b5fd">بيقفل بعد ${mkTimeLeft(a.closesAt)} • أقل مزايدة ${mkMoney(minBid)}</div>
-                </div>
-                ${mine ? `<span class="mk-card-sub">مزادك</span>` : `<div style="display:flex;gap:6px;align-items:center;width:100%;margin-top:7px">
-                    <input id="mkBid_${mkEsc(a.id)}" class="mk-input" style="flex:1;margin:0" type="number" min="${minBid}" step="1" value="${minBid}">
-                    <button class="mk-mini" type="button" onclick="mkBidUI('${mkEsc(a.id)}')">زايد</button>
-                </div>`}
-            </div>`;
-        }).join("")}
-        <div class="mk-card-sub">أعلى مزايدة وقت الإقفال بتاخد الحصة، والبائع بياخد المبلغ بعد العمولة.</div>
+    const top = a.topBid && a.topBid.amount ? a.topBid : null;
+    const minBid = mkAuctionMinBid(a);
+    const mine = me && (B.normId(a.investorId) === B.normId(me.id));
+    const myBid = me ? mkMyBidIn(a) : null;
+    const isTop = !!(myBid && top && me && B.normId(top.bidderId) === B.normId(me.id));
+    const t = mkAucTimeInfo(a);
+    const nm = a.playerName || a.playerId || "";
+    const bidsN = mkAuctionBids(a).filter(b => b && !b.withdrawn).length;
+    return `<div class="mk-auc ${mine ? "mine" : ""}">
+        <div class="mk-auc-glow"></div>
+        <div class="mk-auc-head">
+            <div class="mk-auc-ava">${mkEsc(String(nm).trim().charAt(0))}</div>
+            <div class="mk-auc-id">
+                <div class="mk-auc-nm">${mkEsc(nm)}</div>
+                <div class="mk-auc-sub">البائع ${mkEsc(a.investorName || a.investorId)} • ${bidsN} مزايدة</div>
+            </div>
+            <div class="mk-auc-tags">
+                <div class="mk-auc-pct">${a.pct}%</div>
+                ${mine ? `<div class="mk-auc-mine">مزادك</div>` : ""}
+            </div>
+        </div>
+        ${top
+            ? `<div class="mk-auc-top">
+                    <div class="mk-auc-lbl">أعلى مزايدة</div>
+                    <div class="mk-auc-num">${mkMoney(top.amount)}<span class="mk-auc-unit">نقطة</span></div>
+                    <div class="mk-auc-who">${mkEsc(top.bidderName || "")}</div>
+               </div>`
+            : `<div class="mk-auc-empty">
+                    <div class="mk-auc-empty-h">كون أول واحد يزايد</div>
+                    <div class="mk-auc-empty-s">ابدأ من ${mkMoney(minBid)} نقطة وخد ${a.pct}% من ${mkEsc(nm)}</div>
+               </div>`}
+        <div class="mk-auc-time ${t.tone}">
+            <div class="mk-auc-bar"><i style="width:${t.pctLeft.toFixed(1)}%"></i></div>
+            <div class="mk-auc-left">${t.words}</div>
+        </div>
+        ${mine
+            ? `<div class="mk-auc-foot">
+                    <div class="mk-auc-min">أقل مزايدة ${mkMoney(minBid)} نقطة</div>
+                    <button class="mk-auc-cancel" type="button" onclick="mkCancelAuctionUI('${mkEsc(a.id)}')">الغي المزاد</button>
+               </div>`
+            : `<div class="mk-auc-foot">
+                    <div class="mk-auc-min">أقل مزايدة ${mkMoney(minBid)} نقطة</div>
+                    <div class="mk-auc-bidbox">
+                        <input id="mkBid_${mkEsc(a.id)}" class="mk-auc-input" type="number" min="${minBid}" step="1" value="${minBid}">
+                        <button class="mk-auc-go" type="button" onclick="mkBidUI('${mkEsc(a.id)}')">زايد</button>
+                    </div>
+               </div>
+               ${myBid ? `<div class="mk-auc-minebar ${isTop ? "top" : ""}">
+                    <span>${isTop ? "انت الأعلى بـ" : "مزايدتك"} ${mkMoney(myBid.amount)} نقطة</span>
+                    <button type="button" onclick="mkWithdrawBidUI('${mkEsc(a.id)}')">اسحب مزايدتي</button>
+               </div>` : ""}`}
     </div>`;
 }
+function mkAuctionsHTML() {
+    const list = (S.auctions || []).filter(a => a && a.status === "open")
+        .sort((x, y) => Number(x.closesAt || 0) - Number(y.closesAt || 0));
+    if (!list.length) return "";
+    return `<div class="mk-auc-wrap">
+        <div class="mk-auc-title">🔨 مزادات مفتوحة <b>${list.length}</b></div>
+        ${list.map(mkAuctionCard).join("")}
+        <div class="mk-auc-foot-note">أعلى مزايدة وقت الإقفال بتاخد الحصة، والبائع بياخد المبلغ بعد العمولة.</div>
+    </div>`;
+}
+
 function mkBidUI(auctionId) {
     const el = document.getElementById("mkBid_" + auctionId);
-    const v = Number(el && el.value) || 0;
+    const v = r2(Number(el && el.value) || 0);
+    const a = (S.auctions || []).find(x => x && x.id === auctionId);
+    if (!a) return B.showToast("المزاد مش موجود", true);
     if (v <= 0) return B.showToast("اكتب مبلغ المزايدة", true);
-    mkPlaceBid(auctionId, v);
+    const minBid = mkAuctionMinBid(a);
+    if (v < minBid) return B.showToast(`أقل مزايدة ${money(minBid)} نقطة`, true);
+    const topBid = a.topBid && a.topBid.amount ? a.topBid : null;
+    const tinfo = mkAucTimeInfo(a);
+    mkDialog(`
+        <div class="mk-dlg-h">تأكيد المزايدة</div>
+        <div class="mk-dlg-big">
+            <div class="lbl">${mkEsc(a.playerName || a.playerId)} — ${a.pct}%${topBid ? " • أعلى مزايدة دلوقتي" : ""}</div>
+            <div class="num">${topBid ? money(topBid.amount) : "مفيش"}</div>
+            <div class="who">${topBid ? mkEsc(topBid.bidderName || "") : "مفيش مزايدات لسه — انت أول واحد"}</div>
+        </div>
+        <div class="mk-dlg-rows">
+            <div class="mk-dlg-row"><span>المزاد بيقفل</span><b>${tinfo.words}</b></div>
+            <div class="mk-dlg-row"><span>أقل مزايدة</span><b>${money(minBid)} نقطة</b></div>
+        </div>
+        <div class="mk-dlg-hero">
+            <div class="lbl">مزايدتك — لو كسبت هتدفع</div>
+            <div class="num">${money(v)} نقطة</div>
+        </div>
+        <div class="mk-prev" style="font-size:11.5px;color:#94a3b8">المزايدة تعهّد: الفلوس بتتحرك وقت إقفال المزاد لو انت الأعلى. لو حد زايد عليك مش هتدفع حاجة.</div>
+        <div class="mk-dlg-actions">
+            <button class="mk-btn mk-btn-ghost" type="button" onclick="mkDialogClose()">إلغاء</button>
+            <button class="mk-btn mk-btn-gold" type="button" onclick="mkDialogClose();mkPlaceBid('${mkEsc(a.id)}','${v}')">تأكيد المزايدة</button>
+        </div>`);
 }
 function mkCreateAuctionUI(playerId, pct) {
     const pl = (B.players || []).find(p => p && p.id === playerId) || {};
     const st = S.prices[playerId] || {};
-    const p = r2(Number(pct) || 0);
-    const start = mkBuyCost(Number(st.price) || 0, p);
-    const feePct = Number((S.settings || {}).sellFee != null ? S.settings.sellFee : 3) / 100;
+    const maxPct = r2(Number(pct) || 0);
+    const price = Number(st.price) || 0;
     mkDialog(`
         <div class="mk-dlg-h">اعرض في مزاد</div>
-        <div class="mk-dlg-rows">
-            <div class="mk-dlg-row"><span>اللاعب</span><b>${mkEsc(pl.name || playerId)}</b></div>
-            <div class="mk-dlg-row"><span>النسبة</span><b>${p}%</b></div>
-            <div class="mk-dlg-row"><span>سعر السوق للحصة</span><b>${mkMoney(start)}</b></div>
-            <div class="mk-dlg-row"><span>المدة</span><b>${mkAuctionHours()} ساعة</b></div>
-            <div class="mk-dlg-row"><span>عمولة البيع</span><b>${Math.round(feePct * 100)}%</b></div>
-            <div class="mk-dlg-row total"><span>لو اتباعت بسعر البداية توصلك</span><b>${mkMoney(r2(start * (1 - feePct)))} نقطة</b></div>
+        <div class="mk-dlg-big">
+            <div class="lbl">${mkEsc(pl.name || playerId)} • السوق ${mkMoney(price)} للنسبة كاملة</div>
+            <div class="num" id="mkAucBig">${mkMoney(price * maxPct / 100)}</div>
+            <div class="who" id="mkAucBigSub">قيمة ${maxPct}% من حصتك</div>
         </div>
-        <label class="mk-lbl">سعر البداية (نقطة)</label>
-        <input id="mkAucStart" class="mk-input" type="number" min="1" step="1" value="${start}">
+        <div class="mk-dlg-rows">
+            <div class="mk-dlg-row"><span>معاك</span><b>${maxPct}%</b></div>
+            <div class="mk-dlg-row"><span>المدة</span><b>${mkAuctionHours()} ساعة</b></div>
+        </div>
+        <label class="mk-lbl">النسبة اللي هتعرضها (%)</label>
+        <input id="mkAucPct" class="mk-input" type="number" min="0.1" max="${maxPct}" step="0.1" value="${maxPct}"
+            oninput="mkAucLive('${mkEsc(playerId)}','${maxPct}')">
+        <label class="mk-lbl">سعر البداية (نقطة) — أرضية بس</label>
+        <input id="mkAucStart" class="mk-input" type="number" min="1" step="0.01"
+            value="${r2(price * maxPct / 100)}" data-auto="1"
+            oninput="this.dataset.auto='0';mkAucLive('${mkEsc(playerId)}','${maxPct}')">
+        <div class="mk-prev" id="mkAucPrev"></div>
         <div class="mk-dlg-actions">
             <button class="mk-btn mk-btn-ghost" type="button" onclick="mkDialogClose()">إلغاء</button>
-            <button class="mk-btn mk-btn-gold" type="button" onclick="mkAucGo('${mkEsc(playerId)}','${p}')">تأكيد</button>
+            <button class="mk-btn mk-btn-gold" type="button" onclick="mkAucGo('${mkEsc(playerId)}','${maxPct}')">تأكيد</button>
         </div>`);
+    mkAucLive(playerId, maxPct);
 }
-function mkAucGo(playerId, pct) {
-    const el = document.getElementById("mkAucStart");
-    const v = Number(el && el.value) || 0;
+/* الحساب بيتحدّث مع أي تغيير في النسبة أو السعر — وسعر البداية بيفضل يتبع قيمة الحصة لحد ما هو يكتبه بنفسه */
+function mkAucLive(playerId, maxPct) {
+    const pctEl = document.getElementById("mkAucPct");
+    const startEl = document.getElementById("mkAucStart");
+    const prev = document.getElementById("mkAucPrev");
+    if (!pctEl || !startEl || !prev) return;
+    const st = S.prices[playerId] || {};
+    const price = Number(st.price) || 0;
+    const cap = r2(Number(maxPct) || 0);
+    let p = r2(Number(pctEl.value) || 0);
+    if (p > cap) { p = cap; pctEl.value = cap; }
+    if (p < 0) { p = 0; pctEl.value = 0; }
+    const value = r2(price * p / 100);
+    if (startEl.dataset.auto !== "0") startEl.value = value;
+    const start = r2(Number(startEl.value) || 0);
+    const feePct = Number((S.settings || {}).sellFee != null ? S.settings.sellFee : 3) / 100;
+    const big = document.getElementById("mkAucBig"), bigSub = document.getElementById("mkAucBigSub");
+    if (big) big.textContent = mkMoney(value);
+    if (bigSub) bigSub.textContent = `قيمة ${p}% من حصتك في السوق`;
+    prev.innerHTML = `<div class="mk-dlg-hero" style="margin-top:0">
+            <div class="lbl">لو اتباعت بسعر البداية توصلك</div>
+            <div class="num">${mkMoney(r2(start * (1 - feePct)))} نقطة</div>
+        </div>
+        <div style="font-size:11.5px;color:#94a3b8;margin-top:6px;text-align:center">سعر البداية أرضية بس — المزاد بيتقفل على أعلى مزايدة، وممكن يخلص بأكتر من كده.</div>`;
+}
+function mkAucGo(playerId, maxPct) {
+    const pctEl = document.getElementById("mkAucPct");
+    const startEl = document.getElementById("mkAucStart");
+    const cap = r2(Number(maxPct) || 0);
+    const p = r2(Number(pctEl && pctEl.value) || 0);
+    const v = r2(Number(startEl && startEl.value) || 0);
+    if (p <= 0) return B.showToast("اكتب نسبة صحيحة", true);
+    if (p > cap) return B.showToast(`النسبة أكتر من اللي معاك (${cap}%)`, true);
+    if (v <= 0) return B.showToast("اكتب سعر بداية", true);
     mkDialogClose();
-    mkCreateAuction(playerId, pct, v);
+    mkCreateAuction(playerId, p, v);
 }
 
 /* ===== طلباتي المعلقة: كل حاجة لسه ما اتنفذتش وبتخص اللاعب — بتتشال أول ما تتنفذ أو تتلغي ===== */
@@ -16268,8 +16562,14 @@ Object.assign(window, {
     mkInstantExit: (pid, pct) => mkInstantExit(pid, pct),
     mkInstantExitUI: (pid, pct) => mkInstantExitUI(pid, pct),
     mkBidUI: (id) => mkBidUI(id),
+    mkAucLive: (pid, cap) => mkAucLive(pid, cap),
     mkCreateAuctionUI: (pid, pct) => mkCreateAuctionUI(pid, pct),
     mkAucGo: (pid, pct) => mkAucGo(pid, pct),
+    mkPlaceBid: (id, amt) => mkPlaceBid(id, amt),
+    mkWithdrawBid: (id) => mkWithdrawBid(id),
+    mkCancelAuction: (id) => mkCancelAuction(id),
+    mkWithdrawBidUI: (id) => mkWithdrawBidUI(id),
+    mkCancelAuctionUI: (id) => mkCancelAuctionUI(id),
     mkAdminBlockBuyback: (id) => mkBlockBuyback(id),
     mkAdminBuybacksToggle: () => mkToggleBuybacksFrozen()
 });
@@ -16290,7 +16590,8 @@ window.MKT = {
     blockBuyback: mkBlockBuyback, setBuybacksFrozen: mkSetBuybacksFrozen, toggleBuybacksFrozen: mkToggleBuybacksFrozen,
     demandBonus: mkDemandBonus, flushInvestorNotifs: mkFlushAllInvestorNotifs,
     instantExit: mkInstantExit, payDividend: mkPayDividend,
-    createAuction: mkCreateAuction, placeBid: mkPlaceBid, settleAuction: mkSettleAuction, settleDueAuctions: mkSettleDueAuctions
+    createAuction: mkCreateAuction, placeBid: mkPlaceBid, settleAuction: mkSettleAuction, settleDueAuctions: mkSettleDueAuctions,
+    withdrawBid: mkWithdrawBid, cancelAuction: mkCancelAuction
 };
 
 /* ---------- تشغيل ---------- */
@@ -16330,6 +16631,58 @@ window.MKT = {
     /* رسمة سريعة من غير تأخير ولا ease طويل */
     .mk-chart path { stroke-dasharray: 1400; stroke-dashoffset: 1400; animation: mkDraw .35s linear forwards; }
     @keyframes mkDraw { to { stroke-dashoffset: 0; } }
+    .mk-auc-wrap { display:flex; flex-direction:column; gap:10px; }
+    .mk-auc-title { font-size:13px; font-weight:900; color:#fcd34d; display:flex; align-items:center; gap:6px; }
+    .mk-auc-title b { background:rgba(252,211,77,.16); border:1px solid rgba(252,211,77,.35); color:#fcd34d; border-radius:999px; padding:1px 8px; font-size:12px; }
+    .mk-auc { position:relative; overflow:hidden; border-radius:18px; padding:14px 14px 12px; background:linear-gradient(160deg, rgba(30,41,59,.96), rgba(11,18,32,.98) 55%); border:1px solid rgba(148,163,184,.18); box-shadow:0 12px 30px rgba(2,6,23,.45), inset 0 1px 0 rgba(255,255,255,.05); display:flex; flex-direction:column; gap:10px; }
+    .mk-auc.mine { border-color:rgba(52,211,153,.45); box-shadow:0 12px 30px rgba(2,6,23,.45), inset 0 0 0 1px rgba(52,211,153,.18); }
+    .mk-auc-glow { position:absolute; top:-40%; left:-10%; width:70%; height:120%; background:radial-gradient(circle at 30% 30%, rgba(252,211,77,.16), transparent 65%); pointer-events:none; }
+    .mk-auc.mine .mk-auc-glow { background:radial-gradient(circle at 30% 30%, rgba(52,211,153,.18), transparent 65%); }
+    .mk-auc-head { display:flex; align-items:center; gap:10px; position:relative; }
+    .mk-auc-ava { width:40px; height:40px; border-radius:12px; background:linear-gradient(145deg,#fcd34d,#b45309); color:#0b1220; font-weight:900; font-size:18px; display:flex; align-items:center; justify-content:center; flex:0 0 auto; box-shadow:0 4px 12px rgba(180,83,9,.35); }
+    .mk-auc-id { flex:1; min-width:0; }
+    .mk-auc-nm { font-size:16px; font-weight:900; color:#f8fafc; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+    .mk-auc-sub { font-size:11.5px; color:#94a3b8; font-weight:700; margin-top:2px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+    .mk-auc-pct { flex:0 0 auto; font-size:13px; font-weight:900; color:#0b1220; background:linear-gradient(145deg,#fde68a,#f59e0b); border-radius:999px; padding:4px 11px; box-shadow:0 4px 12px rgba(245,158,11,.3); }
+    .mk-auc-tags { flex:0 0 auto; display:flex; flex-direction:column; align-items:center; gap:4px; }
+    .mk-auc-mine { font-size:10.5px; font-weight:900; color:#052e1b; background:#34d399; border-radius:999px; padding:2px 9px; white-space:nowrap; }
+    .mk-auc-top { text-align:center; padding:6px 0 2px; }
+    .mk-auc-lbl { font-size:11px; font-weight:900; color:#fcd34d; letter-spacing:.4px; }
+    .mk-auc-unit { font-size:13px; font-weight:900; color:#fcd34d; opacity:.75; margin-inline-start:5px; }
+    .mk-auc-num { font-size:34px; font-weight:900; color:#fde68a; line-height:1.05; text-shadow:0 2px 14px rgba(252,211,77,.35); }
+    .mk-auc-who { font-size:12.5px; font-weight:800; color:#cbd5e1; margin-top:2px; }
+    .mk-auc-empty { text-align:center; padding:8px 6px; border:1px dashed rgba(252,211,77,.35); border-radius:14px; background:rgba(252,211,77,.05); }
+    .mk-auc-empty-h { font-size:14.5px; font-weight:900; color:#fde68a; }
+    .mk-auc-empty-s { font-size:11.5px; font-weight:700; color:#cbd5e1; margin-top:3px; }
+    .mk-auc-time { display:flex; flex-direction:column; gap:5px; }
+    .mk-auc-bar { height:7px; border-radius:999px; background:rgba(148,163,184,.18); overflow:hidden; }
+    .mk-auc-bar i { display:block; height:100%; border-radius:999px; background:linear-gradient(90deg,#34d399,#10b981); transition:width .4s linear; }
+    .mk-auc-time.amber .mk-auc-bar i { background:linear-gradient(90deg,#fbbf24,#f59e0b); }
+    .mk-auc-time.red .mk-auc-bar i { background:linear-gradient(90deg,#f87171,#ef4444); }
+    .mk-auc-left { font-size:11.5px; font-weight:800; color:#94a3b8; }
+    .mk-auc-time.amber .mk-auc-left { color:#fbbf24; }
+    .mk-auc-time.red .mk-auc-left { color:#f87171; }
+    .mk-auc-foot { display:flex; flex-direction:column; gap:6px; }
+    .mk-auc-min { font-size:11px; font-weight:800; color:#94a3b8; }
+    .mk-auc-bidbox { display:flex; gap:8px; }
+    .mk-auc-cancel { width:100%; }
+    .mk-auc-input { flex:1; min-width:0; background:rgba(15,23,42,.92)!important; border:1px solid rgba(252,211,77,.38)!important; border-radius:11px; padding:10px 12px; font-size:19px; font-weight:900; color:#fde68a!important; text-align:center; box-shadow:inset 0 1px 0 rgba(255,255,255,.04); }
+    .mk-auc-go { flex:0 0 auto; background:linear-gradient(145deg,#fde68a,#f59e0b); color:#0b1220; border:none; border-radius:11px; padding:10px 26px; font-size:15px; font-weight:900; box-shadow:0 6px 16px rgba(245,158,11,.3); }
+    .mk-auc-cancel { background:rgba(239,68,68,.14); border:1px solid rgba(239,68,68,.5); color:#fecaca; border-radius:11px; padding:9px 14px; font-size:13px; font-weight:900; }
+    .mk-auc-minebar { display:flex; align-items:center; justify-content:space-between; gap:8px; background:rgba(148,163,184,.1); border:1px solid rgba(148,163,184,.22); border-radius:11px; padding:7px 10px; font-size:12px; font-weight:800; color:#cbd5e1; }
+    .mk-auc-minebar.top { background:rgba(52,211,153,.12); border-color:rgba(52,211,153,.4); color:#a7f3d0; }
+    .mk-auc-minebar button { background:transparent; border:1px solid rgba(148,163,184,.4); color:#e2e8f0; border-radius:9px; padding:5px 10px; font-size:11.5px; font-weight:800; }
+    .mk-dlg .mk-input { background:rgba(15,23,42,.92)!important; border:1px solid rgba(148,163,184,.35)!important; color:#f8fafc!important; font-size:19px!important; font-weight:900!important; text-align:center; }
+    .mk-dlg .mk-lbl { color:#cbd5e1; }
+    .mk-auc-foot-note { font-size:11px; font-weight:700; color:#94a3b8; text-align:center; }
+    /* ديالوج المزاد: أرقام كبيرة وسطر واحد بارز */
+    .mk-dlg-big { text-align:center; padding:10px 0 4px; }
+    .mk-dlg-big .lbl { font-size:11.5px; font-weight:900; color:#94a3b8; }
+    .mk-dlg-big .num { font-size:32px; font-weight:900; color:#fde68a; line-height:1.1; text-shadow:0 2px 14px rgba(252,211,77,.3); }
+    .mk-dlg-big .who { font-size:12px; font-weight:800; color:#cbd5e1; margin-top:2px; }
+    .mk-dlg-hero { margin-top:10px; background:linear-gradient(145deg, rgba(252,211,77,.14), rgba(245,158,11,.08)); border:1px solid rgba(252,211,77,.4); border-radius:14px; padding:11px 12px; text-align:center; }
+    .mk-dlg-hero .lbl { font-size:11.5px; font-weight:900; color:#fcd34d; }
+    .mk-dlg-hero .num { font-size:26px; font-weight:900; color:#fde68a; line-height:1.15; }
     .mk-hl { display:flex; justify-content:space-between; gap:8px; margin-top:6px; padding:8px 12px; background:#0b1220; border:1px solid #1e293b; border-radius:10px; font-size:12.5px; font-weight:800; color:#cbd5e1; }
     .mk-hl b { color:#f8fafc; font-weight:900; }
     .mk-chart-empty { background:#0f172a; border:1px dashed #334155; border-radius:12px; padding:22px 14px; text-align:center; }
@@ -16425,134 +16778,319 @@ if (QB) {
 /* بنك الأسئلة — ده بنك مؤقت للبناء والاختبار، والملف الحقيقي بيتحط مكانه بنفس الشكل */
 /* QUIZ_BANK_START */
 const QUIZ_BANK = [
-  {"id": "q001", "diff": "easy", "q": "كأس العالم بيتلعب كل كام سنة؟", "opts": ["كل سنتين", "كل 3 سنين", "كل 5 سنين", "كل 4 سنين"], "a": 3, "why": "كأس العالم بيتلعب مرة كل 4 سنين."},
-  {"id": "q002", "diff": "easy", "q": "فريق كرة القدم بيلعب بكام لاعب جوه الملعب؟", "opts": ["11", "10", "12", "9"], "a": 0, "why": "كل فريق بينزل 11 لاعب، منهم حارس."},
-  {"id": "q003", "diff": "easy", "q": "الماتش الرسمي بيتكون من كام شوط؟", "opts": ["3 أشواط", "شوط واحد", "شوطين", "4 أشواط"], "a": 2, "why": "الماتش شوطين، كل واحد 45 دقيقة."},
-  {"id": "q004", "diff": "easy", "q": "الشوط الواحد في الماتش كام دقيقة؟", "opts": ["30 دقيقة", "40 دقيقة", "60 دقيقة", "45 دقيقة"], "a": 3, "why": "الشوط 45 دقيقة، والوقت بدل الضايع بيتحسب زيادة."},
-  {"id": "q005", "diff": "easy", "q": "ملعب الكامب نو بتاع أنهي نادي؟", "opts": ["ريال مدريد", "برشلونة", "مانشستر يونايتد", "ميلان"], "a": 1, "why": "الكامب نو هو ملعب برشلونة في مدينة برشلونة."},
-  {"id": "q006", "diff": "easy", "q": "ملعب الأولد ترافورد بتاع أنهي نادي؟", "opts": ["ليفربول", "مانشستر يونايتد", "تشيلسي", "أرسنال"], "a": 1, "why": "الأولد ترافورد ملعب مانشستر يونايتد."},
-  {"id": "q007", "diff": "easy", "q": "مارادونا كان من أنهي بلد؟", "opts": ["البرازيل", "أوروجواي", "الأرجنتين", "إسبانيا"], "a": 2, "why": "مارادونا أرجنتيني، وكسب كأس العالم 1986 مع الأرجنتين."},
-  {"id": "q008", "diff": "easy", "q": "بيليه كان بيلعب لمنتخب أنهي بلد؟", "opts": ["البرازيل", "البرتغال", "الأرجنتين", "إيطاليا"], "a": 0, "why": "بيليه برازيلي، ومن أشهر لاعيبة البرازيل."},
-  {"id": "q009", "diff": "easy", "q": "محمد صلاح بيلعب لمنتخب أنهي بلد؟", "opts": ["المغرب", "تونس", "الجزائر", "مصر"], "a": 3, "why": "محمد صلاح قائد منتخب مصر."},
-  {"id": "q010", "diff": "easy", "q": "النادي الأهلي المصري مقره في أنهي مدينة؟", "opts": ["الإسكندرية", "القاهرة", "الجيزة", "بورسعيد"], "a": 1, "why": "الأهلي في القاهرة، وده اللي بيعمل ديربي القاهرة مع الزمالك."},
-  {"id": "q011", "diff": "easy", "q": "الكارت الأحمر معناه إيه؟", "opts": ["إنذار للاعب", "تغيير اللاعب", "ضربة جزاء", "طرد اللاعب من الماتش"], "a": 3, "why": "الأحمر طرد، وفريقه بيكمل ناقص لاعب."},
-  {"id": "q012", "diff": "easy", "q": "ضربة الجزاء بتتاخد من على بُعد كام متر من الجون؟", "opts": ["9 متر", "11 متر", "10 متر", "12 متر"], "a": 1, "why": "نقطة الجزاء على بُعد 11 متر من خط المرمى."},
-  {"id": "q013", "diff": "medium", "q": "مين المدرب اللي كسب كأس أمم أفريقيا 3 مرات ورا بعض مع مصر؟", "opts": ["محمود الجوهري", "هيكتور كوبر", "حسن شحاتة", "بوب برادلي"], "a": 2, "why": "حسن شحاتة كسب 2006 و2008 و2010 ورا بعض."},
-  {"id": "q014", "diff": "medium", "q": "مصر كسبت كأس أمم أفريقيا كام مرة؟", "opts": ["5", "7", "6", "4"], "a": 1, "why": "مصر عندها 7 ألقاب، أكتر من أي منتخب أفريقي."},
-  {"id": "q015", "diff": "medium", "q": "مين اللاعب المصري اللي اتلقب بـ الساحر؟", "opts": ["حسام حسن", "محمد بركات", "محمد أبو تريكة", "عمرو زكي"], "a": 2, "why": "أبو تريكة نجم الأهلي والمنتخب، واشتهر بلقب الساحر."},
-  {"id": "q016", "diff": "medium", "q": "صامويل إيتو كان بيلعب لمنتخب أنهي بلد؟", "opts": ["غانا", "نيجيريا", "كوت ديفوار", "الكاميرون"], "a": 3, "why": "إيتو كاميروني، وكسب دوري أبطال أوروبا مع برشلونة وإنتر."},
-  {"id": "q017", "diff": "medium", "q": "ديدييه دروجبا كان بيلعب لمنتخب أنهي بلد؟", "opts": ["كوت ديفوار", "غانا", "السنغال", "مالي"], "a": 0, "why": "دروجبا قائد كوت ديفوار وأشهر لاعب فيها."},
-  {"id": "q018", "diff": "medium", "q": "الوقت الإضافي في الماتش كام دقيقة؟", "opts": ["20 دقيقة", "30 دقيقة", "15 دقيقة", "45 دقيقة"], "a": 1, "why": "وقت إضافي شوطين، كل واحد 15 دقيقة، يعني 30."},
-  {"id": "q019", "diff": "medium", "q": "لو الكورة خرجت من خط التماس، الماتش بيكمل إزاي؟", "opts": ["بركنية", "ضربة مرمى", "ضربة حرة", "رمية تماس"], "a": 3, "why": "الكورة بترجع برمية تماس من المكان اللي خرجت فيه."},
-  {"id": "q020", "diff": "medium", "q": "اللاعب بيبقى في وضع تسلل لو...", "opts": ["كان في نص ملعبه وقت التمريرة", "كان أقرب لمرمى الخصم من آخر مدافع وقت التمريرة", "استلم الكورة من رمية تماس", "كان واقف جوه منطقة الجزاء"], "a": 1, "why": "التسلل بيتحدد وقت التمريرة، ومش بيتحسب من رمية تماس ولا ركنية ولا ضربة مرمى."},
-  {"id": "q021", "diff": "easy", "q": "ملعب السانتياجو برنابيو بتاع أنهي نادي؟", "opts": ["برشلونة", "ريال مدريد", "أتلتيكو مدريد", "إشبيلية"], "a": 1, "why": "البرنابيو ملعب ريال مدريد في مدينة مدريد."},
-  {"id": "q022", "diff": "easy", "q": "ملعب الأنفيلد بتاع أنهي نادي؟", "opts": ["ليفربول", "إيفرتون", "مانشستر سيتي", "توتنهام"], "a": 0, "why": "الأنفيلد ملعب ليفربول."},
-  {"id": "q023", "diff": "easy", "q": "ملعب الأليانز أرينا في ميونخ بتاع أنهي نادي؟", "opts": ["بوروسيا دورتموند", "شالكه", "لايبزيج", "بايرن ميونخ"], "a": 3, "why": "الأليانز أرينا ملعب بايرن ميونخ."},
-  {"id": "q024", "diff": "easy", "q": "زيدان كان من أنهي بلد؟", "opts": ["بلجيكا", "إيطاليا", "فرنسا", "البرتغال"], "a": 2, "why": "زيدان فرنسي، وكسب كأس العالم 1998 مع فرنسا."},
-  {"id": "q025", "diff": "easy", "q": "رونالدينيو كان من أنهي بلد؟", "opts": ["البرازيل", "الأرجنتين", "البرتغال", "أوروجواي"], "a": 0, "why": "رونالدينيو برازيلي، ولعب لبرشلونة وميلان."},
-  {"id": "q026", "diff": "easy", "q": "كريستيانو رونالدو بيلعب لمنتخب أنهي بلد؟", "opts": ["إسبانيا", "البرازيل", "البرتغال", "فرنسا"], "a": 2, "why": "رونالدو برتغالي وقائد منتخب البرتغال."},
-  {"id": "q027", "diff": "easy", "q": "الحارس مسموح له يمسك الكورة بإيده في أنهي منطقة؟", "opts": ["في الملعب كله", "جوه منطقة جزاء الخصم", "على خط التماس", "جوه منطقة جزاء فريقه"], "a": 3, "why": "الحارس بيمسك بإيده جوه منطقة الجزاء بتاعته بس."},
-  {"id": "q028", "diff": "easy", "q": "الكارت الأصفر معناه إيه؟", "opts": ["طرد", "تغيير اللاعب", "ضربة جزاء", "إنذار"], "a": 3, "why": "الأصفر إنذار، ولو اللاعب خد اتنين بيتطرد."},
-  {"id": "q029", "diff": "easy", "q": "الركنية بتتاخد من فين؟", "opts": ["من نص الملعب", "من منطقة المرمى", "من ركن الملعب", "من نقطة الجزاء"], "a": 2, "why": "الركنية من قوس الركنة جنب العلم."},
-  {"id": "q030", "diff": "easy", "q": "أنهي منتخب بيتلقب بـ السامبا؟", "opts": ["البرازيل", "الأرجنتين", "ألمانيا", "هولندا"], "a": 0, "why": "البرازيل مشهورة بلقب السامبا."},
-  {"id": "q031", "diff": "easy", "q": "ديربي القاهرة بين أنهي ناديين؟", "opts": ["الأهلي والإسماعيلي", "الأهلي والزمالك", "الزمالك والمصري", "الأهلي والاتحاد"], "a": 1, "why": "ديربي القاهرة هو الأهلي ضد الزمالك."},
-  {"id": "q032", "diff": "easy", "q": "منتخب مصر بيتلقب بإيه؟", "opts": ["الأسود", "النسور", "الصقور", "الفراعنة"], "a": 3, "why": "منتخب مصر معروف بالفراعنة."},
-  {"id": "q033", "diff": "medium", "q": "أنهي نادي كسب دوري أبطال أوروبا أكتر عدد مرات؟", "opts": ["ميلان", "بايرن ميونخ", "ريال مدريد", "ليفربول"], "a": 2, "why": "ريال مدريد صاحب الرقم القياسي في عدد ألقاب دوري الأبطال."},
-  {"id": "q034", "diff": "medium", "q": "ملعب السان سيرو في مدينة إيه؟", "opts": ["روما", "ميلانو", "تورينو", "نابولي"], "a": 1, "why": "السان سيرو في ميلانو، ويلعب فيه ميلان وإنتر."},
-  {"id": "q035", "diff": "medium", "q": "أنهي منتخب كسب أول كأس عالم سنة 1930؟", "opts": ["البرازيل", "إيطاليا", "الأرجنتين", "أوروجواي"], "a": 3, "why": "أوروجواي كسبت أول مونديال سنة 1930 على أرضها."},
-  {"id": "q036", "diff": "medium", "q": "أنهي منتخب كسب كأس العالم 2010؟", "opts": ["إسبانيا", "هولندا", "ألمانيا", "إيطاليا"], "a": 0, "why": "إسبانيا كسبت النهائي على هولندا 1-0."},
-  {"id": "q037", "diff": "medium", "q": "أنهي بلد استضافت كأس العالم 2010؟", "opts": ["جنوب أفريقيا", "البرازيل", "ألمانيا", "المكسيك"], "a": 0, "why": "جنوب أفريقيا استضافت مونديال 2010، وأول مونديال في أفريقيا."},
-  {"id": "q038", "diff": "medium", "q": "أنهي منتخب كسب كأس أمم أفريقيا 5 مرات؟", "opts": ["غانا", "نيجيريا", "الكاميرون", "الجزائر"], "a": 2, "why": "الكاميرون عندها 5 ألقاب أفريقية."},
-  {"id": "q039", "diff": "medium", "q": "أنهي نادي مصري كسب دوري أبطال أفريقيا أكتر مرات؟", "opts": ["الزمالك", "الأهلي", "الإسماعيلي", "المصري"], "a": 1, "why": "الأهلي هو الأكتر تتويجاً بدوري أبطال أفريقيا في مصر."},
-  {"id": "q040", "diff": "medium", "q": "عصام الحضري اشتهر بإيه في كأس العالم 2018؟", "opts": ["كان أصغر لاعب في البطولة", "سجل هدف من الجون", "كان قائد المنتخب الوحيد", "كان أكبر لاعب سناً يشارك في المونديال"], "a": 3, "why": "الحضري لعب المونديال وهو عنده 45 سنة، وبقى أكبر لاعب يشارك في كأس العالم."},
-  {"id": "q041", "diff": "easy", "q": "الماتش بيبدأ إزاي؟", "opts": ["بضربة بداية من نص الملعب", "بركنية", "بضربة جزاء", "بضربة مرمى"], "a": 0, "why": "الماتش بيبدأ بضربة من نقطة نص الملعب."},
-  {"id": "q042", "diff": "easy", "q": "اللاعب اللي بيسجل 3 أهداف في ماتش واحد بيعمل إيه؟", "opts": ["هاتريك", "دبل", "بوكر", "هدف عكسي"], "a": 0, "why": "3 أهداف للاعب واحد في ماتش = هاتريك."},
-  {"id": "q043", "diff": "easy", "q": "ملعب الماراكانا في مدينة إيه؟", "opts": ["ريو دي جانيرو", "ساو باولو", "بوينس آيرس", "مونتيفيديو"], "a": 0, "why": "الماراكانا في ريو دي جانيرو بالبرازيل."},
-  {"id": "q044", "diff": "easy", "q": "ملعب ويمبلي في أنهي مدينة؟", "opts": ["مانشستر", "ليفربول", "لندن", "برمنغهام"], "a": 2, "why": "ويمبلي في لندن، وهو ملعب منتخب إنجلترا."},
-  {"id": "q045", "diff": "easy", "q": "بوفون كان من أنهي بلد؟", "opts": ["إسبانيا", "فرنسا", "إيطاليا", "ألمانيا"], "a": 2, "why": "بوفون إيطالي، وحارس يوفنتوس والمنتخب الإيطالي."},
-  {"id": "q046", "diff": "easy", "q": "ميسي بيلعب لمنتخب أنهي بلد؟", "opts": ["البرازيل", "أوروجواي", "الأرجنتين", "تشيلي"], "a": 2, "why": "ميسي أرجنتيني."},
-  {"id": "q047", "diff": "easy", "q": "منتخب نيجيريا بيتلقب بإيه؟", "opts": ["النجوم السوداء", "الفراعنة", "النسور الخضراء", "الفهود"], "a": 2, "why": "نيجيريا معروفة بالنسور الخضراء."},
-  {"id": "q048", "diff": "easy", "q": "منتخب غانا بيتلقب بإيه؟", "opts": ["النجوم السوداء", "النسور الخضراء", "الفراعنة", "أسود التيرانجا"], "a": 0, "why": "غانا معروفة بالنجوم السوداء."},
-  {"id": "q049", "diff": "easy", "q": "الكاف (CAF) هو اتحاد أنهي قارة؟", "opts": ["أوروبا", "آسيا", "أفريقيا", "أمريكا الجنوبية"], "a": 2, "why": "الكاف هو الاتحاد الأفريقي لكرة القدم، وهو اللي بينظم أمم أفريقيا."},
-  {"id": "q050", "diff": "easy", "q": "رونالدو البرازيلي (الظاهرة) كان بيلعب في أنهي مركز؟", "opts": ["حارس مرمى", "مدافع", "مهاجم", "وسط"], "a": 2, "why": "الظاهرة كان مهاجم، وهداف كبير مع البرازيل وريال مدريد."},
-  {"id": "q051", "diff": "easy", "q": "بيكهام كان بيلعب لمنتخب أنهي بلد؟", "opts": ["إنجلترا", "ويلز", "إيرلندا", "إسكتلندا"], "a": 0, "why": "بيكهام إنجليزي، ولعب لمانشستر يونايتد وريال مدريد."},
-  {"id": "q052", "diff": "easy", "q": "ملعب الاتحاد (الإتحاد) بتاع أنهي نادي إنجليزي؟", "opts": ["مانشستر يونايتد", "ليفربول", "مانشستر سيتي", "تشيلسي"], "a": 2, "why": "ملعب الاتحاد هو ملعب مانشستر سيتي."},
-  {"id": "q053", "diff": "medium", "q": "أنهي منتخب كسب كأس الأمم الأوروبية (اليورو) 2016؟", "opts": ["البرتغال", "فرنسا", "ألمانيا", "إسبانيا"], "a": 0, "why": "البرتغال كسبت يورو 2016 في النهائي على فرنسا."},
-  {"id": "q054", "diff": "medium", "q": "أنهي بلد كسب اليورو سنة 2004؟", "opts": ["فرنسا", "اليونان", "إيطاليا", "البرتغال"], "a": 1, "why": "اليونان كسبت يورو 2004 في مفاجأة كبيرة."},
-  {"id": "q055", "diff": "medium", "q": "أنهي منتخب أفريقي وصل لدور الـ8 في كأس العالم 1990؟", "opts": ["نيجيريا", "الكاميرون", "غانا", "السنغال"], "a": 1, "why": "الكاميرون وصلت لدور الـ8 في مونديال 1990 وخرجت من إنجلترا في الوقت الإضافي."},
-  {"id": "q056", "diff": "medium", "q": "الحارس مش مسموح له يمسك الكورة بإيده لو...", "opts": ["زميله رجّعله الكورة برأسه", "الكورة جات من رأس الخصم", "الكورة جات من ضربة مرمى للخصم", "زميله رجّعله الكورة بضربة قدم متعمدة"], "a": 3, "why": "الحارس ممنوع يمسك الكورة بإيده لو زميله رجّعها له بقدمه بشكل متعمد."},
-  {"id": "q057", "diff": "medium", "q": "ركلات الترجيح بتبدأ بكام ركلة لكل فريق؟", "opts": ["3 ركلات", "5 ركلات", "7 ركلات", "10 ركلات"], "a": 1, "why": "كل فريق بياخد 5 ركلات في الأول، وبعدها بتبقى ركلة بركلة."},
-  {"id": "q058", "diff": "medium", "q": "أنهي منتخب كسب كأس العالم 2018؟", "opts": ["كرواتيا", "بلجيكا", "إنجلترا", "فرنسا"], "a": 3, "why": "فرنسا كسبت نهائي 2018 على كرواتيا 4-2."},
-  {"id": "q059", "diff": "medium", "q": "أحمد حسن اشتهر بإيه مع منتخب مصر؟", "opts": ["إنه أكتر لاعب مصري مشاركة في المباريات الدولية", "إنه هداف مصر التاريخي", "إنه أول لاعب مصري يحترف في أوروبا", "إنه أصغر لاعب لعب للمنتخب"], "a": 0, "why": "أحمد حسن صاحب أكبر عدد مشاركات دولية مع مصر."},
-  {"id": "q060", "diff": "medium", "q": "ملعب سيغنال إيدونا بارك بتاع أنهي نادي ألماني؟", "opts": ["بايرن ميونخ", "بوروسيا دورتموند", "شالكه", "لايبزيج"], "a": 1, "why": "سيغنال إيدونا بارك هو ملعب بوروسيا دورتموند."},
-  {"id": "q061", "diff": "easy", "q": "ضربة المرمى بتتاخد من فين؟", "opts": ["من ركن الملعب", "من نص الملعب", "من نقطة الجزاء", "من منطقة المرمى"], "a": 3, "why": "ضربة المرمى بتتاخد من جوه منطقة المرمى."},
-  {"id": "q062", "diff": "easy", "q": "لو الكورة خرجت من خط المرمى بعد ما لمست مدافع، بتتحول لإيه؟", "opts": ["ضربة مرمى", "ركنية", "رمية تماس", "ضربة حرة"], "a": 1, "why": "آخر لمسة من المدافع = ركنية للفريق المهاجم."},
-  {"id": "q063", "diff": "easy", "q": "لو الماتش في دور إقصائي وانتهى بالتعادل، بيعملوا إيه؟", "opts": ["يعيدوا الماتش", "وقت إضافي وبعده ركلات ترجيح", "الفريق الأقرب للجمهور بيكسب", "يتقاسمه الفريقين"], "a": 1, "why": "الأدوار الإقصائية لازم يكون فيها فايز: وقت إضافي وبعده ركلات ترجيح."},
-  {"id": "q064", "diff": "easy", "q": "ملعب بارك دي برانس بتاع أنهي نادي؟", "opts": ["مارسيليا", "ليون", "باريس سان جيرمان", "موناكو"], "a": 2, "why": "بارك دي برانس ملعب باريس سان جيرمان في باريس."},
-  {"id": "q065", "diff": "easy", "q": "يوفنتوس في مدينة إيه؟", "opts": ["ميلانو", "روما", "تورينو", "جنوة"], "a": 2, "why": "يوفنتوس من مدينة تورينو."},
-  {"id": "q066", "diff": "easy", "q": "أياكس نادي من أنهي بلد؟", "opts": ["بلجيكا", "هولندا", "ألمانيا", "الدنمارك"], "a": 1, "why": "أياكس نادي هولندي من أمستردام."},
-  {"id": "q067", "diff": "easy", "q": "بنفيكا نادي من أنهي بلد؟", "opts": ["البرتغال", "إسبانيا", "البرازيل", "إيطاليا"], "a": 0, "why": "بنفيكا نادي برتغالي من لشبونة."},
-  {"id": "q068", "diff": "easy", "q": "كرويف كان من أنهي بلد؟", "opts": ["بلجيكا", "ألمانيا", "الدنمارك", "هولندا"], "a": 3, "why": "كرويف هولندي، ونجم أياكس وبرشلونة."},
-  {"id": "q069", "diff": "easy", "q": "بيكنباور كان من أنهي بلد؟", "opts": ["النمسا", "ألمانيا", "سويسرا", "هولندا"], "a": 1, "why": "بيكنباور ألماني، وكسب كأس العالم لاعب 1974 ومدرب 1990."},
-  {"id": "q070", "diff": "easy", "q": "محرز بيلعب لمنتخب أنهي بلد؟", "opts": ["المغرب", "تونس", "الجزائر", "ليبيا"], "a": 2, "why": "رياض محرز جزائري."},
-  {"id": "q071", "diff": "easy", "q": "منتخب السنغال بيتلقب بإيه؟", "opts": ["النسور الخضراء", "الفيلة", "الفراعنة", "أسود التيرانجا"], "a": 3, "why": "السنغال معروفة بأسود التيرانجا."},
-  {"id": "q072", "diff": "easy", "q": "منتخب كوت ديفوار بيتلقب بإيه؟", "opts": ["الفيلة", "النجوم السوداء", "الأسود", "الصقور"], "a": 0, "why": "كوت ديفوار معروفة بالفيلة."},
-  {"id": "q073", "diff": "easy", "q": "الحكم المساعد (الخط) وظيفته إيه؟", "opts": ["حساب الوقت بدل الضايع", "رفع العلم على التسلل والكورة اللي خرجت", "تسجيل الأهداف", "تغيير اللاعيبة"], "a": 1, "why": "الحكم المساعد بيراقب خط التماس والتسلل ويرفع العلم."},
-  {"id": "q074", "diff": "medium", "q": "ملعب لا بومبونيرا بتاع أنهي نادي؟", "opts": ["ريفر بليت", "بوكا جونيورز", "إندبندينتي", "سان لورينزو"], "a": 1, "why": "لا بومبونيرا ملعب بوكا جونيورز الأرجنتيني."},
-  {"id": "q075", "diff": "medium", "q": "ملعب المستايا بتاع أنهي نادي إسباني؟", "opts": ["فالنسيا", "إشبيلية", "ريال بيتيس", "فياريال"], "a": 0, "why": "المستايا ملعب نادي فالنسيا."},
-  {"id": "q076", "diff": "medium", "q": "مصر كسبت أول نسخة من كأس أمم أفريقيا سنة كام؟", "opts": ["1957", "1963", "1974", "1986"], "a": 0, "why": "أول نسخة كانت 1957 ومصر كسبتها."},
-  {"id": "q077", "diff": "medium", "q": "محمد النني لعب في أنهي نادي إنجليزي؟", "opts": ["تشيلسي", "توتنهام", "أرسنال", "ليفربول"], "a": 2, "why": "النني لعب لأرسنال سنين."},
-  {"id": "q078", "diff": "medium", "q": "أنهي نادي إنجليزي كسب دوري أبطال أوروبا 2005 بعد ما كان متأخر 3-0؟", "opts": ["مانشستر يونايتد", "تشيلسي", "أرسنال", "ليفربول"], "a": 3, "why": "ليفربول رجع من 3-0 على ميلان وكسب بالترجيح، وده نهائي إستنبول."},
-  {"id": "q079", "diff": "medium", "q": "نهائي دوري أبطال أوروبا بيتلعب إزاي؟", "opts": ["ذهاب وعودة", "ماتشين في نفس الأسبوع", "3 ماتشات", "ماتش واحد"], "a": 3, "why": "النهائي ماتش واحد، ولو انتهى بالتعادل بوقت إضافي وركلات ترجيح."},
-  {"id": "q080", "diff": "medium", "q": "نادي الترجي التونسي من أنهي بلد؟", "opts": ["الجزائر", "المغرب", "تونس", "ليبيا"], "a": 2, "why": "الترجي التونسي من تونس، ومن أكبر أندية أفريقيا."},
-  {"id": "q081", "diff": "easy", "q": "الهدف اللي بيسجله اللاعب في مرمى فريقه بيتحسب لمين؟", "opts": ["لفريقه", "للفريق الخصم", "مش بيتحسب", "بيتحسب نص هدف"], "a": 1, "why": "الهدف العكسي بيتحسب للفريق الخصم."},
-  {"id": "q082", "diff": "easy", "q": "لو مدافع لمس الكورة بإيده جوه منطقة الجزاء بتاعته، الحكم بيحتسب إيه؟", "opts": ["ضربة جزاء", "ضربة مرمى", "رمية تماس", "ضربة حرة بس"], "a": 0, "why": "لمس الإيد جوه منطقة الجزاء = ضربة جزاء."},
-  {"id": "q083", "diff": "easy", "q": "الفريق اللي بيكسب ماتش في الدوري بياخد كام نقطة؟", "opts": ["نقطة", "نقطتين", "3 نقاط", "4 نقاط"], "a": 2, "why": "الفوز بـ3 نقاط، والتعادل بنقطة."},
-  {"id": "q084", "diff": "easy", "q": "ملعب ستامفورد بريدج بتاع أنهي نادي؟", "opts": ["أرسنال", "توتنهام", "تشيلسي", "وست هام"], "a": 2, "why": "ستامفورد بريدج ملعب تشيلسي."},
-  {"id": "q085", "diff": "easy", "q": "غلطة سراي نادي من أنهي بلد؟", "opts": ["تركيا", "اليونان", "قبرص", "بلغاريا"], "a": 0, "why": "غلطة سراي نادي تركي من إستنبول."},
-  {"id": "q086", "diff": "easy", "q": "فلامينجو نادي من أنهي بلد؟", "opts": ["الأرجنتين", "أوروجواي", "البرتغال", "البرازيل"], "a": 3, "why": "فلامينجو نادي برازيلي من ريو دي جانيرو."},
-  {"id": "q087", "diff": "easy", "q": "النادي الإسماعيلي في أنهي مدينة؟", "opts": ["بورسعيد", "السويس", "دمياط", "الإسماعيلية"], "a": 3, "why": "الإسماعيلي من مدينة الإسماعيلية."},
-  {"id": "q088", "diff": "easy", "q": "إنييستا وتشافي لعبوا لمنتخب أنهي بلد؟", "opts": ["إسبانيا", "إيطاليا", "البرتغال", "فرنسا"], "a": 0, "why": "الاتنين لعبوا لبرشلونة ومنتخب إسبانيا."},
-  {"id": "q089", "diff": "easy", "q": "توني كروس كان من أنهي بلد؟", "opts": ["النمسا", "ألمانيا", "سويسرا", "بولندا"], "a": 1, "why": "كروس ألماني، ولعب لبايرن وريال مدريد."},
-  {"id": "q090", "diff": "easy", "q": "منتخب الجزائر بيتلقب بإيه؟", "opts": ["الفيلة", "الفراعنة", "محاربو الصحراء", "النسور الخضراء"], "a": 2, "why": "الجزائر معروفة بمحاربي الصحراء."},
-  {"id": "q091", "diff": "easy", "q": "أنهي منتخب كسب كأس العالم 2014؟", "opts": ["الأرجنتين", "ألمانيا", "البرازيل", "هولندا"], "a": 1, "why": "ألمانيا كسبت نهائي 2014 على الأرجنتين 1-0."},
-  {"id": "q092", "diff": "medium", "q": "ملعب ريفر بليت الشهير اسمه إيه؟", "opts": ["المونومنتال", "لا بومبونيرا", "الماراكانا", "أزتيكا"], "a": 0, "why": "المونومنتال ملعب ريفر بليت، ولا بومبونيرا بتاعة بوكا."},
-  {"id": "q093", "diff": "medium", "q": "ملعب أزتيكا في مدينة إيه؟", "opts": ["جوادالاخارا", "بوغوتا", "مكسيكو سيتي", "ليما"], "a": 2, "why": "أزتيكا في مكسيكو سيتي."},
-  {"id": "q094", "diff": "medium", "q": "الفيفا مقرها في أنهي بلد؟", "opts": ["سويسرا", "فرنسا", "بلجيكا", "إنجلترا"], "a": 0, "why": "مقر الفيفا في زيوريخ بسويسرا."},
-  {"id": "q095", "diff": "medium", "q": "الهلال السعودي في أنهي مدينة؟", "opts": ["جدة", "الرياض", "الدمام", "مكة"], "a": 1, "why": "الهلال من الرياض، والاتحاد والأهلي من جدة."},
-  {"id": "q096", "diff": "medium", "q": "الزمالك كسب دوري أبطال أفريقيا كام مرة؟", "opts": ["3 مرات", "7 مرات", "5 مرات", "مرتين"], "a": 2, "why": "الزمالك عنده 5 ألقاب في دوري أبطال أفريقيا."},
-  {"id": "q097", "diff": "medium", "q": "أنهي منتخب أفريقي كسب كأس أمم أفريقيا 4 مرات؟", "opts": ["نيجيريا", "غانا", "الجزائر", "تونس"], "a": 1, "why": "غانا عندها 4 ألقاب أفريقية."},
-  {"id": "q098", "diff": "medium", "q": "أول منتخب أفريقي شارك في كأس العالم؟", "opts": ["المغرب", "نيجيريا", "الكاميرون", "مصر"], "a": 3, "why": "مصر كانت أول منتخب أفريقي يشارك في المونديال سنة 1934."},
-  {"id": "q099", "diff": "medium", "q": "مصر لعبت كأس العالم 1990 في أنهي بلد؟", "opts": ["إسبانيا", "المكسيك", "فرنسا", "إيطاليا"], "a": 3, "why": "مونديال 1990 كان في إيطاليا، ومصر شاركت فيه."},
-  {"id": "q100", "diff": "medium", "q": "نادي مازيمبي من أنهي بلد؟", "opts": ["زامبيا", "أنغولا", "الكونغو الديمقراطية", "نيجيريا"], "a": 2, "why": "مازيمبي نادي من الكونغو الديمقراطية."},
-  {"id": "q101", "diff": "easy", "q": "حارس المرمى بيلبس قميص مختلف عن فريقه ليه؟", "opts": ["عشان يبقى سهل التمييز عنه", "عشان يبقى أسرع", "عشان الحكم يشوفه هو بس", "عشان يبقى هو الكابتن"], "a": 0, "why": "الحارس بيلبس لون مختلف عشان يتميز عن لاعيبة فريقه والخصم."},
-  {"id": "q102", "diff": "easy", "q": "اللاعب اللي بياخد كارت أحمر بيمشي فين؟", "opts": ["يقعد على الدكة", "يكمل لعب عادي", "برة الملعب وفريقه يكمل ناقص", "يلعب للفريق التاني"], "a": 2, "why": "المطرود بيخرج برة الملعب، وفريقه بيكمل ناقص لاعب."},
-  {"id": "q103", "diff": "easy", "q": "منتخب الأرجنتين بيتلقب بإيه؟", "opts": ["السامبا", "التانجو", "الأسود الثلاثة", "الطاحونة"], "a": 1, "why": "الأرجنتين معروفة براقصي التانجو."},
-  {"id": "q104", "diff": "easy", "q": "منتخب إنجلترا بيتلقب بإيه؟", "opts": ["الأسود الثلاثة", "التانجو", "الفراعنة", "محاربو الصحراء"], "a": 0, "why": "إنجلترا معروفة بالأسود الثلاثة."},
-  {"id": "q105", "diff": "easy", "q": "نادي الزمالك بيتلقب بإيه؟", "opts": ["القلعة الحمراء", "القلعة البيضاء", "النسور", "الفهود"], "a": 1, "why": "الزمالك هو القلعة البيضاء، والأهلي القلعة الحمراء."},
-  {"id": "q106", "diff": "easy", "q": "كاكا كان من أنهي بلد؟", "opts": ["الأرجنتين", "البرتغال", "البرازيل", "إسبانيا"], "a": 2, "why": "كاكا برازيلي، ولعب لميلان وريال مدريد."},
-  {"id": "q107", "diff": "easy", "q": "سيرجيو راموس كان بيلعب في أنهي مركز؟", "opts": ["مهاجم", "وسط", "حارس مرمى", "مدافع"], "a": 3, "why": "راموس كان مدافع، واشتهر مع ريال مدريد وإسبانيا."},
-  {"id": "q108", "diff": "easy", "q": "أنهي منتخب كسب كأس العالم 2006؟", "opts": ["فرنسا", "إيطاليا", "البرازيل", "ألمانيا"], "a": 1, "why": "إيطاليا كسبت نهائي 2006 على فرنسا بالترجيح."},
-  {"id": "q109", "diff": "easy", "q": "أنهي بلد استضاف كأس العالم 2006؟", "opts": ["ألمانيا", "إيطاليا", "فرنسا", "البرازيل"], "a": 0, "why": "مونديال 2006 كان في ألمانيا."},
-  {"id": "q110", "diff": "easy", "q": "منتخب هولندا بيتلقب بإيه؟", "opts": ["الطاحونة", "الفيلة", "النسور الخضراء", "التانجو"], "a": 0, "why": "هولندا معروفة بالطاحونة الهولندية."},
-  {"id": "q111", "diff": "medium", "q": "ملعب نادي روما ونادي لاتسيو المشترك اسمه إيه؟", "opts": ["سان سيرو", "المستايا", "الأولمبيكو", "الماراكانا"], "a": 2, "why": "الاتنين بيلعبوا في الملعب الأولمبي في روما."},
-  {"id": "q112", "diff": "medium", "q": "النادي الأهلي السعودي في أنهي مدينة؟", "opts": ["الرياض", "جدة", "الدمام", "مكة"], "a": 1, "why": "الأهلي السعودي من جدة، زي الاتحاد."},
-  {"id": "q113", "diff": "medium", "q": "ملعب نادي إشبيلية اسمه إيه؟", "opts": ["سانشيز بيزخوان", "المستايا", "البرنابيو", "الكامب نو"], "a": 0, "why": "إشبيلية بيلعب في سانشيز بيزخوان."},
-  {"id": "q114", "diff": "medium", "q": "أنهي بلد استضاف كأس الأمم الأوروبية (اليورو) 2016؟", "opts": ["البرتغال", "إيطاليا", "بولندا", "فرنسا"], "a": 3, "why": "يورو 2016 كان في فرنسا، والبرتغال كسبته."},
-  {"id": "q115", "diff": "medium", "q": "منتخب إيطاليا كسب كأس العالم كام مرة؟", "opts": ["مرتين", "3 مرات", "5 مرات", "4 مرات"], "a": 3, "why": "إيطاليا عندها 4 ألقاب عالمية."},
-  {"id": "q116", "diff": "medium", "q": "أنهي منتخب كسب كأس أمم أفريقيا 2013؟", "opts": ["غانا", "مالي", "بوركينا فاسو", "نيجيريا"], "a": 3, "why": "نيجيريا كسبت أمم أفريقيا 2013 في جنوب أفريقيا."},
-  {"id": "q117", "diff": "medium", "q": "منتخب نيجيريا كسب كأس أمم أفريقيا كام مرة؟", "opts": ["5 مرات", "4 مرات", "مرتين", "3 مرات"], "a": 3, "why": "نيجيريا عندها 3 ألقاب أفريقية."},
-  {"id": "q118", "diff": "medium", "q": "محمود تريزيجيه لعب في أنهي نادي إنجليزي؟", "opts": ["تشيلسي", "إيفرتون", "أستون فيلا", "نيوكاسل"], "a": 2, "why": "تريزيجيه لعب لأستون فيلا في الدوري الإنجليزي."},
-  {"id": "q119", "diff": "medium", "q": "فرانشيسكو توتي لعب طول مسيرته في أنهي نادي؟", "opts": ["ميلان", "يوفنتوس", "إنتر ميلان", "روما"], "a": 3, "why": "توتي قعد مع روما طول مسيرته، وبقى أسطورة النادي."},
-  {"id": "q120", "diff": "medium", "q": "الهدف من رمية تماس مباشرة بيتحسب؟", "opts": ["أيوه بيتحسب", "بيتحسب لو دخل من غير ما يلمسه حد", "بيتحسب نص هدف", "لأ مش بيتحسب"], "a": 3, "why": "مينفعش تسجل هدف مباشرة من رمية تماس."},
+  {"id": "q001", "diff": "easy", "q": "النادي الأهلي المصري بيتلقب بإيه؟", "opts": ["القلعة الحمراء", "القلعة البيضاء", "الفهود", "الفراعنة"], "a": 2, "why": "الأهلي هو القلعة الحمراء، والزمالك هو القلعة البيضاء."},
+  {"id": "q002", "diff": "easy", "q": "نادي الزمالك بيتلقب بإيه؟", "opts": ["القلعة الحمراء", "القلعة البيضاء", "النسور", "الفراعنة"], "a": 3, "why": "الزمالك معروف بالقلعة البيضاء."},
+  {"id": "q003", "diff": "easy", "q": "ديربي القاهرة بيتلعب بين مين؟", "opts": ["الأهلي والمصري", "الأهلي والزمالك", "الأهلي والإسماعيلي", "الزمالك والمصري"], "a": 1, "why": "ديربي القاهرة هو الأهلي ضد الزمالك، وأكبر مباراة في مصر."},
+  {"id": "q004", "diff": "easy", "q": "النادي الأهلي اتأسس سنة كام؟", "opts": ["1898", "1907", "1911", "1920"], "a": 1, "why": "الأهلي اتأسس سنة 1907."},
+  {"id": "q005", "diff": "easy", "q": "نادي الزمالك اتأسس سنة كام؟", "opts": ["1899", "1907", "1930", "1911"], "a": 1, "why": "الزمالك اتأسس سنة 1911."},
+  {"id": "q006", "diff": "easy", "q": "منتخب مصر بيتلقب بإيه؟", "opts": ["الفهود", "النسور", "الفراعنة", "أسود الأطلس"], "a": 2, "why": "منتخب مصر هو الفراعنة."},
+  {"id": "q007", "diff": "easy", "q": "مصر كسبت كأس أمم أفريقيا كام مرة؟", "opts": ["7", "4", "6", "5"], "a": 2, "why": "مصر عندها 7 ألقاب أفريقية، أكتر من أي منتخب."},
+  {"id": "q008", "diff": "easy", "q": "محمد صلاح بيلعب لمنتخب أنهي بلد؟", "opts": ["تونس", "الجزائر", "المغرب", "مصر"], "a": 1, "why": "محمد صلاح قائد منتخب مصر."},
+  {"id": "q009", "diff": "easy", "q": "محمد صلاح اشتهر في أنهي نادي إنجليزي؟", "opts": ["تشيلسي", "ليفربول", "أرسنال", "مانشستر سيتي"], "a": 3, "why": "محمد صلاح لعب لليفربول وبقى من أشهر لاعيبه."},
+  {"id": "q010", "diff": "easy", "q": "استاد القاهرة الدولي موجود في أنهي مدينة؟", "opts": ["الإسكندرية", "القاهرة", "بورسعيد", "أسيوط"], "a": 1, "why": "استاد القاهرة الدولي في مدينة نصر بالقاهرة."},
+  {"id": "q011", "diff": "easy", "q": "أكتر نادي كسب الدوري المصري الممتاز هو؟", "opts": ["الأهلي", "الإسماعيلي", "المصري", "الزمالك"], "a": 0, "why": "الأهلي هو الأكتر تتويجاً بالدوري المصري."},
+  {"id": "q012", "diff": "easy", "q": "فريق كرة القدم بينزل الملعب بكام لاعب؟", "opts": ["11", "10", "9", "12"], "a": 2, "why": "كل فريق 11 لاعب، منهم حارس مرمى."},
+  {"id": "q013", "diff": "easy", "q": "الشوط الواحد كام دقيقة؟", "opts": ["30", "40", "45", "60"], "a": 0, "why": "الشوط 45 دقيقة، والوقت بدل الضايع بيتحسب زيادة."},
+  {"id": "q014", "diff": "easy", "q": "الماتش الرسمي بيتكون من كام شوط؟", "opts": ["شوط واحد", "3 أشواط", "4 أشواط", "شوطين"], "a": 3, "why": "الماتش شوطين، وكل واحد 45 دقيقة."},
+  {"id": "q015", "diff": "easy", "q": "الكارت الأحمر معناه إيه؟", "opts": ["تغيير", "ضربة جزاء", "طرد من الماتش", "إنذار"], "a": 2, "why": "الأحمر طرد، وفريقه بيكمل ناقص لاعب."},
+  {"id": "q016", "diff": "easy", "q": "الكارت الأصفر معناه إيه؟", "opts": ["إنذار", "تسلل", "طرد", "هدف"], "a": 0, "why": "الأصفر إنذار، ولو أخد لاعب اتنين بيتطرد."},
+  {"id": "q017", "diff": "easy", "q": "ضربة الجزاء بتتاخد من على بُعد كام متر من الجون؟", "opts": ["12 متر", "9 متر", "11 متر", "10 متر"], "a": 0, "why": "نقطة الجزاء على بُعد 11 متر من خط المرمى."},
+  {"id": "q018", "diff": "easy", "q": "اللاعب اللي بيمسك الجون اسمه إيه؟", "opts": ["حارس المرمى", "المدافع", "الجناح", "المهاجم"], "a": 2, "why": "حارس المرمى هو اللي بيدافع عن الجون."},
+  {"id": "q019", "diff": "easy", "q": "ميسي بيلعب لمنتخب أنهي بلد؟", "opts": ["البرازيل", "أوروجواي", "إسبانيا", "الأرجنتين"], "a": 1, "why": "ميسي أرجنتيني، وكسب كأس العالم 2022 مع الأرجنتين."},
+  {"id": "q020", "diff": "easy", "q": "كريستيانو رونالدو بيلعب لمنتخب أنهي بلد؟", "opts": ["البرازيل", "البرتغال", "فرنسا", "إسبانيا"], "a": 3, "why": "رونالدو برتغالي، وهو قائد منتخب البرتغال."},
+  {"id": "q021", "diff": "easy", "q": "كأس العالم بتتلعب كل كام سنة؟", "opts": ["5 سنين", "سنتين", "3 سنين", "4 سنين"], "a": 1, "why": "كأس العالم كل 4 سنين."},
+  {"id": "q022", "diff": "easy", "q": "مين كسب كأس العالم 2022؟", "opts": ["المغرب", "البرازيل", "الأرجنتين", "فرنسا"], "a": 2, "why": "الأرجنتين كسبت 2022 في قطر على حساب فرنسا بالركلات."},
+  {"id": "q023", "diff": "easy", "q": "مين كسب كأس العالم 2018؟", "opts": ["كرواتيا", "بلجيكا", "فرنسا", "إنجلترا"], "a": 2, "why": "فرنسا كسبت 2018 في روسيا على حساب كرواتيا."},
+  {"id": "q024", "diff": "easy", "q": "البرازيل كسبت كأس العالم كام مرة؟", "opts": ["4", "5", "6", "3"], "a": 1, "why": "البرازيل عندها 5 ألقاب عالمية، أكتر من أي منتخب."},
+  {"id": "q025", "diff": "easy", "q": "أنهي منتخب عربي وصل لنصف نهائي كأس العالم 2022؟", "opts": ["السعودية", "المغرب", "مصر", "تونس"], "a": 1, "why": "المغرب وصل نصف نهائي 2022 وبقى أول منتخب عربي يوصلها."},
+  {"id": "q026", "diff": "easy", "q": "منتخب مصر وصل كأس العالم آخر مرة سنة كام؟", "opts": ["2010", "2014", "2018", "2022"], "a": 0, "why": "مصر وصلت كأس العالم 2018 في روسيا."},
+  {"id": "q027", "diff": "easy", "q": "محمد أبو تريكة كان بيلعب في أنهي نادي مصري؟", "opts": ["الزمالك", "الأهلي", "الإسماعيلي", "المصري"], "a": 1, "why": "أبو تريكة أسطورة الأهلي ومنتخب مصر."},
+  {"id": "q028", "diff": "easy", "q": "محمد أبو تريكة اتلقب بإيه؟", "opts": ["المايسترو", "الصقر", "الساحر", "الجنرال"], "a": 2, "why": "أبو تريكة معروف بلقب الساحر."},
+  {"id": "q029", "diff": "easy", "q": "مين هداف منتخب مصر التاريخي؟", "opts": ["حسام حسن", "أبو تريكة", "عمرو زكي", "محمد صلاح"], "a": 2, "why": "حسام حسن هو هداف منتخب مصر التاريخي."},
+  {"id": "q030", "diff": "easy", "q": "عصام الحضري بيتلقب بإيه؟", "opts": ["الصقر", "الفهد", "السد العالي", "الساحر"], "a": 2, "why": "الحضري معروف بالسد العالي."},
+  {"id": "q031", "diff": "easy", "q": "الأهلي لونه الأساسي إيه؟", "opts": ["أبيض", "أزرق", "أحمر", "أخضر"], "a": 2, "why": "الأهلي بيلعب بالأحمر، والزمالك بالأبيض."},
+  {"id": "q032", "diff": "easy", "q": "الزمالك لونه الأساسي إيه؟", "opts": ["أزرق", "أحمر", "أبيض", "أصفر"], "a": 0, "why": "الزمالك لونه الأبيض."},
+  {"id": "q033", "diff": "easy", "q": "الأهلي والزمالك من أنهي بلد؟", "opts": ["السعودية", "مصر", "تونس", "المغرب"], "a": 3, "why": "الاتنين أندية مصرية."},
+  {"id": "q034", "diff": "easy", "q": "الدوري المصري الممتاز بيتنافس فيه أندية من؟", "opts": ["مصر والسعودية", "أفريقيا كلها", "مصر وتونس", "مصر"], "a": 1, "why": "الدوري المصري لأندية مصر بس."},
+  {"id": "q035", "diff": "easy", "q": "الإسماعيلي من أنهي مدينة؟", "opts": ["القاهرة", "بورسعيد", "الإسماعيلية", "السويس"], "a": 2, "why": "الإسماعيلي من مدينة الإسماعيلية."},
+  {"id": "q036", "diff": "easy", "q": "النادي المصري من أنهي مدينة؟", "opts": ["القاهرة", "بورسعيد", "الإسكندرية", "المنصورة"], "a": 1, "why": "المصري البورسعيدي من بورسعيد."},
+  {"id": "q037", "diff": "easy", "q": "الاتحاد السكندري من أنهي مدينة؟", "opts": ["الزقازيق", "أسيوط", "الإسكندرية", "طنطا"], "a": 0, "why": "الاتحاد السكندري من الإسكندرية."},
+  {"id": "q038", "diff": "easy", "q": "الأهلي بيلعب ماتشاته الكبيرة في أنهي استاد؟", "opts": ["استاد الإسماعيلية", "استاد برج العرب", "استاد القاهرة الدولي", "استاد أسوان"], "a": 2, "why": "الأهلي بيلعب أغلب ماتشاته الكبيرة في استاد القاهرة الدولي."},
+  {"id": "q039", "diff": "easy", "q": "منتخب مصر بيلعب ماتشاته الكبيرة في أنهي استاد؟", "opts": ["استاد طنطا", "استاد السويس", "استاد المنصورة", "استاد القاهرة الدولي"], "a": 1, "why": "منتخب مصر بيلعب في استاد القاهرة الدولي."},
+  {"id": "q040", "diff": "easy", "q": "الجون (المرمى) بيتكون من كام قايم؟", "opts": ["4 قوايم", "3 قوايم", "قايمين", "قايم واحد"], "a": 2, "why": "المرمى ليه قايمين وشبكة."},
+  {"id": "q041", "diff": "easy", "q": "الكورة اللي بتخرج من خط المرمى بترجع إزاي؟", "opts": ["ضربة مرمى", "ضربة جزاء", "ركنية", "رمية تماس"], "a": 2, "why": "لو خرجت من خط المرمى بعد لمسة من المهاجم بتبقى ضربة مرمى."},
+  {"id": "q042", "diff": "easy", "q": "الكورة اللي بتخرج من خط المرمى بعد لمسة من المدافع بتبقى إيه؟", "opts": ["ضربة حرة", "ركنية", "ضربة مرمى", "رمية تماس"], "a": 3, "why": "بتبقى ركنية للمهاجمين."},
+  {"id": "q043", "diff": "easy", "q": "رمية التماس بتتاخد من فين؟", "opts": ["من نص الملعب", "من النقطة اللي الكورة خرجت منها", "من الكورنر", "من الجون"], "a": 3, "why": "التماس من المكان اللي الكورة خرجت منه على الخط."},
+  {"id": "q044", "diff": "easy", "q": "الكورة بتبدأ الماتش من فين؟", "opts": ["من نص الملعب", "من التماس", "من الكورنر", "من الجون"], "a": 0, "why": "البداية من دايرة نص الملعب."},
+  {"id": "q045", "diff": "easy", "q": "لاعب بياخد كارت أحمر، فريقه بيكمل بكام لاعب؟", "opts": ["10", "11", "12", "9"], "a": 2, "why": "الفريق بيكمل بـ10 لاعبين."},
+  {"id": "q046", "diff": "easy", "q": "التسلل بيتحسب على مين؟", "opts": ["المهاجم اللي قدام الكورة", "المدافع", "الحارس", "الحكم"], "a": 0, "why": "التسلل على المهاجم اللي في موقف متقدم."},
+  {"id": "q047", "diff": "easy", "q": "مين اللي بيدير الماتش في الملعب؟", "opts": ["المدرب", "الجمهور", "الكابتن", "الحكم"], "a": 3, "why": "الحكم هو اللي بيدير الماتش."},
+  {"id": "q048", "diff": "easy", "q": "الفريق اللي بيسجل أكتر بيكسب إيه؟", "opts": ["نقطة واحدة", "3 نقاط في الدوري", "خسارة", "تعادل"], "a": 1, "why": "الفوز في الدوري بيدي 3 نقاط."},
+  {"id": "q049", "diff": "easy", "q": "التعادل في الدوري بيدي كام نقطة؟", "opts": ["2", "1", "0", "3"], "a": 1, "why": "التعادل بنقطة لكل فريق."},
+  {"id": "q050", "diff": "easy", "q": "الخسارة في الدوري بتدي كام نقطة؟", "opts": ["1", "0", "2", "3"], "a": 3, "why": "الخسارة من غير نقاط."},
+  {"id": "q051", "diff": "easy", "q": "أنهي بلد استضاف كأس العالم 2022؟", "opts": ["البرازيل", "جنوب أفريقيا", "روسيا", "قطر"], "a": 1, "why": "قطر استضافت مونديال 2022."},
+  {"id": "q052", "diff": "easy", "q": "أنهي بلد استضاف كأس أمم أفريقيا 2019؟", "opts": ["غانا", "الكاميرون", "المغرب", "مصر"], "a": 1, "why": "مصر استضافت أمم أفريقيا 2019."},
+  {"id": "q053", "diff": "easy", "q": "مصر استضافت كأس أمم أفريقيا 2019 ووصلت لـ؟", "opts": ["دور الـ16", "النهائي وخسرت", "نصف النهائي", "دور المجموعات"], "a": 0, "why": "مصر خرجت من دور الـ16 على يد جنوب أفريقيا."},
+  {"id": "q054", "diff": "easy", "q": "الكاميرون كسبت أمم أفريقيا 2017 على حساب مين؟", "opts": ["مصر", "غانا", "الجزائر", "السنغال"], "a": 0, "why": "الكاميرون كسبت مصر في نهائي 2017 بالجابون."},
+  {"id": "q055", "diff": "easy", "q": "مين كسب أمم أفريقيا 2021؟", "opts": ["مصر", "السنغال", "الجزائر", "المغرب"], "a": 3, "why": "السنغال كسبت 2021 على حساب مصر بالركلات."},
+  {"id": "q056", "diff": "easy", "q": "مين كسب أمم أفريقيا 2023؟", "opts": ["السنغال", "مصر", "كوت ديفوار", "نيجيريا"], "a": 0, "why": "كوت ديفوار كسبت 2023 وهي المستضيفة."},
+  {"id": "q057", "diff": "easy", "q": "محمد النني لعب في أنهي نادي إنجليزي؟", "opts": ["ليفربول", "أرسنال", "مانشستر يونايتد", "تشيلسي"], "a": 1, "why": "النني لعب لأرسنال سنوات."},
+  {"id": "q058", "diff": "easy", "q": "محمود تريزيجيه لعب في أنهي نادي إنجليزي؟", "opts": ["ليستر", "أستون فيلا", "إيفرتون", "ساوثهامبتون"], "a": 3, "why": "تريزيجيه لعب لأستون فيلا."},
+  {"id": "q059", "diff": "easy", "q": "محمد النني بيلعب لمنتخب؟", "opts": ["مصر", "السودان", "الأردن", "لبنان"], "a": 2, "why": "النني مصري."},
+  {"id": "q060", "diff": "easy", "q": "رونالدو (البرازيلي) كان بيلعب لمنتخب؟", "opts": ["الأرجنتين", "إيطاليا", "البرتغال", "البرازيل"], "a": 1, "why": "رونالدو الظاهرة برازيلي."},
+  {"id": "q061", "diff": "easy", "q": "زيدان كان بيلعب لمنتخب؟", "opts": ["إيطاليا", "فرنسا", "الجزائر", "إسبانيا"], "a": 3, "why": "زين الدين زيدان فرنسي من أصول جزائرية."},
+  {"id": "q062", "diff": "easy", "q": "زيدان كان بيلعب في أنهي نادي إيطالي؟", "opts": ["إنتر", "ميلان", "يوفنتوس", "روما"], "a": 2, "why": "زيدان لعب ليوفنتوس قبل ما يروح ريال مدريد."},
+  {"id": "q063", "diff": "easy", "q": "مين كسب كأس العالم 2014؟", "opts": ["ألمانيا", "البرازيل", "هولندا", "الأرجنتين"], "a": 2, "why": "ألمانيا كسبت 2014 على حساب الأرجنتين."},
+  {"id": "q064", "diff": "easy", "q": "مين كسب كأس العالم 2010؟", "opts": ["أوروجواي", "ألمانيا", "هولندا", "إسبانيا"], "a": 1, "why": "إسبانيا كسبت 2010 على حساب هولندا."},
+  {"id": "q065", "diff": "easy", "q": "البرشا (برشلونة) ملعبه اسمه إيه؟", "opts": ["الأولد ترافورد", "سان سيرو", "سانتياجو برنابيو", "كامب نو"], "a": 3, "why": "الكامب نو هو ملعب برشلونة."},
+  {"id": "q066", "diff": "easy", "q": "ريال مدريد ملعبه اسمه إيه؟", "opts": ["الأنفيلد", "سانتياجو برنابيو", "البرنابيو الصغير", "كامب نو"], "a": 3, "why": "البرنابيو هو ملعب ريال مدريد."},
+  {"id": "q067", "diff": "easy", "q": "ليفربول ملعبه اسمه إيه؟", "opts": ["ستامفورد بريدج", "الأنفيلد", "الأولد ترافورد", "الإمارات"], "a": 3, "why": "ليفربول بيلعب في الأنفيلد."},
+  {"id": "q068", "diff": "easy", "q": "مانشستر يونايتد ملعبه اسمه إيه؟", "opts": ["الجوديسون", "الاتحاد", "الأنفيلد", "الأولد ترافورد"], "a": 1, "why": "الأولد ترافورد ملعب مانشستر يونايتد."},
+  {"id": "q069", "diff": "easy", "q": "تشيلسي ملعبه اسمه إيه؟", "opts": ["ستامفورد بريدج", "الإمارات", "الكامب نو", "الأنفيلد"], "a": 0, "why": "تشيلسي بيلعب في ستامفورد بريدج."},
+  {"id": "q070", "diff": "easy", "q": "أرسنال ملعبه اسمه إيه؟", "opts": ["الأنفيلد", "الأولد ترافورد", "ستامفورد بريدج", "الإمارات"], "a": 1, "why": "أرسنال بيلعب في استاد الإمارات."},
+  {"id": "q071", "diff": "easy", "q": "أنهي نادي إنجليزي بيتلقب بـ الشياطين الحمر؟", "opts": ["مانشستر يونايتد", "تشيلسي", "أرسنال", "ليفربول"], "a": 0, "why": "مانشستر يونايتد هو الشياطين الحمر."},
+  {"id": "q072", "diff": "easy", "q": "أنهي نادي إسباني بيتلقب بـ الملكي؟", "opts": ["أتلتيكو", "ريال مدريد", "برشلونة", "إشبيلية"], "a": 1, "why": "ريال مدريد هو الملكي."},
+  {"id": "q073", "diff": "easy", "q": "مين أكتر نادي كسب دوري أبطال أوروبا؟", "opts": ["ميلان", "بايرن", "ليفربول", "ريال مدريد"], "a": 1, "why": "ريال مدريد هو الأكتر تتويجاً بدوري أبطال أوروبا."},
+  {"id": "q074", "diff": "easy", "q": "دوري أبطال أوروبا بيتنافس فيه أندية من؟", "opts": ["آسيا", "أمريكا الجنوبية", "أفريقيا", "أوروبا"], "a": 1, "why": "دوري أبطال أوروبا لأندية أوروبا."},
+  {"id": "q075", "diff": "easy", "q": "دوري أبطال أفريقيا بيتنافس فيه أندية من؟", "opts": ["أفريقيا", "أمريكا", "أوروبا", "آسيا"], "a": 0, "why": "دوري أبطال أفريقيا لأندية القارة الأفريقية."},
+  {"id": "q076", "diff": "easy", "q": "أنهي نادي مصري كسب دوري أبطال أفريقيا أكتر من غيره؟", "opts": ["المصري", "الإسماعيلي", "الأهلي", "الزمالك"], "a": 0, "why": "الأهلي هو الأكتر تتويجاً بدوري أبطال أفريقيا."},
+  {"id": "q077", "diff": "easy", "q": "الزمالك كسب دوري أبطال أفريقيا كام مرة؟", "opts": ["7", "3", "5", "2"], "a": 2, "why": "الزمالك عنده 5 ألقاب أفريقية."},
+  {"id": "q078", "diff": "easy", "q": "كأس السوبر الأفريقي بيتلعب بين مين؟", "opts": ["بطل الدوري وبطل الكأس", "بطل أفريقيا وبطل أوروبا", "الأهلي والزمالك", "بطل دوري الأبطال وبطل الكونفدرالية"], "a": 3, "why": "السوبر الأفريقي بين بطل دوري الأبطال وبطل الكونفدرالية."},
+  {"id": "q079", "diff": "easy", "q": "كأس الكونفدرالية الأفريقية بطولة لـ؟", "opts": ["الشباب", "السيدات", "المنتخبات", "الأندية"], "a": 1, "why": "الكونفدرالية بطولة أندية أفريقية."},
+  {"id": "q080", "diff": "easy", "q": "كأس أمم أفريقيا بطولة لـ؟", "opts": ["الشباب بس", "الأندية", "المنتخبات", "الأندية والمنتخبات"], "a": 2, "why": "أمم أفريقيا للمنتخبات."},
+  {"id": "q081", "diff": "easy", "q": "كأس أمم أفريقيا بتتلعب كل كام سنة؟", "opts": ["4 سنين", "سنة", "3 سنين", "سنتين"], "a": 1, "why": "أمم أفريقيا كل سنتين."},
+  {"id": "q082", "diff": "easy", "q": "مين أكتر منتخب كسب كأس أمم أفريقيا؟", "opts": ["الكاميرون", "مصر", "غانا", "نيجيريا"], "a": 3, "why": "مصر هي الأكتر بـ7 ألقاب."},
+  {"id": "q083", "diff": "easy", "q": "الكاميرون كسبت أمم أفريقيا كام مرة؟", "opts": ["7", "2", "5", "3"], "a": 0, "why": "الكاميرون عندها 5 ألقاب."},
+  {"id": "q084", "diff": "easy", "q": "غانا كسبت أمم أفريقيا كام مرة؟", "opts": ["4", "1", "2", "6"], "a": 0, "why": "غانا عندها 4 ألقاب."},
+  {"id": "q085", "diff": "easy", "q": "نيجيريا كسبت أمم أفريقيا كام مرة؟", "opts": ["4", "2", "3", "5"], "a": 0, "why": "نيجيريا عندها 3 ألقاب."},
+  {"id": "q086", "diff": "easy", "q": "صامويل إيتو كان بيلعب لمنتخب؟", "opts": ["السنغال", "الكاميرون", "غانا", "نيجيريا"], "a": 3, "why": "إيتو كاميروني."},
+  {"id": "q087", "diff": "easy", "q": "ديدييه دروجبا كان بيلعب لمنتخب؟", "opts": ["غانا", "مالي", "الكاميرون", "كوت ديفوار"], "a": 3, "why": "دروجبا إيفواري."},
+  {"id": "q088", "diff": "easy", "q": "يايا توريه كان بيلعب لمنتخب؟", "opts": ["السنغال", "كوت ديفوار", "الكاميرون", "غانا"], "a": 3, "why": "يايا توريه إيفواري، وأخوه كولو غاني."},
+  {"id": "q089", "diff": "easy", "q": "ساديو ماني بيلعب لمنتخب؟", "opts": ["السنغال", "غينيا", "مالي", "غانا"], "a": 0, "why": "ماني سنغالي."},
+  {"id": "q090", "diff": "easy", "q": "رياض محرز بيلعب لمنتخب؟", "opts": ["المغرب", "ليبيا", "تونس", "الجزائر"], "a": 3, "why": "محرز جزائري."},
+  {"id": "q091", "diff": "easy", "q": "أشرف حكيمي بيلعب لمنتخب؟", "opts": ["مصر", "المغرب", "الجزائر", "تونس"], "a": 3, "why": "حكيمي مغربي."},
+  {"id": "q092", "diff": "easy", "q": "حكيم زياش بيلعب لمنتخب؟", "opts": ["موريتانيا", "تونس", "الجزائر", "المغرب"], "a": 1, "why": "زياش مغربي."},
+  {"id": "q093", "diff": "easy", "q": "محمد صلاح أخد جايزة أفضل لاعب أفريقي سنة كام لأول مرة؟", "opts": ["2019", "2015", "2017", "2013"], "a": 0, "why": "صلاح أخدها 2017 و2018."},
+  {"id": "q094", "diff": "easy", "q": "أنهي لاعب مصري لعب في تشيلسي؟", "opts": ["محمد صلاح", "أحمد حسن", "عمرو زكي", "محمد بركات"], "a": 0, "why": "صلاح لعب لتشيلسي قبل ما يروح روما وليفربول."},
+  {"id": "q095", "diff": "easy", "q": "محمد صلاح كسب الدوري الإنجليزي مع ليفربول سنة كام؟", "opts": ["2022", "2016", "2018", "2020"], "a": 1, "why": "ليفربول كسب البريميرليج 2020 بصلاح."},
+  {"id": "q096", "diff": "easy", "q": "محمد صلاح كسب دوري أبطال أوروبا مع ليفربول سنة كام؟", "opts": ["2017", "2018", "2019", "2021"], "a": 2, "why": "ليفربول كسب 2019 في نهائي مدريد."},
+  {"id": "q097", "diff": "medium", "q": "مين المدرب اللي كسب كأس أمم أفريقيا 3 مرات ورا بعض مع مصر؟", "opts": ["هيكتور كوبر", "حسن شحاتة", "بوب برادلي", "محمود الجوهري"], "a": 3, "why": "حسن شحاتة كسب 2006 و2008 و2010 ورا بعض."},
+  {"id": "q098", "diff": "medium", "q": "مصر كسبت أمم أفريقيا 2010 في النهائي على حساب مين؟", "opts": ["غانا", "نيجيريا", "الجزائر", "الكاميرون"], "a": 0, "why": "مصر كسبت غانا 1-0 في نهائي أنجولا 2010."},
+  {"id": "q099", "diff": "medium", "q": "مين سجل هدف نهائي أمم أفريقيا 2010 لمصر؟", "opts": ["محمد ناجي جدو", "عمرو زكي", "حسام غالي", "أبو تريكة"], "a": 0, "why": "جدو سجل هدف الفوز على غانا."},
+  {"id": "q100", "diff": "medium", "q": "مين سجل هدف نهائي أمم أفريقيا 2008 لمصر؟", "opts": ["حسام حسن", "أبو تريكة", "شيكابالا", "محمد زيدان"], "a": 3, "why": "أبو تريكة سجل هدف الفوز على الكاميرون."},
+  {"id": "q101", "diff": "medium", "q": "نهائي أمم أفريقيا 2006 بين مصر وكوت ديفوار اتحسم إزاي؟", "opts": ["بهدف في الوقت بدل الضايع", "بهدف ذهبي", "بالركلات الترجيح", "بهدفين في الشوط الأول"], "a": 2, "why": "مصر كسبت بالركلات، وأبو تريكة سجل الركلة الحاسمة."},
+  {"id": "q102", "diff": "medium", "q": "مصر كسبت أمم أفريقيا 1998 في نهائي ضد مين؟", "opts": ["تونس", "زامبيا", "الكاميرون", "جنوب أفريقيا"], "a": 1, "why": "مصر كسبت جنوب أفريقيا 2-0 في نهائي بوركينا فاسو."},
+  {"id": "q103", "diff": "medium", "q": "مين اللاعب المصري اللي كسب أمم أفريقيا 4 مرات؟", "opts": ["وائل جمعة", "حسام حسن", "أبو تريكة", "أحمد حسن"], "a": 1, "why": "أحمد حسن كسب 1998 و2006 و2008 و2010."},
+  {"id": "q104", "diff": "medium", "q": "مصر خسرت نهائي أمم أفريقيا 2017 أمام مين؟", "opts": ["نيجيريا", "الكاميرون", "بوركينا فاسو", "السنغال"], "a": 3, "why": "الكاميرون كسبت 2-1 في الجابون."},
+  {"id": "q105", "diff": "medium", "q": "مصر خسرت نهائي أمم أفريقيا 2021 أمام مين؟", "opts": ["كوت ديفوار", "السنغال", "الجزائر", "المغرب"], "a": 1, "why": "السنغال كسبت بالركلات في الكاميرون."},
+  {"id": "q106", "diff": "medium", "q": "مين كان مدرب مصر في نهائي 2021؟", "opts": ["هيكتور كوبر", "كارلوس كيروش", "حسام البدري", "حسن شحاتة"], "a": 1, "why": "كارلوس كيروش كان مدرب مصر في أمم أفريقيا 2021."},
+  {"id": "q107", "diff": "medium", "q": "مصر لعبت كأس العالم 1990 في أنهي بلد؟", "opts": ["أمريكا", "المكسيك", "فرنسا", "إيطاليا"], "a": 3, "why": "مونديال 1990 كان في إيطاليا."},
+  {"id": "q108", "diff": "medium", "q": "مصر في مونديال 1990 تعادلت مع أنهي منتخب كبير؟", "opts": ["هولندا", "البرازيل", "الأرجنتين", "ألمانيا"], "a": 2, "why": "مصر تعادلت 1-1 مع هولندا."},
+  {"id": "q109", "diff": "medium", "q": "مين سجل هدف مصر في مونديال 2018؟", "opts": ["أحمد حجازي", "محمد صلاح", "محمد النني", "تريزيجيه"], "a": 3, "why": "صلاح سجل هدفين، منهم واحد من ضربة جزاء أمام السعودية."},
+  {"id": "q110", "diff": "medium", "q": "مين كان أكبر لاعب في تاريخ كأس العالم ولعب لمصر 2018؟", "opts": ["أحمد فتحي", "حسام غالي", "وائل جمعة", "عصام الحضري"], "a": 3, "why": "الحضري لعب وهو عنده 45 سنة."},
+  {"id": "q111", "diff": "medium", "q": "الأهلي كسب دوري أبطال أفريقيا 2020 في النهائي على حساب مين؟", "opts": ["الوداد", "الزمالك", "النجم الساحلي", "الترجي"], "a": 3, "why": "الأهلي كسب الزمالك 2-1 في نهائي 2020."},
+  {"id": "q112", "diff": "medium", "q": "مين كان مدرب الأهلي في نهائي دوري أبطال أفريقيا 2020؟", "opts": ["رينيه فايلر", "حسام البدري", "مانويل جوزيه", "بيتسو موزيماني"], "a": 3, "why": "بيتسو موزيماني كسب النهائي مع الأهلي."},
+  {"id": "q113", "diff": "medium", "q": "مانويل جوزيه درّب الأهلي وكان من أنهي بلد؟", "opts": ["الأرجنتين", "البرتغال", "إسبانيا", "البرازيل"], "a": 3, "why": "مانويل جوزيه برتغالي، وكسب دوري الأبطال مع الأهلي كذا مرة."},
+  {"id": "q114", "diff": "medium", "q": "الأهلي كسب دوري أبطال أفريقيا 2012 على حساب مين؟", "opts": ["النجم الساحلي", "الترجي", "الوداد", "الزمالك"], "a": 1, "why": "الأهلي كسب الترجي في نهائي 2012."},
+  {"id": "q115", "diff": "medium", "q": "الإسماعيلي كسب الدوري المصري كام مرة؟", "opts": ["3 مرات", "5 مرات", "7 مرات", "مرة"], "a": 2, "why": "الإسماعيلي كسب الدوري 3 مرات."},
+  {"id": "q116", "diff": "medium", "q": "الإسماعيلي كسب دوري أبطال أفريقيا سنة كام؟", "opts": ["1999", "1985", "1975", "1969"], "a": 3, "why": "الإسماعيلي كسب البطولة الأفريقية 1969."},
+  {"id": "q117", "diff": "medium", "q": "نادي بيراميدز اتكوّن من أنهي نادي؟", "opts": ["الأسيوطي", "بلبيس", "النجوم", "الرجاء"], "a": 0, "why": "بيراميدز بدأ من نادي الأسيوطي سنة 2018."},
+  {"id": "q118", "diff": "medium", "q": "شيكابالا اسمه الحقيقي إيه؟", "opts": ["محمود عبد الرازق", "محمد عبد الوهاب", "حازم إمام", "أحمد حسن"], "a": 2, "why": "شيكابالا هو محمود عبد الرازق، نجم الزمالك."},
+  {"id": "q119", "diff": "medium", "q": "مين اللاعب المصري اللي اتلقب بـ الصقر؟", "opts": ["أحمد حسن", "أحمد حسام ميدو", "عمرو زكي", "محمد زيدان"], "a": 0, "why": "أحمد حسن معروف بالصقر."},
+  {"id": "q120", "diff": "medium", "q": "ميدو (أحمد حسام) لعب في أنهي نادي إنجليزي؟", "opts": ["مانشستر سيتي", "ليفربول", "توتنهام", "أرسنال"], "a": 2, "why": "ميدو لعب لتوتنهام ووست هام وميدلسبره."},
+  {"id": "q121", "diff": "medium", "q": "ميدو درّب أنهي نادي مصري؟", "opts": ["الإسماعيلي", "بيراميدز", "الزمالك", "الأهلي"], "a": 0, "why": "ميدو درّب الزمالك والإسماعيلي."},
+  {"id": "q122", "diff": "medium", "q": "محمد بركات كان بيلعب في أنهي مركز؟", "opts": ["ظهير", "مدافع", "لاعب وسط مهاجم", "حارس"], "a": 0, "why": "بركات كان لاعب وسط هجومي."},
+  {"id": "q123", "diff": "medium", "q": "وائل جمعة كان بيلعب في أنهي مركز؟", "opts": ["مهاجم", "جناح", "قلب دفاع", "حارس"], "a": 2, "why": "وائل جمعة كان قلب دفاع."},
+  {"id": "q124", "diff": "medium", "q": "محمد زيدان لعب في أنهي نادي ألماني؟", "opts": ["هامبورج", "بايرن ميونخ", "بوروسيا دورتموند", "شالكه"], "a": 2, "why": "محمد زيدان لعب لدورتموند."},
+  {"id": "q125", "diff": "medium", "q": "حسام حسن درّب أنهي نادي مصري كبير؟", "opts": ["الأهلي بس", "الزمالك بس", "الإسماعيلي بس", "الأهلي والزمالك"], "a": 3, "why": "حسام حسن درّب الأهلي والزمالك والمصري."},
+  {"id": "q126", "diff": "medium", "q": "مين هداف الدوري المصري التاريخي؟", "opts": ["حسام حسن", "أحمد الكاس", "عماد متعب", "حسن الشاذلي"], "a": 1, "why": "حسن الشاذلي هو هداف الدوري المصري التاريخي."},
+  {"id": "q127", "diff": "medium", "q": "عماد متعب لعب طول مسيرته تقريباً في أنهي نادي؟", "opts": ["الزمالك", "الإسماعيلي", "المصري", "الأهلي"], "a": 3, "why": "متعب أسطورة الأهلي."},
+  {"id": "q128", "diff": "medium", "q": "أنهي نادي مصري بيتلقب بـ الدراويش؟", "opts": ["الاتحاد", "طلائع الجيش", "المصري", "الإسماعيلي"], "a": 1, "why": "الإسماعيلي هو الدراويش."},
+  {"id": "q129", "diff": "medium", "q": "أنهي نادي مصري بيتلقب بـ النسور؟", "opts": ["الزمالك", "الأهلي", "المصري", "سموحة"], "a": 2, "why": "الزمالك بيتلقب بالنسور كمان."},
+  {"id": "q130", "diff": "medium", "q": "الأهلي كسب الدوري المصري أكتر من كام مرة؟", "opts": ["40", "60", "10", "20"], "a": 2, "why": "الأهلي كسب الدوري أكتر من 40 مرة."},
+  {"id": "q131", "diff": "medium", "q": "كأس مصر أقدم بطولة محلية في مصر بتلعب بين أندية؟", "opts": ["مصر وتونس", "مصر", "مصر وأفريقيا", "العرب"], "a": 3, "why": "كأس مصر لأندية مصر."},
+  {"id": "q132", "diff": "medium", "q": "السوبر المصري بيتلعب بين مين؟", "opts": ["بطل مصر وبطل أفريقيا", "بطل الدوري وبطل الكأس", "الأهلي والزمالك", "أول وثاني الدوري"], "a": 1, "why": "السوبر المصري بين بطل الدوري وبطل الكأس."},
+  {"id": "q133", "diff": "medium", "q": "نهائي دوري أبطال أفريقيا 2021 كسبه الأهلي على حساب مين؟", "opts": ["كايزر تشيفز", "النجم", "الترجي", "الوداد"], "a": 0, "why": "الأهلي كسب كايزر تشيفز 3-0."},
+  {"id": "q134", "diff": "medium", "q": "الأهلي كسب دوري أبطال أفريقيا 2023 على حساب مين؟", "opts": ["النجم", "الترجي", "الوداد", "صن داونز"], "a": 0, "why": "الأهلي كسب الوداد في نهائي 2023."},
+  {"id": "q135", "diff": "medium", "q": "الأهلي كسب دوري أبطال أفريقيا 2024 على حساب مين؟", "opts": ["صن داونز", "الوداد", "الترجي", "الأهلي الليبي"], "a": 2, "why": "الأهلي كسب الترجي في نهائي 2024."},
+  {"id": "q136", "diff": "medium", "q": "صن داونز من أنهي بلد؟", "opts": ["نيجيريا", "غانا", "كينيا", "جنوب أفريقيا"], "a": 3, "why": "صن داونز من جنوب أفريقيا."},
+  {"id": "q137", "diff": "medium", "q": "الترجي من أنهي بلد؟", "opts": ["الجزائر", "تونس", "المغرب", "ليبيا"], "a": 3, "why": "الترجي التونسي."},
+  {"id": "q138", "diff": "medium", "q": "الوداد والرجاء من أنهي مدينة؟", "opts": ["فاس", "الدار البيضاء", "مراكش", "الرباط"], "a": 3, "why": "الاتنين من الدار البيضاء في المغرب."},
+  {"id": "q139", "diff": "medium", "q": "الأهلي المصري لعب نهائي دوري الأبطال ضد الترجي كام مرة؟", "opts": ["مرتين", "4 مرات", "مرة", "3 مرات"], "a": 3, "why": "الأهلي قابل الترجي في كذا نهائي (2012 و2018 و2024)."},
+  {"id": "q140", "diff": "medium", "q": "مين اللاعب المصري اللي لعب في ريال مدريد؟", "opts": ["أحمد حسام", "ميدو", "مفيش", "محمد صلاح"], "a": 3, "why": "ميدو لعب فترة في ريال مدريد."},
+  {"id": "q141", "diff": "medium", "q": "مين اللاعب المصري اللي لعب في يوفنتوس؟", "opts": ["حسام غالي", "عمرو زكي", "أحمد حسام ميدو", "محمد صلاح"], "a": 2, "why": "ميدو لعب في يوفنتوس كمان."},
+  {"id": "q142", "diff": "medium", "q": "حسام غالي لعب في أنهي نادي إنجليزي؟", "opts": ["تشيلسي", "ليفربول", "توتنهام", "أرسنال"], "a": 2, "why": "حسام غالي لعب لتوتنهام."},
+  {"id": "q143", "diff": "medium", "q": "عمرو زكي لعب في أنهي نادي إنجليزي؟", "opts": ["إيفرتون", "ويجان", "توتنهام", "فولهام"], "a": 1, "why": "عمرو زكي لعب لويجان."},
+  {"id": "q144", "diff": "medium", "q": "أحمد حجازي لعب في أنهي نادي إنجليزي؟", "opts": ["سوانزي", "ليفربول", "وست بروميتش", "كارديف"], "a": 2, "why": "حجازي لعب لوست بروميتش."},
+  {"id": "q145", "diff": "medium", "q": "محمد النني كسب كأس الاتحاد الإنجليزي مع أرسنال؟", "opts": ["كسب دوري الأبطال", "كسب الدوري بس", "لأ", "أيوه"], "a": 3, "why": "النني كان في تشكيلة أرسنال اللي كسبت الكأس."},
+  {"id": "q146", "diff": "medium", "q": "محمد صلاح كسب الحذاء الذهبي الإنجليزي كام مرة؟", "opts": ["مرتين", "3 مرات", "4 مرات", "مرة"], "a": 3, "why": "صلاح كسبه 2018 و2019 و2022."},
+  {"id": "q147", "diff": "medium", "q": "محمد صلاح سجل كام هدف في موسم 2017-2018 في البريميرليج؟", "opts": ["32", "36", "28", "24"], "a": 0, "why": "صلاح سجل 32 هدف في أول موسم مع ليفربول."},
+  {"id": "q148", "diff": "medium", "q": "أنهي نادي إنجليزي كسب البريميرليج 2024-2025؟", "opts": ["تشيلسي", "أرسنال", "ليفربول", "مانشستر سيتي"], "a": 0, "why": "ليفربول كسب البريميرليج 2025."},
+  {"id": "q149", "diff": "medium", "q": "مانشستر سيتي كسب البريميرليج كام مرة ورا بعض (2018-2024)؟", "opts": ["6", "5", "4", "3"], "a": 2, "why": "سيتي كسب 4 مرات ورا بعض من 2021 لـ2024."},
+  {"id": "q150", "diff": "medium", "q": "مين مدرب مانشستر سيتي في السنين الأخيرة؟", "opts": ["مورينيو", "يورجن كلوب", "بيتسو موزيماني", "بيتسو جوارديولا"], "a": 3, "why": "جوارديولا درّب سيتي من 2016."},
+  {"id": "q151", "diff": "medium", "q": "مين كان مدرب ليفربول اللي كسب دوري الأبطال 2019؟", "opts": ["يورجن كلوب", "بريندان رودجرز", "توماس توخيل", "رافا بنيتيز"], "a": 0, "why": "كلوب كسب دوري الأبطال والبريميرليج مع ليفربول."},
+  {"id": "q152", "diff": "medium", "q": "أنهي نادي كسب دوري أبطال أوروبا 2005 بعد ما كان خسران 3-0؟", "opts": ["بايرن", "ريال مدريد", "ميلان", "ليفربول"], "a": 1, "why": "ليفربول عمل ريمونتادا ضد ميلان في إسطنبول."},
+  {"id": "q153", "diff": "medium", "q": "أنهي نادي كسب دوري أبطال أوروبا 1999 في آخر دقيقتين؟", "opts": ["مانشستر يونايتد", "ريال مدريد", "يوفنتوس", "بايرن ميونخ"], "a": 2, "why": "مانشستر يونايتد قلب النتيجة على بايرن في برشلونة."},
+  {"id": "q154", "diff": "medium", "q": "ألمانيا كسبت البرازيل بكام في نصف نهائي 2014؟", "opts": ["7-1", "3-0", "5-1", "4-2"], "a": 0, "why": "ألمانيا كسبت 7-1 في بيلو هوريزونتي."},
+  {"id": "q155", "diff": "medium", "q": "مين كسب كأس العالم 2006؟", "opts": ["إيطاليا", "البرتغال", "ألمانيا", "فرنسا"], "a": 2, "why": "إيطاليا كسبت فرنسا بالركلات."},
+  {"id": "q156", "diff": "medium", "q": "مين كسب كأس العالم 2002؟", "opts": ["ألمانيا", "كوريا", "تركيا", "البرازيل"], "a": 1, "why": "البرازيل كسبت ألمانيا 2-0."},
+  {"id": "q157", "diff": "medium", "q": "مين كسب كأس العالم 1998؟", "opts": ["كرواتيا", "فرنسا", "هولندا", "البرازيل"], "a": 3, "why": "فرنسا كسبت البرازيل 3-0 في نهائي باريس."},
+  {"id": "q158", "diff": "medium", "q": "مين أكتر لاعب أخد الكورة الذهبية؟", "opts": ["ميسي", "بيليه", "مارادونا", "كريستيانو رونالدو"], "a": 0, "why": "ميسي أخدها أكتر من أي لاعب."},
+  {"id": "q159", "diff": "medium", "q": "رونالدو (البرتغالي) أخد الكورة الذهبية كام مرة؟", "opts": ["3", "5", "6", "4"], "a": 1, "why": "كريستيانو رونالدو أخدها 5 مرات."},
+  {"id": "q160", "diff": "medium", "q": "مين اللاعب الأفريقي الوحيد اللي أخد الكورة الذهبية؟", "opts": ["يايا توريه", "دروجبا", "إيتو", "جورج ويا"], "a": 3, "why": "جورج ويا أخدها 1995."},
+  {"id": "q161", "diff": "medium", "q": "جورج ويا كان رئيس أنهي بلد؟", "opts": ["غينيا", "ليبيريا", "سيراليون", "غانا"], "a": 1, "why": "ويا بقى رئيس ليبيريا."},
+  {"id": "q162", "diff": "medium", "q": "روجر ميلا اشتهر مع منتخب؟", "opts": ["الكاميرون", "السنغال", "نيجيريا", "غانا"], "a": 0, "why": "ميلا كاميروني، واشتهر في مونديال 1990."},
+  {"id": "q163", "diff": "medium", "q": "جاي جاي أوكوتشا كان بيلعب لمنتخب؟", "opts": ["غانا", "نيجيريا", "كوت ديفوار", "الكاميرون"], "a": 1, "why": "أوكوتشا نيجيري."},
+  {"id": "q164", "diff": "medium", "q": "كانو (نووانكو كانو) لعب في أنهي نادي إنجليزي؟", "opts": ["تشيلسي", "مانشستر يونايتد", "أرسنال", "ليفربول"], "a": 2, "why": "كانو لعب لأرسنال."},
+  {"id": "q165", "diff": "medium", "q": "مين كسب أمم أفريقيا 2013؟", "opts": ["بوركينا فاسو", "مالي", "غانا", "نيجيريا"], "a": 3, "why": "نيجيريا كسبت 2013 في جنوب أفريقيا."},
+  {"id": "q166", "diff": "medium", "q": "مين كسب أمم أفريقيا 2012؟", "opts": ["مالي", "غانا", "كوت ديفوار", "زامبيا"], "a": 1, "why": "زامبيا كسبت 2012 في مفاجأة كبيرة."},
+  {"id": "q167", "diff": "medium", "q": "أمم أفريقيا 2012 اتحسمت بين مين في النهائي؟", "opts": ["نيجيريا والجزائر", "غانا ومالي", "مصر وتونس", "زامبيا وكوت ديفوار"], "a": 1, "why": "زامبيا كسبت كوت ديفوار بالركلات."},
+  {"id": "q168", "diff": "medium", "q": "منتخب مصر كسب أمم أفريقيا 2006 وهو مستضيف في أنهي مدينة نهائي؟", "opts": ["الإسكندرية", "القاهرة", "بورسعيد", "الإسماعيلية"], "a": 3, "why": "النهائي كان في استاد القاهرة الدولي."},
+  {"id": "q169", "diff": "medium", "q": "مصر استضافت أمم أفريقيا كام مرة في القرن الأخير؟", "opts": ["1990 و2000", "2006 بس", "1974 و1986", "1986 و2006 و2019"], "a": 3, "why": "مصر استضافت 1986 و2006 و2019."},
+  {"id": "q170", "diff": "medium", "q": "كأس أمم أفريقيا 2019 النهائي كسبه مين؟", "opts": ["تونس", "الجزائر", "نيجيريا", "السنغال"], "a": 3, "why": "الجزائر كسبت السنغال 1-0."},
+  {"id": "q171", "diff": "medium", "q": "الجزائر كسبت أمم أفريقيا 2019 بقيادة أنهي مدرب؟", "opts": ["فوزي غلام", "وحيد خليلوزيتش", "رابح ماجر", "جمال بلماضي"], "a": 1, "why": "جمال بلماضي كان المدرب."},
+  {"id": "q172", "diff": "medium", "q": "المغرب وصل لنصف نهائي كأس العالم 2022 وخسر من مين؟", "opts": ["فرنسا", "الأرجنتين", "البرازيل", "كرواتيا"], "a": 2, "why": "المغرب خسر من فرنسا 2-0."},
+  {"id": "q173", "diff": "medium", "q": "المغرب خسر مباراة المركز الثالث في 2022 من مين؟", "opts": ["البرتغال", "كرواتيا", "فرنسا", "البرازيل"], "a": 3, "why": "كرواتيا كسبت المغرب 2-1."},
+  {"id": "q174", "diff": "medium", "q": "أنهي منتخب أفريقي وصل ربع نهائي كأس العالم 2002؟", "opts": ["الكاميرون", "السنغال", "جنوب أفريقيا", "نيجيريا"], "a": 1, "why": "السنغال وصلت ربع النهائي في 2002."},
+  {"id": "q175", "diff": "medium", "q": "الكاميرون وصلت ربع نهائي كأس العالم سنة كام؟", "opts": ["1990", "1994", "1998", "2002"], "a": 0, "why": "الكاميرون وصلت ربع النهائي في مونديال 1990."},
+  {"id": "q176", "diff": "medium", "q": "غانا وصلت ربع نهائي كأس العالم سنة كام؟", "opts": ["2006", "2010", "2014", "2018"], "a": 3, "why": "غانا وصلت ربع النهائي في 2010 بجنوب أفريقيا."},
+  {"id": "q177", "diff": "medium", "q": "نيجيريا كسبت الأولمبياد سنة كام؟", "opts": ["2004", "1996", "1992", "2000"], "a": 1, "why": "نيجيريا كسبت ذهبية أتلانتا 1996."},
+  {"id": "q178", "diff": "medium", "q": "مصر كسبت كأس أمم أفريقيا تحت 23 سنة سنة كام؟", "opts": ["2015", "2019", "2011", "2023"], "a": 3, "why": "مصر كسبتها 2019 وهي المستضيفة."},
+  {"id": "q179", "diff": "medium", "q": "محمد صلاح قاد مصر لكأس العالم 2018 بهدف في مرمى؟", "opts": ["أوغندا", "غانا", "الكونغو", "الكاميرون"], "a": 2, "why": "صلاح سجل من ضربة جزاء في آخر دقيقة ضد الكونغو."},
+  {"id": "q180", "diff": "medium", "q": "مين كان مدرب مصر اللي وصل لمونديال 2018؟", "opts": ["كارلوس كيروش", "هيكتور كوبر", "شوقي غريب", "حسام البدري"], "a": 3, "why": "هيكتور كوبر قاد مصر للمونديال."},
+  {"id": "q181", "diff": "medium", "q": "حسام البدري درّب أنهي نادي كبير في مصر؟", "opts": ["الأهلي", "الزمالك", "الاتنين", "الإسماعيلي"], "a": 2, "why": "البدري درّب الأهلي ومصر."},
+  {"id": "q182", "diff": "medium", "q": "أنهي نادي مصري بيتلقب بـ الفارس الأبيض؟", "opts": ["الزمالك", "الأهلي", "المصري", "سموحة"], "a": 0, "why": "الزمالك هو الفارس الأبيض."},
+  {"id": "q183", "diff": "medium", "q": "أنهي نادي مصري بيتلقب بـ الشياطين الحمر؟", "opts": ["طلائع الجيش", "الأهلي", "الزمالك", "الإسماعيلي"], "a": 1, "why": "الأهلي بيتلقب بالشياطين الحمر كمان."},
+  {"id": "q184", "diff": "medium", "q": "ملعب برج العرب موجود في أنهي مدينة؟", "opts": ["الإسماعيلية", "الإسكندرية", "القاهرة", "بورسعيد"], "a": 3, "why": "برج العرب في الإسكندرية."},
+  {"id": "q185", "diff": "medium", "q": "استاد الدفاع الجوي بيستضيف ماتشات أنهي نادي؟", "opts": ["المصري", "الزمالك", "الأهلي", "الإسماعيلي"], "a": 0, "why": "الأهلي بيلعب كتير في استاد الدفاع الجوي."},
+  {"id": "q186", "diff": "medium", "q": "نهائي كأس مصر 2021 كسبه مين؟", "opts": ["سموحة", "الأهلي", "الزمالك", "بيراميدز"], "a": 3, "why": "الأهلي كسب الزمالك في نهائي كأس مصر 2021."},
+  {"id": "q187", "diff": "medium", "q": "الزمالك كسب كأس مصر آخر مرة سنة كام؟", "opts": ["2019", "2015", "2021", "2010"], "a": 2, "why": "الزمالك كسب كأس مصر 2019 على حساب بيراميدز."},
+  {"id": "q188", "diff": "medium", "q": "أنهي نادي مصري كسب السوبر الأفريقي أكتر من مرة؟", "opts": ["الإسماعيلي", "المصري", "الأهلي", "الزمالك"], "a": 2, "why": "الأهلي كسب السوبر الأفريقي كذا مرة."},
+  {"id": "q189", "diff": "medium", "q": "عدد أندية الدوري المصري الممتاز؟", "opts": ["22", "20", "18", "16"], "a": 2, "why": "الدوري المصري فيه 18 نادي."},
+  {"id": "q190", "diff": "medium", "q": "الفريق اللي بيخلص آخر في الدوري المصري بيهبط لـ؟", "opts": ["الدوري الممتاز ب", "دوري الدرجة الثانية", "مفيش هبوط", "دوري الشباب"], "a": 2, "why": "آخر الفرق بتهبط للدوري الأدنى."},
+  {"id": "q191", "diff": "medium", "q": "أنهي بطولة أوروبية بتلعب بين أبطال الدوريات؟", "opts": ["دوري أبطال أوروبا", "كأس السوبر", "كأس العالم للأندية", "الدوري الأوروبي"], "a": 0, "why": "دوري الأبطال بين أبطال الدوريات الأوروبية."},
+  {"id": "q192", "diff": "medium", "q": "كأس العالم للأندية بتلعب بين أبطال أنهي قارات؟", "opts": ["أفريقيا بس", "أمريكا الجنوبية بس", "أوروبا بس", "كل القارات"], "a": 3, "why": "بتلعب بين أبطال كل القارات."},
+  {"id": "q193", "diff": "medium", "q": "الأهلي لعب كأس العالم للأندية كام مرة؟", "opts": ["3 مرات", "10 مرات", "مرة", "6 مرات"], "a": 3, "why": "الأهلي لعبها كذا مرة، وأشهرها 2006 و2021 و2022."},
+  {"id": "q194", "diff": "medium", "q": "الأهلي كسب ميدالية برونزية في كأس العالم للأندية سنة كام؟", "opts": ["2015", "2006", "2010", "2019"], "a": 1, "why": "الأهلي أخد البرونزية في 2006."},
+  {"id": "q195", "diff": "medium", "q": "مين اللاعب اللي سجل للأهلي في كأس العالم للأندية 2006 ضد أوكلاند؟", "opts": ["محمد بركات", "عماد متعب", "حسام غالي", "أبو تريكة"], "a": 1, "why": "أبو تريكة سجل في مونديال الأندية 2006."},
+  {"id": "q196", "diff": "medium", "q": "ريال مدريد كسب دوري أبطال أوروبا 2022 على حساب مين؟", "opts": ["مانشستر سيتي", "بايرن", "ليفربول", "تشيلسي"], "a": 2, "why": "ريال مدريد كسب ليفربول 1-0 في باريس."},
+  {"id": "q197", "diff": "medium", "q": "مين سجل هدف نهائي دوري أبطال أوروبا 2018 لريال مدريد؟", "opts": ["بيل", "راموس", "بنزيمة", "رونالدو"], "a": 0, "why": "بيل سجل هدفين في نهائي 2018 ضد ليفربول."},
+  {"id": "q198", "diff": "medium", "q": "أنهي نادي كسب دوري أبطال أوروبا 2023؟", "opts": ["ريال مدريد", "مانشستر سيتي", "إنتر", "بايرن"], "a": 3, "why": "مانشستر سيتي كسب إنتر 1-0 في إسطنبول."},
+  {"id": "q199", "diff": "medium", "q": "أنهي نادي كسب دوري أبطال أوروبا 2025؟", "opts": ["باريس سان جيرمان", "برشلونة", "ريال مدريد", "إنتر"], "a": 0, "why": "باريس سان جيرمان كسب إنتر 5-0 في نهائي 2025."},
+  {"id": "q200", "diff": "hard", "q": "الأهلي كسب دوري أبطال أفريقيا 2001 في النهائي على حساب مين؟", "opts": ["الوداد", "ماميلودي صنداونز", "الترجي", "أسيك"], "a": 1, "why": "الأهلي كسب صنداونز في نهائي 2001."},
+  {"id": "q201", "diff": "hard", "q": "الأهلي كسب دوري أبطال أفريقيا 2005 على حساب مين؟", "opts": ["النجم الساحلي", "الهلال", "الوداد", "الترجي"], "a": 0, "why": "الأهلي كسب النجم الساحلي في نهائي 2005."},
+  {"id": "q202", "diff": "hard", "q": "الأهلي كسب دوري أبطال أفريقيا 2006 على حساب مين؟", "opts": ["النجم", "النادي الصفاقسي", "الوداد", "الترجي"], "a": 3, "why": "الأهلي كسب الصفاقسي التونسي في نهائي 2006."},
+  {"id": "q203", "diff": "hard", "q": "الأهلي كسب دوري أبطال أفريقيا 2008 على حساب مين؟", "opts": ["الترجي", "الوداد", "صن داونز", "كوتون سبور"], "a": 1, "why": "الأهلي كسب كوتون سبور الكاميروني في نهائي 2008."},
+  {"id": "q204", "diff": "hard", "q": "الأهلي كسب دوري أبطال أفريقيا 2013 على حساب مين؟", "opts": ["الوداد", "أورلاندو بيراتس", "الترجي", "صن داونز"], "a": 1, "why": "الأهلي كسب أورلاندو بيراتس الجنوب أفريقي."},
+  {"id": "q205", "diff": "hard", "q": "الأهلي خسر نهائي دوري أبطال أفريقيا 2022 أمام مين؟", "opts": ["الترجي", "النجم", "صن داونز", "الوداد"], "a": 1, "why": "الوداد كسب الأهلي في نهائي 2022."},
+  {"id": "q206", "diff": "hard", "q": "الزمالك كسب دوري أبطال أفريقيا 2002 على حساب مين؟", "opts": ["أسيك", "الوداد", "الترجي", "الرجاء"], "a": 3, "why": "الزمالك كسب الرجاء البيضاوي في نهائي 2002."},
+  {"id": "q207", "diff": "hard", "q": "الزمالك كسب كأس الكونفدرالية 2019 على حساب مين؟", "opts": ["نهضة بركان", "الوداد", "الرجاء", "الترجي"], "a": 0, "why": "الزمالك كسب نهضة بركان بالركلات."},
+  {"id": "q208", "diff": "hard", "q": "الترجي كسب دوري أبطال أفريقيا 2019 على حساب مين؟", "opts": ["الوداد", "الزمالك", "النجم", "الأهلي"], "a": 2, "why": "الترجي كسب الوداد في نهائي 2019."},
+  {"id": "q209", "diff": "hard", "q": "ماميلودي صنداونز كسب دوري أبطال أفريقيا سنة كام؟", "opts": ["2019", "2010", "2016", "2005"], "a": 2, "why": "صنداونز كسب البطولة 2016."},
+  {"id": "q210", "diff": "hard", "q": "تي بي مازيمبي من أنهي بلد؟", "opts": ["الكونغو برازافيل", "الكونغو الديمقراطية", "الجابون", "الكاميرون"], "a": 3, "why": "مازيمبي من الكونغو الديمقراطية."},
+  {"id": "q211", "diff": "hard", "q": "مين المدرب اللي كسب دوري أبطال أفريقيا مع الأهلي مرتين متتاليتين (2020 و2021)؟", "opts": ["مارسيل كولر", "بيتسو موزيماني", "مانويل جوزيه", "حسام البدري"], "a": 1, "why": "موزيماني كسب 2020 و2021."},
+  {"id": "q212", "diff": "hard", "q": "مين المدرب اللي كسب دوري أبطال أفريقيا مع الأهلي 2023 و2024؟", "opts": ["موزيماني", "مارسيل كولر", "حسام البدري", "مانويل جوزيه"], "a": 3, "why": "مارسيل كولر السويسري كسب 2023 و2024."},
+  {"id": "q213", "diff": "hard", "q": "نهائي دوري أبطال أفريقيا 2020 كان أول نهائي بين ناديين من أنهي بلد؟", "opts": ["جنوب أفريقيا", "تونس", "مصر", "المغرب"], "a": 0, "why": "كان أول نهائي مصري خالص بين الأهلي والزمالك."},
+  {"id": "q214", "diff": "hard", "q": "كأس السوبر الأفريقي 2021 لعب بين الأهلي ونهضة بركان وانتهى؟", "opts": ["فوز الأهلي 3-0", "فوز الأهلي بالركلات", "فوز نهضة بركان", "تعادل"], "a": 3, "why": "الأهلي كسب بالركلات."},
+  {"id": "q215", "diff": "hard", "q": "مين اللاعب المصري اللي لعب في بازل السويسري؟", "opts": ["ميدو", "حسام غالي", "عمرو زكي", "محمد صلاح والنني"], "a": 3, "why": "صلاح والنني لعبوا لبازل."},
+  {"id": "q216", "diff": "hard", "q": "محمد صلاح راح من بازل على أنهي نادي إنجليزي؟", "opts": ["ليفربول", "تشيلسي", "مانشستر سيتي", "أرسنال"], "a": 3, "why": "صلاح راح تشيلسي سنة 2014."},
+  {"id": "q217", "diff": "hard", "q": "محمد صلاح لعب في أنهي نادي إيطالي قبل ليفربول؟", "opts": ["يوفنتوس ونابولي", "لاتسيو", "فيورنتينا وروما", "ميلان وإنتر"], "a": 0, "why": "صلاح لعب لفيورنتينا وبعدها روما."},
+  {"id": "q218", "diff": "hard", "q": "مين اللاعب المصري اللي لعب في فيورنتينا؟", "opts": ["أحمد حجازي", "عمرو زكي", "محمد النني", "محمد زيدان"], "a": 0, "why": "حجازي لعب لفيورنتينا."},
+  {"id": "q219", "diff": "hard", "q": "مصطفى محمد لعب في أنهي نادي تركي؟", "opts": ["فنربخشة", "بشكتاش", "طرابزون", "جالطة سراي"], "a": 1, "why": "مصطفى محمد لعب لجالطة سراي."},
+  {"id": "q220", "diff": "hard", "q": "أنهي لاعب مصري لعب في نادي نانت الفرنسي؟", "opts": ["تريزيجيه", "صلاح", "مصطفى محمد", "النني"], "a": 2, "why": "مصطفى محمد لعب لنانت بعد جالطة سراي."},
+  {"id": "q221", "diff": "hard", "q": "تريزيجيه لعب في أنهي نادي تركي؟", "opts": ["جالطة سراي", "فنربخشة", "طرابزون", "بشكتاش"], "a": 1, "why": "تريزيجيه لعب لبشكتاش."},
+  {"id": "q222", "diff": "hard", "q": "مين اللاعب المصري اللي لعب في الاتحاد السعودي؟", "opts": ["عمرو زكي", "محمد بركات", "أحمد حجازي", "محمد النني"], "a": 0, "why": "حجازي لعب للاتحاد."},
+  {"id": "q223", "diff": "hard", "q": "مين مدرب مصر اللي قادها لكأس القارات 2009؟", "opts": ["حسام البدري", "محمود الجوهري", "هيكتور كوبر", "حسن شحاتة"], "a": 1, "why": "حسن شحاتة كان المدرب."},
+  {"id": "q224", "diff": "hard", "q": "مصر في كأس القارات 2009 كسبت أنهي منتخب كبير؟", "opts": ["إسبانيا", "البرازيل", "ألمانيا", "إيطاليا"], "a": 1, "why": "مصر كسبت إيطاليا 1-0."},
+  {"id": "q225", "diff": "hard", "q": "مصر خسرت من البرازيل في كأس القارات 2009 بنتيجة؟", "opts": ["2-0", "4-3", "5-2", "3-1"], "a": 3, "why": "البرازيل كسبت 4-3 في مباراة مشهورة."},
+  {"id": "q226", "diff": "hard", "q": "مين مدرب مصر في مونديال 1990؟", "opts": ["محمود الجوهري", "هيكتور كوبر", "شوقي غريب", "حسن شحاتة"], "a": 2, "why": "محمود الجوهري قاد مصر في 1990."},
+  {"id": "q227", "diff": "hard", "q": "مصر كسبت أمم أفريقيا 1986 في النهائي على حساب مين؟", "opts": ["نيجيريا", "الكاميرون", "غانا", "المغرب"], "a": 3, "why": "مصر كسبت الكاميرون بالركلات في القاهرة."},
+  {"id": "q228", "diff": "hard", "q": "مين كان قائد مصر في كأس أمم أفريقيا 2010؟", "opts": ["حسام غالي", "أحمد حسن", "وائل جمعة", "أبو تريكة"], "a": 1, "why": "أحمد حسن كان الكابتن."},
+  {"id": "q229", "diff": "hard", "q": "أبو تريكة اعتزل الكورة سنة كام؟", "opts": ["2013", "2011", "2010", "2015"], "a": 2, "why": "أبو تريكة اعتزل 2013."},
+  {"id": "q230", "diff": "hard", "q": "مصر كسبت الجزائر بكام في نصف نهائي أمم أفريقيا 2010؟", "opts": ["1-0", "2-0", "3-1", "4-0"], "a": 1, "why": "مصر كسبت 4-0."},
+  {"id": "q231", "diff": "hard", "q": "مين أقصى مصر من تصفيات كأس العالم 2010؟", "opts": ["الكاميرون", "الجزائر", "غانا", "تونس"], "a": 1, "why": "الجزائر أقصت مصر في مباراة فاصلة."},
+  {"id": "q232", "diff": "hard", "q": "مباراة مصر والجزائر الفاصلة 2009 لعبت في أنهي بلد؟", "opts": ["تونس", "مصر", "السودان", "المغرب"], "a": 2, "why": "اتلعبت في أم درمان بالسودان."},
+  {"id": "q233", "diff": "hard", "q": "منتخب مصر كسب أمم أفريقيا 1998 بقيادة أنهي مدرب؟", "opts": ["شوقي غريب", "محمود الجوهري", "حسن شحاتة", "هيكتور كوبر"], "a": 1, "why": "الجوهري كسب 1998."},
+  {"id": "q234", "diff": "hard", "q": "مين هداف أمم أفريقيا التاريخي؟", "opts": ["ديدييه دروجبا", "حسام حسن", "رشيدي يقيني", "صامويل إيتو"], "a": 1, "why": "إيتو هو الهداف التاريخي لأمم أفريقيا."},
+  {"id": "q235", "diff": "hard", "q": "يايا توريه أخد جايزة أفضل لاعب أفريقي كام مرة ورا بعض؟", "opts": ["3", "2", "5", "4"], "a": 1, "why": "يايا توريه أخدها 4 مرات من 2011 لـ2014."},
+  {"id": "q236", "diff": "hard", "q": "إيتو أخد جايزة أفضل لاعب أفريقي كام مرة؟", "opts": ["4", "3", "2", "5"], "a": 0, "why": "إيتو أخدها 4 مرات."},
+  {"id": "q237", "diff": "hard", "q": "مين أول لاعب أفريقي ياخد الكورة الذهبية؟", "opts": ["أوكوتشا", "إيتو", "جورج ويا", "دروجبا"], "a": 0, "why": "جورج ويا أخدها 1995."},
+  {"id": "q238", "diff": "hard", "q": "أنهي منتخب كسب أمم أفريقيا 2004؟", "opts": ["مصر", "نيجيريا", "المغرب", "تونس"], "a": 1, "why": "تونس كسبت 2004 وهي المستضيفة."},
+  {"id": "q239", "diff": "hard", "q": "أنهي منتخب كسب أمم أفريقيا 2002؟", "opts": ["نيجيريا", "مالي", "السنغال", "الكاميرون"], "a": 3, "why": "الكاميرون كسبت 2002 في مالي."},
+  {"id": "q240", "diff": "hard", "q": "السنغال وصلت نهائي أمم أفريقيا 2002 وخسرت من مين؟", "opts": ["مالي", "مصر", "الكاميرون", "نيجيريا"], "a": 0, "why": "الكاميرون كسبت بالركلات."},
+  {"id": "q241", "diff": "hard", "q": "أنهي منتخب كسب أمم أفريقيا 1996؟", "opts": ["زامبيا", "تونس", "جنوب أفريقيا", "نيجيريا"], "a": 2, "why": "جنوب أفريقيا كسبت 1996 وهي المستضيفة."},
+  {"id": "q242", "diff": "hard", "q": "مين كسب أمم أفريقيا 1994؟", "opts": ["مصر", "نيجيريا", "غانا", "زامبيا"], "a": 3, "why": "نيجيريا كسبت 1994 في تونس."},
+  {"id": "q243", "diff": "hard", "q": "أنهي منتخب كسب أمم أفريقيا 1992؟", "opts": ["الكاميرون", "كوت ديفوار", "نيجيريا", "غانا"], "a": 3, "why": "كوت ديفوار كسبت 1992 بالركلات ضد غانا."},
+  {"id": "q244", "diff": "hard", "q": "مين كسب أمم أفريقيا 1990؟", "opts": ["الكاميرون", "مصر", "الجزائر", "نيجيريا"], "a": 0, "why": "الجزائر كسبت 1990 وهي المستضيفة."},
+  {"id": "q245", "diff": "hard", "q": "مين كسب أمم أفريقيا 1988؟", "opts": ["مصر", "نيجيريا", "الكاميرون", "الجزائر"], "a": 2, "why": "الكاميرون كسبت 1988 في المغرب."},
+  {"id": "q246", "diff": "hard", "q": "مين كسب أمم أفريقيا 1984؟", "opts": ["نيجيريا", "غانا", "الكاميرون", "الجزائر"], "a": 2, "why": "الكاميرون كسبت 1984 في كوت ديفوار."},
+  {"id": "q247", "diff": "hard", "q": "مين كسب أمم أفريقيا 1982؟", "opts": ["الجزائر", "ليبيا", "غانا", "نيجيريا"], "a": 2, "why": "غانا كسبت 1982 في ليبيا."},
+  {"id": "q248", "diff": "hard", "q": "مين كسب أمم أفريقيا 1980؟", "opts": ["الجزائر", "المغرب", "غانا", "نيجيريا"], "a": 3, "why": "نيجيريا كسبت 1980 وهي المستضيفة."},
+  {"id": "q249", "diff": "hard", "q": "أنهي منتخب كسب أمم أفريقيا 1978؟", "opts": ["نيجيريا", "تونس", "غانا", "أوغندا"], "a": 2, "why": "غانا كسبت 1978 في غانا."},
+  {"id": "q250", "diff": "hard", "q": "أنهي منتخب كسب أمم أفريقيا 1974؟", "opts": ["زامبيا", "غانا", "زائير", "مصر"], "a": 2, "why": "زائير (الكونغو الديمقراطية) كسبت 1974."},
+  {"id": "q251", "diff": "hard", "q": "مين كسب أمم أفريقيا 1970؟", "opts": ["السودان", "مصر", "غانا", "الكاميرون"], "a": 0, "why": "السودان كسبت 1970 وهي المستضيفة."},
+  {"id": "q252", "diff": "hard", "q": "مين كسب أمم أفريقيا 1968؟", "opts": ["الكونغو كينشاسا", "مصر", "نيجيريا", "غانا"], "a": 0, "why": "الكونغو كينشاسا كسبت 1968."},
+  {"id": "q253", "diff": "hard", "q": "مين كسب أمم أفريقيا 1965؟", "opts": ["غانا", "تونس", "السودان", "مصر"], "a": 2, "why": "غانا كسبت 1965 في تونس."},
+  {"id": "q254", "diff": "hard", "q": "مين كسب أمم أفريقيا 1963؟", "opts": ["مصر", "غانا", "السودان", "نيجيريا"], "a": 3, "why": "غانا كسبت 1963."},
+  {"id": "q255", "diff": "hard", "q": "مين كسب أمم أفريقيا 1962؟", "opts": ["غانا", "السودان", "إثيوبيا", "مصر"], "a": 0, "why": "إثيوبيا كسبت 1962 وهي المستضيفة."},
+  {"id": "q256", "diff": "hard", "q": "مين كسب أول نسخة من أمم أفريقيا سنة 1957؟", "opts": ["إثيوبيا", "السودان", "مصر", "جنوب أفريقيا"], "a": 2, "why": "مصر كسبت النسخة الأولى في السودان."},
+  {"id": "q257", "diff": "hard", "q": "أول نسخة من كأس الأمم الأفريقية كانت سنة كام؟", "opts": ["1953", "1962", "1960", "1957"], "a": 3, "why": "أول نسخة كانت 1957 في السودان."},
+  {"id": "q258", "diff": "hard", "q": "مين أول منتخب أفريقي يلعب كأس العالم؟", "opts": ["نيجيريا", "الكاميرون", "المغرب", "مصر"], "a": 1, "why": "مصر لعبت مونديال 1934."},
+  {"id": "q259", "diff": "hard", "q": "مصر لعبت كأس العالم 1934 في أنهي بلد؟", "opts": ["إيطاليا", "البرازيل", "فرنسا", "أوروجواي"], "a": 0, "why": "مونديال 1934 في إيطاليا."},
+  {"id": "q260", "diff": "hard", "q": "مين اللاعب المصري اللي سجل في مونديال 1934؟", "opts": ["حسن الشاذلي", "محمود الجوهري", "عبد الرحمن فوزي", "صالح سليم"], "a": 2, "why": "عبد الرحمن فوزي سجل هدفين في مرمى المجر."},
+  {"id": "q261", "diff": "hard", "q": "مين أكتر نادي مصري لعب نهائيات دوري أبطال أفريقيا؟", "opts": ["المصري", "الإسماعيلي", "الزمالك", "الأهلي"], "a": 1, "why": "الأهلي هو الأكتر بفارق كبير."},
+  {"id": "q262", "diff": "hard", "q": "مين النادي المصري اللي كسب دوري أبطال أفريقيا غير الأهلي والزمالك؟", "opts": ["سموحة", "المصري", "الإسماعيلي", "بيراميدز"], "a": 0, "why": "الإسماعيلي كسبها 1969."},
+  {"id": "q263", "diff": "hard", "q": "مين آخر فريق غير الأهلي والزمالك كسب الدوري المصري؟", "opts": ["الإسماعيلي", "الاتحاد", "بيراميدز", "المصري"], "a": 0, "why": "الإسماعيلي كسبه سنة 2002."},
+  {"id": "q264", "diff": "hard", "q": "نادي الزمالك كان اسمه الأول إيه؟", "opts": ["النيل", "الاتحاد", "الأهلي", "المختلط"], "a": 3, "why": "الزمالك كان اسمه نادي المختلط."},
+  {"id": "q265", "diff": "hard", "q": "الأهلي اتأسس على يد مين؟", "opts": ["عمر لطفي", "صالح سليم", "حسن الشاذلي", "محمود الجوهري"], "a": 0, "why": "عمر لطفي بك هو مؤسس الأهلي."},
+  {"id": "q266", "diff": "hard", "q": "صالح سليم كان رئيس أنهي نادي؟", "opts": ["المصري", "الزمالك", "الأهلي", "الإسماعيلي"], "a": 0, "why": "صالح سليم كان رئيس الأهلي ولاعب فيه."},
+  {"id": "q267", "diff": "hard", "q": "مين اتلقب بـ المايسترو في الكورة المصرية؟", "opts": ["حسام حسن", "حسن الشاذلي", "صالح سليم", "أبو تريكة"], "a": 2, "why": "صالح سليم معروف بالمايسترو."},
+  {"id": "q268", "diff": "hard", "q": "نهائي دوري أبطال أفريقيا 2012 بين الأهلي والترجي انتهى بمجموع؟", "opts": ["1-0", "3-0", "2-1", "4-2"], "a": 0, "why": "الأهلي كسب الترجي 2-1 في مجموع المباراتين."},
+  {"id": "q269", "diff": "hard", "q": "بيراميدز وصل نهائي الكونفدرالية 2020 وخسر من مين؟", "opts": ["الترجي", "الوداد", "الرجاء", "نهضة بركان"], "a": 1, "why": "نهضة بركان كسب بيراميدز 1-0."},
+  {"id": "q270", "diff": "hard", "q": "مين كسب السوبر الأفريقي 2020 بين الزمالك والترجي؟", "opts": ["الترجي", "الزمالك", "الوداد", "الأهلي"], "a": 3, "why": "الزمالك كسب الترجي 3-1."},
+  {"id": "q271", "diff": "hard", "q": "مين أكتر لاعب مشاركة مع منتخب مصر؟", "opts": ["وائل جمعة", "عصام الحضري", "أحمد حسن", "حسام حسن"], "a": 0, "why": "أحمد حسن هو الأكتر مشاركة مع مصر."},
+  {"id": "q272", "diff": "hard", "q": "مين هداف كأس العالم التاريخي؟", "opts": ["رونالدو البرازيلي", "ميروسلاف كلوزه", "ميسي", "بيليه"], "a": 3, "why": "كلوزه سجل 16 هدف في المونديال."},
+  {"id": "q273", "diff": "hard", "q": "مين أكتر لاعب سجل في نسخة واحدة من كأس العالم؟", "opts": ["رونالدو", "بيليه", "جاست فونتين", "كلوزه"], "a": 0, "why": "فونتين سجل 13 هدف في 1958."},
+  {"id": "q274", "diff": "hard", "q": "مين كسب كأس العالم 1950 على البرازيل في الماراكانا؟", "opts": ["إيطاليا", "أوروجواي", "الأرجنتين", "ألمانيا"], "a": 3, "why": "أوروجواي كسبت البرازيل 2-1 في الماراكانازو."},
+  {"id": "q275", "diff": "hard", "q": "مين كسب يورو 2004؟", "opts": ["فرنسا", "إيطاليا", "اليونان", "البرتغال"], "a": 0, "why": "اليونان كسبت يورو 2004 في مفاجأة كبيرة."},
+  {"id": "q276", "diff": "hard", "q": "مين كسب يورو 2016؟", "opts": ["إسبانيا", "البرتغال", "ألمانيا", "فرنسا"], "a": 3, "why": "البرتغال كسبت فرنسا في النهائي."},
+  {"id": "q277", "diff": "hard", "q": "مين كسب يورو 2020؟", "opts": ["الدنمارك", "إيطاليا", "إنجلترا", "إسبانيا"], "a": 1, "why": "إيطاليا كسبت إنجلترا بالركلات في ويمبلي."},
+  {"id": "q278", "diff": "hard", "q": "مين كسب يورو 2024؟", "opts": ["ألمانيا", "فرنسا", "إنجلترا", "إسبانيا"], "a": 1, "why": "إسبانيا كسبت إنجلترا 2-1."},
+  {"id": "q279", "diff": "hard", "q": "مين أكتر منتخب كسب كأس أوروبا؟", "opts": ["فرنسا", "إسبانيا", "ألمانيا", "إيطاليا"], "a": 1, "why": "إسبانيا عندها 4 ألقاب أوروبية."},
+  {"id": "q280", "diff": "hard", "q": "مين أكتر نادي إنجليزي كسب دوري أبطال أوروبا؟", "opts": ["تشيلسي", "ليفربول", "مانشستر يونايتد", "أرسنال"], "a": 1, "why": "ليفربول عنده 6 ألقاب أوروبية."},
+  {"id": "q281", "diff": "hard", "q": "أنهي نادي كسب السداسية سنة 2009؟", "opts": ["بايرن", "ريال مدريد", "برشلونة", "إنتر"], "a": 2, "why": "برشلونة كسب 6 بطولات في سنة واحدة."},
+  {"id": "q282", "diff": "hard", "q": "مين المدرب اللي كسب دوري الأبطال مع بورتو وإنتر؟", "opts": ["أنشيلوتي", "جوارديولا", "مورينيو", "كلوب"], "a": 0, "why": "مورينيو كسب 2004 مع بورتو و2010 مع إنتر."},
+  {"id": "q283", "diff": "hard", "q": "مين كسب دوري أبطال أوروبا 2019 في النهائي الإنجليزي؟", "opts": ["مانشستر سيتي", "توتنهام", "ليفربول", "تشيلسي"], "a": 2, "why": "ليفربول كسب توتنهام 2-0 في مدريد."},
+  {"id": "q284", "diff": "hard", "q": "مين كسب دوري أبطال أوروبا 2021؟", "opts": ["ريال مدريد", "باريس", "مانشستر سيتي", "تشيلسي"], "a": 3, "why": "تشيلسي كسب سيتي 1-0 في بورتو."},
+  {"id": "q285", "diff": "hard", "q": "مين كسب دوري أبطال أوروبا 2020؟", "opts": ["باريس سان جيرمان", "بايرن ميونخ", "لايبزيج", "ليون"], "a": 3, "why": "بايرن كسب باريس 1-0 في لشبونة."},
+  {"id": "q286", "diff": "hard", "q": "مين سجل هدف نهائي دوري الأبطال 2020؟", "opts": ["ليفاندوفسكي", "كومان", "مولر", "نيمار"], "a": 1, "why": "كومان سجل هدف بايرن الوحيد."},
+  {"id": "q287", "diff": "hard", "q": "مين كسب كأس العالم 1994؟", "opts": ["البرازيل", "السويد", "إيطاليا", "بلغاريا"], "a": 0, "why": "البرازيل كسبت إيطاليا بالركلات في أمريكا."},
+  {"id": "q288", "diff": "hard", "q": "مين كسب كأس العالم 1986؟", "opts": ["الأرجنتين", "فرنسا", "بلجيكا", "ألمانيا"], "a": 2, "why": "الأرجنتين كسبت ألمانيا 3-2 في المكسيك."},
+  {"id": "q289", "diff": "hard", "q": "مين سجل هدف اليد الشهير في مونديال 1986؟", "opts": ["فالدانو", "مارادونا", "كينيخيا", "بوروتشاجا"], "a": 3, "why": "مارادونا سجل هدف اليد ضد إنجلترا."},
+  {"id": "q290", "diff": "hard", "q": "مين كسب كأس العالم 1970؟", "opts": ["البرازيل", "أوروجواي", "ألمانيا", "إيطاليا"], "a": 0, "why": "البرازيل كسبت إيطاليا 4-1 في المكسيك."},
+  {"id": "q291", "diff": "hard", "q": "مين كسب كأس العالم 1966؟", "opts": ["إنجلترا", "ألمانيا", "البرتغال", "الاتحاد السوفيتي"], "a": 2, "why": "إنجلترا كسبت على أرضها في ويمبلي."},
+  {"id": "q292", "diff": "hard", "q": "مين كسب كأس العالم 1958؟", "opts": ["البرازيل", "السويد", "فرنسا", "ألمانيا"], "a": 0, "why": "البرازيل كسبت السويد 5-2، وبيليه كان عنده 17 سنة."},
+  {"id": "q293", "diff": "hard", "q": "مين كسب كأس العالم 1930 الأولى؟", "opts": ["إيطاليا", "الأرجنتين", "أوروجواي", "البرازيل"], "a": 0, "why": "أوروجواي كسبت الأرجنتين 4-2 في النهائي."},
+  {"id": "q294", "diff": "hard", "q": "مين أكتر لاعب سجل في تاريخ دوري أبطال أوروبا؟", "opts": ["ميسي", "ليفاندوفسكي", "كريستيانو رونالدو", "بنزيمة"], "a": 2, "why": "رونالدو هو الهداف التاريخي لدوري الأبطال."},
+  {"id": "q295", "diff": "hard", "q": "مين كسب الكورة الذهبية 2024؟", "opts": ["رودري", "بيلينجهام", "فينيسيوس", "ميسي"], "a": 0, "why": "رودري أخد الكورة الذهبية 2024."},
+  {"id": "q296", "diff": "hard", "q": "مين كسب الكورة الذهبية 2023؟", "opts": ["مبابي", "هالاند", "ميسي", "دي بروين"], "a": 2, "why": "ميسي أخدها 2023 بعد مونديال 2022."},
+  {"id": "q297", "diff": "hard", "q": "مين كسب كأس العالم 2022 كأفضل لاعب في البطولة؟", "opts": ["مبابي", "ميسي", "مودريتش", "جريزمان"], "a": 1, "why": "ميسي أخد الكرة الذهبية في مونديال 2022."},
+  {"id": "q298", "diff": "hard", "q": "مين سجل هاتريك في نهائي كأس العالم 2022؟", "opts": ["مبابي", "جيرو", "ألفاريز", "ميسي"], "a": 0, "why": "مبابي سجل 3 أهداف في النهائي وخسر."},
+  {"id": "q299", "diff": "hard", "q": "أنهي نادي كسب كأس العالم للأندية 2025؟", "opts": ["باريس سان جيرمان", "ريال مدريد", "مانشستر سيتي", "تشيلسي"], "a": 3, "why": "تشيلسي كسب باريس 3-0 في نهائي 2025."},
+  {"id": "q300", "diff": "hard", "q": "أنهي نادي مصري شارك في كأس العالم للأندية 2025؟", "opts": ["الأهلي", "الزمالك", "بيراميدز", "الإسماعيلي"], "a": 0, "why": "الأهلي شارك في النسخة الجديدة 2025 بأمريكا."},
+  {"diff": "easy", "q": "الدوري المصري الممتاز بيتلعب في أنهي بلد؟", "opts": ["مصر", "تونس", "المغرب", "السعودية"], "a": 0, "why": "الدوري المصري لأندية مصر.", "id": "q301"},
+  {"diff": "easy", "q": "منتخب مصر لونه الأساسي إيه؟", "opts": ["أحمر", "أزرق", "أصفر", "أسود"], "a": 0, "why": "مصر بيلعب بالأحمر.", "id": "q302"},
+  {"diff": "easy", "q": "الأهلي والزمالك بيتنافسوا في أنهي بطولة محلية؟", "opts": ["الدوري المصري", "الدوري السعودي", "دوري أبطال أوروبا", "كأس العالم"], "a": 0, "why": "الاتنين في الدوري المصري الممتاز.", "id": "q303"},
+  {"diff": "easy", "q": "كأس أمم أفريقيا بطولة بتلعبها منتخبات من أنهي قارة؟", "opts": ["أفريقيا", "أوروبا", "آسيا", "أمريكا الجنوبية"], "a": 0, "why": "أمم أفريقيا لمنتخبات القارة الأفريقية.", "id": "q304"}
 ];
 /* QUIZ_BANK_END */
 
 const QZ = {
-    PER_DAY: 10,
+    PER_DAY: 15,
     SEC_PER_Q: 20,
     FEEDBACK_MS: 900,
-    BANDS: [[10, 5], [5, 3], [2, 2], [0, 1]]
+    /* [أقل عدد صح, النقاط] — من الأعلى للأقل */
+    BANDS: [[13, 6], [10, 4], [7, 3], [4, 2], [1, 1], [0, 0]]
 };
 
 /* خلفيات بتتغيّر كل يوم — تدرجات وأنماط CSS بس، مفيش صور خارجية */
@@ -16587,34 +17125,42 @@ function qzHash(s) {
     for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); }
     return h >>> 0;
 }
-function qzDailySet(dayKey, seenSet) {
-    /* نفس الترتيب لكل الأجهزة، واليوم بياخد 10 ورا بعض من غير تكرار لحد ما البنك يخلص
-       (120 سؤال ÷ 10 = 12 يوم بالظبط)، وبعد كده الدورة تبدأ من الأول. */
-    const order = qzOrder();
-    if (!order.length) return [];
-    const byId = {};
+function qzByDiff() {
+    const order = qzOrder(), byId = {}, out = { easy: [], medium: [], hard: [] };
     QUIZ_BANK.forEach(x => byId[x.id] = x);
-    const start = ((Number(dayKey) || 0) * QZ.PER_DAY) % order.length;
-    const ids = [];
-    for (let i = 0; i < Math.min(QZ.PER_DAY, order.length); i++) ids.push(order[(start + i) % order.length]);
-    let list = ids.map(id => byId[id]).filter(Boolean);
-    /* اللي اللاعب شافه قبل كده بيتستبدل بسؤال لسه ما شافهوش — بيحصل بعد ما البنك يخلص بس،
-       ففي الدورة الأولى كل الناس بتشوف نفس الأسئلة. */
-    if (seenSet && seenSet.size) {
-        const unseen = order.filter(id => !seenSet.has(id));
-        let ui = 0;
-        list = list.map(q => {
-            if (!seenSet.has(q.id)) return q;
-            while (ui < unseen.length && seenSet.has(unseen[ui])) ui++;
-            const repl = unseen[ui];
-            if (!repl || ids.indexOf(repl) >= 0) return q;
-            ui++;
-            return byId[repl] || q;
-        });
-    }
-    /* من السهل للصعب جوه اليوم */
-    list.sort((a, b) => (a.diff === b.diff ? 0 : a.diff === "easy" ? -1 : 1));
-    return list;
+    order.forEach(id => {
+        const q = byId[id];
+        if (!q) return;
+        (out[q.diff] || out.medium).push(q);
+    });
+    return out;
+}
+/* كل يوم: 5 سهل + 5 متوسط + 5 صعب، مرتبين من السهل للصعب.
+   300 سؤال ÷ 15 = 20 يوم بالظبط من غير تكرار، وبعد كده الدورة تبدأ من الأول. */
+function qzDailySet(dayKey, seenSet) {
+    const buckets = qzByDiff();
+    const per = Math.floor(QZ.PER_DAY / 3);
+    const extra = QZ.PER_DAY - per * 3;
+    const d = Number(dayKey) || 0;
+    const picks = [];
+    ["easy", "medium", "hard"].forEach((k, ki) => {
+        const list = buckets[k] || [];
+        if (!list.length) return;
+        const start = (d * per) % list.length;
+        const take = per + (ki === 2 ? extra : 0);
+        for (let i = 0; i < take && i < list.length; i++) picks.push(list[(start + i) % list.length]);
+    });
+    /* اللي اللاعب شافه قبل كده بيتستبدل بواحد من نفس المستوى لسه ما شافهوش */
+    const used = new Set(picks.map(q => q.id));
+    const rank = { easy: 0, medium: 1, hard: 2 };
+    const final = picks.map(q => {
+        if (!seenSet || !seenSet.has(q.id)) return q;
+        const list = buckets[q.diff] || [];
+        const repl = list.find(x => !seenSet.has(x.id) && !used.has(x.id));
+        if (repl) { used.add(repl.id); return repl; }
+        return q;
+    });
+    return final.sort((a, b) => (rank[a.diff] ?? 1) - (rank[b.diff] ?? 1));
 }
 /* الأسئلة اللي اللاعب شافها: على الجهاز وفي مستنده */
 function qzSeenKey(pid) { return "plh_quiz_seen:" + pid; }
@@ -16641,10 +17187,8 @@ async function qzSeenAdd(pid, ids) {
 }
 function qzBand(score) {
     const s = Number(score) || 0;
-    if (s >= 10) return 5;
-    if (s >= 5) return 3;
-    if (s >= 2) return 2;
-    return 1;
+    for (const [min, pts] of QZ.BANDS) if (s >= min) return pts;
+    return 0;
 }
 function qzAttemptId(dayKey, pid) { return `${dayKey}__${pid}`; }
 
@@ -16778,11 +17322,11 @@ function qzRender() {
     if (qzState.phase === "intro") {
         root.innerHTML = stage(`<div class="qz-card">
             <div class="qz-h">🧠 كويز الكورة اليومي</div>
-            <div class="qz-sub">10 أسئلة، 20 ثانية للسؤال، ومحاولة واحدة كل يوم. الأسئلة من السهل للصعب.</div>
+            <div class="qz-sub">15 سؤال، 20 ثانية للسؤال، ومحاولة واحدة كل يوم. الأسئلة من السهل للصعب.</div>
             <div class="qz-rows">
                 <div class="qz-row"><span>عدد الأسئلة</span><b>${qzState.qs.length}</b></div>
                 <div class="qz-row"><span>وقت السؤال</span><b>${QZ.SEC_PER_Q} ثانية</b></div>
-                <div class="qz-row"><span>النقاط</span><b>10 صح = 5 • 5-9 = 3 • 2-4 = 2 • 0-1 = 1</b></div>
+                <div class="qz-row"><span>النقاط</span><b>13-15 = 6 • 10-12 = 4 • 7-9 = 3 • 4-6 = 2 • 1-3 = 1 • 0 = 0</b></div>
                 <div class="qz-row"><span>بنك الأسئلة</span><b>شفت ${(qzState.seen && qzState.seen.size) || 0} من ${QUIZ_BANK.length}</b></div>
             </div>
             <button class="qz-btn" type="button" onclick="qzStart()">ابدأ الكويز</button>
@@ -16812,7 +17356,7 @@ function qzRender() {
             ${q.opts.map((o, i) => `<button class="qz-opt" type="button" data-qz-opt="${i}" onclick="qzAnswer(${i})"><span class="qz-letter">${["أ", "ب", "ج", "د"][i] || i + 1}</span><span class="qz-otext">${qzEsc(o)}</span></button>`).join("")}
         </div>
         <div id="qzWhy" class="qz-why" hidden></div>
-        <div class="qz-diff">${q.diff === "easy" ? "سهل" : "متوسط"}</div>
+        <div class="qz-diff">${q.diff === "easy" ? "سهل" : q.diff === "hard" ? "صعب" : "متوسط"}</div>
     </div>`);
     qzTick();
 }

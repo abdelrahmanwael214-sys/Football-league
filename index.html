@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.22.83">
+    <meta name="plh-build" content="2026.12.22.84">
     <meta name="mobile-web-app-capable" content="yes">
     <title>دوري المحترفين | Pro League Hub</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -4244,7 +4244,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.22.83";
+        const PLH_APP_VERSION = "2026.12.22.84";
         function plhVerNum(v) { return String(v || "").split(/[^0-9]+/).filter(Boolean).map(Number); }
         function plhVerNewer(remote, local) {
             const a = plhVerNum(remote), b = plhVerNum(local);
@@ -18129,7 +18129,14 @@ async function qzLoad() {
         qzState.attempt = snap.exists() ? Object.assign({ id: snap.id }, snap.data() || {}) : null;
     } catch (e) { qzState.attempt = null; }
     if (qzState.attempt && qzState.attempt.status === "done") { qzState.phase = "done"; qzState.score = Number(qzState.attempt.score || 0); }
-    else if (qzState.attempt && qzState.attempt.status === "playing") { qzState.idx = Number(qzState.attempt.idx || 0); qzState.phase = "question"; qzStartTimer(); }
+    else if (qzState.attempt && qzState.attempt.status === "playing") {
+        qzState.idx = Number(qzState.attempt.idx || 0);
+        /* النتيجة المحفوظة بترجع مع المحاولة — كانت بتتصفّر مع كل ريفريش */
+        qzState.score = Number(qzState.attempt.score || 0);
+        if (!Array.isArray(qzState.attempt.answers)) qzState.attempt.answers = [];
+        qzState.phase = "question";
+        qzStartTimer();
+    }
     else qzState.phase = "intro";
     qzRender();
 }
@@ -18213,7 +18220,14 @@ function qzPaintFeedback() {
 async function qzFinish() {
     clearInterval(qzState.timer);
     const me = QB.user;
-    const score = qzState.score;
+    /* النتيجة بتتحسب من الإجابات المحفوظة — مش من عدّاد ممكن يكون اتقطع */
+    const _ans = (qzState.attempt && Array.isArray(qzState.attempt.answers)) ? qzState.attempt.answers : [];
+    const _fromAnswers = _ans.filter(a => a && a.ok === true).length;
+    if (_fromAnswers !== Number(qzState.score || 0)) {
+        console.warn("quiz score mismatch", { counter: qzState.score, fromAnswers: _fromAnswers, answered: _ans.length });
+        qzState.score = _fromAnswers;
+    }
+    const score = _fromAnswers;
     const pts = qzBand(score);
     qzState.phase = "done"; qzState.score = score;
     qzRender();

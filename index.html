@@ -3207,6 +3207,15 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
                         <button id="sendGiftPackBtn" class="btn btn-emerald btn-full btn-sm" type="button" style="margin-bottom:14px;">إرسال الهدية المجانية 🎉</button>
 
                         <hr style="border:0;border-top:1px solid var(--border);margin:12px 0;">
+                        <div class="sec-head" style="margin-bottom:8px;"><div class="sec-title" style="font-size:15px;"><i data-lucide="ticket" style="color:#fcd34d;"></i><span>عدد فتحات الباكدج المجانية لكل لاعب 🎟️</span></div></div>
+                        <div style="display:grid;grid-template-columns:1fr auto;gap:8px;align-items:end;">
+                            <div class="field" style="margin:0;"><label>الرقم اللي كل لاعب ياخده</label><input type="number" id="freePackGrantIn" min="0" step="1" placeholder="اكتب الرقم"></div>
+                            <button id="saveFreePackGrantBtn" class="btn btn-gold btn-sm" type="button" style="height:42px;">حفظ الرقم</button>
+                        </div>
+                        <button id="resetFreePackAllBtn" class="btn btn-danger btn-full btn-sm" type="button" style="margin-top:8px;">تطبيق الرقم على كل اللاعبين 🔄</button>
+                        <div id="freePackGrantStatus" style="font-size:12px;color:#94a3b8;margin-top:8px;line-height:1.6;"></div>
+
+                        <hr style="border:0;border-top:1px solid var(--border);margin:12px 0;">
                         <div class="sec-head" style="margin-bottom:8px;"><div class="sec-title" style="font-size:15px;"><i data-lucide="crosshair" style="color:#ef4444;"></i><span>المطلوب للعدالة (Bounty 🎯)</span></div></div>
                         <div style="display:grid;grid-template-columns:1fr 1fr auto;gap:8px;align-items:end;margin-bottom:14px;">
                             <div class="field" style="margin:0;"><label>بعد كم فوز متتالي؟</label><input type="number" id="bountyStreakIn" min="2" value="3"></div>
@@ -4107,6 +4116,8 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         let customFramesCache = [];
 
         let bonusSettings = { winTarget: 3, winReward: 2 };
+        /* عدد فتحات الباكدج المجانية اللي المدير بيحدده لكل لاعب — بيتحفظ في app_settings/freePacks */
+        let freePackSettings = { perPlayer: 0, saved: false };
         let cardPrices = { swap: 8, title: 6, frame: 8, cert: 4 };
         let bountySettings = { streakTarget: 3, reward: 3 };
         let chatSettings = { chatLocked: false, commentsLocked: false };
@@ -4204,7 +4215,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.22.46";
+        const PLH_APP_VERSION = "2026.12.22.47";
         function plhVerNum(v) { return String(v || "").split(/[^0-9]+/).filter(Boolean).map(Number); }
         function plhVerNewer(remote, local) {
             const a = plhVerNum(remote), b = plhVerNum(local);
@@ -5607,7 +5618,8 @@ window.plhDebugRole = () => {
             try { plhScheduleHeal(); } catch (e) {}
 
             if (currentUser) {
-                const me = playersCache.find(p => p.id === currentUser.id);
+                /* الهوية بتتطابق بـ normId — عدم تطابق حالة الحروف ما يسجّلش اللاعب بره */
+                const me = plhRealPlayerDoc(currentUser.id) || plhRealPlayerDoc(currentUser.name);
                 if (!me) {
                     doLogout(true);
                     $("loginErr").textContent = "تمت إزالة حسابك بواسطة المدير.";
@@ -5625,6 +5637,7 @@ window.plhDebugRole = () => {
                 }
             }
             updateMyWalletUI();
+            try { renderFreePackGrantStatus(); } catch (e) {}
             scheduleFullRender();
         });
 
@@ -5779,6 +5792,13 @@ window.plhDebugRole = () => {
 
         /* ===== إعدادات التطبيق: قراءة واحدة مخزّنة بدل ٥ مشتركين منفصلين ===== */
         const PLH_SETTINGS_APPLY = {
+            freePacks: (d) => {
+                freePackSettings.perPlayer = Math.max(0, parseInt((d || {}).perPlayer, 10) || 0);
+                freePackSettings.saved = Boolean(d && d.savedAtMs);
+                const inp = $("freePackGrantIn");
+                if (inp && !inp.dataset.touched) inp.value = freePackSettings.perPlayer;
+                try { renderFreePackGrantStatus(); } catch (e) {}
+            },
             bonuses: (d) => {
                 if (d) bonusSettings = { winTarget: Number(d.winTarget || 3), winReward: Number(d.winReward || 2) };
                 $("bonusWinTarget").value = bonusSettings.winTarget; $("bonusWinReward").value = bonusSettings.winReward;
@@ -9046,6 +9066,98 @@ window.plhDebugRole = () => {
                 btn.dataset.busy = ""; btn.disabled = false;
             }
         };
+
+        /* ===== عدد فتحات الباكدج المجانية: المدير بيحدد الرقم، والزر بيكتبه لكل اللاعبين ===== */
+        function freePackWord(n) {
+            const v = Math.floor(Number(n) || 0);
+            if (v === 0) return "فتحة";
+            if (v === 1) return "فتحة";
+            if (v === 2) return "فتحتين";
+            if (v >= 3 && v <= 10) return "فتحات";
+            return "فتحة";
+        }
+        function renderFreePackGrantStatus() {
+            const el = $("freePackGrantStatus");
+            if (!el) return;
+            const list = (playersCache || []).filter(p => p && p.id);
+            const withT = list.filter(p => Number(p.freePacks || 0) > 0).length;
+            const saved = freePackSettings.saved
+                ? `الرقم المحفوظ: <b style="color:#fcd34d">${freePackSettings.perPlayer}</b>`
+                : `مفيش رقم محفوظ لسه`;
+            el.innerHTML = `${saved} • <b style="color:#e2e8f0">${withT}</b> من ${list.length} لاعب معاهم تذاكر دلوقتي`;
+        }
+        async function runFreePackReset(n) {
+            const btn = $("resetFreePackAllBtn");
+            const list = (playersCache || []).filter(p => p && p.id);
+            if (btn) { btn.disabled = true; btn.textContent = "بيتطبق…"; }
+            let ok = 0; const failed = [];
+            for (const p of list) {
+                try { await updateDoc(doc(db, "players", p.id), { freePacks: n }); p.freePacks = n; ok++; }
+                catch (e) { console.warn("freePacks reset", p.id, e); failed.push(p.name || p.id); }
+            }
+            if (btn) { btn.disabled = false; btn.textContent = "تطبيق الرقم على كل اللاعبين 🔄"; }
+            try { renderFreePackGrantStatus(); updateMyWalletUI(); } catch (e) {}
+            try { await pushNotification("points", `🎟️ تذاكر باكدج مجانية`, `المدير ظبّط ${ok} لاعب على ${n} فتحة مجانية`); } catch (e) {}
+            showToast(failed.length ? `اتظبط ${ok} لاعب — فشل ${failed.length} (${failed.slice(0, 3).join(", ")})` : `تم: ${ok} لاعب بقى معاهم ${n} فتحة 🎟️`, failed.length > 0);
+        }
+        window.__plhFreePackReset = (n) => { try { runFreePackReset(Math.max(0, Math.floor(Number(n) || 0))); } catch (e) { console.warn("freePacks reset", e); } };
+        if ($("freePackGrantIn")) {
+            $("freePackGrantIn").oninput = () => { $("freePackGrantIn").dataset.touched = "1"; };
+            if (!freePackSettings.saved && $("freePackGrantIn").value === "") $("freePackGrantIn").value = freePackSettings.perPlayer || "";
+        }
+        if ($("saveFreePackGrantBtn")) $("saveFreePackGrantBtn").onclick = async () => {
+            if (!isAdminUser()) return;
+            const raw = String($("freePackGrantIn").value || "").trim();
+            if (raw === "") return showToast("اكتب الرقم الأول", true);
+            const n = Math.floor(Number(raw));
+            if (!Number.isFinite(n) || n < 0) return showToast("اكتب رقم صحيح (0 أو أكتر)", true);
+            try {
+                await setDoc(doc(db, "app_settings", "freePacks"), {
+                    perPlayer: n, savedAtMs: Date.now(),
+                    savedBy: (currentUser && currentUser.id) || "",
+                    updatedAt: serverTimestamp()
+                }, { merge: true });
+                freePackSettings.perPlayer = n; freePackSettings.saved = true;
+                $("freePackGrantIn").dataset.touched = "";
+                renderFreePackGrantStatus();
+                showToast(`اتحفظ: كل لاعب ياخد ${n} فتحة مجانية 🎟️`);
+            } catch (e) {
+                console.warn("freePacks save", e);
+                showToast("الرقم ما اتحفظش: " + (e && e.message ? e.message : e), true);
+            }
+        };
+        if ($("resetFreePackAllBtn")) $("resetFreePackAllBtn").onclick = async () => {
+            if (!isAdminUser()) return;
+            const raw = String($("freePackGrantIn").value || "").trim();
+            if (raw === "") return showToast("اكتب الرقم واحفظه الأول", true);
+            const n = Math.floor(Number(raw));
+            if (!Number.isFinite(n) || n < 0) return showToast("اكتب رقم صحيح (0 أو أكتر)", true);
+            const list = (playersCache || []).filter(p => p && p.id);
+            if (!list.length) return showToast("قايمة اللاعبين لسه ما اتحمّلتش — استنى ثانية وجرّب", true);
+            const withT = list.filter(p => Number(p.freePacks || 0) > 0).length;
+            if (!window.mkDialog) { if (!confirm(`هيتكتب ${n} فتحة لكل ${list.length} لاعب؟`)) return; return runFreePackReset(n); }
+            window.mkDialog(`
+                <div class="mk-dlg-h">تأكيد تذاكر الباكدج</div>
+                <div class="mk-dlg-big">
+                    <div class="lbl">هيتكتب لكل لاعب</div>
+                    <div class="num">${n}</div>
+                    <div class="who">${freePackWord(n)} باكدج مجانية</div>
+                </div>
+                <div class="mk-dlg-rows">
+                    <div class="mk-dlg-row"><span>عدد اللاعبين</span><b>${list.length}</b></div>
+                    <div class="mk-dlg-row"><span>معاهم تذاكر دلوقتي</span><b>${withT}</b></div>
+                </div>
+                <div class="mk-dlg-hero">
+                    <div class="lbl">الرقم ده بيستبدل رصيد كل لاعب</div>
+                    <div class="num">${n} 🎟️</div>
+                </div>
+                <div class="mk-prev" style="font-size:11.5px;color:#94a3b8;text-align:center">اللي معاه أكتر هينزل للرقم ده، واللي معاه أقل هيطلع له. مش هيتخصم ولا يتزود على الرقم.</div>
+                <div class="mk-dlg-actions">
+                    <button class="mk-btn mk-btn-ghost" type="button" onclick="mkDialogClose()">إلغاء</button>
+                    <button class="mk-btn mk-btn-gold" type="button" onclick="mkDialogClose();window.__plhFreePackReset(${n})">تأكيد التطبيق</button>
+                </div>`);
+        };
+        try { renderFreePackGrantStatus(); } catch (e) {}
 
         $("saveBountyBtn").onclick = async () => {
             if (!isAdminUser()) return;

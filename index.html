@@ -4204,7 +4204,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.21.40";
+        const PLH_APP_VERSION = "2026.12.21.41";
         function plhVerNum(v) { return String(v || "").split(/[^0-9]+/).filter(Boolean).map(Number); }
         function plhVerNewer(remote, local) {
             const a = plhVerNum(remote), b = plhVerNum(local);
@@ -9371,6 +9371,10 @@ window.plhDebugRole = () => {
             if (p3 && r3 > 0) await adjustPoints(p3.id, p3.name, r3, `جائزة المركز الثالث في ${comp.name}`, true);
             /* مكافأة السوق: أعلى لاعبين في نسبة الاستثمار فيهم — مرة واحدة لكل مسابقة */
             try { if (window.MKT && window.MKT.demandBonus) await window.MKT.demandBonus(comp.id, comp.name); } catch (e) { console.warn("demand bonus", e); }
+            try {
+                const cStart = Number(comp.createdAt && comp.createdAt.seconds ? comp.createdAt.seconds * 1000 : 0) || 0;
+                if (window.MKT && window.MKT.payDividend) await window.MKT.payDividend(comp.id, comp.name, cStart);
+            } catch (e) { console.warn("dividend", e); }
             await pushNotification("comp", `🏆 تتويج أبطال ${comp.name}!`, `🥇 ${p1.name}${p2 ? ` • 🥈 ${p2.name}` : ""}${p3 ? ` • 🥉 ${p3.name}` : ""}`);
             showToast("🏆 تم تتويج الأبطال وتحديث قاعة الأساطير!");
         };
@@ -14433,6 +14437,118 @@ async function mkPayPlayerProfitCut(playerId, playerName, investorName, pct, pri
     return pc;
 }
 
+/* ===== خروج فوري للمستثمر: يبيع بسعر السوق ناقص خصم، والتطبيق بيدفع ===== */
+function mkExitDiscount() {
+    const v = Number((S.settings || {}).exitDiscount != null ? S.settings.exitDiscount : 5);
+    return Math.max(0, Math.min(50, isFinite(v) ? v : 5)) / 100;
+}
+async function mkInstantExit(playerId, pctWanted) {
+    const me = B.user;
+    if (!me) return B.showToast("سجّل دخول الأول", true);
+    const st = S.prices[playerId];
+    const pl = (B.players || []).find(p => p && p.id === playerId);
+    if (!st || !pl) return B.showToast("اللاعب مش في السوق", true);
+    if (B.normId(me.id) === B.normId(playerId)) return B.showToast("مش بتنفذ حصتك في نفسك", true);
+    if (S.settings && S.settings.frozen) return B.showToast("السوق متجمّد دلوقتي", true);
+    const hId = `${playerId}__${me.id}`;
+    let live = null;
+    try {
+        const snap = await getDoc(doc(db, "market_holdings", hId));
+        if (snap.exists()) live = snap.data() || {};
+    } catch (e) {
+        console.warn("exit read", e);
+        return B.showToast("مش قادرين نتأكد من حصتك دلوقتي — الخروج اتقفل", true);
+    }
+    if (!live) return B.showToast("مفيش حصة في اللاعب ده", true);
+    const held = r2(Number(live.pct) || 0);
+    const pct = r2(Number(pctWanted || held) || 0);
+    if (pct <= 0 || pct > held) return B.showToast("النسبة مش صح", true);
+    const price = Number(st.price) || 0;
+    const gross = mkBuyCost(price, pct);
+    const disc = r2(gross * mkExitDiscount());
+    const payout = r2(gross - disc);
+    if (payout <= 0) return B.showToast("قيمة الحصة صفر — مفيش خروج", true);
+    const claimed = await mkClaim(`exit_${hId}_${pct}_${r2(Number(live.cost) || 0)}`, { kind: "exit", playerId, investorId: me.id, pct, gross, payout });
+    if (!claimed) return B.showToast("الخروج ده اتنفذ قبل كده — مفيش دفع تاني", true);
+    try {
+        await B.adjustPoints(me.id, me.name, payout, `بيع حصة ${pct}% من ${pl.name} (خروج فوري بعد خصم ${Math.round(mkExitDiscount() * 100)}%)`, false);
+        const left = r2(Math.max(0, held - pct));
+        const costLeft = r2(Math.max(0, (Number(live.cost) || 0) * (left / Math.max(held, 0.0001))));
+        const h = S.holdings.find(x => x && x.id === hId);
+        if (h) { h.pct = left; h.cost = costLeft; }
+        await setDoc(doc(db, "market_holdings", hId), { pct: left, cost: costLeft, updatedAt: serverTimestamp() }, { merge: true });
+        try { await mkApplyDemand(playerId, pct, -1); } catch (e) {}
+        const trRef = doc(collection(db, "market_trades"));
+        const trRow = {
+            type: "exit", playerId, playerName: pl.name, investorId: me.id, investorName: me.name,
+            sellerId: me.id, sellerName: me.name, pct, price, gross, discount: disc, net: payout, at: Date.now(), createdAt: serverTimestamp()
+        };
+        await setDoc(trRef, trRow);
+        S.trades = [Object.assign({ id: trRef.id }, trRow)].concat(S.trades || []);
+        B.showToast(`خرجت من ${pct}% — اتضاف لك ${money(payout)} نقطة`);
+    } catch (e) { console.warn("instant exit", e); B.showToast("الخروج ماحصلش — جرّب تاني", true); }
+    finally { mkRender(); }
+}
+
+/* ===== توزيع أرباح وقت قفل المسابقة ===== */
+function mkDividendRate() {
+    const v = Number((S.settings || {}).dividendRate != null ? S.settings.dividendRate : 5);
+    return Math.max(0, Math.min(50, isFinite(v) ? v : 5)) / 100;
+}
+async function mkPayDividend(compId, compName, sinceMs) {
+    if (!compId) return { paid: [] };
+    if (!S.loaded) { try { await mkLoad(true); } catch (e) {} }
+    if (!S.loaded) return { paid: [], error: true };
+    const from = Number(sinceMs) || 0;
+    let rows = [];
+    try {
+        const snap = await getDocs(query(collection(db, "points_log"), orderBy("createdAt", "desc"), limit(400)));
+        rows = snap.docs.map(d => d.data() || {});
+    } catch (e) {
+        console.warn("dividend read", e);
+        B.showToast("مش قادرين نقرا دفتر النقاط — التوزيع اتقفل", true);
+        return { paid: [], error: true };
+    }
+    const gainOf = {};
+    rows.forEach(r => {
+        const pid = String(r.playerId || r.id || "");
+        const delta = Number(r.delta != null ? r.delta : r.points) || 0;
+        if (!pid || delta <= 0) return;
+        const ts = Number(r.at || 0) || (r.createdAt && r.createdAt.seconds ? r.createdAt.seconds * 1000 : 0);
+        if (from && ts && ts < from) return;
+        gainOf[pid] = r2((gainOf[pid] || 0) + delta);
+    });
+    const claim = await mkClaim(`dividend_${compId}`, { kind: "dividend", compId, compName: compName || "" });
+    if (!claim) return { paid: [], already: true };
+    const rate = mkDividendRate();
+    const totals = {};
+    (S.holdings || []).forEach(h => {
+        const pct = Number(h.pct) || 0;
+        if (pct <= 0) return;
+        const pid = String(h.playerId || "");
+        const gain = Number(gainOf[pid] || 0);
+        if (!pid || gain <= 0) return;
+        const amount = r2(gain * (pct / 100) * rate);
+        if (amount <= 0) return;
+        const key = String(h.investorId || "");
+        if (!key) return;
+        const t = totals[key] || (totals[key] = { total: 0, parts: [], name: h.investorName || "" });
+        t.total = r2(t.total + amount);
+        t.parts.push({ p: (B.players.find(p => p.id === pid) || {}).name || pid, pct, gain, amount });
+    });
+    const paid = [];
+    for (const invId of Object.keys(totals)) {
+        const t = totals[invId];
+        if (!t.total) continue;
+        try {
+            await B.adjustPoints(invId, t.name || invId, t.total, `توزيع أرباح ${compName || "مسابقة"} — ${t.parts.map(x => `${x.p} ${x.pct}%`).join(" • ")}`, false);
+            paid.push({ investorId: invId, total: t.total, parts: t.parts });
+            try { await B.pushNotification("market", `💰 توزيع أرباح ${compName || "مسابقة"}`, `+${mkMoney(t.total)} نقطة — ${t.parts.map(x => `${x.p} ${mkMoney(x.amount)}`).join(" • ")}`, invId); } catch (e) {}
+        } catch (e) { console.warn("dividend pay", e); }
+    }
+    return { paid };
+}
+
 /* مكافأة نهاية المسابقة: أعلى لاعبين في نسبة الاستثمار فيهم (أكبر نسبة متداولة) بياخدوا نقاط من التطبيق.
    مربوطة بقفل المسابقة نفسها، مش بالشهر — ومستند واحد لكل مسابقة يمنع الدفع مرتين. */
 async function mkDemandBonus(compId, compName) {
@@ -15548,6 +15664,25 @@ function mkMarketHTML() {
     </div>`;
 }
 
+function mkInstantExitUI(playerId, pct) {
+    const pl = (B.players || []).find(p => p && p.id === playerId) || {};
+    const st = S.prices[playerId] || {};
+    const p = r2(Number(pct) || 0);
+    const gross = mkBuyCost(Number(st.price) || 0, p);
+    const disc = r2(gross * mkExitDiscount());
+    const payout = r2(gross - disc);
+    const box = document.getElementById("mkSheet");
+    if (!box) return;
+    box.innerHTML = mkSheetHTML(`
+        <div class="mk-sheet-h">خروج فوري من ${mkEsc(pl.name || playerId)}</div>
+        <div class="mk-sheet-sub">بتبيع ${p}% بسعر السوق ${mkMoney(st.price)} فوراً — من غير ما تستنى حد يشتري.</div>
+        <div class="mk-prev">القيمة ${mkMoney(gross)} نقطة • خصم الخروج ${Math.round(mkExitDiscount() * 100)}% = ${mkMoney(disc)} • <b>هيوصلك ${mkMoney(payout)}</b></div>
+        <div class="mk-sheet-actions">
+            <button class="mk-btn mk-btn-ghost" type="button" onclick="mkCloseSheet()">إلغاء</button>
+            <button class="mk-btn mk-btn-gold" type="button" onclick="mkCloseSheet();mkInstantExit('${mkEsc(playerId)}','${p}')">نفّذ الخروج</button>
+        </div>`);
+}
+
 function mkPortfolioHTML() {
     const me = B.user;
     if (!me) return `<div class="mk-empty">سجّل دخول</div>`;
@@ -15568,6 +15703,7 @@ function mkPortfolioHTML() {
                 <div class="mk-card-name">${mkEsc((pl && pl.name) || h.playerId)}</div>
                 <div class="mk-card-sub">${h.pct}% • اشتريت بـ ${mkMoney(avg)}/نسبة • قيمتهم ${mkMoney(val)}</div>
                 <button class="mk-openbtn" type="button" onclick="mkOpenPlayer('${mkEsc(h.playerId)}')">ادخل على اللاعب</button>
+                <button class="mk-mini" type="button" style="margin-top:6px" onclick="mkInstantExitUI('${mkEsc(h.playerId)}','${h.pct}')">خروج فوري (خصم ${Math.round(mkExitDiscount() * 100)}%)</button>
             </div>
             <div class="mk-card-right">
                 <div class="mk-card-price ${Math.abs(pl2) < 0.005 ? "flat" : (up ? "up" : "down")}">${Math.abs(pl2) < 0.005 ? "بدون تغيير" : (up ? "+" : "") + mkMoney(pl2)}</div>
@@ -15844,6 +15980,8 @@ Object.assign(window, {
     mkPlayerReq: (id, d) => mkPlayerDecide(id, d),
     mkBuybackReq: (pid, iid, pct) => mkRequestBuyback(pid, iid, pct),
     mkBuybackAns: (id, d) => mkBuybackDecide(id, d),
+    mkInstantExit: (pid, pct) => mkInstantExit(pid, pct),
+    mkInstantExitUI: (pid, pct) => mkInstantExitUI(pid, pct),
     mkAdminBlockBuyback: (id) => mkBlockBuyback(id),
     mkAdminBuybacksToggle: () => mkToggleBuybacksFrozen()
 });
@@ -15862,7 +16000,8 @@ window.MKT = {
     adminDecide: mkAdminDecide, playerDecide: mkPlayerDecide, reqReady: mkReqReady, reverseTrade: mkReverseTrade, claim: mkClaim,
     requestBuyback: mkRequestBuyback, buybackDecide: mkBuybackDecide,
     blockBuyback: mkBlockBuyback, setBuybacksFrozen: mkSetBuybacksFrozen, toggleBuybacksFrozen: mkToggleBuybacksFrozen,
-    demandBonus: mkDemandBonus, flushInvestorNotifs: mkFlushAllInvestorNotifs
+    demandBonus: mkDemandBonus, flushInvestorNotifs: mkFlushAllInvestorNotifs,
+    instantExit: mkInstantExit, payDividend: mkPayDividend
 };
 
 /* ---------- تشغيل ---------- */
@@ -16466,6 +16605,8 @@ function mkAdminRender() {
     const hours = Number(settings.offerHours || 10);
     const profitShare = Number(settings.profitShare != null ? settings.profitShare : 10);
     const demandBonus = Number(settings.demandBonus != null ? settings.demandBonus : 20);
+    const exitDiscount = Number(settings.exitDiscount != null ? settings.exitDiscount : 5);
+    const dividendRate = Number(settings.dividendRate != null ? settings.dividendRate : 5);
     box.innerHTML = `<div class="mk-wrap">
         <div class="mk-head">
             <div>
@@ -16512,6 +16653,8 @@ function mkAdminRender() {
                 <label class="mk-lbl">مدة العرض (ساعة)<input id="mkSetHours" class="mk-input" type="number" min="1" max="72" value="${hours}"></label>
                 <label class="mk-lbl">حصة اللاعب من ربح البيع %<input id="mkSetProfit" class="mk-input" type="number" min="0" max="50" step="1" value="${profitShare}"></label>
                 <label class="mk-lbl">مكافأة أكثر لاعب مطلوب فيه (نقاط)<input id="mkSetBonus" class="mk-input" type="number" min="0" max="500" step="5" value="${demandBonus}"></label>
+                <label class="mk-lbl">خصم الخروج الفوري %<input id="mkSetExit" class="mk-input" type="number" min="0" max="50" step="1" value="${exitDiscount}"></label>
+                <label class="mk-lbl">نسبة توزيع الأرباح %<input id="mkSetDiv" class="mk-input" type="number" min="0" max="50" step="1" value="${dividendRate}"></label>
             </div>
         </div>
 
@@ -16585,9 +16728,11 @@ async function mkAdminSaveSettings() {
     const hours = Math.max(1, Math.min(72, Number((document.getElementById("mkSetHours") || {}).value) || 10));
     const profitShare = Math.max(0, Math.min(50, Number((document.getElementById("mkSetProfit") || {}).value) || 0));
     const demandBonus = Math.max(0, Math.min(500, Number((document.getElementById("mkSetBonus") || {}).value) || 0));
-    S.settings = Object.assign({}, S.settings, { maxInvestor: maxInv, sellFee: fee, offerHours: hours, profitShare: profitShare, demandBonus: demandBonus });
+    const exitDiscount = Math.max(0, Math.min(50, Number((document.getElementById("mkSetExit") || {}).value) || 0));
+    const dividendRate = Math.max(0, Math.min(50, Number((document.getElementById("mkSetDiv") || {}).value) || 0));
+    S.settings = Object.assign({}, S.settings, { maxInvestor: maxInv, sellFee: fee, offerHours: hours, profitShare: profitShare, demandBonus: demandBonus, exitDiscount: exitDiscount, dividendRate: dividendRate });
     try {
-        await AB.setDoc(AB.doc(AB.db, "market_settings", "global"), { maxInvestor: maxInv, sellFee: fee, offerHours: hours, profitShare: profitShare, demandBonus: demandBonus, updatedAt: AB.serverTimestamp() }, { merge: true });
+        await AB.setDoc(AB.doc(AB.db, "market_settings", "global"), { maxInvestor: maxInv, sellFee: fee, offerHours: hours, profitShare: profitShare, demandBonus: demandBonus, exitDiscount: exitDiscount, dividendRate: dividendRate, updatedAt: AB.serverTimestamp() }, { merge: true });
         AB.showToast("إعدادات السوق اتحفظت");
     } catch (e) { AB.showToast("ماحفظتش — جرّب تاني", true); }
     mkAdminRender();

@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.22.77">
+    <meta name="plh-build" content="2026.12.22.78">
     <meta name="mobile-web-app-capable" content="yes">
     <title>دوري المحترفين | Pro League Hub</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -4236,7 +4236,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.22.77";
+        const PLH_APP_VERSION = "2026.12.22.78";
         function plhVerNum(v) { return String(v || "").split(/[^0-9]+/).filter(Boolean).map(Number); }
         function plhVerNewer(remote, local) {
             const a = plhVerNum(remote), b = plhVerNum(local);
@@ -5083,8 +5083,8 @@ window.plhDebugRole = () => {
             let targetSec = "homeSec";
             if (isRestored) {
                 try {
-                    const savedSec = (function(){ try { return sessionStorage.getItem("plh_sec") || localStorage.getItem(LAST_SEC_KEY); } catch (e) { return localStorage.getItem(LAST_SEC_KEY); } })();
-                    if (savedSec && $(savedSec) && (savedSec !== "adminSec" || admin)) targetSec = savedSec;
+                    /* بعد الريفريش بننزل على الرئيسية — الأقسام اللي بترسم عند الضغط بس متبقاش فاضية */
+                    targetSec = "homeSec";
                 } catch (_) {}
             }
             switchSec(targetSec, isRestored);
@@ -19962,6 +19962,10 @@ Object.assign(window, {
   }
   window.__coach = C;
   window.coachOpen = coachOpen;
+  try {
+    const _cs = document.getElementById("coachSec");
+    if (_cs && !_cs.classList.contains("hidden")) setTimeout(() => { try { coachOpen(); } catch (e) {} }, 60);
+  } catch (e) {}
   window.coachStart = () => startSession();
   window.coachEnd = () => endSession();
   window.coachSend = () => { const el = document.getElementById("coInput"); const v = el ? el.value : ""; if (el) el.value = ""; sendMessage(v); };
@@ -20233,6 +20237,35 @@ Object.assign(window, {
 <div id="plhUpdBar" style="display:none;position:fixed;left:0;right:0;bottom:78px;z-index:900;justify-content:center;pointer-events:none">
   <button type="button" onclick="location.reload()" style="pointer-events:auto;border:0;border-radius:999px;padding:9px 16px;font-size:12px;font-weight:900;background:#7c3aed;color:#fff;box-shadow:0 8px 24px rgba(0,0,0,.45)">في تحديث جديد — اضغط للتحديث</button>
 </div>
+<div id="plhBootFail" style="display:none;position:fixed;left:0;right:0;top:0;bottom:0;z-index:9500;background:#070b14;align-items:center;justify-content:center;flex-direction:column;gap:14px;padding:28px;text-align:center">
+  <div style="font-size:16px;font-weight:900;color:#fff">الصفحة ما اتحمّلتش</div>
+  <div style="font-size:12px;color:#94a3b8;line-height:1.8;max-width:280px">في حاجة وقفت التحميل. اضغط لإعادة التحميل، ولو اتكررت ابعتلي الرسالة اللي تحت.</div>
+  <div id="plhBootWhy" style="font-size:10.5px;color:#64748b;max-width:280px;word-break:break-word"></div>
+  <button type="button" onclick="location.reload()" style="border:0;border-radius:999px;padding:12px 26px;font-size:13px;font-weight:900;background:#7c3aed;color:#fff">إعادة تحميل</button>
+</div>
+<script>
+(function(){
+  var errs = [];
+  window.addEventListener("error", function(e){ errs.push(String((e && e.message) || "error")); });
+  window.addEventListener("unhandledrejection", function(e){ errs.push("REJ: " + String((e && e.reason && (e.reason.message || e.reason)) || "")); });
+  setTimeout(function(){
+    try {
+      var secs = document.querySelectorAll(".sec");
+      var vis = document.querySelector(".sec:not(.hidden)");
+      var txt = vis ? String(vis.innerText || "").replace(/\s+/g, "") : "";
+      var login = document.getElementById("loginScreen");
+      var loginOn = login && !login.classList.contains("hidden");
+      if (loginOn) return;                       /* شاشة الدخول ظاهرة = التطبيق شغال */
+      if (vis && txt.length > 40) return;        /* فيه محتوى = تمام */
+      var b = document.getElementById("plhBootFail");
+      var w = document.getElementById("plhBootWhy");
+      if (w) w.textContent = errs.length ? errs.slice(0,2).join(" • ") : ("section=" + (vis ? vis.id : "none") + " len=" + txt.length + " secs=" + secs.length);
+      if (b) b.style.display = "flex";
+      try { console.error("PLH boot fail", { section: vis ? vis.id : null, textLen: txt.length, errs: errs }); } catch (e) {}
+    } catch (e) {}
+  }, 3000);
+})();
+</script>
 <script>
 (function(){
   var BUILT = (document.querySelector('meta[name="plh-build"]')||{}).content || "";

@@ -4204,7 +4204,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.21.33";
+        const PLH_APP_VERSION = "2026.12.21.34";
         function plhVerNum(v) { return String(v || "").split(/[^0-9]+/).filter(Boolean).map(Number); }
         function plhVerNewer(remote, local) {
             const a = plhVerNum(remote), b = plhVerNum(local);
@@ -14680,8 +14680,40 @@ async function mkExecuteBuy(req) {
 /* موافقتين: اللاعب و المدير. مفيش تنفيذ غير لما الاتنين يبقوا تمام.
    لو اللاعب رفض، المدير يقدر يوافق برضه وقراره هو النافذ (بيتجاوز الرفض). */
 function mkReqReady(req) {
-    /* قرار المدير لوحده بينفّذ — موافقة اللاعب أو رفضه مش شرط ومش بيمنع */
+    /* قرار المدير لوحده بينفّذ — موافقة اللاعب أو رفضه مش شرط ومش بيمنع.
+       طلب شراء الرجوع مش بيمشي من هنا: المستثمر هو اللي بيقرر، والمدير بيوقف بس. */
+    if (req && req.type === "buyback") return false;
     return !!(req && req.adminDecision === "approved");
+}
+function mkBuybacksFrozen() { return !!(S.settings || {}).buybacksFrozen; }
+async function mkSetBuybacksFrozen(on) {
+    S.settings = Object.assign({}, S.settings, { buybacksFrozen: !!on });
+    await setDoc(doc(db, "market_settings", "global"), { buybacksFrozen: !!on, updatedAt: serverTimestamp() }, { merge: true });
+    try { await B.pushNotification("market", on ? "⏸️ شراء الرجوع اتوقف" : "▶️ شراء الرجوع رجع", on ? "اللاعبين مش هيقدروا يطلبوا شراء حصتهم دلوقتي" : "اللاعبين يقدروا يطلبوا شراء حصتهم تاني"); } catch (e) {}
+    mkRender();
+}
+/* المدير بيوقف طلب شراء رجوع واحد قبل ما المستثمر يوافق: الطلب بيتقفل ومفيش حاجة بتتحرك */
+async function mkBlockBuyback(reqId) {
+    if (!B.isAdmin()) return B.showToast("للمدير بس", true);
+    const req = (S.requests || []).find(x => x.id === reqId);
+    if (!req || req.type !== "buyback") return B.showToast("الطلب مش موجود", true);
+    if (req.status !== "pending") return B.showToast("الطلب ده اتقفل خلاص", true);
+    try {
+        await setDoc(doc(db, "market_requests", reqId), {
+            status: "blocked", adminBlocked: true, adminBlockedAt: Date.now(),
+            adminBlockedBy: (B.user || {}).id || "", adminBlockedByName: (B.user || {}).name || ""
+        }, { merge: true });
+        req.status = "blocked"; req.adminBlocked = true;
+        try { await B.pushNotification("market", `⛔ طلب شراء رجوع اتوقف`, `${req.playerName} عايز ${req.pct}% من ${req.investorName} — المدير وقّف الطلب، مفيش حاجة هتتنفذ.`, req.investorId); } catch (e) {}
+        try { await B.pushNotification("market", `⛔ طلبك لشراء حصتك اتوقف`, `${req.pct}% من ${req.investorName} — المدير وقّف الطلب.`, req.playerId); } catch (e) {}
+        B.showToast("الطلب اتوقف");
+    } catch (e) { console.warn("block buyback", e); B.showToast("الوقف ماحصلش — جرّب تاني", true); }
+    mkRender();
+    try { if (window.mkAdminRender) window.mkAdminRender(); } catch (e) {}
+}
+async function mkToggleBuybacksFrozen() {
+    await mkSetBuybacksFrozen(!mkBuybacksFrozen());
+    try { if (window.mkAdminRender) window.mkAdminRender(); } catch (e) {}
 }
 async function mkMaybeExecute(req) {
     if (!mkReqReady(req) || req.status === "executed") return false;
@@ -14699,6 +14731,7 @@ async function mkMaybeExecute(req) {
 async function mkAdminDecide(reqId, decision) {
     const req = (S.requests || []).find(x => x.id === reqId);
     if (!req || req.status !== "pending") return B.showToast("الطلب مش موجود", true);
+    if (req.type === "buyback") return B.showToast("ده طلب شراء رجوع — المستثمر هو اللي بيوافق، وانت تقدر توقفه", true);
     req.adminDecision = decision === "rejected" ? "rejected" : "approved";
     try {
         await setDoc(doc(db, "market_requests", reqId), {
@@ -14751,6 +14784,7 @@ async function mkRequestBuyback(playerId, investorId, pctWanted) {
     if (!h || Number(h.pct) <= 0) return B.showToast("المستثمر ده مامعاهوش حصة فيك", true);
     const pct = Math.round((Number(pctWanted || h.pct) || 0) * 100) / 100;
     if (pct <= 0 || pct > Number(h.pct)) return B.showToast("النسبة مش صح", true);
+    if (mkBuybacksFrozen()) return B.showToast("شراء الرجوع متوقف دلوقتي — المدير وقّفه", true);
     const q = mkSellQuote(st.price, pct);
     const bal = await mkVerifyPoints(me.id);
     if (!bal.ok) return B.showToast("مش قادرين نتأكد من رصيدك دلوقتي — الطلب مش هيتبعت", true);
@@ -14779,6 +14813,7 @@ async function mkBuybackDecide(reqId, decision) {
     if (!req || req.type !== "buyback") return B.showToast("الطلب مش موجود", true);
     if (B.normId(req.investorId) !== B.normId(me.id)) return B.showToast("الطلب ده مش عليك", true);
     if (req.status !== "pending") return B.showToast("الطلب ده اتقفل خلاص", true);
+    if (req.adminBlocked) return B.showToast("المدير وقّف الطلب ده", true);
     if (decision !== "approved") {
         req.investorDecision = "refused"; req.status = "refused";
         try {
@@ -14788,6 +14823,7 @@ async function mkBuybackDecide(reqId, decision) {
         } catch (e) { console.warn("buyback refuse", e); B.showToast("الرفض ماحصلش — جرّب تاني", true); }
         mkRender(); return;
     }
+    if (mkBuybacksFrozen()) return B.showToast("شراء الرجوع متوقف دلوقتي — المدير وقّفه", true);
     const pct = Number(req.pct) || 0;
     if (pct <= 0) return B.showToast("الطلب نسبة صفر — مرفوض", true);
     const h = (S.holdings || []).find(x => x && B.normId(x.playerId) === B.normId(req.playerId) && B.normId(x.investorId) === B.normId(req.investorId));
@@ -15598,7 +15634,9 @@ Object.assign(window, {
     mkFillSell: (id) => mkFillSell(id),
     mkPlayerReq: (id, d) => mkPlayerDecide(id, d),
     mkBuybackReq: (pid, iid, pct) => mkRequestBuyback(pid, iid, pct),
-    mkBuybackAns: (id, d) => mkBuybackDecide(id, d)
+    mkBuybackAns: (id, d) => mkBuybackDecide(id, d),
+    mkAdminBlockBuyback: (id) => mkBlockBuyback(id),
+    mkAdminBuybacksToggle: () => mkToggleBuybacksFrozen()
 });
 window.MKT = {
     MK, S, r2,
@@ -15613,7 +15651,8 @@ window.MKT = {
     requestBuy: mkRequestBuy, approveRequest: mkApproveRequest, rejectRequest: mkRejectRequest, executeBuy: mkExecuteBuy,
     verifyPoints: mkVerifyPoints,
     adminDecide: mkAdminDecide, playerDecide: mkPlayerDecide, reqReady: mkReqReady, reverseTrade: mkReverseTrade, claim: mkClaim,
-    requestBuyback: mkRequestBuyback, buybackDecide: mkBuybackDecide
+    requestBuyback: mkRequestBuyback, buybackDecide: mkBuybackDecide,
+    blockBuyback: mkBlockBuyback, setBuybacksFrozen: mkSetBuybacksFrozen, toggleBuybacksFrozen: mkToggleBuybacksFrozen
 };
 
 /* ---------- تشغيل ---------- */
@@ -16224,8 +16263,27 @@ function mkAdminRender() {
                 <span class="mk-admin-h">السوق كله</span>
                 <button class="mk-btn ${settings.frozen ? "mk-btn-gold" : "mk-btn-ghost"}" type="button" onclick="mkAdminFreeze()">${settings.frozen ? "▶️ رجّع التداول" : "⏸️ جمّد التداول"}</button>
             </div>
-            <div class="mk-admin-holders">لاعبين ${players.length} • مستثمرين ${(S.holdings || []).filter(h => Number(h.pct) > 0).length} • عروض مفتوحة ${openOrders.length}</div>
+            <div class="mk-admin-row">
+                <span class="mk-admin-h">شراء الرجوع</span>
+                <button class="mk-btn ${(S.settings || {}).buybacksFrozen ? "mk-btn-gold" : "mk-btn-ghost"}" type="button" onclick="mkAdminBuybacksToggle()">${(S.settings || {}).buybacksFrozen ? "▶️ رجّع شراء الرجوع" : "⏸️ وقّف شراء الرجوع"}</button>
+            </div>
+            <div class="mk-admin-holders">لاعبين ${players.length} • مستثمرين ${(S.holdings || []).filter(h => Number(h.pct) > 0).length} • عروض مفتوحة ${openOrders.length}${(S.settings || {}).buybacksFrozen ? " • شراء الرجوع موقوف" : ""}</div>
         </div>
+
+        ${(() => {
+            const bb = (S.requests || []).filter(r => r && r.type === "buyback" && r.status === "pending");
+            if (!bb.length) return "";
+            return `<div class="mk-admin">
+                <div class="mk-admin-row"><span class="mk-admin-h">طلبات شراء رجوع (${bb.length})</span></div>
+                ${bb.map(r => `<div class="mk-admin-item">
+                    <div class="mk-admin-name">${esc2(r.playerName || r.playerId)} ← ${esc2(r.investorName || r.investorId)}</div>
+                    <div class="mk-admin-holders">${r.pct}% بسعر ${money2(r.price)} = ${money2(r.gross)} نقطة • المستثمر ياخد ${money2(r.net)} • المستثمر: ${r.investorDecision === "approved" ? "✅ وافق" : r.investorDecision === "refused" ? "🚫 رفض" : "⏳ لسه ما ردش"}</div>
+                    <div class="mk-admin-actions">
+                        <button class="mk-mini" type="button" style="background:#7f1d1d;border-color:#ef4444;color:#fee2e2;" onclick="mkAdminBlockBuyback('${esc2(r.id)}')">وقّف الطلب</button>
+                    </div>
+                </div>`).join("")}
+            </div>`;
+        })()}
 
         <div class="mk-admin">
             <div class="mk-admin-row"><span class="mk-admin-h">إعدادات</span>
@@ -16244,7 +16302,7 @@ function mkAdminRender() {
         </div>` : ""}
 
         ${(() => {
-            const pend = (S.requests || []).filter(r => r.status === "pending");
+            const pend = (S.requests || []).filter(r => r.status === "pending" && r.type !== "buyback");
             return `<div class="mk-admin">
                 <div class="mk-admin-row"><span class="mk-admin-h">طلبات استثمار مستنية موافقتك (${pend.length})</span></div>
                 ${pend.length ? pend.map(r => `<div class="mk-admin-item">
@@ -16295,6 +16353,13 @@ function mkAdminRender() {
 }
 
 async function mkAdminFreeze() { await M.setFrozen(!(S.settings || {}).frozen); mkAdminRender(); }
+/* وقف طلب شراء رجوع قبل ما المستثمر يوافق — التنفيذ في محرك السوق، هنا الواجهة بس */
+async function mkAdminBlockBuyback(reqId) {
+    if (!AB.isAdmin()) return;
+    await M.blockBuyback(reqId);
+    mkAdminRender();
+}
+async function mkAdminBuybacksToggle() { await M.toggleBuybacksFrozen(); mkAdminRender(); }
 async function mkAdminSaveSettings() {
     const maxInv = Math.max(1, Math.min(100, Number((document.getElementById("mkSetMax") || {}).value) || 60));
     const fee = Math.max(0, Math.min(20, Number((document.getElementById("mkSetFee") || {}).value) || 3));

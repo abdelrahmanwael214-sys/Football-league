@@ -4207,7 +4207,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.22.51";
+        const PLH_APP_VERSION = "2026.12.22.52";
         function plhVerNum(v) { return String(v || "").split(/[^0-9]+/).filter(Boolean).map(Number); }
         function plhVerNewer(remote, local) {
             const a = plhVerNum(remote), b = plhVerNum(local);
@@ -17328,6 +17328,10 @@ function qzTheme() { return qzThemeFor(qzDayKey()); }
 const qzState = { dayKey: 0, attempt: null, qs: [], idx: 0, picked: null, locked: false, phase: "loading", left: 0, timer: null, score: 0, msg: "" };
 
 const qzEsc = (s) => QB.esc(String(s == null ? "" : s));
+/* معرّف مجموعة الأسئلة الشغالة: بيتقرا من app_settings/quiz_set لو موجود، وإلا الافتراضي.
+   المحاولة مربوطة بالتاريخ + معرّف المجموعة، فتغيير المجموعة بيفتح النهاردة بأسئلة جديدة. */
+const QZ_SET_DEFAULT = "s2";
+let qzSetId = QZ_SET_DEFAULT;
 /* يوم الكويز بيبدأ بعد نص الليل بالتوقيت المحلي — مش 10 بالليل */
 const qzDayKey = (ms) => {
     const t = ms == null ? Date.now() : Number(ms);
@@ -17415,7 +17419,7 @@ function qzBand(score) {
     for (const [min, pts] of QZ.BANDS) if (s >= min) return pts;
     return 0;
 }
-function qzAttemptId(dayKey, pid) { return `${dayKey}__${pid}`; }
+function qzAttemptId(dayKey, pid) { return `${dayKey}__${qzSetId}__${pid}`; }
 
 async function qzLoad() {
     const me = QB.user;
@@ -17423,8 +17427,16 @@ async function qzLoad() {
     qzState.dayKey = qzDayKey();
     if (qzState.loadedFor === qzState.dayKey + ":" + me.id) { qzRender(); return; }
     qzState.loadedFor = qzState.dayKey + ":" + me.id;
+    /* مجموعة الأسئلة الشغالة: بيانات (app_settings/quiz_set) لو موجودة */
+    try {
+        const sSnap = await QB.getDoc(QB.doc(QB.db, "app_settings", "quiz_set"));
+        if (sSnap.exists()) {
+            const sv = String((sSnap.data() || {}).setId || "").trim();
+            if (sv) qzSetId = sv;
+        }
+    } catch (e) { qzSetId = qzSetId || QZ_SET_DEFAULT; }
     try { qzState.seen = await qzSeenLoad(me.id); } catch (e) { qzState.seen = new Set(); }
-    qzState.qs = qzDailySet(qzState.dayKey, qzState.seen);
+    qzState.qs = qzDailySet(qzState.dayKey, qzState.seen, qzHash(qzSetId) % 997);
     qzState.phase = "loading";
     qzRender();
     try {

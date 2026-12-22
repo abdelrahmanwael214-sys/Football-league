@@ -4207,7 +4207,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.22.50";
+        const PLH_APP_VERSION = "2026.12.22.51";
         function plhVerNum(v) { return String(v || "").split(/[^0-9]+/).filter(Boolean).map(Number); }
         function plhVerNewer(remote, local) {
             const a = plhVerNum(remote), b = plhVerNum(local);
@@ -17328,13 +17328,19 @@ function qzTheme() { return qzThemeFor(qzDayKey()); }
 const qzState = { dayKey: 0, attempt: null, qs: [], idx: 0, picked: null, locked: false, phase: "loading", left: 0, timer: null, score: 0, msg: "" };
 
 const qzEsc = (s) => QB.esc(String(s == null ? "" : s));
-const qzDayKey = () => QB.dayNum();
+/* يوم الكويز بيبدأ بعد نص الليل بالتوقيت المحلي — مش 10 بالليل */
+const qzDayKey = (ms) => {
+    const t = ms == null ? Date.now() : Number(ms);
+    return Math.floor((t - new Date(t).getTimezoneOffset() * 60000) / 86400000);
+};
+
 
 /* ترتيب ثابت للبنك، واليوم بياخد 10 ورا بعض من غير تكرار لحد ما البنك يخلص، ونفس الـ10 لكل الناس */
-function qzOrder() {
+function qzOrder(salt) {
+    const s = Number(salt) || 0;
     const arr = QUIZ_BANK.map(x => x.id);
     arr.sort((a, b) => {
-        const ha = qzHash(a + "|plh-quiz-v1"), hb = qzHash(b + "|plh-quiz-v1");
+        const ha = qzHash(a + "|plh-quiz-v1|" + s), hb = qzHash(b + "|plh-quiz-v1|" + s);
         return ha - hb;
     });
     return arr;
@@ -17344,8 +17350,8 @@ function qzHash(s) {
     for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); }
     return h >>> 0;
 }
-function qzByDiff() {
-    const order = qzOrder(), byId = {}, out = { easy: [], medium: [], hard: [] };
+function qzByDiff(salt) {
+    const order = qzOrder(salt), byId = {}, out = { easy: [], medium: [], hard: [] };
     QUIZ_BANK.forEach(x => byId[x.id] = x);
     order.forEach(id => {
         const q = byId[id];
@@ -17356,8 +17362,8 @@ function qzByDiff() {
 }
 /* كل يوم: 5 سهل + 5 متوسط + 5 صعب، مرتبين من السهل للصعب.
    300 سؤال ÷ 15 = 20 يوم بالظبط من غير تكرار، وبعد كده الدورة تبدأ من الأول. */
-function qzDailySet(dayKey, seenSet) {
-    const buckets = qzByDiff();
+function qzDailySet(dayKey, seenSet, salt) {
+    const buckets = qzByDiff(salt);
     const per = Math.floor(QZ.PER_DAY / 3);
     const extra = QZ.PER_DAY - per * 3;
     const d = Number(dayKey) || 0;
@@ -17558,7 +17564,7 @@ function qzRender() {
             <div class="qz-h">خلصت كويز النهاردة</div>
             <div class="qz-score">${score}/${QZ.PER_DAY}</div>
             <div class="qz-sub">+${pts} نقطة اتحسبت في حسابك</div>
-            <div class="qz-lock">محاولة واحدة بس في اليوم — كويز جديد الساعة 10 بالليل.</div>
+            <div class="qz-lock">محاولة واحدة بس في اليوم — كويز جديد بعد نص الليل.</div>
         </div>`);
         return;
     }

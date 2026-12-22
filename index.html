@@ -4235,7 +4235,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.22.71";
+        const PLH_APP_VERSION = "2026.12.22.72";
         function plhVerNum(v) { return String(v || "").split(/[^0-9]+/).filter(Boolean).map(Number); }
         function plhVerNewer(remote, local) {
             const a = plhVerNum(remote), b = plhVerNum(local);
@@ -19549,7 +19549,21 @@ Object.assign(window, {
   window.coachVoiceTap = (i) => voiceTap(Number(i));
   window.coachVoiceText = (i) => { C.vbOpen = C.vbOpen || {}; C.vbOpen[i] = !C.vbOpen[i]; render(); };
 
+  function fallbackShell() {
+    const root = document.getElementById("coachRoot");
+    if (!root) return;
+    root.innerHTML = `<div class="co-wrap">
+      <div class="co-top">
+        <div class="co-top-l"><div class="co-ava-coach">م</div><div class="co-top-txt"><b>مدربك</b><div class="co-top-sub">جاهز</div></div></div>
+      </div>
+      <div class="co-chat"><div class="co-static"><div class="co-static-in"><div class="co-h2">مدربك</div><div class="co-sub">حصلت مشكلة في تحميل الجلسة. اسحب لتحديث الصفحة وهترجع.</div></div></div></div>
+    </div>`;
+  }
   function render() {
+    try { renderInner(); }
+    catch (e) { console.error("coach render", e); try { fallbackShell(); } catch (x) {} }
+  }
+  function renderInner() {
     const root = document.getElementById("coachRoot");
     if (!root) return;
     if (!B.user) { root.innerHTML = `<div class="co-wrap"><div class="co-card"><div class="co-h">🤖 مدربك</div><div class="co-sub">سجّل دخول الأول عشان المدرب يعرفك.</div></div></div>`; return; }
@@ -19748,6 +19762,7 @@ Object.assign(window, {
     try { await coachOpenGo(); } finally { window.__coachOpening = false; }
   }
   async function coachOpenGo() {
+    try { render(); } catch (e) {}                 /* الهيكل الأول — قبل أي انتظار */
     try { B.go("coachSec"); } catch (e) {}
     try {
       const bar = document.querySelector(".topbar");

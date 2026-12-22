@@ -4207,7 +4207,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.22.55";
+        const PLH_APP_VERSION = "2026.12.22.56";
         function plhVerNum(v) { return String(v || "").split(/[^0-9]+/).filter(Boolean).map(Number); }
         function plhVerNewer(remote, local) {
             const a = plhVerNum(remote), b = plhVerNum(local);
@@ -14673,19 +14673,33 @@ function mkAuctionMinBid(a) {
     if (top > 0) return r2(top + Math.max(1, r2(top * 0.02)));
     return r2(start);
 }
-async function mkCreateAuction(playerId, pctWanted, startPrice) {
+/* نسبة اللاعب المتاحة له في نفسه = 100 ناقص حصص الناس وناقص أي مزاد مفتوح على نفسه */
+function mkSelfFreePct(playerId) {
+    const others = (S.holdings || []).filter(h => h && B.normId(h.playerId) === B.normId(playerId))
+        .reduce((a, h) => a + (Number(h.pct) || 0), 0);
+    const locked = (S.auctions || []).filter(a => a && a.status === "open" && a.locked && a.self && B.normId(a.playerId) === B.normId(playerId))
+        .reduce((a, x) => a + (Number(x.lockedPct) || 0), 0);
+    return r2(Math.max(0, 100 - others - locked));
+}
+async function mkCreateAuction(playerId, pctWanted, startPrice, hoursWanted) {
     const me = B.user;
     if (!me) return B.showToast("سجّل دخول الأول", true);
     if (S.settings && S.settings.frozen) return B.showToast("السوق متجمّد دلوقتي", true);
     const pl = (B.players || []).find(p => p && p.id === playerId);
     if (!pl) return B.showToast("اللاعب مش في السوق", true);
+    const isSelf = B.normId(me.id) === B.normId(playerId);
     const hId = `${playerId}__${me.id}`;
     let live = null;
-    try {
-        const snap = await getDoc(doc(db, "market_holdings", hId));
-        if (snap.exists()) live = snap.data() || {};
-    } catch (e) { return B.showToast("مش قادرين نتأكد من حصتك دلوقتي — المزاد اتقفل", true); }
-    if (!live) return B.showToast("مفيش حصة في اللاعب ده", true);
+    if (isSelf) {
+        const free = mkSelfFreePct(playerId);
+        live = { pct: free, cost: 0 };
+    } else {
+        try {
+            const snap = await getDoc(doc(db, "market_holdings", hId));
+            if (snap.exists()) live = snap.data() || {};
+        } catch (e) { return B.showToast("مش قادرين نتأكد من حصتك دلوقتي — المزاد اتقفل", true); }
+        if (!live) return B.showToast("مفيش حصة في اللاعب ده", true);
+    }
     const held = r2(Number(live.pct) || 0);
     const pct = r2(Number(pctWanted || held) || 0);
     if (pct <= 0 || pct > held) return B.showToast("النسبة مش صح", true);
@@ -14694,17 +14708,36 @@ async function mkCreateAuction(playerId, pctWanted, startPrice) {
     const dup = (S.auctions || []).find(a => a && a.status === "open" && a.playerId === playerId && B.normId(a.investorId) === B.normId(me.id));
     if (dup) return B.showToast("عندك مزاد مفتوح على الحصة دي", true);
     const now = Date.now();
+    const hours = Math.max(1, Math.min(72, Math.floor(Number(hoursWanted) || mkAuctionHours())));
+    const heldCost = Number(live.cost) || 0;
+    const lockCost = r2(heldCost * (pct / Math.max(held, 0.0001)));
     const row = {
         playerId, playerName: pl.name, investorId: me.id, investorName: me.name,
-        pct, startPrice: start, status: "open", opensAt: now, closesAt: now + mkAuctionHours() * 3600000,
-        topBid: null, bidCount: 0, at: now, createdAt: serverTimestamp()
+        pct, startPrice: start, status: "open", opensAt: now, closesAt: now + hours * 3600000,
+        topBid: null, bidCount: 0, at: now, createdAt: serverTimestamp(),
+        /* الحصة بتتقفل هنا: بتخرج من المتاح لحد ما المزاد يقفل أو يتلغى */
+        locked: true, lockedPct: pct, lockedCost: lockCost, hours,
+        self: isSelf
     };
     try {
         const ref = doc(collection(db, "market_auctions"));
         await setDoc(ref, row);
+        /* نقص الحصة من المتاح بعد ما المزاد اتكتب — لو النقص فشل بنلغي المزاد.
+           في مزاد اللاعب على نفسه مفيش سطر حصة يتنقص: القفل بيتحسب من مزادات نفسه المفتوحة. */
+        if (!isSelf) try {
+            const leftPct = r2(Math.max(0, held - pct));
+            const leftCost = r2(Math.max(0, heldCost - lockCost));
+            await setDoc(doc(db, "market_holdings", hId), { pct: leftPct, cost: leftCost, updatedAt: serverTimestamp() }, { merge: true });
+            const hh = S.holdings.find(x => x && x.id === hId);
+            if (hh) { hh.pct = leftPct; hh.cost = leftCost; }
+        } catch (le) {
+            console.warn("auction lock", le);
+            try { await setDoc(doc(db, "market_auctions", ref.id), { status: "cancelled", note: "lock failed", settledAt: Date.now() }, { merge: true }); } catch (e) {}
+            return B.showToast("مقدرناش نقفل الحصة — المزاد مافتحش", true);
+        }
         S.auctions = (S.auctions || []).concat([Object.assign({ id: ref.id }, row)]);
-        try { await B.pushNotification("market", `🔨 مزاد جديد على ${pl.name}`, `${me.name} بيعرض ${pct}% — سعر البداية ${money(start)} نقطة، والمزاد بيقفل بعد ${mkAuctionHours()} ساعة.`); } catch (e) {}
-        B.showToast(`المزاد فتح على ${pct}% — بيقفل بعد ${mkAuctionHours()} ساعة`);
+        try { await B.pushNotification("market", `🔨 مزاد جديد على ${pl.name}`, `${me.name} بيعرض ${pct}% — سعر البداية ${money(start)} نقطة، والمزاد بيقفل بعد ${hours} ساعة.`); } catch (e) {}
+        B.showToast(`المزاد فتح على ${pct}% — الحصة اتقفلت من متاحك، وبيقفل بعد ${hours} ساعة`);
     } catch (e) { console.warn("auction create", e); B.showToast("المزاد مافتحش — جرّب تاني", true); }
     finally { mkRender(); }
 }
@@ -14777,6 +14810,19 @@ async function mkCancelAuction(auctionId) {
     try {
         a.status = "cancelled";
         await setDoc(doc(db, "market_auctions", auctionId), { status: "cancelled", cancelledAt: Date.now(), cancelledBy: me.id }, { merge: true });
+        /* الحصة المقفولة بترجع لصاحبها زي ما هي */
+        if (a.locked && !a.self && Number(a.lockedPct) > 0) {
+            try {
+                const hId2 = `${a.playerId}__${a.investorId}`;
+                const hs = await getDoc(doc(db, "market_holdings", hId2));
+                const cur = hs.exists() ? (hs.data() || {}) : {};
+                const backPct = r2(Number(cur.pct || 0) + Number(a.lockedPct));
+                const backCost = r2(Number(cur.cost || 0) + Number(a.lockedCost || 0));
+                await setDoc(doc(db, "market_holdings", hId2), { pct: backPct, cost: backCost, updatedAt: serverTimestamp() }, { merge: true });
+                const hh = S.holdings.find(x => x && x.id === hId2);
+                if (hh) { hh.pct = backPct; hh.cost = backCost; }
+            } catch (e) { console.warn("auction unlock", e); }
+        }
         const bidders = {};
         mkAuctionBids(a).forEach(b => { if (b && !b.withdrawn && b.bidderId) bidders[String(b.bidderId)] = b.bidderName || ""; });
         for (const bid of Object.keys(bidders)) {
@@ -14836,17 +14882,34 @@ async function mkSettleAuction(auctionId) {
     if (!bid || !bid.bidderId) {
         a.status = "unsold";
         try { await setDoc(doc(db, "market_auctions", auctionId), { status: "unsold", settledAt: Date.now() }, { merge: true }); } catch (e) {}
+        /* مفيش مزايدة: الحصة المقفولة بترجع للبائع */
+        if (a.locked && !a.self && Number(a.lockedPct) > 0) {
+            try {
+                const hId3 = `${a.playerId}__${a.investorId}`;
+                const hs3 = await getDoc(doc(db, "market_holdings", hId3));
+                const cur3 = hs3.exists() ? (hs3.data() || {}) : {};
+                const bp = r2(Number(cur3.pct || 0) + Number(a.lockedPct));
+                const bc = r2(Number(cur3.cost || 0) + Number(a.lockedCost || 0));
+                await setDoc(doc(db, "market_holdings", hId3), { pct: bp, cost: bc, updatedAt: serverTimestamp() }, { merge: true });
+                const hh3 = S.holdings.find(x => x && x.id === hId3);
+                if (hh3) { hh3.pct = bp; hh3.cost = bc; }
+                try { await B.pushNotification("market", `مزادك على ${a.playerName} خلص من غير مزايدة`, `رجعتلك ${a.pct}% زي ما هي.`, a.investorId); } catch (e) {}
+            } catch (e) { console.warn("auction unlock unsold", e); }
+        }
         return false;
     }
     const pct = r2(Number(a.pct) || 0);
     const gross = r2(Number(bid.amount) || 0);
     if (pct <= 0 || gross <= 0) return false;
-    /* الحصة لازم تكون موجودة عند البائع */
+    /* الحصة لازم تكون موجودة عند البائع — إلا لو مقفولة مع المزاد نفسه (خرجت من المتاح وقت الفتح) */
     let live = null;
-    try {
-        const snap = await getDoc(doc(db, "market_holdings", `${a.playerId}__${a.investorId}`));
-        if (snap.exists()) live = snap.data() || {};
-    } catch (e) { B.showToast("مش قادرين نتأكد من حصة البائع — التسليم اتقفل", true); return false; }
+    if (a.locked) live = { pct: r2(Number(a.lockedPct || pct)), cost: r2(Number(a.lockedCost || 0)) };
+    else {
+        try {
+            const snap = await getDoc(doc(db, "market_holdings", `${a.playerId}__${a.investorId}`));
+            if (snap.exists()) live = snap.data() || {};
+        } catch (e) { B.showToast("مش قادرين نتأكد من حصة البائع — التسليم اتقفل", true); return false; }
+    }
     if (!live || r2(Number(live.pct) || 0) < pct) {
         a.status = "cancelled";
         try { await setDoc(doc(db, "market_auctions", auctionId), { status: "cancelled", note: "no holding", settledAt: Date.now() }, { merge: true }); } catch (e) {}
@@ -14865,10 +14928,13 @@ async function mkSettleAuction(auctionId) {
         await B.adjustPoints(a.investorId, a.investorName, net, `بيع ${pct}% من ${a.playerName} في مزاد (بعد عمولة 3%)`, false);
         const plObj = (B.players || []).find(p => p && p.id === a.playerId);
         if (plObj && toPlayer > 0) await B.adjustPoints(plObj.id, plObj.name, toPlayer, `عمولة مزاد 2% — ${a.playerName}`, false);
-        const sH = S.holdings.find(h => h && h.id === `${a.playerId}__${a.investorId}`);
-        const left = r2(Math.max(0, r2(Number(live.pct) || 0) - pct));
-        if (sH) sH.pct = left;
-        await setDoc(doc(db, "market_holdings", `${a.playerId}__${a.investorId}`), { pct: left, updatedAt: serverTimestamp() }, { merge: true });
+        /* لو الحصة كانت مقفولة فهي خرجت من المتاح خلاص — مفيش خصم تاني */
+        if (!a.locked && !a.self) {
+            const sH = S.holdings.find(h => h && h.id === `${a.playerId}__${a.investorId}`);
+            const left = r2(Math.max(0, r2(Number(live.pct) || 0) - pct));
+            if (sH) sH.pct = left;
+            await setDoc(doc(db, "market_holdings", `${a.playerId}__${a.investorId}`), { pct: left, updatedAt: serverTimestamp() }, { merge: true });
+        }
         const bId = `${a.playerId}__${bid.bidderId}`;
         const bH = S.holdings.find(h => h && h.id === bId) || { id: bId, playerId: a.playerId, investorId: bid.bidderId, investorName: bid.bidderName, pct: 0, cost: 0 };
         bH.pct = r2(Number(bH.pct || 0) + pct);
@@ -16132,22 +16198,63 @@ function mkBidUI(auctionId) {
             <button class="mk-btn mk-btn-gold" type="button" onclick="mkDialogClose();mkPlaceBid('${mkEsc(a.id)}','${v}')">تأكيد المزايدة</button>
         </div>`);
 }
+/* مدخل واحد: يعرض حصة من نفسه أو حصة عنده في لاعب تاني */
+function mkAuctionPickerUI() {
+    const me = B.user;
+    if (!me) return B.showToast("سجّل دخول الأول", true);
+    const opts = [];
+    const selfFree = mkSelfFreePct(me.id);
+    if (selfFree > 0) opts.push({ id: me.id, label: `نفسك — متاح ${selfFree}%`, pct: selfFree });
+    (S.holdings || []).filter(h => h && B.normId(h.investorId) === B.normId(me.id) && Number(h.pct) > 0 && B.normId(h.playerId) !== B.normId(me.id))
+        .forEach(h => {
+            const pl = (B.players || []).find(p => p && p.id === h.playerId);
+            opts.push({ id: h.playerId, label: `${(pl && pl.name) || h.playerId} — معاك ${h.pct}%`, pct: Number(h.pct) });
+        });
+    if (!opts.length) return B.showToast("مفيش حاجة تقدر تعرضها في مزاد", true);
+    mkDialog(`
+        <div class="mk-dlg-h">اعمل مزاد</div>
+        <label class="mk-lbl">هتعرض إيه؟</label>
+        <select id="mkAucTarget" class="mk-input" style="font-size:15px!important;">
+            ${opts.map(o => `<option value="${mkEsc(o.id)}" data-pct="${o.pct}">${mkEsc(o.label)}</option>`).join("")}
+        </select>
+        <div class="mk-prev" style="font-size:11.5px;color:#94a3b8;text-align:center;margin-top:8px">تقدر تعرض لحد اللي معاك بس. الحصة بتتقفل من متاحك طول ما المزاد مفتوح، وبترجعلك لو اتلغى أو مفيش مزايدة.</div>
+        <div class="mk-dlg-actions">
+            <button class="mk-btn mk-btn-ghost" type="button" onclick="mkDialogClose()">إلغاء</button>
+            <button class="mk-btn mk-btn-gold" type="button" onclick="mkAuctionPickerNext()">التالي</button>
+        </div>`);
+}
+function mkAuctionPickerNext() {
+    const sel = document.getElementById("mkAucTarget");
+    if (!sel) return;
+    const id = sel.value;
+    const opt = sel.options[sel.selectedIndex];
+    const pct = Number((opt && opt.dataset && opt.dataset.pct) || 0);
+    mkDialogClose();
+    if (!id || !(pct > 0)) return B.showToast("اختار حاجة صحيحة", true);
+    mkCreateAuctionUI(id, pct);
+}
 function mkCreateAuctionUI(playerId, pct) {
     const pl = (B.players || []).find(p => p && p.id === playerId) || {};
     const st = S.prices[playerId] || {};
     const maxPct = r2(Number(pct) || 0);
     const price = Number(st.price) || 0;
     mkDialog(`
-        <div class="mk-dlg-h">اعرض في مزاد</div>
+        <div class="mk-dlg-h">اعمل مزاد</div>
         <div class="mk-dlg-big">
             <div class="lbl">${mkEsc(pl.name || playerId)} • السوق ${mkMoney(price)} للنسبة كاملة</div>
             <div class="num" id="mkAucBig">${mkMoney(price * maxPct / 100)}</div>
             <div class="who" id="mkAucBigSub">قيمة ${maxPct}% من حصتك</div>
         </div>
         <div class="mk-dlg-rows">
-            <div class="mk-dlg-row"><span>معاك</span><b>${maxPct}%</b></div>
-            <div class="mk-dlg-row"><span>المدة</span><b>${mkAuctionHours()} ساعة</b></div>
+            <div class="mk-dlg-row"><span>${B.user && B.normId(B.user.id) === B.normId(playerId) ? "متاح من نفسك" : "معاك (متاح للمزاد)"}</span><b>${maxPct}%</b></div>
         </div>
+        <label class="mk-lbl">المدة</label>
+        <select id="mkAucHours" class="mk-input" style="font-size:15px!important;">
+            <option value="1">ساعة واحدة</option>
+            <option value="6">6 ساعات</option>
+            <option value="24" selected>24 ساعة</option>
+            <option value="48">48 ساعة</option>
+        </select>
         <label class="mk-lbl">النسبة اللي هتعرضها (%)</label>
         <input id="mkAucPct" class="mk-input" type="number" min="0.1" max="${maxPct}" step="0.1" value="${maxPct}"
             oninput="mkAucLive('${mkEsc(playerId)}','${maxPct}')">
@@ -16190,6 +16297,8 @@ function mkAucLive(playerId, maxPct) {
 function mkAucGo(playerId, maxPct) {
     const pctEl = document.getElementById("mkAucPct");
     const startEl = document.getElementById("mkAucStart");
+    const hoursEl = document.getElementById("mkAucHours");
+    const hours = Math.max(1, Math.min(72, Math.floor(Number(hoursEl && hoursEl.value) || 24)));
     const cap = r2(Number(maxPct) || 0);
     const p = r2(Number(pctEl && pctEl.value) || 0);
     const v = r2(Number(startEl && startEl.value) || 0);
@@ -16197,7 +16306,7 @@ function mkAucGo(playerId, maxPct) {
     if (p > cap) return B.showToast(`النسبة أكتر من اللي معاك (${cap}%)`, true);
     if (v <= 0) return B.showToast("اكتب سعر بداية", true);
     mkDialogClose();
-    mkCreateAuction(playerId, p, v);
+    mkCreateAuction(playerId, p, v, hours);
 }
 
 /* ===== طلباتي المعلقة: كل حاجة لسه ما اتنفذتش وبتخص اللاعب — بتتشال أول ما تتنفذ أو تتلغي ===== */
@@ -16411,6 +16520,7 @@ function mkPortfolioHTML() {
     if (!me) return `<div class="mk-empty">سجّل دخول</div>`;
     const mine = S.holdings.filter(h => h.investorId === me.id && Number(h.pct) > 0);
     if (!mine.length) return `<div class="mk-empty">لسه مامعاكش حصص. ابدأ من السوق.</div>`;
+    const picker = `<div style="margin-bottom:10px"><button class="mk-btn mk-btn-gold" type="button" style="width:100%" onclick="mkAuctionPickerUI()">🔨 اعمل مزاد (على نفسك أو على حصة عندك)</button></div>`;
     const rows = mine.map(h => {
         const pl = (B.players || []).find(p => p && p.id === h.playerId);
         const st = S.prices[h.playerId] || {};
@@ -16427,7 +16537,7 @@ function mkPortfolioHTML() {
                 <div class="mk-card-sub">${h.pct}% • اشتريت بـ ${mkMoney(avg)}/نسبة • قيمتهم ${mkMoney(val)}</div>
                 <button class="mk-openbtn" type="button" onclick="mkOpenPlayer('${mkEsc(h.playerId)}')">ادخل على اللاعب</button>
                 <button class="mk-mini" type="button" style="margin-top:6px" onclick="mkInstantExitUI('${mkEsc(h.playerId)}','${h.pct}')">خروج فوري (خصم ${Math.round(mkExitDiscount() * 100)}%)</button>
-                <button class="mk-mini" type="button" style="margin-top:6px" onclick="mkCreateAuctionUI('${mkEsc(h.playerId)}','${h.pct}')">اعرض في مزاد (${mkAuctionHours()} ساعة)</button>
+                <button class="mk-mini" type="button" style="margin-top:6px" onclick="mkCreateAuctionUI('${mkEsc(h.playerId)}','${h.pct}')">اعمل مزاد على حصتك 🔨</button>
             </div>
             <div class="mk-card-right">
                 <div class="mk-card-price ${Math.abs(pl2) < 0.005 ? "flat" : (up ? "up" : "down")}">${Math.abs(pl2) < 0.005 ? "بدون تغيير" : (up ? "+" : "") + mkMoney(pl2)}</div>
@@ -16435,7 +16545,7 @@ function mkPortfolioHTML() {
             </div>
         </div>`;
     }).join("");
-    return `<div class="mk-list">${rows}</div>`;
+    return `<div>${picker}<div class="mk-list">${rows}</div></div>`;
 }
 
 function mkLogHTML() {
@@ -16709,6 +16819,8 @@ Object.assign(window, {
     mkBidUI: (id) => mkBidUI(id),
     mkAucLive: (pid, cap) => mkAucLive(pid, cap),
     mkCreateAuctionUI: (pid, pct) => mkCreateAuctionUI(pid, pct),
+    mkAuctionPickerUI: () => mkAuctionPickerUI(),
+    mkAuctionPickerNext: () => mkAuctionPickerNext(),
     mkAucGo: (pid, pct) => mkAucGo(pid, pct),
     mkPlaceBid: (id, amt) => mkPlaceBid(id, amt),
     mkWithdrawBid: (id) => mkWithdrawBid(id),

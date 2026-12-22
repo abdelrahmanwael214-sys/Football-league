@@ -4207,7 +4207,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.22.53";
+        const PLH_APP_VERSION = "2026.12.22.54";
         function plhVerNum(v) { return String(v || "").split(/[^0-9]+/).filter(Boolean).map(Number); }
         function plhVerNewer(remote, local) {
             const a = plhVerNum(remote), b = plhVerNum(local);
@@ -14550,7 +14550,8 @@ const MK = {
     FRIENDLY_WEIGHT: 0.20,     /* الودية 20% من الرسمية */
     MAX_INVESTOR: 0.60,        /* سقف المستثمر في اللاعب */
     SELL_FEE: 0.03, FEE_PLAYER: 0.02, FEE_BURN: 0.01,
-    INVESTOR_COVER: 0.60,      /* 60% على اللاعب و40% على التطبيق */
+    INVESTOR_COVER: 0.60,      /* قديم — مش مستخدم في التوزيع الجديد */
+    HOLDER_SPLIT: 0.20,        /* 20% من أي نقاط بيكسبها اللاعب بتتوزّع على حصصه، و80% ليه */
     OFFER_MS: 10 * 3600 * 1000,
     HISTORY_MAX: 80
 };
@@ -15045,13 +15046,14 @@ async function mkDemandBonus(compId, compName) {
 
 /* توزيع تغيّر نقاط اللاعب على المستثمرين: 60% على اللاعب و40% على التطبيق */
 function mkDistributePlan(deltaPoints, holders) {
+    const d = Number(deltaPoints) || 0;
+    /* بنوزّع على المكسب بس: أي نقاط بيكسبها اللاعب = 20% منها لحصصه (بالتقسيم على نسبتهم) و80% ليه */
+    if (d <= 0) return [];
     return (holders || []).map(h => {
         const share = Number(h.pct) || 0;
-        const gross = r2(Number(deltaPoints) * (share / 100));
-        const fromPlayer = r2(gross * MK.INVESTOR_COVER);
-        const fromApp = r2(gross - fromPlayer);
-        return { holder: h, gross, fromPlayer, fromApp };
-    }).filter(x => x.gross !== 0);
+        const gross = r2(d * (share / 100) * MK.HOLDER_SPLIT);
+        return { holder: h, gross, fromPlayer: gross, fromApp: 0 };
+    }).filter(x => x.gross > 0);
 }
 function mkCanBuy(playerId, investorId, pctWanted, holdings) {
     const list = holdings || S.holdings;
@@ -15302,11 +15304,10 @@ async function mkDistribute(playerId, deltaPoints, reason) {
             try { mkQueueInvestorNotif(x.holder.investorId, invName, (B.players.find(p => p.id === playerId) || {}).name || playerId, x.gross); } catch (e) {}
             done.push({ investorId: x.holder.investorId, gross: x.gross, fromPlayer: x.fromPlayer, fromApp: x.fromApp });
         }
-        /* اللاعب بيتحمّل 80% بس من اللي اداّه، و20% التطبيق بيغطيها.
-           وفي الخسارة العكس: 80% من خسارة المستثمر بترجع للاعب، و20% التطبيق بيغطيها. */
+        /* اللاعب بيدفع الـ20% بس اللي اتوزّعت على حصصه، والتطبيق مش بيدفع حاجة */
         if (Math.abs(playerCharge) > 0.001) {
             const pl = (B.players || []).find(p => p && B.normId(p.id) === B.normId(playerId));
-            try { await B.adjustPoints(playerId, (pl && pl.name) || playerId, -r2(playerCharge), `حصة المستثمرين (80% من التوزيع)`, false); } catch (e) { console.warn("distribute player", e); }
+            try { await B.adjustPoints(playerId, (pl && pl.name) || playerId, -r2(playerCharge), `حصة المستثمرين (20% من نقاطك)`, false); } catch (e) { console.warn("distribute player", e); }
         }
         try {
             await setDoc(doc(collection(db, "market_trades")), {
@@ -15856,7 +15857,8 @@ async function mkSetFrozen(on) {
 }
 
 /* ---------- تغيّر نقاط اللاعب بيوزّع على المستثمرين ---------- */
-const MK_NO_FLOW = /شراء .*%|بيع حصة|عرض |عمولة|توزيع|حصة المستثمرين|رجوع حصتك|حصة من ربح بيع|إضافة يدوية|خصم يدوي|تعديل يدوي|تراجع عن خصم/;
+/* اللي مش بيتوزّع: حركة السوق نفسها، النقاط اليدوية من المدير، ونقاط الكويز */
+const MK_NO_FLOW = /شراء .*%|بيع حصة|عرض |عمولة|توزيع|حصة المستثمرين|رجوع حصتك|حصة من ربح بيع|إضافة يدوية|خصم يدوي|تعديل يدوي|تراجع عن خصم|كويز|كويز يومي/;
 window.mkOnPointsChange = async (pid, delta, reason) => {
     try {
         if (!S.loaded || mkDistributing) return;

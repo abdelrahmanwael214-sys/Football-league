@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.22.80">
+    <meta name="plh-build" content="2026.12.22.81">
     <meta name="mobile-web-app-capable" content="yes">
     <title>دوري المحترفين | Pro League Hub</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -4188,9 +4188,17 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
             if (_renderRafId) return;
             _renderRafId = requestAnimationFrame(() => {
                 _renderRafId = null;
+                const _sy = window.scrollY || 0;
+                const _secEl = document.querySelector(".sec:not(.hidden)");
+                const _st = _secEl ? _secEl.scrollTop : 0;
                 computeBountyMap();
                 computeClasicoRadar();
                 renderAll();
+                try {
+                    if (Math.abs((window.scrollY || 0) - _sy) > 2) window.scrollTo(0, _sy);
+                    const _s2 = document.querySelector(".sec:not(.hidden)");
+                    if (_s2 && Math.abs(_s2.scrollTop - _st) > 2) _s2.scrollTop = _st;
+                } catch (e) {}
             });
         }
         /* رسم الأيقونات جوه الجذور اللي اتغيرت بس — مفيش مسح للأيكونات في الصفحة كلها */
@@ -4236,7 +4244,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.22.80";
+        const PLH_APP_VERSION = "2026.12.22.81";
         function plhVerNum(v) { return String(v || "").split(/[^0-9]+/).filter(Boolean).map(Number); }
         function plhVerNewer(remote, local) {
             const a = plhVerNum(remote), b = plhVerNum(local);
@@ -19079,6 +19087,7 @@ Object.assign(window, {
     try { await saveCoachField(C.pid, { paused: C.paused }); } catch (e) {}
     render();
   }
+  window.coachJumpNew = () => { C.newPill = false; C.holdScroll = 0; render(); setTimeout(() => coachScroll(), 30); };
   window.coachResumeFromComposer = async () => {
     try { B.showToast("شغّل الوقت الأول عشان تقدر تكتب"); } catch (e) {}
     await persistTimer();
@@ -19283,6 +19292,7 @@ Object.assign(window, {
       await saveThread();
     } catch (e) { console.warn("coach reply", e); C.thread.msgs.push({ r: "c", t: "حصلت مشكلة وأنا بجهز الرد — جرّب تبعت السؤال تاني.", at: Date.now() }); }
     C.busy = false;
+    { const _c = document.getElementById("coChat"); if (_c && (_c.scrollHeight - _c.scrollTop - _c.clientHeight > 120)) C.newPill = true; }
     render();
     if (C.voiceOn && TTS_OK) {
       const last = (C.thread.msgs || []).length - 1;
@@ -19607,50 +19617,13 @@ Object.assign(window, {
 
   /* ---------- فويس من اللاعب ---------- */
   const REC = { on: false, rec: null, chunks: [], t0: 0, iv: null, stream: null };
-  function recSupported() {
-    return !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia && window.MediaRecorder);
-  }
   function recPaint() {
-    const b = document.getElementById("coMic");
-    if (b) b.classList.toggle("on", REC.on);
     const lab = document.getElementById("coRecLabel");
-    if (lab) lab.textContent = REC.on ? "● " + Math.floor((Date.now() - REC.t0) / 1000) + "s / 60s" : "";
+    if (lab && !lab.textContent) lab.textContent = "";
   }
-  async function recStart() {
-    if (REC.on) return;
-    if (!recSupported()) return recFallback();
-    try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      REC.stream = stream;
-      const mime = (window.MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported("audio/webm")) ? "audio/webm" : "";
-      const rec = mime ? new MediaRecorder(stream, { mimeType: mime }) : new MediaRecorder(stream);
-      REC.chunks = []; REC.rec = rec; REC.on = true; REC.t0 = Date.now();
-      rec.ondataavailable = (e) => { if (e.data && e.data.size) REC.chunks.push(e.data); };
-      rec.onstop = () => { recFinish(); };
-      rec.start();
-      REC.iv = setInterval(() => { recPaint(); if (Date.now() - REC.t0 >= 60000) recStop(); }, 500);
-      recPaint();
-    } catch (e) {
-      recFallback(e);
-    }
-  }
-  function recStop() {
-    if (!REC.on) return;
-    try { REC.rec.stop(); } catch (e) {}
-  }
-  function recCleanup() {
-    clearInterval(REC.iv); REC.iv = null;
-    try { if (REC.stream) REC.stream.getTracks().forEach(t => t.stop()); } catch (e) {}
-    REC.stream = null; REC.rec = null; REC.on = false; recPaint();
-  }
-  async function recFinish() {
-    const chunks = REC.chunks.slice();
-    const dur = Math.round((Date.now() - REC.t0) / 1000);
-    recCleanup();
-    if (!chunks.length) return B.showToast("مفيش صوت اتسجل — جرّب تاني", true);
-    const blob = new Blob(chunks, { type: chunks[0].type || "audio/webm" });
-    await sendVoiceBlob(blob, dur);
-  }
+  function recCleanup() {}
+  function recStop() {}
+  function recFinish() {}
   function recFallback(err) {
     recCleanup();
     try { B.showToast("المايك مش متاح هنا — اختار تسجيل من الموبايل", true); } catch (e) {}
@@ -19702,12 +19675,34 @@ Object.assign(window, {
     if (!j || j.ok === false) throw new Error((j && j.error) || "voice failed");
     return j;
   }
-  window.coachMic = () => { if (REC.on) recStop(); else recStart(); };
+  /* المايك بيفتح مسجل الموبايل نفسه — من غير أي إذن من الـ WebView */
+  window.coachMic = () => {
+    const el = document.getElementById("coAudioFile");
+    if (el) el.click();
+  };
+  function audioDuration(file) {
+    return new Promise((resolve) => {
+      try {
+        const url = URL.createObjectURL(file);
+        const a = new Audio();
+        a.preload = "metadata";
+        a.onloadedmetadata = () => { const d = Number(a.duration) || 0; URL.revokeObjectURL(url); resolve(d); };
+        a.onerror = () => { URL.revokeObjectURL(url); resolve(0); };
+        a.src = url;
+        setTimeout(() => resolve(0), 4000);
+      } catch (e) { resolve(0); }
+    });
+  }
   window.coachAudioFile = async (input) => {
     const f = input && input.files && input.files[0];
     if (input) input.value = "";
-    if (!f) return;
-    await sendVoiceBlob(f, 0);
+    if (!f) return;                        /* اتلغى — مفيش رسالة ولا خطأ */
+    const lab = document.getElementById("coRecLabel");
+    if (lab) lab.textContent = "بيتجهز…";
+    const dur = await audioDuration(f);
+    if (dur > 62) { if (lab) lab.textContent = ""; return B.showToast("التسجيل طويل، خليه أقصر من دقيقة", true); }
+    if (lab) lab.textContent = "";
+    await sendVoiceBlob(f, Math.round(dur));
   };
 
   /* ---------- فويس نوت ---------- */
@@ -19836,6 +19831,9 @@ Object.assign(window, {
   function renderInner() {
     const root = document.getElementById("coachRoot");
     if (!root) return;
+    const _chat = document.getElementById("coChat");
+    const _prevTop = _chat ? _chat.scrollTop : 0;
+    const _atBottom = _chat ? (_chat.scrollHeight - _chat.scrollTop - _chat.clientHeight < 48) : true;
     if (!B.user) { root.innerHTML = `<div class="co-wrap"><div class="co-card"><div class="co-h">🤖 مدربك</div><div class="co-sub">سجّل دخول الأول عشان المدرب يعرفك.</div></div></div>`; return; }
     const p = myPlayerDoc();
     const st = cState(p);
@@ -19921,6 +19919,7 @@ Object.assign(window, {
       </div>` : "";
     root.innerHTML = `<div class="co-wrap">${top}
       <div class="co-chat" id="coChat">${rows}${typing}<div class="co-anchor" id="coAnchor"></div></div>
+      ${C.newPill ? `<button class="co-newpill" type="button" onclick="coachJumpNew()">رسالة جديدة ↓</button>` : ""}
       <div class="co-bottom">
         ${C.img ? `<div class="co-prev"><img src="${C.img.dataUrl}" alt=""><div class="co-prev-x" onclick="coachClearImg()">✕</div></div>` : ""}
         ${C.imgBusy ? `<div class="co-prev-t" style="text-align:center;">بنجهّز الصورة…</div>` : ""}
@@ -19944,7 +19943,11 @@ Object.assign(window, {
     </div>`;
     paintFormationCards();
     restoreCoachUI(false);
-    coachScroll();
+    const _ch2 = document.getElementById("coChat");
+    if (_ch2) {
+      if (_atBottom) { coachScroll(); C.newPill = false; }
+      else _ch2.scrollTop = _prevTop;      /* القارئ اللي طالع فوق ميتزحلش */
+    }
   }
   function coachScroll() {
     if (C.holdScroll && Date.now() - C.holdScroll < 2500) return;
@@ -20213,6 +20216,7 @@ Object.assign(window, {
     .co-tchip.warn{color:#fcd34d;background:rgba(245,158,11,.15);border-color:rgba(245,158,11,.45)}
     .co-tchip.zero{color:#fca5a5;background:rgba(239,68,68,.15);border-color:rgba(239,68,68,.45)}
     .co-pausebtn{width:auto !important;padding:0 9px !important;font-size:10.5px;font-weight:900;border-radius:999px !important}
+    .co-newpill{position:absolute;left:50%;transform:translateX(-50%);bottom:96px;z-index:5;border:0;border-radius:999px;padding:7px 14px;font-size:11px;font-weight:900;background:#7c3aed;color:#fff;box-shadow:0 6px 18px rgba(0,0,0,.4);cursor:pointer}
     .co-lockbar{width:100%;text-align:center;font-size:12.5px;font-weight:800;color:#fca5a5;background:rgba(239,68,68,.1);border:1px solid rgba(239,68,68,.3);border-radius:22px;padding:14px 12px;line-height:1.7}
     .co-lockbar-s{font-size:10.5px;font-weight:700;color:#94a3b8;margin-top:3px}
     .co-voice{width:auto !important;padding:0 11px !important;font-size:11px;font-weight:900;border-radius:999px !important}

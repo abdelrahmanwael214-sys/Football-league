@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.22.87">
+    <meta name="plh-build" content="2026.12.22.88">
     <meta name="mobile-web-app-capable" content="yes">
     <title>دوري المحترفين | Pro League Hub</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -46,6 +46,7 @@
 
         body {
             position: relative;
+            min-height: 100vh;
             z-index: 0;
             min-height: 100vh;
             min-height: 100dvh;
@@ -2137,6 +2138,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
 
 </head>
 <body>
+<div id="plhTopSpacer" aria-hidden="true" style="height:2px;width:100%;display:block;background:transparent;margin:0;padding:0;pointer-events:none"></div>
 
     <!-- ===== SPLASH SCREEN ===== -->
     <div id="splashScreen" class="splash">
@@ -4244,7 +4246,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.22.87";
+        const PLH_APP_VERSION = "2026.12.22.88";
         function plhVerNum(v) { return String(v || "").split(/[^0-9]+/).filter(Boolean).map(Number); }
         function plhVerNewer(remote, local) {
             const a = plhVerNum(remote), b = plhVerNum(local);
@@ -19872,7 +19874,7 @@ Object.assign(window, {
     try {
       const ch = document.getElementById("coChat");
       const inp = document.getElementById("coInput");
-      sessionStorage.setItem("plh_coach_ui", JSON.stringify({ scroll: ch ? ch.scrollTop : 0, draft: inp ? inp.value : (C.draft || "") }));
+      sessionStorage.setItem("plh_coach_ui", JSON.stringify({ scroll: ch ? ch.scrollTop : 0, draft: inp ? inp.value : (C.draft || ""), left: (C.liveLeft == null ? null : C.liveLeft), paused: !!C.paused, at: Date.now(), day: dayKeyCairo() }));
     } catch (e) {}
   }
   function readCoachUI() {
@@ -20161,7 +20163,10 @@ Object.assign(window, {
     try {
       const _p = myPlayerDoc();
       const _st = cState(_p);
+      const _ui = readCoachUI();
       C.liveLeft = _st.left;
+      if (_ui && _ui.day === dayKeyCairo() && typeof _ui.left === "number" && _ui.left >= 0 && _ui.left <= _st.left) C.liveLeft = _ui.left;
+      if (_ui && _ui.day === dayKeyCairo() && typeof _ui.paused === "boolean") C.paused = _ui.paused;
       C.paused = _st.paused || _st.left <= 0;
       C.lastAct = Date.now();
       C.usedLocal = 0;
@@ -20530,3 +20535,24 @@ Object.assign(window, {
   setTimeout(check, 5000);
 })();
 </script>
+
+<script>
+(function(){
+  function offZero(){
+    try {
+      if (window.scrollY <= 0 && document.documentElement.scrollHeight > window.innerHeight + 1) {
+        var lg = document.getElementById("loginScreen");
+        if (lg && !lg.classList.contains("hidden")) return;
+        requestAnimationFrame(function(){ try { window.scrollTo(0, 1); } catch (e) {} });
+      }
+    } catch (e) {}
+  }
+  window.addEventListener("scroll", offZero, { passive: true });
+  window.addEventListener("resize", offZero, { passive: true });
+  document.addEventListener("visibilitychange", function(){ if (!document.hidden) setTimeout(offZero, 80); });
+  setTimeout(offZero, 300);
+  setTimeout(offZero, 1500);
+  window.__plhOffZero = offZero;
+})();
+</script>
+<div id="plhBottomSpacer" aria-hidden="true" style="height:2px;width:100%;display:block;background:transparent;margin:0;padding:0;pointer-events:none"></div>

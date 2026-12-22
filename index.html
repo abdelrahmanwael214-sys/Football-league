@@ -2503,6 +2503,12 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
             <div id="compMatchesView">
                 <div class="panel">
                     <div class="sec-head">
+                        <div class="sec-title"><i data-lucide="list-ordered" style="color:#fcd34d;"></i><span>جدول المباريات — كل لاعب ضد كل لاعب</span></div>
+                    </div>
+                    <div id="rrPublicBox"></div>
+                </div>
+                <div class="panel">
+                    <div class="sec-head">
                         <div class="sec-title"><i data-lucide="clock" style="color:#06b6d4;"></i><span>المباريات القادمة (توقعات • بوستر • تحفيل)</span></div>
                         <span id="schedCount" class="badge">0</span>
                     </div>
@@ -3098,6 +3104,12 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
 
             <!-- ADMIN TAB 3: SCHEDULE MATCHES -->
             <div id="aTabMatches" class="admin-tab-pane hidden">
+                <div class="panel">
+                    <div class="sec-head"><div class="sec-title"><i data-lucide="list-ordered" style="color:#fcd34d;"></i><span>جدول المباريات — كل لاعب ضد كل لاعب</span></div></div>
+                    <div class="field"><label>المسابقة</label><select id="rrCompSel"></select></div>
+                    <button id="rrGenBtn" class="btn btn-gold btn-full btn-sm" type="button" style="margin-bottom:10px;">ولّد الجدول الكامل (كل لاعب ضد التاني)</button>
+                    <div id="rrTableBox"></div>
+                </div>
                 <div class="grid-2">
                     <div class="panel">
                         <div class="sec-head"><div class="sec-title"><i data-lucide="calendar-plus" style="color:#8b5cf6;"></i><span>جدولة مباراة في المسابقة</span></div></div>
@@ -4208,7 +4220,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.22.57";
+        const PLH_APP_VERSION = "2026.12.22.58";
         function plhVerNum(v) { return String(v || "").split(/[^0-9]+/).filter(Boolean).map(Number); }
         function plhVerNewer(remote, local) {
             const a = plhVerNum(remote), b = plhVerNum(local);
@@ -6876,7 +6888,7 @@ window.plhDebugRole = () => {
 
 /* ===== جدول خروج المغلوب: دور ورا دور، لتحت، ومقروء على 390px ===== */
 function renderBracketVerticalHTML(comp) {
-    const koMatches = matchesCache.filter(m => m && m.compId === comp.id && (comp.type === "knockout" || m.stage === "knockout"));
+    const koMatches = matchesCache.filter(m => m && m.compId === comp.id && (comp.type === "knockout" ? m.stage === "knockout" : m.stage === "knockout"));
     if (!koMatches.length) {
         return `<div class="bk-wrap"><div class="bk-empty">مفيش مواجهات خروج مغلوب لسه — ابدأ بالقرعة أو ولّد الدور الأول.</div></div>`;
     }
@@ -6886,6 +6898,49 @@ function renderBracketVerticalHTML(comp) {
     const parts = rounds.map((rName, ri) => {
         const list = ties.filter(t => t.round === rName);
         const done = list.filter(t => t.winner).length;
+        const teams = [...new Set(list.flatMap(t => [t.teamA, t.teamB]).filter(Boolean))];
+        /* ===== نهائي 3 لاعبين: دوري مصغّر + جدول ===== */
+        if (teams.length === 3) {
+            const row = {};
+            teams.forEach(n => row[n] = { n, p: 0, w: 0, d: 0, l: 0, gf: 0, ga: 0, pts: 0 });
+            list.forEach(t => {
+                if (!t.doneCount) return;
+                const A = t.teamA, Bn = t.teamB;
+                const ga = Number(t.aTotal) || 0, gb = Number(t.bTotal) || 0;
+                if (!row[A] || !row[Bn]) return;
+                row[A].p++; row[Bn].p++;
+                row[A].gf += ga; row[A].ga += gb; row[Bn].gf += gb; row[Bn].ga += ga;
+                const win = t.winner || (ga > gb ? A : gb > ga ? Bn : null);
+                if (!win) { row[A].d++; row[Bn].d++; row[A].pts++; row[Bn].pts++; }
+                else { row[win].w++; row[win].pts += 3; row[win === A ? Bn : A].l++; }
+            });
+            const h2h = (x, y) => {
+                const t = list.find(z => (z.teamA === x.n && z.teamB === y.n) || (z.teamA === y.n && z.teamB === x.n));
+                if (t && t.winner) return t.winner === x.n ? -1 : 1;
+                return 0;
+            };
+            const table = Object.values(row).sort((x, y) => (y.pts - x.pts) || ((y.gf - y.ga) - (x.gf - x.ga)) || h2h(x, y));
+            const allDone = list.length >= 3 && list.every(t => t.winner);
+            const rowsHTML = table.map((r, i) => `<tr class="${allDone && i === 0 ? "bk-top" : ""}">
+                <td class="bk-td-n">${i === 0 && allDone ? "★ " : ""}${esc(r.n)}</td>
+                <td>${r.p}</td><td>${r.w}</td><td>${r.d}</td><td>${r.l}</td>
+                <td>${r.gf - r.ga}</td><td class="bk-td-pts">${r.pts}</td>
+            </tr>`).join("");
+            return `<div class="bk-round">
+                <div class="bk-round-h"><span class="bk-round-n">${esc(rName)}</span><span class="bk-round-c">${done}/${list.length} خلصوا</span></div>
+                <div class="bk-ties">${list.map(t => `<div class="bk-tie${t.winner ? " done" : ""}">
+                    <div class="bk-side${t.winner === t.teamA ? " win" : ""}"><span class="bk-nm">${esc(t.teamA || "—")}</span><b class="bk-sc">${t.doneCount ? t.aTotal : "–"}</b></div>
+                    <div class="bk-side${t.winner === t.teamB ? " win" : ""}"><span class="bk-nm">${esc(t.teamB || "—")}</span><b class="bk-sc">${t.doneCount ? t.bTotal : "–"}</b></div>
+                </div>`).join("")}</div>
+                <div class="bk-table-wrap">
+                    <div class="bk-table-h">جدول الثلاثة${allDone ? ` — البطل ${esc(table[0].n)}` : " — لسه فيه مواجهات"}</div>
+                    <table class="bk-table">
+                        <thead><tr><th>اللاعب</th><th>لعب</th><th>ف</th><th>ت</th><th>خ</th><th>+/-</th><th>نقاط</th></tr></thead>
+                        <tbody>${rowsHTML}</tbody>
+                    </table>
+                </div>
+            </div>` + (ri < totalRounds - 1 ? `<div class="bk-conn"><i></i></div>` : "");
+        }
         const cards = list.map(t => {
             const winA = t.winner && t.winner === t.teamA;
             const winB = t.winner && t.winner === t.teamB;
@@ -6904,7 +6959,20 @@ function renderBracketVerticalHTML(comp) {
         </div>` + (ri < totalRounds - 1 ? `<div class="bk-conn"><i></i></div>` : "");
     }).join("");
     const lastTies = ties.filter(t => t.round === rounds[rounds.length - 1]);
-    const champion = comp.championName || ((lastTies[0] || {}).winner || "");
+    /* البطل: من جدول الثلاثة لو الدور الأخير ثلاثي ومكتمل، وإلا من النهائي العادي */
+    let champion = "";
+    const lastTeams = [...new Set(lastTies.flatMap(t => [t.teamA, t.teamB]).filter(Boolean))];
+    if (lastTeams.length === 3 && lastTies.length >= 3 && lastTies.every(t => t.winner)) {
+        const sc = {};
+        lastTeams.forEach(n => sc[n] = { n, pts: 0, gd: 0 });
+        lastTies.forEach(t => {
+            const ga = Number(t.aTotal) || 0, gb = Number(t.bTotal) || 0;
+            sc[t.teamA].gd += ga - gb; sc[t.teamB].gd += gb - ga;
+            const win = t.winner || (ga > gb ? t.teamA : gb > ga ? t.teamB : null);
+            if (!win) { sc[t.teamA].pts++; sc[t.teamB].pts++; } else sc[win].pts += 3;
+        });
+        champion = Object.values(sc).sort((x, y) => (y.pts - x.pts) || (y.gd - x.gd))[0].n;
+    } else champion = comp.championName || ((lastTies[0] || {}).winner || "");
     return `<div class="bk-wrap">
         <div class="bk-head"><span>جدول خروج المغلوب</span><b>${totalRounds} دور</b></div>
         ${parts}
@@ -6939,6 +7007,69 @@ function plhConfirmDlg(title, bodyHTML, okLabel) {
         setTimeout(() => clearInterval(obs), 120000);
     });
 }
+
+/* ===== جدول كامل: كل لاعب ضد كل لاعب (مرة واحدة) ===== */
+function rrPairsOf(names) {
+    const out = [];
+    for (let i = 0; i < names.length; i++) for (let j = i + 1; j < names.length; j++) out.push([names[i], names[j]]);
+    return out;
+}
+/* توزيع المواجهات على جولات بطريقة الدايرة: كل لاعب يلعب مرة في كل جولة */
+function rrRounds(names) {
+    const list = names.slice();
+    if (list.length % 2) list.push("__BYE__");
+    const n = list.length, rounds = [];
+    for (let r = 0; r < n - 1; r++) {
+        const pairs = [];
+        for (let i = 0; i < n / 2; i++) {
+            const a = list[i], b = list[n - 1 - i];
+            if (a !== "__BYE__" && b !== "__BYE__") pairs.push(r % 2 ? [b, a] : [a, b]);
+        }
+        rounds.push(pairs);
+        list.splice(1, 0, list.pop());
+    }
+    return rounds;
+}
+function renderRoundRobinTable(comp, boxId) {
+    const box = $(boxId || "rrTableBox");
+    if (!box) return;
+    if (!comp) { box.innerHTML = `<div class="empty">اختار مسابقة الأول.</div>`; return; }
+    const ms = matchesCache.filter(m => m && m.compId === comp.id && m.compId !== FRIENDLY_COMP_ID);
+    if (!ms.length) { box.innerHTML = `<div class="empty">مفيش مباريات في المسابقة دي لسه.</div>`; return; }
+    const byRound = {};
+    ms.forEach(m => { const r = m.roundName || "بدون جولة"; (byRound[r] = byRound[r] || []).push(m); });
+    const rounds = Object.keys(byRound).sort((a, b) => roundSortWeight(a) - roundSortWeight(b) || String(a).localeCompare(String(b), "ar"));
+    const doneN = ms.filter(m => m.status === "completed").length;
+    box.innerHTML = `<div class="rr-wrap">
+        <div class="rr-top"><span class="rr-top-t">${esc(comp.name)}</span><span class="rr-top-b">${ms.length} مباراة • ${rounds.length} جولة • خلص ${doneN}</span></div>
+        ${rounds.map(r => `<div class="rr-round">
+            <div class="rr-round-h"><span>${esc(r)}</span><span class="rr-round-c">${byRound[r].length} مباراة</span></div>
+            ${byRound[r].map(m => {
+                const done = m.status === "completed";
+                const sc = done ? `${m.homeGoals ?? 0} - ${m.awayGoals ?? 0}` : "–";
+                return `<div class="rr-tie ${done ? "done" : "wait"}">
+                    <div class="rr-line">
+                        <span class="rr-nm rr-h">${esc(m.homeName || "—")}</span>
+                        <span class="rr-sc">${sc}</span>
+                        <span class="rr-nm rr-a">${esc(m.awayName || "—")}</span>
+                    </div>
+                    <div class="rr-meta"><span class="rr-st">${done ? "خلصت" : "لسه ما اتلعبتش"}</span></div>
+                </div>`;
+            }).join("")}
+        </div>`).join("")}
+    </div>`;
+}
+function renderRRAdmin() {
+    const sel = $("rrCompSel"), box = $("rrTableBox");
+    if (!sel) return;
+    const prev = sel.value;
+    sel.innerHTML = compsCache.filter(c => c && c.type !== "league" || c && c.type === "league")
+        .map(c => `<option value="${esc(c.id)}">${esc(c.name)}</option>`).join("");
+    if (prev && compsCache.some(c => c.id === prev)) sel.value = prev;
+    else if (activeCompId && compsCache.some(c => c.id === activeCompId)) sel.value = activeCompId;
+    renderRoundRobinTable(compsCache.find(c => c.id === sel.value) || null);
+}
+window.renderRRAdmin = renderRRAdmin;
 
         function renderStandings() {
             const area = $("standingsContent"), champArea = $("champBannerArea"), comp = getActiveComp();
@@ -7368,6 +7499,7 @@ function plhConfirmDlg(title, bodyHTML, okLabel) {
                 $("schedCount").textContent = `${sched.length} قادمة`; $("doneCount").textContent = `${done.length} مكتملة`;
                 $("schedList").innerHTML = renderMatchCardsList(sched, false, admin);
                 $("doneList").innerHTML = renderMatchCardsList(done, true, admin);
+                try { renderRoundRobinTable(comp, "rrPublicBox"); } catch (e) { console.warn("rrPublic", e); }
             }
 
             const fMatches = matchesCache.filter(m => m.compId === FRIENDLY_COMP_ID);
@@ -9347,6 +9479,7 @@ function plhConfirmDlg(title, bodyHTML, okLabel) {
             }
             $("adminCompLabel").textContent = `المسابقة الحالية: ${comp.name} (${typeLabels[comp.type]} • ${isCompSpecial(comp) ? "خاصة" : "موسم"})`;
             try { renderAdminBracket(comp); } catch (e) { console.warn("bracket", e); }
+            try { renderRRAdmin(); } catch (e) { console.warn("rr", e); }
             $("toggleRegBtn").textContent = comp.registrationPaused ? "فتح التسجيل" : "إيقاف التسجيل";
             const isGrp = comp.type === "groups_knockout";
             $("partGroupWrap").classList.toggle("hidden", !isGrp); $("qualifyBox").classList.toggle("hidden", !isGrp);
@@ -9536,6 +9669,22 @@ function plhConfirmDlg(title, bodyHTML, okLabel) {
             if (latestTies.some(t => !t.winner)) return showToast("أكمل جميع مواجهات الدور الحالي وحدد الفائز أولاً!", true);
             const winners = latestTies.map(t => t.winner);
             if (winners.length < 2) return showToast("تم الوصول للنهائي بالفعل!", true);
+            /* 3 متأهلين = نهائي بنظام الدوري المصغّر: كل واحد يلعب مع التاني */
+            if (winners.length === 3) {
+                const rName = "النهائي — 3 لاعبين";
+                const pairs = [[0, 1], [0, 2], [1, 2]];
+                const existing = new Set(koMatches.filter(m => m.roundName === rName).map(m => pairKeyOf(m.homeName, m.awayName)));
+                const todo = pairs.filter(([i, j]) => !existing.has(pairKeyOf(winners[i], winners[j])));
+                if (!todo.length) return showToast("مواجهات الثلاثة موجودة بالفعل!", true);
+                if (!(await plhConfirmDlg("النهائي — 3 لاعبين", `المتأهلون: <b>${winners.map(w => esc(w)).join(" • ")}</b><br>هيتم توليد ${todo.length} مواجهة بينهم، والبطل هو اللي على قمة الجدول.`, "ولّد المواجهات"))) return;
+                for (const [i, j] of todo) {
+                    await addDoc(collection(db, "comp_matches"), { compId: comp.id, stage: "knockout", groupName: "", roundName: rName, leg: 0, homeName: winners[i], awayName: winners[j], isPeak: false, status: "scheduled", createdAt: serverTimestamp() });
+                }
+                await pushNotification("match", `⚡ النهائي بين 3 لاعبين (${comp.name})`, `المتأهلون: ${winners.join(" - ")}`);
+                showToast("تم توليد مواجهات النهائي الثلاثي — البطل هو متصدر الجدول!");
+                switchSec("standingsSec");
+                return;
+            }
             const nextRoundName = winners.length === 2 ? "النهائي" : winners.length <= 4 ? "نصف النهائي" : winners.length <= 8 ? "ربع النهائي" : "الدور التالي";
             if (!(await plhConfirmDlg(`توليد ${nextRoundName}`, `المتأهلون: <b>${winners.map(w => esc(w)).join(" • ")}</b><br>هيتم توليد المواجهات الجديدة للدور ده.`, `ولّد ${nextRoundName}`))) return;
             const legs = nextRoundName === "النهائي" ? 1 : Number(comp.legs || 1);
@@ -9545,6 +9694,30 @@ function plhConfirmDlg(title, bodyHTML, okLabel) {
             }
             await pushNotification("match", `⚡ انطلاق ${nextRoundName} (${comp.name})`, `المتأهلون: ${winners.join(" - ")}`);
             showToast(`تم توليد ${nextRoundName} تلقائياً!`); switchSec("standingsSec");
+        };
+
+        if ($("rrCompSel")) $("rrCompSel").onchange = () => {
+            renderRoundRobinTable(compsCache.find(c => c.id === $("rrCompSel").value) || null);
+        };
+        if ($("rrGenBtn")) $("rrGenBtn").onclick = async () => {
+            if (!isAdminUser()) return;
+            const comp = compsCache.find(c => c.id === (($("rrCompSel") || {}).value || ""));
+            if (!comp) return showToast("اختار مسابقة الأول", true);
+            const names = (comp.participants || []).map(p => p && p.name).filter(Boolean);
+            if (names.length < 2) return showToast("لازم لاعبين على الأقل في المسابقة", true);
+            const existing = new Set(matchesCache.filter(m => m.compId === comp.id).map(m => pairKeyOf(m.homeName, m.awayName)));
+            const rounds = rrRounds(names);
+            const todo = [];
+            rounds.forEach((pairs, i) => pairs.forEach(([a, b]) => {
+                if (!existing.has(pairKeyOf(a, b))) todo.push({ a, b, r: `الجولة ${i + 1}` });
+            }));
+            if (!todo.length) return showToast("الجدول الكامل موجود بالفعل — مفيش تكرار", true);
+            if (!(await plhConfirmDlg("توليد الجدول الكامل", `هيتم توليد <b>${todo.length}</b> مباراة بين ${names.length} لاعب — كل لاعب ضد كل لاعب مرة واحدة، من غير تكرار.`, "ولّد الجدول"))) return;
+            for (const t of todo) {
+                await addDoc(collection(db, "comp_matches"), { compId: comp.id, stage: "league", groupName: "", roundName: t.r, leg: 0, homeName: t.a, awayName: t.b, status: "scheduled", createdAt: serverTimestamp() });
+            }
+            showToast(`اتولّد ${todo.length} مباراة — الجدول كامل من غير تكرار ✅`);
+            renderRoundRobinTable(comp);
         };
 
         $("addPartBtn").onclick = async () => {
@@ -17096,6 +17269,39 @@ window.MKT = {
     .mk-chart path { stroke-dasharray: 1400; stroke-dashoffset: 1400; animation: mkDraw .35s linear forwards; }
     @keyframes mkDraw { to { stroke-dashoffset: 0; } }
     /* ===== جدول خروج المغلوب (موبايل: دور ورا دور لتحت) ===== */
+    .bk-table-wrap { margin-top:8px; overflow:hidden; background:rgba(15,23,42,.9); border:1px solid rgba(148,163,184,.22); border-radius:13px; padding:8px 8px 6px; }
+    .bk-table-h { font-size:11.5px; font-weight:900; color:#fcd34d; margin-bottom:6px; }
+    .rr-wrap{display:flex;flex-direction:column;gap:8px}
+    .rr-top{display:flex;justify-content:space-between;align-items:center;gap:8px;background:#fef3c7;border:1px solid #fcd34d;border-radius:12px;padding:8px 10px}
+    .rr-top-t{font-size:12px;font-weight:900;color:#92400e !important}
+    .rr-top-b{font-size:10.5px;font-weight:800;color:#78716c !important}
+    .rr-round{background:#f8fafc;border:1px solid #e2e8f0;border-radius:12px;padding:7px}
+    .rr-round-h{display:flex;justify-content:space-between;align-items:center;font-size:11.5px;font-weight:900;color:#b45309 !important;margin-bottom:6px}
+    .rr-round-c{font-size:10px;font-weight:800;color:#94a3b8 !important}
+    .rr-tie{background:#fff;border:1px solid #e5e9f0;border-radius:9px;padding:6px 8px;margin-bottom:5px}
+    .rr-tie:last-child{margin-bottom:0}
+    .rr-tie.done{border-color:#a7f3d0;background:#f0fdf9}
+    .rr-line{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:6px}
+    .rr-nm{font-size:12px;font-weight:800;color:#0f172a !important;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    .rr-h{text-align:right}
+    .rr-a{text-align:left}
+    .rr-sc{font-size:10.5px;font-weight:900;color:#fff !important;background:#0f172a;border-radius:6px;padding:1px 7px;line-height:1.6;direction:ltr;white-space:nowrap;text-align:center}
+    .rr-tie.wait .rr-sc{background:#e2e8f0;color:#94a3b8 !important}
+    .rr-tie.done .rr-sc{background:#0f766e}
+    .rr-meta{display:flex;justify-content:space-between;align-items:center;margin-top:3px}
+    .rr-st{font-size:9.5px;font-weight:800;color:#94a3b8 !important}
+    .rr-tie.done .rr-st{color:#0f766e !important}
+    .rr-rd{font-size:9px;font-weight:700;color:#cbd5e1 !important}
+    .bk-table { width:100% !important; max-width:100% !important; min-width:0 !important; border-collapse:collapse; font-size:11px; table-layout:fixed; background:transparent !important; color:#e2e8f0 !important; }
+    .bk-table th, .bk-table td { background:transparent !important; border:none !important; }
+    .bk-table th { color:#94a3b8; font-weight:800; padding:3px 2px; font-size:10px; }
+    .bk-table td { color:#e2e8f0; font-weight:800; text-align:center; padding:4px 2px; border-top:1px solid rgba(148,163,184,.14); }
+    .bk-table .bk-td-n { text-align:right; width:38%; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+    .bk-table th:nth-child(1) { text-align:right; width:40%; }
+    .bk-table th:not(:nth-child(1)) { width:10%; }
+    .bk-table .bk-td-n { font-size:10.5px; }
+    .bk-table .bk-td-pts { color:#fcd34d; font-weight:900; }
+    .bk-table tr.bk-top td { background:rgba(52,211,153,.12); color:#a7f3d0; }
     .bk-wrap { background:linear-gradient(165deg,rgba(30,41,59,.96),rgba(11,18,32,.98)); border:1px solid rgba(148,163,184,.2); border-radius:16px; padding:12px 10px; }
     .bk-head { display:flex; align-items:center; justify-content:space-between; font-size:13px; font-weight:900; color:#fcd34d; margin-bottom:10px; }
     .bk-head b { background:rgba(252,211,77,.14); border:1px solid rgba(252,211,77,.35); border-radius:999px; padding:2px 9px; font-size:11.5px; color:#fcd34d; }

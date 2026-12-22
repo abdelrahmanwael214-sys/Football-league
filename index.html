@@ -4204,7 +4204,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.21.31";
+        const PLH_APP_VERSION = "2026.12.21.32";
         function plhVerNum(v) { return String(v || "").split(/[^0-9]+/).filter(Boolean).map(Number); }
         function plhVerNewer(remote, local) {
             const a = plhVerNum(remote), b = plhVerNum(local);
@@ -4597,9 +4597,13 @@ window.plhDebugRole = () => {
             $("lightboxModal").classList.remove("hidden");
         };
 
-        async function pushNotification(type, title, body) {
-            try { await addDoc(collection(db, "notifications"), { type, title, body, createdAt: serverTimestamp() }); }
-            catch (e) { console.error(e); }
+        async function pushNotification(type, title, body, toId) {
+            try {
+                const row = { type, title, body, createdAt: serverTimestamp() };
+                /* إشعار موجّه للاعب واحد بس (طلب استثمار فيك) — من غير toId الإشعار للكل زي الأول */
+                if (toId) row.toId = String(toId);
+                await addDoc(collection(db, "notifications"), row);
+            } catch (e) { console.error(e); }
         }
 
         /* ===== قراءة فاشلة (429) + تعديل فوري على الشاشة قبل تأكيد السيرفر ===== */
@@ -5191,7 +5195,7 @@ window.plhDebugRole = () => {
         const PLH_CACHE_PREFIX = "plh_cache2:";
         const PLH_LIVE_COLS = {};                                   /* مفيش استماع حيّ من أول ما التطبيق يفتح */
         /* دول بس بيستمعوا حيّ — ولما قسم الكليبس أو البوابة تتفتح، ويتقفلوا معاهم */
-        const PLH_SECTION_LIVE = { clips: 1, clip_votes: 1, clip_rounds: 1 };
+        const PLH_SECTION_LIVE = {};   /* مفيش استماع حيّ لمجموعة كاملة: كل استماع = قراءة كل مستنداتها. البوابة بتقرا الجولة المفتوحة بس */
         /* الصلاحية للداتا الباردة على جهاز جديد بس. اللي المستخدم بيكتبه بيتحدّث في نفس اللحظة
            من غير ما يستنى الصلاحية (شوف طبقة الكتابة المتفائلة تحت)، والمدد الطويلة دي بقت قصيرة
            عشان تغييرات الأجهزة التانية توصل بسرعة معقولة. */
@@ -5203,7 +5207,7 @@ window.plhDebugRole = () => {
             app_settings: 30 * 60000, notifications: 2 * 60000, posts: 5 * 60000, post_reactions: 5 * 60000,
             post_comments: 5 * 60000, clip_reactions: 5 * 60000, points_log: 10 * 60000, pack_history: 10 * 60000,
             join_requests: 2 * 60000, store_orders: 10 * 60000, friendly_requests: 2 * 60000,
-            clips: 60000, clip_votes: 60000, clip_rounds: 5 * 60000,
+            clips: 15 * 60000, clip_votes: 15 * 60000, clip_rounds: 10 * 60000,
             predictions: 10 * 60000, active_cards: 10 * 60000, match_comments: 5 * 60000, finals: 10 * 60000
         };
         /* مجموعات مش بتتقرا أول ما التطبيق يفتح — بتتقرا أول ما القسم اللي بيستخدمها يتفتح */
@@ -5211,7 +5215,7 @@ window.plhDebugRole = () => {
             comp_matches: 1, champions_finals: 1, avatar_frames: 1, reward_store: 1, packs: 1,
             posts: 1, post_reactions: 1, post_comments: 1, clip_reactions: 1, points_log: 1,
             pack_history: 1, match_comments: 1, predictions: 1, active_cards: 1, store_orders: 1,
-            friendly_requests: 1, join_requests: 1, presence: 1, vote_gate_penalties: 1,
+            clip_votes: 1, friendly_requests: 1, join_requests: 1, presence: 1, vote_gate_penalties: 1,
             market_prices: 1, market_holdings: 1, market_orders: 1, market_listings: 1,
             market_trades: 1, market_settings: 1, market_requests: 1
         };
@@ -5255,7 +5259,7 @@ window.plhDebugRole = () => {
             const live = !!PLH_LIVE_COLS[name];
             const canLive = live || !!PLH_SECTION_LIVE[name];
             const ttl = Number(PLH_TTL_MS[name] || 15 * 60000);
-            const entry = { name, ref, live, canLive, wantLive: live, ttl, unsub: null, readAt: 0, timer: null, subs: [cb], reads: 0 };
+            const entry = { name, ref, live, canLive, wantLive: live, ttl, unsub: null, readAt: 0, timer: null, subs: [cb], reads: 0, demand: false };
             const paint = (docs) => {
                 const merged = plhMergePending(name, docs);      /* اللي لسه بيتأكد بيفضل ظاهر فوق اللي جاي من السيرفر */
                 entry.docs = merged;
@@ -5277,6 +5281,7 @@ window.plhDebugRole = () => {
                     plhReads(snap.docs.length);
                     const docs = snap.docs.map(d => ({ id: d.id, data: d.data() }));
                     entry.readAt = Date.now();
+                    entry.partial = false;
                     plhCacheSet(name, docs);
                     paint(docs);
                 } catch (e) {
@@ -5291,6 +5296,7 @@ window.plhDebugRole = () => {
                 entry.unsub = onSnapshot(ref, (snap) => {
                     const docs = snap.docs.map(d => ({ id: d.id, data: d.data() }));
                     entry.readAt = Date.now();
+                    entry.partial = false;
                     plhCacheSet(name, docs);
                     paint(docs);
                 }, (err) => { if (typeof errCb === "function") { try { errCb(err); } catch (_) {} } });
@@ -5307,8 +5313,11 @@ window.plhDebugRole = () => {
             (PLH_WATCH || []).forEach(e => {
                 if (name && e.name !== name) return;
                 if (e.live) return;                                     /* الحيّ بيتحدّث لوحده */
+                /* تحديث الكل مش بيقرا المجموعات المؤجلة اللي محدش طلبها — القسم بتاعها هو اللي بيطلبها */
+                if (!name && !force && PLH_DEFER_BOOT[e.name] && !e.demand) return;
+                if (name) e.demand = true;
                 /* أرضية إعادة القراءة بقت 5 دقايق بدل 30 ثانية — التنقل بين الأقسام مايكلّفش قراءات */
-                if (!force && Date.now() - e.readAt < Math.min(Number(e.ttl || 0) || 300000, 300000)) return;
+                if (!force && !e.partial && Date.now() - e.readAt < Math.min(Number(e.ttl || 0) || 300000, 300000)) return;
                 /* حماية: لو الجلسة قربت من السقف بنبطّل القراءات الاختيارية (الكتابة لسه بتشتغل) */
                 if (!force && PLH_READS_SESSION > PLH_READS_CAP) return;
                 try { e.read(); } catch (err) {}
@@ -5447,10 +5456,14 @@ window.plhDebugRole = () => {
             const src = (e && Array.isArray(e.docs)) ? e.docs : ((plhCacheGet(name) || {}).docs || []);
             return src.map(d => ({ id: d.id, data: Object.assign({}, d.data) }));
         }
-        function plhLocalPaint(name, docs) {
-            plhCacheSet(name, docs);
+        function plhLocalPaint(name, docs, partial) {
             const e = plhEntryOf(name);
-            if (e && typeof e.repaint === "function") { e.readAt = Date.now(); try { e.repaint(docs); } catch (err) { console.warn("local paint", name, err); } }
+            /* partial = المجموعة لسه ما اتقرتش كاملة على الجهاز، فاللي معانا مستند واحد بس.
+               مش بنخزنه ككاش (كان هيتقرا بعد كده كأنه المجموعة كلها) ومش بنعلّمه مقروء. */
+            const isPartial = !!partial || !!(e && e.partial);
+            if (e && partial) e.partial = true;
+            if (!isPartial) plhCacheSet(name, docs);
+            if (e && typeof e.repaint === "function") { if (!isPartial) e.readAt = Date.now(); try { e.repaint(docs); } catch (err) { console.warn("local paint", name, err); } }
         }
         /* اللي لسه بيتأكد على الشاشة مش بيترجع للقديم لو قراءة سبقت الكتابة */
         function plhMergePending(name, docs) {
@@ -5497,20 +5510,22 @@ window.plhDebugRole = () => {
                 if (ensure) { try { ensure(); } catch (err) {} e = plhEntryOf(name); }
                 if (!e) return;                                 /* مفيش كاش للمجموعة دي على الجهاز → مفيش حاجة نرسمها */
             }
-            if (!Array.isArray(e.docs)) { try { e.read(); } catch (err) {} return; }
+            /* مجموعة مؤجلة لسه ما اتقرتش: بنحط المستند اللي اتكتب بس بدل ما نقرا المجموعة كلها */
+            let partialPaint = false;
+            if (!Array.isArray(e.docs)) { e.docs = []; e.partial = true; partialPaint = true; }
             const docs = plhLocalDocs(name);
             const i = docs.findIndex(d => d.id === id);
             PLH_PENDING[name] = PLH_PENDING[name] || {};
             if (mode === "remove") {
                 if (i >= 0) docs.splice(i, 1);
                 PLH_PENDING[name][id] = { patch: {}, at: Date.now(), del: true };
-                plhLocalPaint(name, docs);
+                plhLocalPaint(name, docs, partialPaint);
                 return;
             }
             const data = (mode === "replace") ? plhApplyPatch({}, patch) : plhApplyPatch(i >= 0 ? docs[i].data : {}, patch);
             if (i >= 0) docs[i] = { id, data }; else docs.push({ id, data });
             PLH_PENDING[name][id] = { patch: plhApplyPatch({}, patch), at: Date.now() };
-            plhLocalPaint(name, docs);
+            plhLocalPaint(name, docs, partialPaint);
         }
         function plhRekey(name, fromId, toId, original) {
             const docs = plhLocalDocs(name);
@@ -8333,8 +8348,10 @@ window.plhDebugRole = () => {
             $("deskNotifBadge").textContent = myF.length; $("mobNotifBadge").textContent = myF.length;
             $("deskNotifBadge").classList.toggle("hidden", !showN); $("mobNotifBadge").classList.toggle("hidden", !showN);
 
-            $("notifsTotalBadge").textContent = `${notifsCache.length}`;
-            $("notifsList").innerHTML = !notifsCache.length ? `<div class="empty">لا توجد إشعارات بعد.</div>` : notifsCache.slice(0, 40).map(n => `
+            /* الإشعارات الموجّهة بلاعب واحد بتظهر لصاحبها بس */
+            const myNotifs = (notifsCache || []).filter(n => !n || !n.toId || !currentUser || normId(n.toId) === normId(currentUser.id));
+            $("notifsTotalBadge").textContent = `${myNotifs.length}`;
+            $("notifsList").innerHTML = !myNotifs.length ? `<div class="empty">لا توجد إشعارات بعد.</div>` : myNotifs.slice(0, 40).map(n => `
                 <div class="notif-card ${esc(n.type || "")}">
                     <div><div style="font-size:14px;font-weight:900;">${esc(n.title)}</div><div style="font-size:12.5px;color:#526d8e;margin-top:2px;">${esc(n.body)}</div><div class="notif-time">${formatTime(n.createdAt)}</div></div>
                     ${admin ? `<button class="btn btn-danger btn-sm" onclick="delNotif('${n.id}')">✕</button>` : ""}
@@ -10785,6 +10802,15 @@ function clipsOfRound(roundId, type) {
 function clipsVoteCount(clip) {
     if (!clip) return 0;
     const kind = clip.type === "save" ? "save" : "goal";
+    /* الأصوات الكاملة مش متحمّلة؟ بنستخدم أصوات الجولة المفتوحة (كاملة ليها)،
+       وبعدها العدد المخزّن على الكليب — مش بنقول صفر لمجرد إن القراءة الكاملة لسه ما جت */
+    if (!plhVotesFull) {
+        if (plhGateReady && plhGateHasRound(clip.roundId)) {
+            return (plhGateVotes || []).filter(v => v && v.roundId === clip.roundId && v[kind] === clip.id).length;
+        }
+        const stored = Number(clip.votes);
+        return isFinite(stored) && stored > 0 ? stored : 0;
+    }
     const list = (typeof clipVotesCache !== "undefined" ? clipVotesCache : []) || [];
     return list.filter(v => v && v.roundId === clip.roundId && v[kind] === clip.id).length;
 }
@@ -10847,7 +10873,8 @@ window.plhReactWho = (clipId, emoji) => {
 
 function clipsMyVote(roundId) {
     if (!currentUser) return null;
-    return clipVotesCache.find(v => v.id === `${roundId}__${currentUser.id}`) || null;
+    const key = `${roundId}__${currentUser.id}`;
+    return clipVotesCache.find(v => v && v.id === key) || (plhGateVotes || []).find(v => v && v.id === key) || null;
 }
 function clipClock(sec) {
     const t = Math.max(0, Math.round(Number(sec) || 0));
@@ -12182,14 +12209,21 @@ window.clipsVote = async (type, clipId) => {
            كده الصوت والعداد ما يقدروش يختلفوا، ولو حد صوت مرتين نفس المستند بيتكتب تاني. */
         /* بنحدّث الكاش على طول عشان الكارت يتغيّر في نفس اللحظة، والـ snapshot بيأكد بعدها */
         const myId = myVoteKey;
-        const idx = clipVotesCache.findIndex(v => v && v.id === myId);
         const entry = { id: myId, roundId: round.id, playerId: currentUser.id, playerName: currentUser.name || currentUser.id, [kind]: clipId };
+        const idx = clipVotesCache.findIndex(v => v && v.id === myId);
         if (idx >= 0) clipVotesCache[idx] = Object.assign({}, clipVotesCache[idx], entry);
         else clipVotesCache.push(entry);
+        const gIdx = (plhGateVotes || []).findIndex(v => v && v.id === myId);
+        if (gIdx >= 0) plhGateVotes[gIdx] = Object.assign({}, plhGateVotes[gIdx], entry);
+        else plhGateVotes.push(entry);
         clipVotesReady = true;
-        /* إعادة حساب العداد من مستندات الأصوات وكتابته مرة واحدة على الكليب */
+        /* العداد على الكليب: بنكتبه من مصدر كامل بس — الأصوات كلها لو متحمّلة،
+           أو أصوات الجولة المفتوحة (وهي كاملة للجولة دي). مفيش كتابة رقم ناقص. */
         try {
-            const kindCount = (cid) => clipVotesCache.filter(v => v && v[kind] === cid).length;
+            const roundVotes = (plhGateVotes || []).filter(v => v && v.roundId === round.id);
+            const kindCount = plhVotesFull
+                ? (cid) => clipVotesCache.filter(v => v && v[kind] === cid).length
+                : (cid) => roundVotes.filter(v => v && v[kind] === cid).length;
             if (prev) await updateDoc(doc(db, "clips", prev), { votes: kindCount(prev) });
             await updateDoc(doc(db, "clips", clipId), { votes: kindCount(clipId) });
         } catch (e) { console.warn("vote count sync", e); }
@@ -12256,6 +12290,8 @@ window.clipsAdminSettle = async (roundId) => {
     /* مش بنعتمد نتيجة جولة لسه بتصوّت، ولا جولة اتعمدت قبل كده */
     if (round.status === "settled") return showToast("الجولة دي اتعمدت خلاص — مش هتتوزع تاني", true);
     if (round.status !== "closed") return showToast("اقفل التصويت الأول، وبعدها اعتمد النتيجة", true);
+    /* النقاط والجايزة بتتحسب من عدد الأصوات — من غير قراءة كاملة مفيش اعتماد */
+    if (!plhVotesFull) { const ok = await plhReadVotesFull(); if (!ok) return showToast("مش قادرين نقرا الأصوات دلوقتي — الاعتماد اتقفل", true); }
     const goalId = ($("clWinGoalSel_" + roundId) || {}).value || "";
     const saveId = ($("clWinSaveSel_" + roundId) || {}).value || "";
     if (!goalId && !saveId) return showToast("اختار فايز على الأقل في قسم واحد", true);
@@ -12319,9 +12355,10 @@ function plhVotersOf(clip) {
     out.sort((a, b) => b.ts - a.ts);   /* الأحدث الأول */
     return out;
 }
-window.plhShowVoters = (clipId) => {
+window.plhShowVoters = async (clipId) => {
     const c = (clipsCache || []).find(x => x.id === clipId);
     if (!c) return;
+    if (!plhVotesFull) { const ok = await plhReadVotesFull(); if (!ok) return showToast("مش قادرين نجيب الأصوات دلوقتي — جرّب تاني", true); }
     const voters = plhVotersOf(c);
     if (!voters.length) return showToast("مفيش أصوات على الكليب ده لسه", true);
     const bg = document.createElement("div");
@@ -12468,6 +12505,7 @@ function clipsBoot(force) {
     try {
         clipsUnsubs.push(plhWatch("clip_rounds", collection(db, "clip_rounds"), (snap) => {
             clipRoundsCache = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+            try { plhGateLoad(); } catch (e) {}
             clipsScheduleRender();
         }, (err) => console.warn("clip_rounds", err)));
         clipsUnsubs.push(plhWatch("clips", collection(db, "clips"), (snap) => {
@@ -12477,6 +12515,7 @@ function clipsBoot(force) {
         clipsUnsubs.push(plhWatch("clip_votes", collection(db, "clip_votes"), (snap) => {
             clipVotesCache = snap.docs.map(d => ({ id: d.id, ...d.data() }));
             clipVotesReady = true;
+            plhVotesFull = !(PLH_WATCH_BY_NAME["clip_votes"] || {}).partial;
             clipsScheduleRender();
         }, (err) => console.warn("clip_votes", err)));
         clipsUnsubs.push(plhWatch("clip_reactions", collection(db, "clip_reactions"), (snap) => {
@@ -12517,6 +12556,7 @@ function clipsOnAuthChange() {
     clipVotesCache = []; clipReactionsCache = []; clipsCache = []; clipRoundsCache = [];
     postsCache = []; postReactionsCache = []; postCommentsCache = [];
     clipVotesReady = false;
+    plhVotesFull = false; plhGateVotes = []; plhGateClips = []; plhGateReady = false; plhGateRoundKey = "";
     clipPlayBusy = false;
     try { if (clpState) clpClose(true); } catch (e) {}
     if (uid) { clipsBoot(true); clipsScheduleRender(); }
@@ -12927,14 +12967,88 @@ function plhMyIdentity() {
     return out;
 }
 
+/* ===== بيانات البوابة: الجولة المفتوحة بس =====
+   البوابة محتاجة كليبات الجولة المفتوحة وأصواتها، مش كل الكليبات وكل الأصوات.
+   كاش الأصوات الكامل بيتقرا لما قسم الكليبس يتفتح أو لما المدير يحتاجه. */
+/* var مش let: الدوال دي بتتنادى ولسه السكربت بيتحمّل (تسجيل الدخول بيحصل قبل آخر السكربت) */
+var plhVotesFull = false;        /* الأصوات كلها متحمّلة؟ */
+var plhVotesBusy = null;
+var plhGateClips = [], plhGateVotes = [], plhGateReady = false, plhGateBusy = false, plhGateRoundKey = "";
+
+/* قراءة الأصوات كلها — بتتنادى عند الطلب بس (قسم الكليبس، لوحة المدير، اعتماد النتيجة) */
+function plhReadVotesFull() {
+    if (plhVotesFull) return Promise.resolve(true);
+    if (plhVotesBusy) return plhVotesBusy;
+    plhVotesBusy = (async () => {
+        try {
+            const snap = await getDocs(collection(db, "clip_votes"));
+            plhReads(snap.docs.length);
+            clipVotesCache = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+            plhCacheSet("clip_votes", clipVotesCache);
+            plhVotesFull = true;
+            clipVotesReady = true;
+            const ve = PLH_WATCH_BY_NAME["clip_votes"];
+            if (ve) { ve.readAt = Date.now(); ve.demand = true; ve.partial = false; }
+            try { clipsScheduleRender(); } catch (e) {}
+            try { plhGateRenderAdmin(); } catch (e) {}
+            return true;
+        } catch (e) {
+            console.warn("votes full read", e);
+            if (plhIsQuotaErr(e)) { try { plhQuotaBanner(); } catch (_) {} }
+            return false;
+        } finally { plhVotesBusy = null; }
+    })();
+    return plhVotesBusy;
+}
+
+/* أصوات البوابة: الكاملة لو متحمّلة، وإلا أصوات الجولة المفتوحة */
+function plhGateVoteList() { return plhVotesFull ? (clipVotesCache || []) : (plhGateVotes || []); }
+function plhGateHasRound(roundId) {
+    if (!roundId) return false;
+    return String(plhGateRoundKey || "").split(",").indexOf(String(roundId)) >= 0;
+}
+
+async function plhGateLoad(force) {
+    if (plhVotesFull) return;                      /* الكل متحمّل — مفيش داعي */
+    if (plhGateBusy) return;
+    if (isAdminUser()) return;                     /* البوابة مش بتظهر للمدير */
+    const rounds = (clipRoundsCache || []).filter(r => r && r.status === "open");
+    const key = rounds.map(r => String(r.id)).sort().join(",");
+    if (!force && plhGateReady && key === plhGateRoundKey) return;
+    if (!rounds.length) { plhGateClips = []; plhGateVotes = []; plhGateRoundKey = key; plhGateReady = true; plhVoteGateRender(); return; }
+    plhGateBusy = true;
+    const ids = rounds.map(r => r.id).slice(0, 10);
+    try {
+        /* الكليبات بتتقرا في البوت — بنستنى قرايتها ونعيد استخدامها، مش بنقرا تاني */
+        const clipsEntry = PLH_WATCH_BY_NAME["clips"];
+        if (!(clipsCache || []).length && clipsEntry) {
+            try { await clipsEntry.read(); } catch (e) {}
+            if (!(clipsCache || []).length) { await new Promise(r => setTimeout(r, 600)); try { await clipsEntry.read(); } catch (e) {} }
+        }
+        plhGateClips = (clipsCache || []).slice();
+        const vs = await getDocs(query(collection(db, "clip_votes"), where("roundId", "in", ids), limit(400)));
+        plhReads(vs.docs.length);
+        plhGateVotes = vs.docs.map(d => ({ id: d.id, ...d.data() }));
+        plhGateRoundKey = key;
+        plhGateReady = true;
+        clipVotesReady = true;
+    } catch (e) {
+        console.warn("gate load", e);
+        if (plhIsQuotaErr(e)) { try { plhQuotaBanner(); } catch (_) {} }
+    } finally { plhGateBusy = false; }
+    try { plhVoteGateRender(); } catch (e) {}
+}
+
 function plhVoteGateGroups() {
     if (!currentUser) return [];
     if (isAdminUser()) return [];                 /* المدير مش بيتقفل عليه عشان يقدر يدير الجولات */
+    /* مفيش بيانات = مفيش بوابة: مش بنقفل على حد قبل ما نتأكد إنه ما صوّتش */
+    if (!plhVotesFull && !plhGateReady) return [];
     const me = plhMyIdentity();
     if (!Object.keys(me.ids).length && !Object.keys(me.names).length) return [];
     const mine = (name) => !!me.names[plhNameKey(name)];
     const myVotes = {};
-    (clipVotesCache || []).forEach(v => {
+    (plhGateVoteList() || []).forEach(v => {
         if (!v) return;
         if (me.ids[normId(v.playerId)] || mine(v.playerName)) myVotes[v.roundId] = v;
     });
@@ -13314,6 +13428,7 @@ function plhVoteGateRender() {
 
 /* بتتنادى من أي تحديث للكليبات أو الأصوات — كله من الكاش، مفيش أي قراءة */
 function plhVoteGateRefresh() {
+    try { if (!plhVotesFull && !plhGateReady) plhGateLoad(); } catch (e) {}
     try { plhVoteGateRender(); } catch (e) { console.warn("vote gate", e); }
     try { setTimeout(() => plhNewsTick(), 400); } catch (e) {}
 }
@@ -13712,6 +13827,8 @@ function plhGateMarkerId(playerId, round) { return `${playerId}__${round ? round
 async function plhGateApproveNow(playerId, playerName, roundId) {
     if (!isAdminUser()) return showToast("للمدير بس", true);
     if (plhGateDecisionsError) return showToast(plhGateDecisionsError, true);
+    /* الخصم بيتحسب من الأصوات — من غير قراءة كاملة مفيش خصم */
+    if (!plhVotesFull) { const ok = await plhReadVotesFull(); if (!ok) return showToast("مش قادرين نقرا الأصوات دلوقتي — الخصم اتقفل", true); }
     const round = clipsRoundById(roundId) || clipsCurrentRound();
     if (!round) return showToast("مفيش جولة محددة", true);
     const info = plhGateDueFor(playerId, playerName);
@@ -13838,6 +13955,7 @@ window.plhGateUndoDecision = (playerId, playerName, roundId) => {
 /* إشعار للمدير مرة واحدة في اليوم فيه مين مستحق عليه وكام — قبل أي خصم */
 async function plhGateNotifyPending() {
     if (!isAdminUser()) return;
+    if (!plhVotesFull) { const ok = await plhReadVotesFull(); if (!ok) return; }
     /* الحراسة على يومه هو (بيبدأ 10 بالليل محلي)، مش تاريخ UTC اللي بيقلب 2 بالليل */
     const day = "d" + plhLocalDayNum(Date.now());
     try {
@@ -13869,11 +13987,12 @@ function plhGateRenderAdmin() {
     if (!isAdminUser()) { box.innerHTML = ""; return; }
     plhGateSettingsSafe();
     if (!plhGateDecisionsLoaded && !plhGateDecisionsBusy) { try { plhGateLoadDecisions(); } catch (e) {} }
+    if (!plhVotesFull) { try { plhReadVotesFull(); } catch (e) {} }
     const rows = plhVoteGateBlockedPlayers();
     const blocked = rows.filter(r => r.pending > 0);
     const missed = rows.filter(r => r.missed > 0);
     const pts = Number(plhGateSettings.penaltyPoints || 2);
-    const locked = !!plhGateDecisionsError;                 /* مفيش قراءة للقرارات = مفيش خصم */
+    const locked = !!plhGateDecisionsError || !plhVotesFull;   /* مفيش قراءة للقرارات ولا للأصوات = مفيش خصم */
     const decided = [];
     (plhGateDecisions || []).forEach(d => {
         const pid = String(d.playerId || String(d.id || "").split("__")[0]);
@@ -14515,6 +14634,8 @@ async function mkRequestBuy(playerId, pctWanted) {
         await setDoc(ref, row);
         S.requests = [{ id: ref.id }, ...S.requests].map((x, i) => i === 0 ? Object.assign({ id: ref.id }, row) : x);
         try { await B.pushNotification("market", `📥 طلب استثمار في ${pl.name}`, `${me.name} عايز ${pct}% بـ ${money(cost)} نقطة — مستني موافقة المدير`); } catch (e) {}
+        /* إشعار موجّه للاعب نفسه: مين عايز يشتري، كام في المية، وبكام */
+        try { await B.pushNotification("market", `📥 حد عايز يشتري منك ${pct}%`, `${me.name} عايز ${pct}% منك بسعر ${money(st.price)} للنسبة = ${money(cost)} نقطة. موافقتك أو رفضك بيتسجل، والقرار النهائي للمدير.`, playerId); } catch (e) {}
         B.showToast(`طلبك راح للمدير: ${pct}% من ${pl.name} بـ ${money(cost)}`);
     } catch (e) { console.warn("request buy", e); B.showToast("الطلب ماحصلش — جرّب تاني", true); }
     finally { mkRender(); }
@@ -14605,10 +14726,11 @@ async function mkPlayerDecide(reqId, decision) {
             playerDecision: req.playerDecision, playerDecidedAt: Date.now(), playerDecidedBy: B.user ? B.user.id : ""
         }, { merge: true });
         if (req.playerDecision === "approved") {
+            /* موافقة اللاعب بتتسجل بس — التنفيذ بقرار المدير لوحده */
             const done = await mkMaybeExecute(req);
-            if (!done) B.showToast("موافقتك اتسجلت — مستني موافقة المدير");
+            if (!done) B.showToast("موافقتك اتسجلت — التنفيذ لما المدير يوافق");
         } else {
-            B.showToast("رفضت — المدير ممكن يتكلم معاك ويقرر");
+            B.showToast("رفضك اتسجل — المدير هو اللي بيقرر في الآخر");
             try { await B.pushNotification("market", `🚫 ${req.playerName} رفض طلب استثمار`, `${req.investorName} عايز ${req.pct}% — قرارك انت في الآخر`); } catch (e) {}
         }
     } catch (e) { console.warn("player decide", e); }
@@ -14940,6 +15062,33 @@ function mkRangeChips() {
     return `<div class="mk-chips">${items.map(([k, t]) => `<button class="mk-chip ${S.range === k ? "on" : ""}" type="button" onclick="mkSetRange('${k}')">${t}</button>`).join("")}</div>`;
 }
 
+/* طلبات الاستثمار اللي على اللاعب نفسه: مين، كام %، وبكام — وردّه بيتسجل للمدير */
+function mkMyRequestsHTML() {
+    const me = B.user;
+    if (!me) return "";
+    const mine = (S.requests || []).filter(r => r && r.status === "pending" && B.normId(r.playerId) === B.normId(me.id));
+    if (!mine.length) return "";
+    return `<div class="mk-mine" style="border-color:#f59e0b">
+        <div class="mk-mine-h">📥 طلبات استثمار فيك (${mine.length})</div>
+        ${mine.map(r => {
+            const decided = r.playerDecision === "approved" ? "✅ وافقت — مستني قرار المدير" : r.playerDecision === "refused" ? "🚫 رفضت — المدير هو اللي بيقرر في الآخر" : "⏳ مستني ردك";
+            return `<div class="mk-mine-row" style="flex-wrap:wrap">
+                <div class="mk-ava">${mkEsc(String(r.investorName || "?").charAt(0))}</div>
+                <div class="mk-card-mid">
+                    <div class="mk-card-name">${mkEsc(r.investorName || "مستثمر")}</div>
+                    <div class="mk-card-sub">عايز ${r.pct}% بسعر ${mkMoney(r.price)} للنسبة = ${mkMoney(r.cost)} نقطة</div>
+                    <div class="mk-card-sub" style="margin-top:3px">${decided}</div>
+                </div>
+                ${r.playerDecision === "pending" || !r.playerDecision ? `<div style="display:flex;gap:6px;width:100%;margin-top:7px">
+                    <button class="mk-btn mk-btn-gold" type="button" style="flex:1" onclick="mkPlayerReq('${mkEsc(r.id)}','approved')">موافقة</button>
+                    <button class="mk-btn mk-btn-ghost" type="button" style="flex:1" onclick="mkPlayerReq('${mkEsc(r.id)}','refused')">رفض</button>
+                </div>` : ""}
+            </div>`;
+        }).join("")}
+        <div class="mk-card-sub" style="margin-top:2px">موافقتك أو رفضك بيتسجل ويتشاف للمدير — القرار النهائي والتنفيذ للمدير.</div>
+    </div>`;
+}
+
 function mkMyHoldingsStrip() {
     const me = B.user;
     if (!me) return "";
@@ -15022,7 +15171,7 @@ function mkMarketHTML() {
             ${[["market", "السوق"], ["portfolio", "محفظتي"], ["log", "السجل"], ["leaders", "المتصدرين"]].map(([k, t]) =>
                 `<button class="mk-tab ${S.tab === k ? "on" : ""}" type="button" onclick="mkSetTab('${k}')">${t}</button>`).join("")}
         </div>
-        ${S.tab === "market" ? (S.loadErr ? `<div class="mk-empty">${mkEsc(S.loadErr)}</div>` : mkMyHoldingsStrip() + `<div class="mk-list">${list.map(mkCard).join("") || `<div class="mk-empty">مفيش لاعبين</div>`}</div>`) : ""}
+        ${S.tab === "market" ? (S.loadErr ? `<div class="mk-empty">${mkEsc(S.loadErr)}</div>` : mkMyRequestsHTML() + mkMyHoldingsStrip() + `<div class="mk-list">${list.map(mkCard).join("") || `<div class="mk-empty">مفيش لاعبين</div>`}</div>`) : ""}
         ${S.tab === "portfolio" ? mkPortfolioHTML() : ""}
         ${S.tab === "log" ? mkLogHTML() : ""}
         ${S.tab === "leaders" ? mkLeadersHTML() : ""}

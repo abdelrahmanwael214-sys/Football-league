@@ -4204,7 +4204,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.21.41";
+        const PLH_APP_VERSION = "2026.12.21.42";
         function plhVerNum(v) { return String(v || "").split(/[^0-9]+/).filter(Boolean).map(Number); }
         function plhVerNewer(remote, local) {
             const a = plhVerNum(remote), b = plhVerNum(local);
@@ -5217,7 +5217,7 @@ window.plhDebugRole = () => {
             pack_history: 1, match_comments: 1, predictions: 1, active_cards: 1, store_orders: 1,
             clip_votes: 1, friendly_requests: 1, join_requests: 1, presence: 1, vote_gate_penalties: 1,
             market_prices: 1, market_holdings: 1, market_orders: 1, market_listings: 1,
-            market_trades: 1, market_settings: 1, market_requests: 1
+            market_trades: 1, market_settings: 1, market_requests: 1, market_auctions: 1
         };
         const PLH_WATCH = [];
         let plhWatchPaused = false;
@@ -14437,6 +14437,155 @@ async function mkPayPlayerProfitCut(playerId, playerName, investorName, pct, pri
     return pc;
 }
 
+/* ===== المزاد: حصة معروضة في مزاد، أعلى مزايدة وقت الإقفال بتاخدها ===== */
+function mkAuctionHours() {
+    const v = Number((S.settings || {}).auctionHours != null ? S.settings.auctionHours : 24);
+    return Math.max(1, Math.min(168, isFinite(v) ? v : 24));
+}
+function mkAuctionOpen(a) { return !!(a && a.status === "open" && Date.now() < Number(a.closesAt || 0)); }
+function mkAuctionMinBid(a) {
+    const top = Number((a && a.topBid && a.topBid.amount) || 0);
+    const start = Number((a && a.startPrice) || 0);
+    if (top > 0) return r2(top + Math.max(1, r2(top * 0.02)));
+    return r2(start);
+}
+async function mkCreateAuction(playerId, pctWanted, startPrice) {
+    const me = B.user;
+    if (!me) return B.showToast("سجّل دخول الأول", true);
+    if (S.settings && S.settings.frozen) return B.showToast("السوق متجمّد دلوقتي", true);
+    const pl = (B.players || []).find(p => p && p.id === playerId);
+    if (!pl) return B.showToast("اللاعب مش في السوق", true);
+    const hId = `${playerId}__${me.id}`;
+    let live = null;
+    try {
+        const snap = await getDoc(doc(db, "market_holdings", hId));
+        if (snap.exists()) live = snap.data() || {};
+    } catch (e) { return B.showToast("مش قادرين نتأكد من حصتك دلوقتي — المزاد اتقفل", true); }
+    if (!live) return B.showToast("مفيش حصة في اللاعب ده", true);
+    const held = r2(Number(live.pct) || 0);
+    const pct = r2(Number(pctWanted || held) || 0);
+    if (pct <= 0 || pct > held) return B.showToast("النسبة مش صح", true);
+    const start = r2(Number(startPrice) || 0) || mkBuyCost(Number((S.prices[playerId] || {}).price) || 0, pct);
+    if (start <= 0) return B.showToast("اكتب سعر بداية", true);
+    const dup = (S.auctions || []).find(a => a && a.status === "open" && a.playerId === playerId && B.normId(a.investorId) === B.normId(me.id));
+    if (dup) return B.showToast("عندك مزاد مفتوح على الحصة دي", true);
+    const now = Date.now();
+    const row = {
+        playerId, playerName: pl.name, investorId: me.id, investorName: me.name,
+        pct, startPrice: start, status: "open", opensAt: now, closesAt: now + mkAuctionHours() * 3600000,
+        topBid: null, bidCount: 0, at: now, createdAt: serverTimestamp()
+    };
+    try {
+        const ref = doc(collection(db, "market_auctions"));
+        await setDoc(ref, row);
+        S.auctions = (S.auctions || []).concat([Object.assign({ id: ref.id }, row)]);
+        try { await B.pushNotification("market", `🔨 مزاد جديد على ${pl.name}`, `${me.name} بيعرض ${pct}% — سعر البداية ${money(start)} نقطة، والمزاد بيقفل بعد ${mkAuctionHours()} ساعة.`); } catch (e) {}
+        B.showToast(`المزاد فتح على ${pct}% — بيقفل بعد ${mkAuctionHours()} ساعة`);
+    } catch (e) { console.warn("auction create", e); B.showToast("المزاد مافتحش — جرّب تاني", true); }
+    finally { mkRender(); }
+}
+async function mkPlaceBid(auctionId, amountWanted) {
+    const me = B.user;
+    if (!me) return B.showToast("سجّل دخول الأول", true);
+    const a = (S.auctions || []).find(x => x && x.id === auctionId);
+    if (!a) return B.showToast("المزاد مش موجود", true);
+    if (!mkAuctionOpen(a)) return B.showToast("المزاد اتقفل", true);
+    if (B.normId(a.investorId) === B.normId(me.id)) return B.showToast("ده مزادك انت", true);
+    if (B.normId(a.playerId) === B.normId(me.id)) return B.showToast("مش بتزايد على حصتك في نفسك", true);
+    const amount = r2(Number(amountWanted) || 0);
+    const minBid = mkAuctionMinBid(a);
+    if (amount < minBid) return B.showToast(`أقل مزايدة ${money(minBid)} نقطة`, true);
+    const cap = mkCanBuy(a.playerId, me.id, Number(a.pct) || 0);
+    if (!cap.ok) return B.showToast(`سقف المستثمر ${cap.max}%`, true);
+    const bal = await mkVerifyPoints(me.id);
+    if (!bal.ok) return B.showToast("مش قادرين نتأكد من رصيدك دلوقتي — المزايدة اتقفلت", true);
+    if (bal.points < amount) return B.showToast(`رصيدك ${money(bal.points)} مش كفاية`, true);
+    /* مفتاح ثابت للمزايدة نفسها: ضغطتين ورا بعض مش بيسجلوا مزايدتين */
+    const claimed = await mkClaim(`bid_${auctionId}_${me.id}_${amount}`, { kind: "bid", auctionId, bidderId: me.id, amount });
+    if (!claimed) return B.showToast("المزايدة دي اتسجلت قبل كده", true);
+    try {
+        const ref = doc(collection(db, "market_bids"));
+        await setDoc(ref, { auctionId, playerId: a.playerId, bidderId: me.id, bidderName: me.name, amount, at: Date.now(), createdAt: serverTimestamp() });
+        a.topBid = { bidderId: me.id, bidderName: me.name, amount };
+        a.bidCount = Number(a.bidCount || 0) + 1;
+        await setDoc(doc(db, "market_auctions", auctionId), { topBid: a.topBid, bidCount: a.bidCount }, { merge: true });
+        try { await B.pushNotification("market", `🔨 مزايدة جديدة على ${a.playerName}`, `${me.name} زايد ${money(amount)} نقطة على ${a.pct}%.`, a.investorId); } catch (e) {}
+        B.showToast(`مزايدتك اتسجلت: ${money(amount)}`);
+    } catch (e) { console.warn("bid", e); B.showToast("المزايدة ماحصلتش — جرّب تاني", true); }
+    finally { mkRender(); }
+}
+async function mkSettleAuction(auctionId) {
+    const a = (S.auctions || []).find(x => x && x.id === auctionId);
+    if (!a || a.status !== "open") return false;
+    if (Date.now() < Number(a.closesAt || 0)) return false;
+    const claimed = await mkClaim(`auction_settle_${auctionId}`, { kind: "auction_settle", auctionId, playerId: a.playerId, pct: a.pct });
+    if (!claimed) return false;
+    const bid = a.topBid;
+    if (!bid || !bid.bidderId) {
+        a.status = "unsold";
+        try { await setDoc(doc(db, "market_auctions", auctionId), { status: "unsold", settledAt: Date.now() }, { merge: true }); } catch (e) {}
+        return false;
+    }
+    const pct = r2(Number(a.pct) || 0);
+    const gross = r2(Number(bid.amount) || 0);
+    if (pct <= 0 || gross <= 0) return false;
+    /* الحصة لازم تكون موجودة عند البائع */
+    let live = null;
+    try {
+        const snap = await getDoc(doc(db, "market_holdings", `${a.playerId}__${a.investorId}`));
+        if (snap.exists()) live = snap.data() || {};
+    } catch (e) { B.showToast("مش قادرين نتأكد من حصة البائع — التسليم اتقفل", true); return false; }
+    if (!live || r2(Number(live.pct) || 0) < pct) {
+        a.status = "cancelled";
+        try { await setDoc(doc(db, "market_auctions", auctionId), { status: "cancelled", note: "no holding", settledAt: Date.now() }, { merge: true }); } catch (e) {}
+        return false;
+    }
+    const bal = await mkVerifyPoints(bid.bidderId);
+    if (!bal.ok) { B.showToast("مش قادرين نتأكد من رصيد المزايد — التسليم اتقفل", true); return false; }
+    if (bal.points < gross) { B.showToast("رصيد المزايد مش كفاية — المزاد لسه مفتوح", true); return false; }
+    const feePct = Number((S.settings || {}).sellFee != null ? S.settings.sellFee : MK.SELL_FEE * 100) / 100;
+    const fee = r2(gross * feePct);
+    const net = r2(gross - fee);
+    const toPlayer = r2(fee * 2 / 3);
+    const burned = r2(fee - toPlayer);
+    try {
+        await B.adjustPoints(bid.bidderId, bid.bidderName, -gross, `مزاد ${a.playerName} — ${pct}%`, false);
+        await B.adjustPoints(a.investorId, a.investorName, net, `بيع ${pct}% من ${a.playerName} في مزاد (بعد عمولة 3%)`, false);
+        const plObj = (B.players || []).find(p => p && p.id === a.playerId);
+        if (plObj && toPlayer > 0) await B.adjustPoints(plObj.id, plObj.name, toPlayer, `عمولة مزاد 2% — ${a.playerName}`, false);
+        const sH = S.holdings.find(h => h && h.id === `${a.playerId}__${a.investorId}`);
+        const left = r2(Math.max(0, r2(Number(live.pct) || 0) - pct));
+        if (sH) sH.pct = left;
+        await setDoc(doc(db, "market_holdings", `${a.playerId}__${a.investorId}`), { pct: left, updatedAt: serverTimestamp() }, { merge: true });
+        const bId = `${a.playerId}__${bid.bidderId}`;
+        const bH = S.holdings.find(h => h && h.id === bId) || { id: bId, playerId: a.playerId, investorId: bid.bidderId, investorName: bid.bidderName, pct: 0, cost: 0 };
+        bH.pct = r2(Number(bH.pct || 0) + pct);
+        bH.cost = r2(Number(bH.cost || 0) + gross);
+        S.holdings = S.holdings.filter(h => h.id !== bId).concat([bH]);
+        await setDoc(doc(db, "market_holdings", bId), { playerId: a.playerId, investorId: bid.bidderId, investorName: bid.bidderName, pct: bH.pct, cost: bH.cost, updatedAt: serverTimestamp() }, { merge: true });
+        const trRef = doc(collection(db, "market_trades"));
+        const trRow = {
+            type: "auction", playerId: a.playerId, playerName: a.playerName,
+            investorId: bid.bidderId, investorName: bid.bidderName,
+            sellerId: a.investorId, sellerName: a.investorName,
+            pct, price: r2(gross / (pct / 100)), gross, fee, feePlayer: toPlayer, burned, auctionId, at: Date.now(), createdAt: serverTimestamp()
+        };
+        await setDoc(trRef, trRow);
+        S.trades = [Object.assign({ id: trRef.id }, trRow)].concat(S.trades || []);
+        a.status = "settled"; a.winnerId = bid.bidderId; a.winnerName = bid.bidderName; a.winningAmount = gross;
+        await setDoc(doc(db, "market_auctions", auctionId), { status: "settled", winnerId: bid.bidderId, winnerName: bid.bidderName, winningAmount: gross, settledAt: Date.now(), tradeId: trRef.id }, { merge: true });
+        try { await B.pushNotification("market", `🔨 المزاد خلص على ${a.playerName}`, `${bid.bidderName} خد ${pct}% بـ ${money(gross)} — ${a.investorName} خد ${money(net)} بعد العمولة.`); } catch (e) {}
+        B.showToast(`المزاد خلص: ${bid.bidderName} خد ${pct}% بـ ${money(gross)}`);
+        return true;
+    } catch (e) { console.warn("auction settle", e); B.showToast("تسليم المزاد ماحصلش", true); return false; }
+    finally { mkRender(); }
+}
+async function mkSettleDueAuctions() {
+    const due = (S.auctions || []).filter(a => a && a.status === "open" && Date.now() >= Number(a.closesAt || 0));
+    for (const a of due) { try { await mkSettleAuction(a.id); } catch (e) {} }
+    return due.length;
+}
+
 /* ===== خروج فوري للمستثمر: يبيع بسعر السوق ناقص خصم، والتطبيق بيدفع ===== */
 function mkExitDiscount() {
     const v = Number((S.settings || {}).exitDiscount != null ? S.settings.exitDiscount : 5);
@@ -14620,14 +14769,15 @@ async function mkLoad(force) {
     if (S.loaded && (!force || Date.now() - (S.loadedAt || 0) < MK_LOAD_TTL)) return;
     S.loading = true; S.loadErr = "";
     try {
-        const [pSnap, hSnap, oSnap, lSnap, tSnap, sSnap, rSnap] = await Promise.all([
+        const [pSnap, hSnap, oSnap, lSnap, tSnap, sSnap, rSnap, aSnap] = await Promise.all([
             getDocs(collection(db, "market_prices")),
             getDocs(collection(db, "market_holdings")),
             getDocs(collection(db, "market_orders")),
             getDocs(collection(db, "market_listings")),
             getDocs(query(collection(db, "market_trades"), orderBy("at", "desc"), limit(60))),
             getDocs(collection(db, "market_settings")),
-            getDocs(collection(db, "market_requests"))
+            getDocs(collection(db, "market_requests")),
+            getDocs(collection(db, "market_auctions"))
         ]);
         S.prices = {};
         pSnap.docs.forEach(d => { const x = d.data() || {}; S.prices[d.id] = Object.assign({ playerId: d.id }, x); });
@@ -14638,6 +14788,8 @@ async function mkLoad(force) {
         S.trades = tSnap.docs.map(d => Object.assign({ id: d.id }, d.data() || {}));
         S.requests = rSnap.docs.map(d => Object.assign({ id: d.id }, d.data() || {}))
             .sort((a, b) => Number(b.at || 0) - Number(a.at || 0));
+        S.auctions = aSnap.docs.map(d => Object.assign({ id: d.id }, d.data() || {}))
+            .sort((a, b) => Number(a.closesAt || 0) - Number(b.closesAt || 0));
         const setDocRow = sSnap.docs.find(d => d.id === "global");
         S.settings = setDocRow ? Object.assign({ frozen: false }, setDocRow.data() || {}) : { frozen: false };
         S.loaded = true;
@@ -14705,6 +14857,7 @@ async function mkEnsureAll() {
     const list = mkParticipants();
     for (const pl of list) { try { await mkEnsurePlayer(pl); } catch (e) {} }
     await mkExpireOrders();
+    try { await mkSettleDueAuctions(); } catch (e) { console.warn("auctions settle", e); }
 }
 function mkParticipants() {
     return (B.players || []).filter(p => p && p.id && p.name && !p.deleted);
@@ -15497,6 +15650,64 @@ function mkTimeLeft(ms) {
     return `${Math.max(1, m)} دقيقة`;
 }
 
+/* المزادات المفتوحة */
+function mkAuctionsHTML() {
+    const me = B.user;
+    const list = (S.auctions || []).filter(a => a && a.status === "open");
+    if (!list.length) return "";
+    return `<div class="mk-mine" style="border-color:#a78bfa">
+        <div class="mk-mine-h">🔨 مزادات مفتوحة (${list.length})</div>
+        ${list.map(a => {
+            const top = a.topBid && a.topBid.amount ? a.topBid : null;
+            const minBid = mkAuctionMinBid(a);
+            const mine = me && (B.normId(a.investorId) === B.normId(me.id));
+            const lead = top ? `${mkEsc(top.bidderName)} بـ ${mkMoney(top.amount)}` : "مفيش مزايدات لسه";
+            return `<div class="mk-mine-row" style="flex-wrap:wrap">
+                <div class="mk-card-mid" style="flex:1">
+                    <div class="mk-card-name">${mkEsc(a.playerName || a.playerId)} — ${a.pct}%</div>
+                    <div class="mk-card-sub">البائع ${mkEsc(a.investorName || a.investorId)} • أعلى مزايدة: ${lead}</div>
+                    <div class="mk-card-sub" style="margin-top:3px;color:#c4b5fd">بيقفل بعد ${mkTimeLeft(a.closesAt)} • أقل مزايدة ${mkMoney(minBid)}</div>
+                </div>
+                ${mine ? `<span class="mk-card-sub">مزادك</span>` : `<div style="display:flex;gap:6px;align-items:center;width:100%;margin-top:7px">
+                    <input id="mkBid_${mkEsc(a.id)}" class="mk-input" style="flex:1;margin:0" type="number" min="${minBid}" step="1" value="${minBid}">
+                    <button class="mk-mini" type="button" onclick="mkBidUI('${mkEsc(a.id)}')">زايد</button>
+                </div>`}
+            </div>`;
+        }).join("")}
+        <div class="mk-card-sub">أعلى مزايدة وقت الإقفال بتاخد الحصة، والبائع بياخد المبلغ بعد العمولة.</div>
+    </div>`;
+}
+function mkBidUI(auctionId) {
+    const el = document.getElementById("mkBid_" + auctionId);
+    const v = Number(el && el.value) || 0;
+    if (v <= 0) return B.showToast("اكتب مبلغ المزايدة", true);
+    mkPlaceBid(auctionId, v);
+}
+function mkCreateAuctionUI(playerId, pct) {
+    const pl = (B.players || []).find(p => p && p.id === playerId) || {};
+    const st = S.prices[playerId] || {};
+    const p = r2(Number(pct) || 0);
+    const start = mkBuyCost(Number(st.price) || 0, p);
+    const box = document.getElementById("mkSheet");
+    if (!box) return;
+    box.innerHTML = mkSheetHTML(`
+        <div class="mk-sheet-h">مزاد على ${mkEsc(pl.name || playerId)}</div>
+        <div class="mk-sheet-sub">بتعرض ${p}% في مزاد لمدة ${mkAuctionHours()} ساعة. أعلى مزايدة وقت الإقفال بتاخد الحصة.</div>
+        <label class="mk-lbl">سعر البداية (نقطة)</label>
+        <input id="mkAucStart" class="mk-input" type="number" min="1" step="1" value="${start}">
+        <div class="mk-prev">سعر السوق للحصة ${mkMoney(start)} نقطة • البائع بياخد المبلغ بعد عمولة 3%.</div>
+        <div class="mk-sheet-actions">
+            <button class="mk-btn mk-btn-ghost" type="button" onclick="mkCloseSheet()">إلغاء</button>
+            <button class="mk-btn mk-btn-gold" type="button" onclick="mkAucGo('${mkEsc(playerId)}','${p}')">افتح المزاد</button>
+        </div>`);
+}
+function mkAucGo(playerId, pct) {
+    const el = document.getElementById("mkAucStart");
+    const v = Number(el && el.value) || 0;
+    mkCloseSheet();
+    mkCreateAuction(playerId, pct, v);
+}
+
 /* ===== طلباتي المعلقة: كل حاجة لسه ما اتنفذتش وبتخص اللاعب — بتتشال أول ما تتنفذ أو تتلغي ===== */
 function mkPendingHTML() {
     const me = B.user;
@@ -15656,7 +15867,7 @@ function mkMarketHTML() {
             ${[["market", "السوق"], ["portfolio", "محفظتي"], ["log", "السجل"], ["leaders", "المتصدرين"]].map(([k, t]) =>
                 `<button class="mk-tab ${S.tab === k ? "on" : ""}" type="button" onclick="mkSetTab('${k}')">${t}</button>`).join("")}
         </div>
-        ${S.tab === "market" ? (S.loadErr ? `<div class="mk-empty">${mkEsc(S.loadErr)}</div>` : mkPendingHTML() + mkMyRequestsHTML() + mkMySharesHTML() + mkMyHoldingsStrip() + `<div class="mk-list">${list.map(mkCard).join("") || `<div class="mk-empty">مفيش لاعبين</div>`}</div>`) : ""}
+        ${S.tab === "market" ? (S.loadErr ? `<div class="mk-empty">${mkEsc(S.loadErr)}</div>` : mkPendingHTML() + mkAuctionsHTML() + mkMyRequestsHTML() + mkMySharesHTML() + mkMyHoldingsStrip() + `<div class="mk-list">${list.map(mkCard).join("") || `<div class="mk-empty">مفيش لاعبين</div>`}</div>`) : ""}
         ${S.tab === "portfolio" ? mkPortfolioHTML() : ""}
         ${S.tab === "log" ? mkLogHTML() : ""}
         ${S.tab === "leaders" ? mkLeadersHTML() : ""}
@@ -15704,6 +15915,7 @@ function mkPortfolioHTML() {
                 <div class="mk-card-sub">${h.pct}% • اشتريت بـ ${mkMoney(avg)}/نسبة • قيمتهم ${mkMoney(val)}</div>
                 <button class="mk-openbtn" type="button" onclick="mkOpenPlayer('${mkEsc(h.playerId)}')">ادخل على اللاعب</button>
                 <button class="mk-mini" type="button" style="margin-top:6px" onclick="mkInstantExitUI('${mkEsc(h.playerId)}','${h.pct}')">خروج فوري (خصم ${Math.round(mkExitDiscount() * 100)}%)</button>
+                <button class="mk-mini" type="button" style="margin-top:6px" onclick="mkCreateAuctionUI('${mkEsc(h.playerId)}','${h.pct}')">اعرض في مزاد (${mkAuctionHours()} ساعة)</button>
             </div>
             <div class="mk-card-right">
                 <div class="mk-card-price ${Math.abs(pl2) < 0.005 ? "flat" : (up ? "up" : "down")}">${Math.abs(pl2) < 0.005 ? "بدون تغيير" : (up ? "+" : "") + mkMoney(pl2)}</div>
@@ -15982,6 +16194,9 @@ Object.assign(window, {
     mkBuybackAns: (id, d) => mkBuybackDecide(id, d),
     mkInstantExit: (pid, pct) => mkInstantExit(pid, pct),
     mkInstantExitUI: (pid, pct) => mkInstantExitUI(pid, pct),
+    mkBidUI: (id) => mkBidUI(id),
+    mkCreateAuctionUI: (pid, pct) => mkCreateAuctionUI(pid, pct),
+    mkAucGo: (pid, pct) => mkAucGo(pid, pct),
     mkAdminBlockBuyback: (id) => mkBlockBuyback(id),
     mkAdminBuybacksToggle: () => mkToggleBuybacksFrozen()
 });
@@ -16001,7 +16216,8 @@ window.MKT = {
     requestBuyback: mkRequestBuyback, buybackDecide: mkBuybackDecide,
     blockBuyback: mkBlockBuyback, setBuybacksFrozen: mkSetBuybacksFrozen, toggleBuybacksFrozen: mkToggleBuybacksFrozen,
     demandBonus: mkDemandBonus, flushInvestorNotifs: mkFlushAllInvestorNotifs,
-    instantExit: mkInstantExit, payDividend: mkPayDividend
+    instantExit: mkInstantExit, payDividend: mkPayDividend,
+    createAuction: mkCreateAuction, placeBid: mkPlaceBid, settleAuction: mkSettleAuction, settleDueAuctions: mkSettleDueAuctions
 };
 
 /* ---------- تشغيل ---------- */
@@ -16607,6 +16823,7 @@ function mkAdminRender() {
     const demandBonus = Number(settings.demandBonus != null ? settings.demandBonus : 20);
     const exitDiscount = Number(settings.exitDiscount != null ? settings.exitDiscount : 5);
     const dividendRate = Number(settings.dividendRate != null ? settings.dividendRate : 5);
+    const auctionHours = Number(settings.auctionHours != null ? settings.auctionHours : 24);
     box.innerHTML = `<div class="mk-wrap">
         <div class="mk-head">
             <div>
@@ -16655,6 +16872,7 @@ function mkAdminRender() {
                 <label class="mk-lbl">مكافأة أكثر لاعب مطلوب فيه (نقاط)<input id="mkSetBonus" class="mk-input" type="number" min="0" max="500" step="5" value="${demandBonus}"></label>
                 <label class="mk-lbl">خصم الخروج الفوري %<input id="mkSetExit" class="mk-input" type="number" min="0" max="50" step="1" value="${exitDiscount}"></label>
                 <label class="mk-lbl">نسبة توزيع الأرباح %<input id="mkSetDiv" class="mk-input" type="number" min="0" max="50" step="1" value="${dividendRate}"></label>
+                <label class="mk-lbl">مدة المزاد (ساعة)<input id="mkSetAuc" class="mk-input" type="number" min="1" max="168" step="1" value="${auctionHours}"></label>
             </div>
         </div>
 
@@ -16730,9 +16948,10 @@ async function mkAdminSaveSettings() {
     const demandBonus = Math.max(0, Math.min(500, Number((document.getElementById("mkSetBonus") || {}).value) || 0));
     const exitDiscount = Math.max(0, Math.min(50, Number((document.getElementById("mkSetExit") || {}).value) || 0));
     const dividendRate = Math.max(0, Math.min(50, Number((document.getElementById("mkSetDiv") || {}).value) || 0));
-    S.settings = Object.assign({}, S.settings, { maxInvestor: maxInv, sellFee: fee, offerHours: hours, profitShare: profitShare, demandBonus: demandBonus, exitDiscount: exitDiscount, dividendRate: dividendRate });
+    const auctionHours = Math.max(1, Math.min(168, Number((document.getElementById("mkSetAuc") || {}).value) || 24));
+    S.settings = Object.assign({}, S.settings, { maxInvestor: maxInv, sellFee: fee, offerHours: hours, profitShare: profitShare, demandBonus: demandBonus, exitDiscount: exitDiscount, dividendRate: dividendRate, auctionHours: auctionHours });
     try {
-        await AB.setDoc(AB.doc(AB.db, "market_settings", "global"), { maxInvestor: maxInv, sellFee: fee, offerHours: hours, profitShare: profitShare, demandBonus: demandBonus, exitDiscount: exitDiscount, dividendRate: dividendRate, updatedAt: AB.serverTimestamp() }, { merge: true });
+        await AB.setDoc(AB.doc(AB.db, "market_settings", "global"), { maxInvestor: maxInv, sellFee: fee, offerHours: hours, profitShare: profitShare, demandBonus: demandBonus, exitDiscount: exitDiscount, dividendRate: dividendRate, auctionHours: auctionHours, updatedAt: AB.serverTimestamp() }, { merge: true });
         AB.showToast("إعدادات السوق اتحفظت");
     } catch (e) { AB.showToast("ماحفظتش — جرّب تاني", true); }
     mkAdminRender();

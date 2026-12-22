@@ -4204,7 +4204,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.21.42";
+        const PLH_APP_VERSION = "2026.12.21.43";
         function plhVerNum(v) { return String(v || "").split(/[^0-9]+/).filter(Boolean).map(Number); }
         function plhVerNewer(remote, local) {
             const a = plhVerNum(remote), b = plhVerNum(local);
@@ -4671,6 +4671,23 @@ window.plhDebugRole = () => {
 
         async function adjustPoints(pid, playerName, delta, reason, notify = true) {
             if (!pid || !delta) return;
+            /* ٠) مفيش كتابة على مستند مش موجود: بنتأكد الأول. لو القراءة فشلت أو الحساب مش موجود
+               مفيش كتابة ومفيش سطر في دفتر النقاط — العملية بتقف بصوت عالي. */
+            let startPts = null;
+            try {
+                const snap = await getDoc(doc(db, "players", pid));
+                if (!snap || !snap.exists()) {
+                    try { showToast("مش لاقيين حساب اللاعب — العملية اتقفلت", true); } catch (_) {}
+                    console.warn("adjustPoints: no player doc", pid);
+                    return;
+                }
+                startPts = Number(snap.data().points || 0);
+            } catch (e) {
+                console.warn("adjustPoints read", e);
+                if (plhIsQuotaErr(e)) plhQuotaBanner();
+                try { showToast("مش قادرين نتأكد من الحساب دلوقتي — العملية اتقفلت", true); } catch (_) {}
+                return;
+            }
             /* ١) الرقم بيتغير على الشاشة فورًا من الكتابة نفسها */
             plhApplyPointsLocal(pid, delta, reason || (delta > 0 ? "إضافة نقاط" : "خصم نقاط"));
             try { plhPendingMark(pid); } catch (e) {}
@@ -4687,15 +4704,12 @@ window.plhDebugRole = () => {
                 if (notify && delta > 0) {
                     await pushNotification("points", `💰 نقاط جديدة لـ ${playerName}`, `حصل ${playerName} على +${delta} نقطة • ${reason}`);
                 }
-                /* ٣) تأكيد بقراءة واحدة للمستند نفسه: نجحت = الرقم النهائي من السيرفر، فشلت = نسيب الرقم المتفائل معلّم */
+                /* ٣) الرقم النهائي من القراءة اللي عملناها قبل الكتابة + الفرق — من غير قراءة زيادة */
                 try {
-                    const conf = await getDoc(doc(db, "players", pid));
-                    if (conf.exists()) {
-                        const serverPts = Number(conf.data().points || 0);
-                        const pl = (playersCache || []).find(x => x && normId(x.id) === normId(pid));
-                        if (pl) pl.points = serverPts;
-                        try { plhCacheSet("players", (playersCache || []).map(x => ({ id: x.id, data: x }))); } catch (e) {}
-                    }
+                    const serverPts = Math.round((Number(startPts || 0) + Number(delta)) * 100) / 100;
+                    const pl = (playersCache || []).find(x => x && normId(x.id) === normId(pid));
+                    if (pl) pl.points = serverPts;
+                    try { plhCacheSet("players", (playersCache || []).map(x => ({ id: x.id, data: x }))); } catch (e) {}
                     delete plhPendingSync[pid];
                     try { updateMyWalletUI(); } catch (e) {}
                 } catch (ce) {
@@ -15051,26 +15065,52 @@ async function mkVerifyPoints(playerId) {
         return { ok: true, points: v };
     } catch (e) { return { ok: false, points: 0 }; }
 }
+/* مستند اللاعب الحقيقي من أي مرجع (id أو اسم) — كل الفلوس بتتكتب على الـ id ده بالظبط */
+function mkRealPlayerId(ref) {
+    const k = B.normId(ref);
+    if (!k) return "";
+    const list = B.players || [];
+    const byId = list.find(p => p && B.normId(p.id) === k);
+    if (byId) return String(byId.id);
+    const byName = list.find(p => p && B.normId(p.name) === k);
+    if (byName) return String(byName.id);
+    return "";
+}
 async function mkExecuteBuy(req) {
-    const st = S.prices[req.playerId];
-    const pl = (B.players || []).find(p => p && p.id === req.playerId);
+    if (!req || !req.playerId || !req.investorId) return false;
+    /* الهويتين الحقيقيتين مرة واحدة، وكل حاجة بعد كده بتستخدمهم */
+    const buyerId = mkRealPlayerId(req.investorId) || mkRealPlayerId(req.investorName);
+    const sellerId = mkRealPlayerId(req.playerId) || mkRealPlayerId(req.playerName);
+    if (!buyerId || !sellerId) { B.showToast("مش لاقيين حساب اللاعب أو المستثمر — التنفيذ اتقفل", true); return false; }
+    /* مفيش شراء من نفسك — بنقارن الهويتين الحقيقيتين قبل أي فلوس، من أي مسار */
+    if (B.normId(buyerId) === B.normId(sellerId)) {
+        B.showToast("مش بتشتري حصتك في نفسك", true);
+        return false;
+    }
+    if (req.status === "executed") { B.showToast("الطلب ده اتنفذ قبل كده — مفيش دفع تاني", true); return false; }
+    const st = S.prices[sellerId];
+    const pl = (B.players || []).find(p => p && String(p.id) === sellerId);
     if (!st || !pl) return false;
     const pct = Number(req.pct) || 0, cost = mkBuyCost(req.price, pct);
-    const bal = await mkVerifyPoints(req.investorId);
+    if (pct <= 0) { B.showToast("الطلب نسبة صفر — مفيش تنفيذ", true); return false; }
+    const bal = await mkVerifyPoints(buyerId);
     if (!bal.ok) { B.showToast("مش قادرين نتأكد من الرصيد — التنفيذ اتقفل", true); return false; }
     if (bal.points < cost) return false;
-    await B.adjustPoints(req.investorId, req.investorName, -cost, `شراء ${pct}% من ${pl.name}`, false);
-    await B.adjustPoints(req.playerId, pl.name, cost, `بيع حصة ${pct}% لـ ${req.investorName}`, false);
-    const hId = `${req.playerId}__${req.investorId}`;
-    const cur = S.holdings.find(h => h.id === hId) || { id: hId, playerId: req.playerId, investorId: req.investorId, investorName: req.investorName, pct: 0, cost: 0 };
+    /* مفتاح التنفيذ: الطلب نفسه. تاني مرة مش بتدفع حاجة */
+    const claimed = await mkClaim(`buy_${req.id}`, { kind: "buy", requestId: req.id, playerId: sellerId, investorId: buyerId, pct, gross: cost });
+    if (!claimed) { B.showToast("الطلب ده اتنفذ قبل كده — مفيش دفع تاني", true); return false; }
+    await B.adjustPoints(buyerId, req.investorName, -cost, `شراء ${pct}% من ${pl.name}`, false);
+    await B.adjustPoints(sellerId, pl.name, cost, `بيع حصة ${pct}% لـ ${req.investorName}`, false);
+    const hId = `${sellerId}__${buyerId}`;
+    const cur = S.holdings.find(h => h.id === hId) || { id: hId, playerId: sellerId, investorId: buyerId, investorName: req.investorName, pct: 0, cost: 0 };
     cur.pct = r2(Number(cur.pct || 0) + pct);
     cur.cost = r2(Number(cur.cost || 0) + cost);
     S.holdings = S.holdings.filter(h => h.id !== hId).concat([cur]);
-    await setDoc(doc(db, "market_holdings", hId), { playerId: req.playerId, investorId: req.investorId, investorName: req.investorName, pct: cur.pct, cost: cur.cost, updatedAt: serverTimestamp() }, { merge: true });
-    await mkApplyDemand(req.playerId, pct, +1);
+    await setDoc(doc(db, "market_holdings", hId), { playerId: sellerId, investorId: buyerId, investorName: req.investorName, pct: cur.pct, cost: cur.cost, updatedAt: serverTimestamp() }, { merge: true });
+    await mkApplyDemand(sellerId, pct, +1);
     const trRef = doc(collection(db, "market_trades"));
     const trRow = {
-        type: "buy", playerId: req.playerId, playerName: pl.name, investorId: req.investorId, investorName: req.investorName,
+        type: "buy", playerId: sellerId, playerName: pl.name, investorId: buyerId, investorName: req.investorName,
         pct, price: req.price, gross: cost, at: Date.now(), createdAt: serverTimestamp()
     };
     await setDoc(trRef, trRow);
@@ -15116,7 +15156,11 @@ async function mkToggleBuybacksFrozen() {
     try { if (window.mkAdminRender) window.mkAdminRender(); } catch (e) {}
 }
 async function mkMaybeExecute(req) {
-    if (!mkReqReady(req) || req.status === "executed") return false;
+    if (!req || !mkReqReady(req) || req.status === "executed") return false;
+    const bId0 = mkRealPlayerId(req.investorId) || mkRealPlayerId(req.investorName);
+    const sId0 = mkRealPlayerId(req.playerId) || mkRealPlayerId(req.playerName);
+    if (!bId0 || !sId0) { B.showToast("مش لاقيين حساب اللاعب أو المستثمر — التنفيذ اتقفل", true); return false; }
+    if (B.normId(bId0) === B.normId(sId0)) { B.showToast("مش بتشتري حصتك في نفسك", true); return false; }
     const ok = await mkExecuteBuy(req);
     if (!ok) { B.showToast("رصيد المستثمر مش كفاية دلوقتي", true); return false; }
     req.status = "executed";
@@ -15224,13 +15268,17 @@ async function mkBuybackDecide(reqId, decision) {
         mkRender(); return;
     }
     if (mkBuybacksFrozen()) return B.showToast("شراء الرجوع متوقف دلوقتي — المدير وقّفه", true);
+    const bbPlayerId = mkRealPlayerId(req.playerId) || mkRealPlayerId(req.playerName);
+    const bbInvestorId = mkRealPlayerId(req.investorId) || mkRealPlayerId(req.investorName);
+    if (!bbPlayerId || !bbInvestorId) return B.showToast("مش لاقيين حساب اللاعب أو المستثمر — التنفيذ اتقفل", true);
+    if (B.normId(bbPlayerId) === B.normId(bbInvestorId)) return B.showToast("الحصة دي على اللاعب نفسه — مفيش تنفيذ", true);
     const pct = Number(req.pct) || 0;
     if (pct <= 0) return B.showToast("الطلب نسبة صفر — مرفوض", true);
-    const h = (S.holdings || []).find(x => x && B.normId(x.playerId) === B.normId(req.playerId) && B.normId(x.investorId) === B.normId(req.investorId));
+    const h = (S.holdings || []).find(x => x && B.normId(x.playerId) === B.normId(bbPlayerId) && B.normId(x.investorId) === B.normId(bbInvestorId));
     if (!h || Number(h.pct) < pct) return B.showToast("الحصة دي مش موجودة دلوقتي — الطلب مرفوض", true);
     const q = mkSellQuote(Number(req.price) || 0, pct);
     /* رصيد اللاعب لازم قراءة حقيقية قبل أي فلوس */
-    const bal = await mkVerifyPoints(req.playerId);
+    const bal = await mkVerifyPoints(bbPlayerId);
     if (!bal.ok) return B.showToast("مش قادرين نتأكد من رصيد اللاعب دلوقتي — التنفيذ اتقفل", true);
     if (bal.points < q.gross) return B.showToast("رصيد اللاعب مش كفاية دلوقتي — التنفيذ اتقفل", true);
     /* مفتاح التنفيذ: الطلب نفسه. تاني مرة بيرجع مرفوض — مفيش دفع تاني */
@@ -15238,9 +15286,9 @@ async function mkBuybackDecide(reqId, decision) {
     if (!claimed) return B.showToast("الطلب ده اتنفذ قبل كده — مفيش دفع تاني", true);
     const pcBB = await mkPayPlayerProfitCut(req.playerId, req.playerName, req.investorName, pct, req.price, h.pct, h.cost);
     try {
-        await B.adjustPoints(req.playerId, req.playerName, -q.gross, `شراء حصتك ${pct}% من ${req.investorName}`, false);
-        await B.adjustPoints(req.investorId, req.investorName, q.net, `بيع ${pct}% من ${req.playerName} للاعب (بعد عمولة 3%)`, false);
-        await B.adjustPoints(req.playerId, req.playerName, q.toPlayer, `عمولة بيع 2% — ${req.playerName}`, false);
+        await B.adjustPoints(bbPlayerId, req.playerName, -q.gross, `شراء حصتك ${pct}% من ${req.investorName}`, false);
+        await B.adjustPoints(bbInvestorId, req.investorName, q.net, `بيع ${pct}% من ${req.playerName} للاعب (بعد عمولة 3%)`, false);
+        await B.adjustPoints(bbPlayerId, req.playerName, q.toPlayer, `عمولة بيع 2% — ${req.playerName}`, false);
         const left = r2(Math.max(0, Number(h.pct) - pct));
         h.pct = left;
         await setDoc(doc(db, "market_holdings", h.id), { pct: left, updatedAt: serverTimestamp() }, { merge: true });
@@ -16981,6 +17029,7 @@ async function mkAdminCancelOrder(orderId) {
 }
 /* المدير بيشتري حصة مستثمر بسعر السوق — الفلوس بتتنقل عادي */
 async function mkAdminBuyBack(playerId, investorId) {
+    if (AB.normId(playerId) === AB.normId(investorId)) return AB.showToast("الحصة دي على اللاعب نفسه — مفيش شراء", true);
     const h = (S.holdings || []).find(x => x.playerId === playerId && x.investorId === investorId);
     const pl = (AB.players || []).find(p => p && p.id === playerId);
     const st = S.prices[playerId] || {};

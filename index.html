@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.22.81">
+    <meta name="plh-build" content="2026.12.22.82">
     <meta name="mobile-web-app-capable" content="yes">
     <title>دوري المحترفين | Pro League Hub</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -4244,7 +4244,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.22.81";
+        const PLH_APP_VERSION = "2026.12.22.82";
         function plhVerNum(v) { return String(v || "").split(/[^0-9]+/).filter(Boolean).map(Number); }
         function plhVerNewer(remote, local) {
             const a = plhVerNum(remote), b = plhVerNum(local);
@@ -18696,7 +18696,7 @@ Object.assign(window, {
   window.__coachInit = true;
   const db = B.db, doc = B.doc, getDoc = B.getDoc, setDoc = B.setDoc, updateDoc = B.updateDoc, serverTimestamp = B.serverTimestamp;
   const GAP = 5 * 86400000;
-  const C = { adminMode: false, pendingCmd: null, pid: "", thread: null, playbook: null, ctx: null, busy: false, err: "", ready: false, img: null, imgBusy: false, formation: null, speaking: null, voiceOn: (function(){ try { return localStorage.getItem("plh_coach_voice") === "1"; } catch(e){ return false; } })() };
+  const C = { adminMode: false, pendingCmd: null, pid: "", thread: null, playbook: null, ctx: null, busy: false, err: "", ready: false, img: null, imgBusy: false, formation: null, speaking: null, voiceOn: (function(){ try { return localStorage.getItem("plh_coach_voice") !== "0"; } catch(e){ return true; } })() };
   const esc = (s) => B.esc(String(s == null ? "" : s));
   const nid = (x) => B.normId(String(x == null ? "" : x));
 
@@ -19810,7 +19810,12 @@ Object.assign(window, {
       if (ch && first && typeof ui.scroll === "number" && ui.scroll > 0) { ch.scrollTop = ui.scroll; C.holdScroll = Date.now(); }
       if (ch && !ch.__plhScroll) {
         ch.__plhScroll = 1;
-        ch.addEventListener("scroll", () => { clearTimeout(window.__plhCs); window.__plhCs = setTimeout(saveCoachUI, 300); }, { passive: true });
+        ch.addEventListener("scroll", () => {
+          if (C.restoringScroll) return;
+          C.lastScrollTop = ch.scrollTop;
+          clearTimeout(window.__plhCs);
+          window.__plhCs = setTimeout(saveCoachUI, 400);
+        }, { passive: true });
       }
     } catch (e) {}
   }
@@ -19946,19 +19951,20 @@ Object.assign(window, {
     const _ch2 = document.getElementById("coChat");
     if (_ch2) {
       if (_atBottom) { coachScroll(); C.newPill = false; }
-      else _ch2.scrollTop = _prevTop;      /* القارئ اللي طالع فوق ميتزحلش */
+      else if (!C.restoringScroll) {
+        C.restoringScroll = true;
+        _ch2.scrollTop = _prevTop;
+        requestAnimationFrame(() => { C.restoringScroll = false; });
+      }      /* القارئ اللي طالع فوق ميتزحلش */
     }
   }
   function coachScroll() {
     if (C.holdScroll && Date.now() - C.holdScroll < 2500) return;
     const el = document.getElementById("coChat");
-    if (el) {
+    if (el && !C.restoringScroll) {
+      C.restoringScroll = true;
       el.scrollTop = el.scrollHeight;
-      try {
-        const last = el.querySelector(".co-row.last:last-of-type") || el.lastElementChild;
-        if (last && last.scrollIntoView) last.scrollIntoView({ block: "end" });
-        el.scrollTop = el.scrollHeight;
-      } catch (e) {}
+      requestAnimationFrame(() => { C.restoringScroll = false; });
     }
     const a = document.getElementById("coAnchor");
     if (a && a.scrollIntoView) { try { a.scrollIntoView({ block: "end" }); } catch (e) {} }

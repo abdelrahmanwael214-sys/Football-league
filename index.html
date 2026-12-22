@@ -4,6 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
+    <meta name="plh-build" content="2026.12.22.73">
     <meta name="mobile-web-app-capable" content="yes">
     <title>دوري المحترفين | Pro League Hub</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -4235,7 +4236,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.22.72";
+        const PLH_APP_VERSION = "2026.12.22.73";
         function plhVerNum(v) { return String(v || "").split(/[^0-9]+/).filter(Boolean).map(Number); }
         function plhVerNewer(remote, local) {
             const a = plhVerNum(remote), b = plhVerNum(local);
@@ -19089,6 +19090,13 @@ Object.assign(window, {
     const pid = C.pid;
     let th = { msgs: [], open: false, startedAt: 0 };
     try {
+      const cached = localStorage.getItem("plh_coach_th_" + pid);
+      if (cached) {
+        const p2 = JSON.parse(cached);
+        if (p2 && Array.isArray(p2.msgs)) { C.thread = p2; try { render(); } catch (e) {} }
+      }
+    } catch (e) {}
+    try {
       const snap = await getDoc(doc(db, "coach_threads", pid));
       if (snap.exists()) th = Object.assign(th, snap.data() || {});
     } catch (e) { console.warn("coach thread", e); C.err = "مش قادرين نقرا المحادثة دلوقتي"; }
@@ -19100,6 +19108,7 @@ Object.assign(window, {
     const th = C.thread;
     if (!th) return;
     th.msgs = (th.msgs || []).slice(-40);
+    try { localStorage.setItem("plh_coach_th_" + C.pid, JSON.stringify(th)); } catch (e) {}
     try { await setDoc(doc(db, "coach_threads", C.pid), Object.assign({}, th, { updatedAt: serverTimestamp() }), { merge: true }); }
     catch (e) { console.warn("coach save", e); B.showToast("الرسالة ما اتسجلتش — جرّب تاني", true); }
   }
@@ -19376,6 +19385,7 @@ Object.assign(window, {
   function playSrc(i, src) {
     try {
       const a = new Audio(src);
+      try { a.volume = 0.8; } catch (e) {}
       TTS_AUDIO = a;
       a.onended = () => { if (C.speaking === i) { C.speaking = null; TTS_AUDIO = null; render(); } };
       a.onerror = () => { if (C.speaking === i) ttsSoftFail(); };
@@ -19533,6 +19543,7 @@ Object.assign(window, {
     st.src = src;
     try {
       const a = new Audio(src);
+      try { a.volume = 0.8; } catch (e) {}
       st.el = a; st.cur = 0; st.dur = 0;
       a.onloadedmetadata = () => { st.dur = Number(a.duration) || 0; paintVB(i); };
       a.ontimeupdate = () => { st.cur = Number(a.currentTime) || 0; paintVB(i); };
@@ -19863,7 +19874,11 @@ Object.assign(window, {
     .co-top-r{display:flex;align-items:center;gap:6px;flex:0 0 auto}
     .co-ava-coach{width:30px;height:30px;border-radius:50%;background:linear-gradient(135deg,#2b3648,#1b2433);display:flex;align-items:center;justify-content:center;font-size:12.5px;font-weight:900;color:#cbd5e1;flex:0 0 30px;border:0}
     .co-ava-me{width:30px;height:30px;border-radius:50%;background:#2a2320;color:#e3c9a8;font-weight:900;font-size:12.5px;display:flex;align-items:center;justify-content:center;flex:0 0 30px;border:0}
-    .co-iconbtn{width:32px;height:32px;border-radius:10px;border:1px solid #334155;background:rgba(255,255,255,.05);color:#cbd5e1;font-size:14px;display:flex;align-items:center;justify-content:center;padding:0;cursor:pointer}
+    .co-iconbtn{width:34px !important;height:34px !important;border-radius:12px !important;border:1px solid rgba(255,255,255,.08) !important;background:rgba(255,255,255,.03) !important;color:#93a3b8 !important;display:flex;align-items:center;justify-content:center;padding:0;cursor:pointer;transition:background .15s,color .15s,transform .1s}
+    .co-iconbtn:active{background:rgba(255,255,255,.1) !important;color:#e2e8f0 !important;transform:scale(.94)}
+    .co-iconbtn svg{width:16px;height:16px;stroke-width:1.7}
+    .co-top-r{gap:6px;display:flex;align-items:center}
+    .co-old-iconbtn{width:32px;height:32px;border-radius:10px;border:1px solid #334155;background:rgba(255,255,255,.05);color:#cbd5e1;font-size:14px;display:flex;align-items:center;justify-content:center;padding:0;cursor:pointer}
     .co-iconbtn.co-end{color:#fca5a5;border-color:rgba(248,113,113,.4)}
     .co-chipmini{font-size:9.5px;font-weight:900;padding:3px 8px;border-radius:999px;border:1px solid #334155;color:#cbd5e1;white-space:nowrap}
     .co-chipmini.on{color:#6ee7b7;border-color:rgba(52,211,153,.45);background:rgba(16,185,129,.12)}
@@ -20039,4 +20054,26 @@ Object.assign(window, {
   setTimeout(mountNav, 6000);
 })();
 
+</script>
+
+<div id="plhUpdBar" style="display:none;position:fixed;left:0;right:0;bottom:78px;z-index:900;justify-content:center;pointer-events:none">
+  <button type="button" onclick="location.reload()" style="pointer-events:auto;border:0;border-radius:999px;padding:9px 16px;font-size:12px;font-weight:900;background:#7c3aed;color:#fff;box-shadow:0 8px 24px rgba(0,0,0,.45)">في تحديث جديد — اضغط للتحديث</button>
+</div>
+<script>
+(function(){
+  var BUILT = (document.querySelector('meta[name="plh-build"]')||{}).content || "";
+  if (!BUILT) return;
+  var last = 0, busy = false;
+  function check(){
+    if (busy || Date.now() - last < 60000) return;
+    last = Date.now(); busy = true;
+    fetch("version.json?cb=" + Date.now(), { cache: "no-store" })
+      .then(function(r){ return r.ok ? r.json() : null; })
+      .then(function(j){ if (j && j.version && String(j.version) !== String(BUILT)) { var b = document.getElementById("plhUpdBar"); if (b) b.style.display = "flex"; } })
+      .catch(function(){})
+      .then(function(){ busy = false; });
+  }
+  document.addEventListener("visibilitychange", function(){ if (!document.hidden) setTimeout(check, 1500); });
+  setTimeout(check, 5000);
+})();
 </script>

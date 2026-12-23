@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.24.225">
+    <meta name="plh-build" content="2026.12.24.226">
     <meta name="mobile-web-app-capable" content="yes">
     <title>دوري المحترفين | Pro League Hub</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -2297,7 +2297,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
                 <span id="menuAlertDot" class="alert-dot hidden"></span>
             </button>
             <!-- نسخة التطبيق مكتوبة حرفيًا هنا: بتبان مع أول رسم للصفحة قبل أي داتا أو سكربت -->
-            <span id="plhVerChipTop" title="نسخة التطبيق اللي شغالة دلوقتي" style="font-size:9.5px;color:#64748b;font-weight:800;direction:ltr;letter-spacing:.3px;margin-inline-start:6px;white-space:nowrap;">v2026.12.24.225</span>
+            <span id="plhVerChipTop" title="نسخة التطبيق اللي شغالة دلوقتي" style="font-size:9.5px;color:#64748b;font-weight:800;direction:ltr;letter-spacing:.3px;margin-inline-start:6px;white-space:nowrap;">v2026.12.24.226</span>
 
             <div class="plh-head-grow"></div>
 
@@ -4368,7 +4368,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.24.225";
+        const PLH_APP_VERSION = "2026.12.24.226";
         try { window.PLH_APP_VERSION = PLH_APP_VERSION; } catch (e) {}
         function plhVerNum(v) { return String(v || "").split(/[^0-9]+/).filter(Boolean).map(Number); }
         function plhVerNewer(remote, local) {
@@ -8250,26 +8250,65 @@ window.renderRRAdmin = renderRRAdmin;
             }
         };
 
+        /* ===== فتح مباراة ودية/تحدي: الرهان بيتخصم مرة واحدة بس، ومش بيتخصم غير على مباراة موجودة فعلاً =====
+           الترتيب: نعمل المباراة الأول → نخصم من الطرفين → أي فشل في الخصم: نرجّع اللي اتخصم ونمسح المباراة.
+           ومفيش ضغط مزدوج: العملية الواحدة بتقفل الباب لحد ما تخلص. */
+        window._plhFriendlyOpening = false;
+        async function plhOpenFriendlyMatch(pH, pA, wager, startTime, endTime) {
+            if (window._plhFriendlyOpening) return { ok: false, busy: true };
+            window._plhFriendlyOpening = true;
+            let matchRef = null, paidH = false, paidA = false;
+            const w = Math.max(0, Number(wager) || 0);
+            const hId = pH && pH.id, aId = pA && pA.id, hName = (pH && pH.name) || "?", aName = (pA && pA.name) || "?";
+            try {
+                matchRef = await addDoc(collection(db, "comp_matches"), {
+                    compId: FRIENDLY_COMP_ID, stage: "friendly", groupName: "",
+                    roundName: w > 0 ? `تحدي نقاط (${w * 2})` : "مباراة ودية",
+                    wager: w, wagerEscrowed: w > 0, wagerSettled: false,
+                    startTime: startTime || "", endTime: endTime || "", leg: 0,
+                    homeName: hName, awayName: aName, isPeak: w >= 3,
+                    status: "scheduled", createdAt: serverTimestamp()
+                });
+                if (w > 0) {
+                    paidH = (await adjustPoints(hId, hName, -w, `⚔️ رهان تحدي ضد ${aName}`, false)) !== false;
+                    if (paidH) paidA = (await adjustPoints(aId, aName, -w, `⚔️ رهان تحدي ضد ${hName}`, false)) !== false;
+                    if (!paidH || !paidA) {
+                        if (paidH) { try { await adjustPoints(hId, hName, w, `↩️ استرجاع رهان — الخصم التاني فشل`, false); } catch (_) {} }
+                        if (paidA) { try { await adjustPoints(aId, aName, w, `↩️ استرجاع رهان — الخصم التاني فشل`, false); } catch (_) {} }
+                        try { await deleteDoc(matchRef); } catch (_) {}
+                        return { ok: false };
+                    }
+                }
+                return { ok: true, id: matchRef.id };
+            } catch (e) {
+                console.warn("friendly open", e);
+                if (paidH) { try { await adjustPoints(hId, hName, w, `↩️ استرجاع رهان — المباراة ما اتفتحتش`, false); } catch (_) {} }
+                if (paidA) { try { await adjustPoints(aId, aName, w, `↩️ استرجاع رهان — المباراة ما اتفتحتش`, false); } catch (_) {} }
+                if (matchRef) { try { await deleteDoc(matchRef); } catch (_) {} }
+                return { ok: false };
+            } finally {
+                window._plhFriendlyOpening = false;
+            }
+        }
+        try { window.plhOpenFriendlyMatch = plhOpenFriendlyMatch; } catch (e) {}
+
         window.approveFriendlyAsAdmin = async (reqId) => {
             if (!isAdminUser()) return;
             const req = friendlyReqsCache.find(r => r.id === reqId); if (!req) return;
             const wager = Number(req.wager || 0);
+            if (window._plhFriendlyOpening) return showToast("جاري فتح المباراة… استنى لحظة.", true);
             const pFrom = playersCache.find(p => p.id === req.fromId), pTo = playersCache.find(p => p.id === req.toId);
             if (wager > 0) {
                 if (!pFrom || (pFrom.points || 0) < wager) return showToast(`رصيد ${req.fromName} لا يكفي!`, true);
                 if (!pTo || (pTo.points || 0) < wager) return showToast(`رصيد ${req.toName} لا يكفي!`, true);
-                await adjustPoints(pFrom.id, pFrom.name, -wager, `⚔️ رهان تحدي ضد ${req.toName}`, false);
-                await adjustPoints(pTo.id, pTo.name, -wager, `⚔️ رهان تحدي ضد ${req.fromName}`, false);
             }
             const st = $(`fReqStart_${reqId}`)?.value.trim() || req.suggestedTime || "", en = $(`fReqEnd_${reqId}`)?.value.trim() || "";
-            await addDoc(collection(db, "comp_matches"), {
-                compId: FRIENDLY_COMP_ID, stage: "friendly", groupName: "",
-                roundName: wager > 0 ? `تحدي نقاط (${wager * 2})` : "مباراة ودية",
-                wager, wagerEscrowed: wager > 0, wagerSettled: false,
-                startTime: st, endTime: en, leg: 0, homeName: req.fromName, awayName: req.toName,
-                status: "scheduled", isPeak: wager >= 3, createdAt: serverTimestamp()
-            });
-            await deleteDoc(doc(db, "friendly_requests", reqId));
+            const opened = await plhOpenFriendlyMatch(
+                pFrom || { id: req.fromId, name: req.fromName },
+                pTo || { id: req.toId, name: req.toName },
+                wager, st, en);
+            if (!opened.ok) return showToast("المباراة ما اتفتحتش — والرهان ما اتخصمش. جرّب تاني.", true);
+            try { await deleteDoc(doc(db, "friendly_requests", reqId)); } catch (e) { console.warn("friendly req cleanup", e); }
             await pushNotification("match", wager > 0 ? `⚔️ فتح مباراة تحدي النقاط!` : `🤝 اعتماد مباراة ودية`, `${req.fromName} ضد ${req.toName}${wager > 0 ? ` • الجائزة: ${wager * 2} نقطة` : ""}`);
             showToast("تمت الموافقة وفتح المباراة بنجاح!");
         };
@@ -10532,18 +10571,14 @@ window.renderRRAdmin = renderRRAdmin;
             if (!hId || !aId || hId === aId) return showToast("اختر لاعبين مختلفين!", true);
             const pH = playersCache.find(p => p.id === hId), pA = playersCache.find(p => p.id === aId);
             const wager = Math.max(0, parseInt($("fWagerIn").value, 10) || 0);
+            if (window._plhFriendlyOpening) return showToast("جاري فتح المباراة… استنى لحظة.", true);
+            if (!pH || !pA) return showToast("اختر لاعبين مختلفين!", true);
             if (wager > 0) {
-                if ((pH?.points || 0) < wager || (pA?.points || 0) < wager) return showToast(`تأكد أن كلا اللاعبين يملكان ${wager} نقطة على الأقل!`, true);
-                await adjustPoints(pH.id, pH.name, -wager, `⚔️ رهان تحدي ضد ${pA.name}`, false);
-                await adjustPoints(pA.id, pA.name, -wager, `⚔️ رهان تحدي ضد ${pH.name}`, false);
+                if ((pH.points || 0) < wager || (pA.points || 0) < wager) return showToast(`تأكد أن كلا اللاعبين يملكان ${wager} نقطة على الأقل!`, true);
             }
             const startTime = $("fStartTime").value.trim(), endTime = $("fEndTime").value.trim();
-            await addDoc(collection(db, "comp_matches"), {
-                compId: FRIENDLY_COMP_ID, stage: "friendly", groupName: "",
-                roundName: wager > 0 ? `تحدي نقاط (${wager * 2})` : "مباراة ودية",
-                wager, wagerEscrowed: wager > 0, wagerSettled: false,
-                startTime, endTime, leg: 0, homeName: pH.name, awayName: pA.name, isPeak: wager >= 3, status: "scheduled", createdAt: serverTimestamp()
-            });
+            const opened2 = await plhOpenFriendlyMatch(pH, pA, wager, startTime, endTime);
+            if (!opened2.ok) return showToast("المباراة ما اتعملتش — والرهان ما اتخصمش. جرّب تاني.", true);
             await pushNotification("match", wager > 0 ? `⚔️ تحدي نقاط (${wager * 2})` : "🤝 ودية جديدة", `${pH.name} ضد ${pA.name}`);
             $("fWagerIn").value = "0"; $("fStartTime").value = ""; $("fEndTime").value = "";
             showToast("تم إنشاء المباراة الودية!");

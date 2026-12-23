@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.24.194">
+    <meta name="plh-build" content="2026.12.24.195">
     <meta name="mobile-web-app-capable" content="yes">
     <title>دوري المحترفين | Pro League Hub</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -4352,7 +4352,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.24.194";
+        const PLH_APP_VERSION = "2026.12.24.195";
         try { window.PLH_APP_VERSION = PLH_APP_VERSION; } catch (e) {}
         function plhVerNum(v) { return String(v || "").split(/[^0-9]+/).filter(Boolean).map(Number); }
         function plhVerNewer(remote, local) {
@@ -5374,6 +5374,11 @@ window.plhDebugRole = () => {
                     const playerSnap = await getDoc(doc(db, "players", canonicalId));
                     if (!playerSnap.exists()) throw Object.assign(new Error("الحساب مش موجود في قاعدة البيانات."), { plhKind: "missing", plhCode: "AUTH-04" });
                     const playerData = playerSnap.data();
+                    if (playerData && playerData.banned === true) {
+                        try { await signOut(auth); } catch (e) {}
+                        $("loginErr").textContent = "حسابك موقوف — كلّم المدير.";
+                        return;
+                    }
                     const claims = await credential.user.getIdTokenResult(true);
                     const isAdm = claims.claims.admin === true;
                     if (credential.user.uid !== canonicalId || isAdm !== (result.role === "admin")) throw Object.assign(new Error("تعذر مطابقة هوية الحساب وصلاحياته."), { plhKind: "identity", plhCode: "AUTH-06" });
@@ -13710,6 +13715,9 @@ function postCard(p) {
         const on = mine === e;
         return `<button class="cl-react ${on ? "on" : ""}" type="button" onclick="clipsReact('${escJs(p.id)}','${escJs(e)}')">${e}${n ? `<b>${n}</b>` : ""}</button>`;
     }).join("");
+    const reportBtn = (currentUser && String(p.playerId) !== String(currentUser.id))
+        ? `<button class="cl-react" type="button" title="بلّغ" onclick="plhReport('post','${escJs(p.id)}','${escJs(p.playerId || "")}','${escJs(p.playerName || "")}')">🚩</button>`
+        : "";
     const thread = open ? `
         <div class="cl-thread">
             ${comments.length ? comments.map(c => `<div class="cl-comment">
@@ -13750,7 +13758,9 @@ function clipsRenderPosts() {
     if (!postsCache.length) {
         feed.innerHTML = `<div class="cl-empty"><b>مفيش بوستات لسه</b><span>اكتب أول بوست — مثلاً صورة لاعب جبته وسؤال للناس، أو استفسار عن الباكدج الجديد.</span></div>`;
     } else {
+        const _banned = new Set((playersCache || []).filter(x => x && x.banned === true).map(x => normId(x.id)));
         feed.innerHTML = postsCache.slice()
+            .filter(p => !_banned.has(normId(p && p.playerId)))
             .sort((a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0))
             .map(postCard).join("");
     }
@@ -13761,6 +13771,39 @@ function clipsRenderPosts() {
     }
 }
 
+/* ===== الإبلاغ والحظر ===== */
+const PLH_REPORT_REASONS = ["إساءة أو سب", "محتوى غير لائق", "مضايقة", "غش أو تحايل", "حاجة تانية"];
+window.plhReport = (kind, itemId, ownerId, ownerName) => {
+    try {
+        if (!currentUser) return showToast("سجّل دخول الأول", true);
+        if (String(ownerId) === String(currentUser.id)) return showToast("مش بتبلّغ عن نفسك", true);
+        const body = `<div class="mk-dlg-h">بلّغ عن ${kind === "clip" ? "كليب" : kind === "comment" ? "تعليق" : "بوست"}</div>
+          <div class="mk-prev" style="font-size:12px;color:#526d8e;margin-bottom:8px">البلاغ بيوصل للمدير بس، وصاحب المحتوى مش بيشوفه.</div>
+          <div style="display:flex;flex-direction:column;gap:6px" id="plhRepReasons">
+            ${PLH_REPORT_REASONS.map((r, i) => `<label style="display:flex;gap:8px;align-items:center;font-size:13px"><input type="radio" name="plhRepR" value="${esc(r)}" ${i === 0 ? "checked" : ""}> ${esc(r)}</label>`).join("")}
+          </div>
+          <textarea id="plhRepNote" placeholder="تفاصيل (اختياري)" style="width:100%;margin-top:8px;min-height:60px;border-radius:10px;border:1px solid #dbe4ef;padding:8px;font-family:inherit"></textarea>
+          <div class="mk-dlg-actions"><button class="mk-btn" type="button" onclick="plhReportSend('${escJs(kind)}','${escJs(itemId)}','${escJs(ownerId)}','${escJs(ownerName || "")}')">ابعت البلاغ</button><button class="mk-btn mk-btn-ghost" type="button" onclick="mkDialogClose()">إلغاء</button></div>`;
+        window.mkDialog(body);
+    } catch (e) { showToast("مش قادرين نفتح البلاغ دلوقتي", true); }
+};
+window.plhReportSend = async (kind, itemId, ownerId, ownerName) => {
+    try {
+        const sel = document.querySelector('input[name="plhRepR"]:checked');
+        const reason = sel ? sel.value : "بلاغ";
+        const noteEl = document.getElementById("plhRepNote");
+        const note = noteEl ? String(noteEl.value || "").slice(0, 300) : "";
+        const ref = doc(collection(db, "reports"));
+        await setDoc(ref, {
+            id: ref.id, kind: String(kind || "post"), itemId: String(itemId || ""),
+            ownerId: String(ownerId || ""), ownerName: String(ownerName || ""),
+            reporterId: String(currentUser && currentUser.id || ""), reporterName: String(currentUser && currentUser.name || ""),
+            reason, note, status: "pending", createdAt: serverTimestamp(), at: Date.now()
+        });
+        try { mkDialogClose(); } catch (e) {}
+        showToast("البلاغ وصل للمدير ✅");
+    } catch (e) { console.error("report", e); showToast("البلاغ ما اتبعتش — جرّب تاني", true); }
+};
 window.clipsReact = async (postId, emoji) => {
     if (!currentUser) return showToast("سجّل دخول الأول", true);
     const ref = doc(db, "post_reactions", `${postId}__${currentUser.id}`);
@@ -23025,8 +23068,95 @@ Object.assign(window, {
         else adminSec.appendChild(pane);
       }
       try { if (window.lucide && lucide.createIcons) lucide.createIcons(); } catch (e) {}
+      try { plhReportsMount(); } catch (e) { console.warn("reports mount", e); }
     } catch (e) { console.warn("coach admin mount", e); }
   }
+
+  /* ===== تبويب الإبلاغات في لوحة المدير ===== */
+  function plhReportsMount() {
+    const tabs = document.querySelector(".admin-tabs");
+    const adminSec = document.getElementById("adminSec");
+    if (!tabs || !adminSec) return;
+    if (!document.querySelector('.admin-tab-btn[data-atab="aTabReports"]')) {
+      const btn = document.createElement("button");
+      btn.className = "admin-tab-btn";
+      btn.type = "button";
+      btn.dataset.atab = "aTabReports";
+      btn.innerHTML = `<i data-lucide="flag" style="width:15px;height:15px;color:#f87171;"></i>الإبلاغات`;
+      btn.onclick = () => {
+        document.querySelectorAll(".admin-tab-btn").forEach(x => x.classList.remove("active"));
+        document.querySelectorAll(".admin-tab-pane").forEach(p => p.classList.add("hidden"));
+        btn.classList.add("active");
+        const pane = document.getElementById("aTabReports");
+        if (pane) pane.classList.remove("hidden");
+        plhReportsRender();
+      };
+      tabs.appendChild(btn);
+    }
+    if (!document.getElementById("aTabReports")) {
+      const pane = document.createElement("div");
+      pane.id = "aTabReports";
+      pane.className = "admin-tab-pane hidden";
+      pane.innerHTML = `<div id="plhReportsBox"><div class="empty" style="padding:12px;">افتح التبويب عشان تحمّل الإبلاغات.</div></div>`;
+      adminSec.appendChild(pane);
+    }
+    try { if (window.lucide && lucide.createIcons) lucide.createIcons(); } catch (e) {}
+  }
+
+  function plhIsAdm() {
+    try { if (window.PLH_BRIDGE && window.PLH_BRIDGE.isAdmin) return !!window.PLH_BRIDGE.isAdmin(); } catch (e) {}
+    try { return !!(window.B && window.B.isAdmin && window.B.isAdmin()); } catch (e) { return false; }
+  }
+  async function plhReportsRender() {
+    const box = document.getElementById("plhReportsBox");
+    if (!box) return;
+    if (!plhIsAdm()) { box.innerHTML = `<div class="empty">غير مصرح</div>`; return; }
+    box.innerHTML = `<div class="empty" style="padding:12px;">بنحمّل الإبلاغات…</div>`;
+    let rows = [];
+    try {
+      const snap = await getDocs(query(collection(db, "reports"), where("status", "==", "pending")));
+      rows = snap.docs.map(d => Object.assign({ id: d.id }, d.data() || {}));
+    } catch (e) {
+      box.innerHTML = `<div class="empty" style="padding:12px;">مش قادرين نقرا الإبلاغات دلوقتي.</div>`;
+      return;
+    }
+    if (!rows.length) { box.innerHTML = `<div class="empty" style="padding:12px;">مفيش إبلاغات مفتوحة.</div>`; return; }
+    const kindAr = { post: "بوست", comment: "تعليق", clip: "كليب" };
+    box.innerHTML = rows.map(r => `
+      <div class="notif-card request" style="margin-bottom:8px">
+        <div>
+          <div style="font-size:13.5px;font-weight:900;">إبلاغ عن ${kindAr[r.kind] || "محتوى"} — ${esc(r.reason || "")}</div>
+          <div style="font-size:11.5px;color:#526d8e;">من ${esc(r.reporterName || r.reporterId || "لاعب")} على ${esc(r.ownerName || r.ownerId || "لاعب")}${r.note ? ` • ${esc(r.note)}` : ""}</div>
+        </div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap">
+          <button class="btn btn-emerald btn-sm" type="button" onclick="plhReportDismiss('${escJs(r.id)}')">تجاهل</button>
+          <button class="btn btn-danger btn-sm" type="button" onclick="plhReportBan('${escJs(r.id)}','${escJs(r.ownerId || "")}','${escJs(r.ownerName || "")}')">حظر اللاعب</button>
+        </div>
+      </div>`).join("");
+  }
+  window.plhReportsRender = plhReportsRender;
+  window.plhReportDismiss = async (id) => {
+    if (!plhIsAdm()) return;
+    try { await updateDoc(doc(db, "reports", id), { status: "dismissed", handledAt: Date.now(), handledBy: currentUser && currentUser.id || "" }); plhReportsRender(); showToast("الإبلاغ اتقفل"); }
+    catch (e) { showToast("ما اتقفلش — جرّب تاني", true); }
+  };
+  window.plhReportBan = async (id, ownerId, ownerName) => {
+    if (!plhIsAdm()) return;
+    if (!ownerId) return showToast("مفيش صاحب محتوى للحظر", true);
+    if (String(ownerId) === String(currentUser && currentUser.id)) return showToast("مش بتحظر نفسك", true);
+    try {
+      await updateDoc(doc(db, "players", ownerId), { banned: true, bannedAt: Date.now(), bannedBy: (currentUser && currentUser.id) || "" });
+      try { await updateDoc(doc(db, "reports", id), { status: "banned", handledAt: Date.now(), handledBy: (currentUser && currentUser.id) || "" }); } catch (e) {}
+      try { if (window.PLH_BRIDGE && window.PLH_BRIDGE.pushNotification) await window.PLH_BRIDGE.pushNotification("comp", "🚫 حساب موقوف", `${ownerName || ownerId} اتحظر بعد إبلاغ.`); } catch (e) {}
+      showToast("اللاعب اتحظر");
+      plhReportsRender();
+    } catch (e) { console.error("ban", e); showToast("الحظر ما اتنفذش — جرّب تاني", true); }
+  };
+  window.plhUnban = async (pid) => {
+    if (!plhIsAdm()) return;
+    try { await updateDoc(doc(db, "players", pid), { banned: false, unbannedAt: Date.now() }); showToast("الحظر اترفع"); }
+    catch (e) { showToast("ما اترفعش", true); }
+  };
   function mountProfileCard() {
     try {
       const sec = document.getElementById("profileSec");

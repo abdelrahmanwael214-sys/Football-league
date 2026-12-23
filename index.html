@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.24.209">
+    <meta name="plh-build" content="2026.12.24.210">
     <meta name="mobile-web-app-capable" content="yes">
     <title>دوري المحترفين | Pro League Hub</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -4349,7 +4349,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.24.209";
+        const PLH_APP_VERSION = "2026.12.24.210";
         try { window.PLH_APP_VERSION = PLH_APP_VERSION; } catch (e) {}
         function plhVerNum(v) { return String(v || "").split(/[^0-9]+/).filter(Boolean).map(Number); }
         function plhVerNewer(remote, local) {
@@ -21602,7 +21602,7 @@ Object.assign(window, {
   };
 
   /* ---------- فويس من اللاعب ---------- */
-  function recFallback(err) { recCleanup(); micFail("unsupported"); }
+  function recFallback(err) { micFail("unsupported"); }   /* recCleanup كان stub فاضي واتشال — مفيش حاجة تتنضف */
   function blobToBase64(blob) {
     return new Promise((resolve, reject) => {
       const r = new FileReader();

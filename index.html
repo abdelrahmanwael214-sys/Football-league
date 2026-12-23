@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.23.98">
+    <meta name="plh-build" content="2026.12.23.99">
     <meta name="mobile-web-app-capable" content="yes">
     <title>دوري المحترفين | Pro League Hub</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -4256,7 +4256,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.23.98";
+        const PLH_APP_VERSION = "2026.12.23.99";
         function plhVerNum(v) { return String(v || "").split(/[^0-9]+/).filter(Boolean).map(Number); }
         function plhVerNewer(remote, local) {
             const a = plhVerNum(remote), b = plhVerNum(local);
@@ -19916,6 +19916,11 @@ Object.assign(window, {
       const dataUrl = "data:" + mime + ";base64," + b64;
       const res = await voiceAsk(b64, mime, "");
       const transcript = (res && (res.transcript || res.text)) || "";
+      /* قال «لا» في التسجيل نفسه؟ بنرميه في السكوت، مش بنبعته ولا بنرد عليه */
+      if (/^(لا|لأ|لاء|بلاش|الغاء|إلغاء|وقف|قف|كنسل|cancel|stop)[.،,!؟?\s]*$/i.test(String(transcript).trim())) {
+        micLog("cancelled-by-voice");
+        C.busy = false; render(); return;
+      }
       if (coachMicCommand(transcript)) { C.busy = false; render(); return; }
       C.thread.msgs.push({ r: "u", t: transcript || "🎙️ فويس", at: Date.now(), voice: { src: dataUrl, dur } });
       const ans = (res && (res.answer || (res.data && res.data.answer))) || "";

@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.24.127">
+    <meta name="plh-build" content="2026.12.24.129">
     <meta name="mobile-web-app-capable" content="yes">
     <title>دوري المحترفين | Pro League Hub</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -3953,6 +3953,10 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
   .co-admcard-sel{width:100%;margin-top:5px;padding:8px 10px;border-radius:10px;border:1px solid rgba(148,163,184,.45);background:#0f172a;color:#e2e8f0;font-size:12.5px;font-weight:800}
   .co-admcard-sel:focus{outline:none;border-color:#f59e0b}
     .co-mic.wait{opacity:.7}
+    .role-chip{display:inline-block;font-size:9px;font-weight:900;border-radius:999px;padding:1px 6px;margin:0 4px;vertical-align:middle;letter-spacing:.2px;line-height:1.5}
+    .role-chip.admin{color:#3a2a06;background:linear-gradient(135deg,#f5c453,#e8a33d)}
+    .role-chip.pro{color:#f5f3ff;background:linear-gradient(135deg,#7c3aed,#a855f7);border:1px solid rgba(245,196,83,.55)}
+    .role-chip.free{color:#e2e8f0;background:rgba(100,116,139,.42)}
     .pro-chip{display:inline-block;font-size:9.5px;font-weight:900;color:#111;background:linear-gradient(135deg,#f5c453,#e8a33d);border-radius:999px;padding:1px 6px;margin:0 4px;vertical-align:middle;letter-spacing:.2px}
     .co-top button, .co-plus, .co-mic, .co-send-round{touch-action:manipulation;-webkit-tap-highlight-color:transparent;transition:transform .07s ease, opacity .07s ease}
     .co-top button:active, .co-plus:active, .co-mic:active, .co-send-round:active{transform:scale(.93);opacity:.82}
@@ -4274,7 +4278,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.24.127";
+        const PLH_APP_VERSION = "2026.12.24.129";
         function plhVerNum(v) { return String(v || "").split(/[^0-9]+/).filter(Boolean).map(Number); }
         function plhVerNewer(remote, local) {
             const a = plhVerNum(remote), b = plhVerNum(local);
@@ -4676,10 +4680,14 @@ window.plhDebugRole = () => {
             const titleChip = titleTxt ? `<span class="title-chip" ${remTxt ? `title="متبقي: ${remTxt}"` : ""}>${esc(titleTxt)}${remTxt ? ` <span style="opacity:.75;font-size:9px;">(${remTxt})</span>` : ""}</span>` : "";
             const bInfo = bountyMap[name];
             const bountyChip = bInfo?.isWanted ? `<span class="bounty-chip" title="مطلوب للعدالة: اكسبه وخد +${bInfo.reward} نقاط!">🎯 مطلوب +${bInfo.reward}</span>` : "";
-            const _pro = (() => { try { const P = window.__PLH_PRO || {}; const nm = String(name || "").trim(); return !!((P.names || {})[nm] || (pl && (P.ids || {})[String(pl.id)])); } catch (e) { return false; } })();
-            const proStyle = (_pro && !activeFr?.nameColor) ? `style="color:#f5c453;text-shadow:0 0 10px rgba(245,196,83,.45);font-weight:900;"` : "";
+            const _nm = String(name || "").trim();
+            const _isAdmin = (() => { try { const A = window.__PLH_ADMIN || {}; return !!((A.names || {})[_nm] || (pl && (A.ids || {})[String(pl.id)])); } catch (e) { return false; } })();
+            const _pro = (() => { try { const P = window.__PLH_PRO || {}; return !!((P.names || {})[_nm] || (pl && (P.ids || {})[String(pl.id)])); } catch (e) { return false; } })();
+            const proStyle = ((_pro || _isAdmin) && !activeFr?.nameColor) ? `style="color:${_isAdmin ? "#f5c453" : "#c4b5fd"};font-weight:900;"` : "";
             const _style = nameStyle || proStyle;
-            const proChip = _pro ? `<span class="pro-chip" title="عضو برو">⭐ برو</span>` : "";
+            const proChip = _isAdmin ? `<span class="role-chip admin" title="مدير">مدير</span>`
+              : _pro ? `<span class="role-chip pro" title="اشتراك برو">برو</span>`
+              : `<span class="role-chip free" title="حساب مجاني">مجاني</span>`;
             const base = clickable
                 ? `<span class="plh-nm-name clickable-name" ${_style} onclick="openMemberRecord('${escJs(name)}')">${esc(name)}</span>`
                 : `<span class="plh-nm-name" ${_style}>${esc(name)}</span>`;
@@ -19487,9 +19495,12 @@ Object.assign(window, {
   /* علامة برو للجميع: إطار الاسم ولونه في كل القوايم — بيتحسب محليًا من غير أي قراءة */
   function proSync() {
     const set = { ids: {}, names: {} };
+    const adm = { ids: {}, names: {} };
     try {
       (B.players || []).forEach(pl => {
         if (!pl) return;
+        const role = String(pl.role || pl.rank || pl.type || "").toLowerCase();
+        if (role === "admin") { try { adm.ids[String(pl.id)] = 1; } catch (e) {} try { if (pl.name) adm.names[String(pl.name).trim()] = 1; } catch (e) {} }
         let pro = false;
         try { pro = coachIsPro(pl); } catch (e) { pro = false; }
         if (!pro) return;
@@ -19498,6 +19509,7 @@ Object.assign(window, {
       });
     } catch (e) {}
     try { window.__PLH_PRO = set; } catch (e) {}
+    try { window.__PLH_ADMIN = adm; } catch (e) {}
     return set;
   }
   window.plhProSync = proSync;
@@ -19785,6 +19797,63 @@ Object.assign(window, {
     render();
   }
   const COACH_PROXY_URL = "https://script.google.com/macros/s/AKfycby6lxtb0tiLfw9t5kVf7TZKZ2MYYQsNgENCDZGLf0hVKegxIWzgiwT4D_rUJ6yBCWXt/exec";
+  /* صورة كاملة لبيانات التطبيق — كلها من الذاكرة، من غير أي قراءة فايرستور */
+  function leagueSnapshot() {
+    const L = [];
+    try {
+      const players = (B.players || []).filter(p => p && p.name);
+      const matches = (B.matches || []).filter(m => m && m.status === "completed" && m.homeName && m.awayName);
+      const rec = {};
+      players.forEach(p => { rec[String(p.name).trim()] = { w: 0, d: 0, l: 0, gf: 0, ga: 0, cs: 0, n: 0 }; });
+      const h2h = {};
+      matches.forEach(m => {
+        const h = String(m.homeName || "").trim(), a = String(m.awayName || "").trim();
+        const hg = Number(m.homeGoals) || 0, ag = Number(m.awayGoals) || 0;
+        if (!rec[h]) rec[h] = { w: 0, d: 0, l: 0, gf: 0, ga: 0, cs: 0, n: 0 };
+        if (!rec[a]) rec[a] = { w: 0, d: 0, l: 0, gf: 0, ga: 0, cs: 0, n: 0 };
+        rec[h].n++; rec[a].n++; rec[h].gf += hg; rec[h].ga += ag; rec[a].gf += ag; rec[a].ga += hg;
+        if (hg > ag) { rec[h].w++; rec[a].l++; } else if (hg < ag) { rec[a].w++; rec[h].l++; } else { rec[h].d++; rec[a].d++; }
+        if (ag === 0) rec[h].cs++;
+        if (hg === 0) rec[a].cs++;
+        const key = [h, a].sort().join(" | ");
+        (h2h[key] = h2h[key] || []).push(`${h} ${hg}-${ag} ${a}`);
+      });
+      const ranked = players.slice().sort((x, y) => (Number(y.points || 0) - Number(x.points || 0)) || ((rec[String(y.name).trim()] || {}).w || 0) - ((rec[String(x.name).trim()] || {}).w || 0));
+      L.push("[الترتيب]");
+      ranked.forEach((p, i) => {
+        const n = String(p.name).trim(), r = rec[n] || {};
+        const diff = (r.gf || 0) - (r.ga || 0);
+        L.push(`${i + 1}. ${n} — ${Number(p.points || 0)} نقطة (${r.w || 0} فوز، ${r.d || 0} تعادل، ${r.l || 0} خسارة، له ${r.gf || 0}، عليه ${r.ga || 0}، فرق ${diff >= 0 ? "+" : ""}${diff}، شباك نظيفة ${r.cs || 0}، ${Number(p.trophies || 0)} بطولة)`);
+      });
+      const recent = matches.slice().sort((a, b) => Number((b.createdAt && b.createdAt.seconds) || 0) - Number((a.createdAt && a.createdAt.seconds) || 0)).slice(0, 12);
+      if (recent.length) {
+        L.push("[آخر النتايج]");
+        recent.forEach(m => L.push(`- ${m.homeName} ${Number(m.homeGoals) || 0}-${Number(m.awayGoals) || 0} ${m.awayName}${m.roundName ? " (" + m.roundName + ")" : ""}`));
+      }
+      const hk = Object.keys(h2h).slice(0, 40);
+      if (hk.length) {
+        L.push("[مواجهات مباشرة]");
+        hk.forEach(k => { const arr = h2h[k]; L.push(`- ${arr.slice(-3).join(" ، ")}`); });
+      }
+      try {
+        const S = (window.MKT && window.MKT.S) || null;
+        if (S && S.prices) {
+          const rows = Object.keys(S.prices).map(id => {
+            const pl = players.find(p => p && nid(p.id) === nid(id)) || {};
+            return { name: pl.name || id, price: Number((S.prices[id] || {}).price || 0) };
+          }).filter(x => x.price > 0).sort((a, b) => b.price - a.price);
+          if (rows.length) { L.push("[السوق — السعر]"); rows.forEach(r => L.push(`- ${r.name}: ${r.price}`)); }
+        }
+      } catch (e) {}
+      const comps = (B.comps || []).filter(c => c && c.name);
+      if (comps.length) {
+        L.push("[البطولات]");
+        comps.forEach(c => L.push(`- ${c.name}${c.status ? " (" + c.status + ")" : ""}${c.roundName ? " — " + c.roundName : ""}`));
+      }
+    } catch (e) { L.push("(تعذر تجهيز بعض البيانات)"); }
+    return L.join("\n");
+  }
+  try { window.plhLeagueSnapshot = leagueSnapshot; } catch (e) {}
   function proxyContext(c) {
     if (!c) return "مفيش سياق متاح.";
     const L = [];
@@ -19818,7 +19887,9 @@ Object.assign(window, {
       const timer = setTimeout(() => finish(reject, new Error("timeout")), 45000);
       window[cb] = (data) => finish(resolve, data);
       sc.onerror = () => finish(reject, new Error("network"));
+      const deep = /(تشكيل|تشكيلة|خطة|خطط|تكتيك|ضغط|هجوم|دفاع|اشتري|أشتري|بيع|أبيع|مين أفضل|أقوى|قارن|تحليل|خطة ماتش)/.test(String(question || ""));
       sc.src = COACH_PROXY_URL + "?q=" + encodeURIComponent(question) + "&callback=" + cb +
+        "&mode=" + (deep ? "deep" : "fast") +
         "&playerId=" + encodeURIComponent(C.pid || "") +
         (imageDoc ? "&imageDoc=" + encodeURIComponent(imageDoc) : "") + "&_=" + Date.now();
       document.body.appendChild(sc);
@@ -19926,6 +19997,14 @@ Object.assign(window, {
       "٧) اكتب مصري بسيط، جمل قصيرة، من غير مصطلحات. ممنوع كلمة «برو» أو «رد أولوية» جوه إجابة عن كورة — لو لازم تذكر الاشتراك قول «الاشتراك» بالعربي العادي.\n" +
       "٨) رد واحد بس، مش كذا رسالة ورا بعض. لو الإجابة فيها أكتر من نقطة: سطر تمهيد واحد، وبعدها كل نقطة في سطر لوحدها بشكل قصير.\n" +
       "٩) ممنوع افتتاحيات فاضية («أهلاً يا…»)، وممنوع سؤال في الآخر إلا لو محتاج إجابة فعلًا.\n" +
+      "١١) استخدم الأرقام من بيانات التطبيق اللي تحت، واذكر اسم اللاعب والإحصائية اللي جبت منها الرقم (مثال: «حمزة 6 خسائر من 9 ماتشات» — بس لو الرقم موجود فعلًا). لو الرقم مش موجود، متقولوش.\n" +
+      "[معرفة كورة — استخدمها في التحليل]\n" +
+      "التشكيلات: 4-3-3 ضغط عالي (هجوم من الأطراف + وسط بيدعم)، 4-2-3-1 توازن (أفضل ضد اللي بيلعب 4-3-3 وبيهجم من العمق)، 4-4-2 كلاسيك (قوي في العرضيات، ضعيف قدام الوسط الكثيف)، 3-5-2 بتسيطر على الوسط (بتضغط الأظهرة)، 5-3-2 دفاعي للمحافظة على النتيجة.\n" +
+      "الكيمياء والأدوار: اللاعب في مركزه الأصلي بياخد كيمياء كاملة؛ غيّر مركز لاعب واحد بس في المرة، ومتعتمدش على لاعب كيمياء<70 في مركز حساس. صانع الألعاب محتاج وسط فاضي حواليه؛ المهاجم الصريح محتاج جناحين بيرفعوا عرضيات.\n" +
+      "الهجوم: لو الخصم بيلعب بظهيرين عاليين، هات كرات في المساحة وراهم. لو بيدافع بعمق، وسّع الملعب وارفع عرضيات أو اسحب دفاعه بتمرير عرضي.\n" +
+      "الدفاع: قلل المسافة بين الخطوط، ومتطلعش بالظهيرين الاتنين مع بعض؛ الهجمة المرتدة أسرع طريقة ضد فريق بضغط عالي.\n" +
+      "إدارة الماتش: لو متقدم بهدف بعد الدقيقة 60، نزّل لاعب وسط دفاعي وقلل الـ pressing؛ لو متأخر، غيّر لواحد-واحد وزوّد العرضيات.\n" +
+      "[بيانات التطبيق]\n" + leagueSnapshot() + "\n" +
       "١٠) أي قايمة (لاعبين، بطولات، نقاط) تتكتب مرقّمة ١. ٢. ٣. — كل عنصر في سطر لوحده بفاصل سطر حقيقي (\\n)، مش ورا بعض بفواصل.\n\n[سياق اللاعب من التطبيق]\n" + proxyContext(C.ctx) +
       (coachIsPro(myPlayerDoc())
         ? "\n\n[برو] اللاعب مشترك برو: لو فيه صورة تشكيلة، ادي تحليل كامل — الشكل والمراكز، نقاط القوة والضعف، وتعديلات مقترحة، وبعدها خطة مخصوصة للماتش الجاي في ٣-٥ نقاط."

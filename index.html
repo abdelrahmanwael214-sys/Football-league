@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.24.103">
+    <meta name="plh-build" content="2026.12.24.104">
     <meta name="mobile-web-app-capable" content="yes">
     <title>دوري المحترفين | Pro League Hub</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -4259,7 +4259,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.24.103";
+        const PLH_APP_VERSION = "2026.12.24.104";
         function plhVerNum(v) { return String(v || "").split(/[^0-9]+/).filter(Boolean).map(Number); }
         function plhVerNewer(remote, local) {
             const a = plhVerNum(remote), b = plhVerNum(local);
@@ -19782,6 +19782,19 @@ Object.assign(window, {
     if (st.free) return `<span class="co-pill on">● جلسة مجانية متاحة</span>`;
     return `<span class="co-pill off">⏳ الجلسة الجاية ${fmtLeft(st.freeAt)}</span>`;
   }
+  /* الرد اللي مجرد بيعيد كلام اللاعب مش رد — بنستبدله بسؤال قصير */
+  function replyIsEcho(reply, said) {
+    const norm = (t) => String(t || "").toLowerCase().replace(/[^\w\u0600-\u06FF ]+/g, " ").replace(/\s+/g, " ").trim();
+    const a = norm(said), b = norm(reply);
+    if (!a || !b) return false;
+    if (b === a) return true;
+    const aw = a.split(" ").filter(w => w.length > 2);
+    if (!aw.length) return false;
+    const bw = new Set(b.split(" ").filter(w => w.length > 2));
+    const hit = aw.filter(w => bw.has(w)).length;
+    return (hit / aw.length) >= 0.6 && b.length < a.length * 2.2;
+  }
+
   /* ---------- أوامر المدير ---------- */
   function adminCtx() {
     const players = (B.players || []).map(p => p && p.name).filter(Boolean);
@@ -19871,7 +19884,11 @@ Object.assign(window, {
       render(); return;
     }
     if (d.action === "unknown" || d.action !== "match_result") {
-      C.thread.msgs.push({ r: "c", t: String(d.question || "مش فاهم الأمر — وضّحه أكتر."), at: Date.now() });
+      const q = String(d.question || "").trim();
+      const clean = (!q || replyIsEcho(q, cmd))
+        ? "مش فاهم الأمر كويس. اكتبه كده: نتيجتنا كذا كذا كذا — مثلًا: فوز فلان على فلان 3-1 في الدوري."
+        : q;
+      C.thread.msgs.push({ r: "c", t: clean, at: Date.now() });
       render(); return;
     }
     const r = adminResolve(d);
@@ -19957,7 +19974,8 @@ Object.assign(window, {
       }
       if (coachMicCommand(transcript)) { C.busy = false; render(); return; }
       C.thread.msgs.push({ r: "u", t: transcript || "🎙️ فويس", at: Date.now(), voice: { src: dataUrl, dur } });
-      const ans = (res && (res.answer || (res.data && res.data.answer))) || "";
+      let ans = (res && (res.answer || (res.data && res.data.answer))) || "";
+      if (ans && replyIsEcho(ans, transcript || "")) ans = "مش متأكد إني فهمت قصدك صح — تقدر توضّحلي في سطر؟";
       if (ans) C.thread.msgs.push({ r: "c", t: String(ans), at: Date.now() });
       else C.thread.msgs.push({ r: "c", t: "وصلني الصوت بس مش قادر أرد دلوقتي — جرّب تاني.", at: Date.now(), err: true });
       await saveThread();

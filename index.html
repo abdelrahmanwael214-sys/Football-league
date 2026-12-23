@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.24.178">
+    <meta name="plh-build" content="2026.12.24.179">
     <meta name="mobile-web-app-capable" content="yes">
     <title>دوري المحترفين | Pro League Hub</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -4351,7 +4351,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.24.178";
+        const PLH_APP_VERSION = "2026.12.24.179";
         try { window.PLH_APP_VERSION = PLH_APP_VERSION; } catch (e) {}
         function plhVerNum(v) { return String(v || "").split(/[^0-9]+/).filter(Boolean).map(Number); }
         function plhVerNewer(remote, local) {
@@ -20635,6 +20635,7 @@ Object.assign(window, {
       C.img = null;
     }
     C.thread.msgs.push({ r: "u", t: q || "شوف الصورة دي", at: Date.now(), img: img ? img.dataUrl : null, imgDoc: imageDoc });
+    C.forceBottom = true;
     render();
     try {
       await loadPlaybook();
@@ -20670,6 +20671,7 @@ Object.assign(window, {
     } catch (e) { console.warn("coach reply", e); C.busy = false; C.thread.msgs.push({ r: "c", t: "حصلت مشكلة وأنا بجهز الرد — جرّب تبعت السؤال تاني.", at: Date.now() }); }
     C.busy = false;
     { const _c = document.getElementById("coChat"); if (_c && (_c.scrollHeight - _c.scrollTop - _c.clientHeight > 120)) C.newPill = true; }
+    C.forceBottom = true;
     render();
     if (C.voiceOn && TTS_OK) {
       const last = (C.thread.msgs || []).length - 1;
@@ -21955,7 +21957,11 @@ Object.assign(window, {
     if (!root) return;
     const _chat = document.getElementById("coChat");
     const _prevTop = _chat ? _chat.scrollTop : 0;
-    const _atBottom = _chat ? (_chat.scrollHeight - _chat.scrollTop - _chat.clientHeight < 48) : true;
+    /* إرسال أو رد جديد = ننزل لآخر رسالة مهما كان المستخدم طالع فوق */
+    const _forceBottom = !!C.forceBottom;
+    C.forceBottom = false;
+    if (_forceBottom) C.holdScroll = 0;
+    const _atBottom = _forceBottom || (_chat ? (_chat.scrollHeight - _chat.scrollTop - _chat.clientHeight < 48) : true);
     if (!B.user) { root.innerHTML = `<div class="co-wrap"><div class="co-card"><div class="co-h">🤖 مدربك</div><div class="co-sub">سجّل دخول الأول عشان المدرب يعرفك.</div></div></div>`; return; }
     const p = myPlayerDoc();
     const st = cState(p);

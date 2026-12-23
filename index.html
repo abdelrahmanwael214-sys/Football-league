@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.24.159">
+    <meta name="plh-build" content="2026.12.24.160">
     <meta name="mobile-web-app-capable" content="yes">
     <title>دوري المحترفين | Pro League Hub</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -4348,7 +4348,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.24.159";
+        const PLH_APP_VERSION = "2026.12.24.160";
         function plhVerNum(v) { return String(v || "").split(/[^0-9]+/).filter(Boolean).map(Number); }
         function plhVerNewer(remote, local) {
             const a = plhVerNum(remote), b = plhVerNum(local);
@@ -20111,6 +20111,7 @@ Object.assign(window, {
     C.ctx = buildContext();
     render();
   }
+  const COACH_PROXY_KEY = "R3saGj0R8fKX14JqMRzvPTRw3Yvc";
   const COACH_PROXY_URL = "https://script.google.com/macros/s/AKfycby6lxtb0tiLfw9t5kVf7TZKZ2MYYQsNgENCDZGLf0hVKegxIWzgiwT4D_rUJ6yBCWXt/exec";
   /* صورة كاملة لبيانات التطبيق — كلها من الذاكرة، من غير أي قراءة فايرستور */
   function leagueSnapshot() {
@@ -20213,6 +20214,7 @@ Object.assign(window, {
       "&playerId=" + encodeURIComponent(C.pid || "") +
       (imageDoc ? "&imageDoc=" + encodeURIComponent(imageDoc) : "") +
       "&mode=" + (mode || "fast") +
+      "&key=" + encodeURIComponent(COACH_PROXY_KEY) +
       (cb ? "&callback=" + cb : "") +
       "&_=" + Date.now();
   }
@@ -20224,7 +20226,7 @@ Object.assign(window, {
       const r = await fetch(COACH_PROXY_URL, {
         method: "POST",
         headers: { "Content-Type": "text/plain;charset=utf-8" },
-        body: JSON.stringify({ action: "ask", question: question, playerId: C.pid || "", mode: mode || "fast", imageDoc: imageDoc || "" }),
+        body: JSON.stringify({ action: "ask", question: question, playerId: C.pid || "", mode: mode || "fast", imageDoc: imageDoc || "", key: COACH_PROXY_KEY }),
         cache: "no-store",
         credentials: "omit",
         signal: ctl ? ctl.signal : undefined
@@ -20436,7 +20438,11 @@ Object.assign(window, {
     let data = null, diag = [];
     try { data = await coachPostAsk(payload, imageDoc, _mode); }
     catch (e) {
-      if (e && e.proxyError) { const err = new Error(String(e.message)); err.diag = "proxy"; err.proxyError = true; throw err; }
+      if (e && e.proxyError) {
+        const msg = String(e.message || "");
+        const err = new Error(/key|مفتاح|غير مصرح|unauthor/i.test(msg) ? "الاتصال بالمدرب محتاج مفتاح جديد — حدّث التطبيق أو كلم المدير" : msg);
+        err.diag = "proxy"; err.proxyError = true; throw err;
+      }
       diag.push("post:" + (e.diag || e.name || e.message)); console.warn("coach post", e);
     }
     if (!data) {
@@ -21304,7 +21310,7 @@ Object.assign(window, {
   }
   async function voiceAsk(audioBase64, mime, text) {
     const body = JSON.stringify({
-      action: "voiceask", playerId: C.pid || "", audioBase64, mime, text: text || "",
+      action: "voiceask", playerId: C.pid || "", audioBase64, mime, text: text || "", key: COACH_PROXY_KEY,
       ctx: adminCtx()
     });
     const r = await fetch(COACH_PROXY_URL, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body });

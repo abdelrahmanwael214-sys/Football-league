@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.23.94">
+    <meta name="plh-build" content="2026.12.23.95">
     <meta name="mobile-web-app-capable" content="yes">
     <title>دوري المحترفين | Pro League Hub</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -4254,7 +4254,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.23.94";
+        const PLH_APP_VERSION = "2026.12.23.95";
         function plhVerNum(v) { return String(v || "").split(/[^0-9]+/).filter(Boolean).map(Number); }
         function plhVerNewer(remote, local) {
             const a = plhVerNum(remote), b = plhVerNum(local);
@@ -8876,6 +8876,7 @@ window.renderRRAdmin = renderRRAdmin;
                 .sort((a, b) => b.pts - a.pts || (b.gf - b.ga) - (a.gf - a.ga) || b.gf - a.gf);
 
             $("closeSeasonModal").dataset.seasonId = s.id;
+            $("closeSeasonModal").dataset.topName = (ranked.length && Number(ranked[0].p || 0) > 0) ? ranked[0].name : "";
             $("closeSeasonNameLabel").textContent = `الموسم: ${s.name}`;
             const opts = ranked.map((r, i) => `<option value="${esc(r.name)}">#${i + 1} ${esc(r.name)} (${r.pts} نقطة)</option>`).join("");
             $("finalP1Sel").innerHTML = opts;
@@ -8902,10 +8903,22 @@ window.renderRRAdmin = renderRRAdmin;
             const sMap = buildTeamStatsMap(getSeasonMatchesForRank(s.id));
             const topScorer = Object.values(sMap).sort((a, b) => b.gf - a.gf)[0];
 
+            /* أول الترتيب: أعلى لاعب في جدول الموسم وقت الإغلاق — المفتاح بيتكتب مع الإغلاق نفسه، فمستحيل يتكرر */
+            const topName = $("closeSeasonModal").dataset.topName || "";
+            const topClaimed = !s.standingsTopAwarded;
             await updateDoc(doc(db, "seasons", s.id), {
                 status: "closed", championName: p1Name, runnerUpName: p2Name,
-                topScorerName: topScorer?.gf > 0 ? topScorer.name : "", closedAt: serverTimestamp()
+                topScorerName: topScorer?.gf > 0 ? topScorer.name : "", closedAt: serverTimestamp(),
+                standingsTopName: topName || s.standingsTopName || "",
+                standingsTopAwarded: true
             });
+            if (topName && topClaimed) {
+                const topPl = findPlayerByName(topName);
+                if (topPl) {
+                    try { if (window.MKT && window.MKT.applyProgress) window.MKT.applyProgress(topPl.id, 1, "standingsTop"); } catch (e) {}
+                    try { await pushNotification("market", `🥇 أول الترتيب في ${s.name}`, `${topName} خلص الموسم في أول الترتيب — سعره في السوق اتحرك بسببها.`); } catch (e) {}
+                }
+            }
             const p1Obj = findPlayerByName(p1Name);
             if (p1Obj) await updateDoc(doc(db, "players", p1Obj.id), { trophies: increment(1) });
             try { if (window.MKT && window.MKT.applyProgress) window.MKT.applyProgress(p1Obj.id, 1, "leagueTitle"); } catch (e) {}
@@ -14935,7 +14948,8 @@ function mkBasePrice(pl) {
 function mkMatchPct(o) {
     o = o || {};
     let p = o.result === "win" ? mkW("matchWin") : o.result === "draw" ? mkW("matchDraw") : -mkW("matchLoss");
-    p += (Number(o.gf) || 0) * 0.004 - (Number(o.ga) || 0) * 0.002;
+    /* الخسارة مش بتنزّل السعر أبداً: وزن الخسارة صفر، والأهداف المستقبلة مش بتتخصم كمان */
+    if (o.result !== "loss") p += (Number(o.gf) || 0) * 0.004 - (Number(o.ga) || 0) * 0.002;
     if (o.friendly) {
         const nth = Number(o.nth) || 1;
         const dim = nth <= 1 ? 1 : nth === 2 ? 0.5 : nth === 3 ? 0.25 : 0;

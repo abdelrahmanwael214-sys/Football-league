@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.24.149">
+    <meta name="plh-build" content="2026.12.24.150">
     <meta name="mobile-web-app-capable" content="yes">
     <title>دوري المحترفين | Pro League Hub</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -4348,7 +4348,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.24.149";
+        const PLH_APP_VERSION = "2026.12.24.150";
         function plhVerNum(v) { return String(v || "").split(/[^0-9]+/).filter(Boolean).map(Number); }
         function plhVerNewer(remote, local) {
             const a = plhVerNum(remote), b = plhVerNum(local);
@@ -20066,10 +20066,25 @@ Object.assign(window, {
           if (rows.length) { L.push("[السوق — السعر]"); rows.forEach(r => L.push(`- ${r.name}: ${r.price}`)); }
         }
       } catch (e) {}
-      const comps = (B.comps || []).filter(c => c && c.name);
+      const comps = (B.comps || []).filter(c => c && (c.name || c.title));
       if (comps.length) {
-        L.push("[البطولات]");
-        comps.forEach(c => L.push(`- ${c.name}${c.status ? " (" + c.status + ")" : ""}${c.roundName ? " — " + c.roundName : ""}`));
+        L.push("[البطولات والمسابقات]");
+        comps.forEach(c => {
+          const nm = c.name || c.title || "بدون اسم";
+          const typ = ({ league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب", cup: "كأس" })[String(c.type || "")] || (c.type || "نوع مش محدد");
+          const st = c.status === "closed" || c.archived ? "خلصت" : (c.registrationOpen || c.open ? "التسجيل مفتوح" : "شغالة");
+          const dt = (c.startDate || c.start) ? (" • البداية " + String(c.startDate || c.start)) : "";
+          const de = (c.endDate || c.end) ? (" • النهاية " + String(c.endDate || c.end)) : "";
+          const cm = (B.matches || []).filter(m => m && m.compId === c.id);
+          const done = cm.filter(m => m.status === "completed");
+          const playersIn = new Set();
+          done.forEach(m => { if (m.homeName) playersIn.add(String(m.homeName).trim()); if (m.awayName) playersIn.add(String(m.awayName).trim()); });
+          const lastRes = done.slice().sort((a, b) => Number((b.createdAt && b.createdAt.seconds) || 0) - Number((a.createdAt && a.createdAt.seconds) || 0))[0];
+          const lastTxt = lastRes ? ` • آخر نتيجة ${lastRes.homeName} ${Number(lastRes.homeGoals) || 0}-${Number(lastRes.awayGoals) || 0} ${lastRes.awayName}` : "";
+          L.push(`- ${nm}: ${typ} • ${st} • ${playersIn.size} لاعب • ${done.length} ماتش معتمد${dt}${de}${lastTxt}`);
+        });
+      } else {
+        L.push("[البطولات والمسابقات] مفيش أي بطولة متسجلة في التطبيق دلوقتي.");
       }
     } catch (e) { L.push("(تعذر تجهيز بعض البيانات)"); }
     return L.join("\n");
@@ -20291,6 +20306,7 @@ Object.assign(window, {
       "٧) اكتب مصري بسيط، جمل قصيرة، من غير مصطلحات. ممنوع كلمة «برو» أو «رد أولوية» جوه إجابة عن كورة — لو لازم تذكر الاشتراك قول «الاشتراك» بالعربي العادي.\n" +
       "٨) رد واحد بس، مش كذا رسالة ورا بعض. لو الإجابة فيها أكتر من نقطة: سطر تمهيد واحد، وبعدها كل نقطة في سطر لوحدها بشكل قصير.\n" +
       "٩) ممنوع افتتاحيات فاضية («أهلاً يا…»)، وممنوع سؤال في الآخر إلا لو محتاج إجابة فعلًا.\n" +
+      "١٢) لو حقل معيّن ناقص (زي تاريخ بداية بطولة)، قول بالظبط «التاريخ مش متسجل» — ومتقولش «معنديش معلومات عن البطولات» طول ما البطولات نفسها موجودة في البيانات.\n" +
       "١١) استخدم الأرقام من بيانات التطبيق اللي تحت، واذكر اسم اللاعب والإحصائية اللي جبت منها الرقم (مثال: «حمزة 6 خسائر من 9 ماتشات» — بس لو الرقم موجود فعلًا). لو الرقم مش موجود، متقولوش.\n" +
       "[معرفة كورة — استخدمها في التحليل]\n" +
       "التشكيلات: 4-3-3 ضغط عالي (هجوم من الأطراف + وسط بيدعم)، 4-2-3-1 توازن (أفضل ضد اللي بيلعب 4-3-3 وبيهجم من العمق)، 4-4-2 كلاسيك (قوي في العرضيات، ضعيف قدام الوسط الكثيف)، 3-5-2 بتسيطر على الوسط (بتضغط الأظهرة)، 5-3-2 دفاعي للمحافظة على النتيجة.\n" +
@@ -20312,7 +20328,7 @@ Object.assign(window, {
     let data = null, diag = [];
     try { data = await coachPostAsk(payload, imageDoc, _mode); }
     catch (e) {
-      if (e && e.proxyError) { const err = new Error(String(e.message)); err.diag = "proxy"; throw err; }
+      if (e && e.proxyError) { const err = new Error(String(e.message)); err.diag = "proxy"; err.proxyError = true; throw err; }
       diag.push("post:" + (e.diag || e.name || e.message)); console.warn("coach post", e);
     }
     if (!data) {

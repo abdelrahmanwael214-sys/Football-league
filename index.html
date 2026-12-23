@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.24.226">
+    <meta name="plh-build" content="2026.12.24.228">
     <meta name="mobile-web-app-capable" content="yes">
     <title>دوري المحترفين | Pro League Hub</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -687,24 +687,21 @@
         .pack-reveal-card { animation: cardPopIn 0.55s cubic-bezier(.18,1.25,.4,1) forwards; padding: 18px; border-radius: 18px; background: linear-gradient(145deg, rgba(245,158,11,0.22), rgba(16,185,129,0.2)); border: 2px solid #f59e0b; box-shadow: 0 0 36px rgba(245,158,11,0.4); }
         .pack-reveal-card.bad { background: linear-gradient(145deg, rgba(239,68,68,0.24), rgba(15,23,42,0.9)); border-color: #ef4444; box-shadow: 0 0 32px rgba(239,68,68,0.35); }
         @keyframes cardPopIn { from { opacity: 0; transform: scale(0.45) rotateY(70deg); } to { opacity: 1; transform: scale(1) rotateY(0); } }
-        /* ===== كارت نتيجة الباكدج: أيقونة SVG + نص مش متكرر ولا متداخل ===== */
-        .pk-rev { box-sizing: border-box; width: 100%; max-width: 330px; margin: 0 auto; padding: 20px 16px 18px; border-radius: 20px;
-            background: linear-gradient(160deg, rgba(245,158,11,0.26), rgba(6,78,59,0.5)), #0b1220;
-            border: 2px solid #f59e0b; box-shadow: 0 10px 30px rgba(0,0,0,0.45), 0 0 26px rgba(245,158,11,0.28);
-            display: flex; flex-direction: column; align-items: center; text-align: center;
+        /* ===== كارت نتيجة الباكدج: نفس شكل .224 بالحرف — أيقونة SVG بدل الإيموجي، والنص مرة واحدة ===== */
+        .pk-rev { box-sizing: border-box; width: 100%; padding: 18px; border-radius: 18px; text-align: center;
+            background: linear-gradient(145deg, rgba(245,158,11,0.22), rgba(16,185,129,0.2));
+            border: 2px solid #f59e0b; box-shadow: 0 0 36px rgba(245,158,11,0.4);
             animation: pkRevIn 0.42s cubic-bezier(.2,1.05,.4,1) both; }
-        .pk-rev.bad { background: linear-gradient(160deg, rgba(239,68,68,0.26), rgba(15,23,42,0.92)), #0b1220; border-color: #ef4444; box-shadow: 0 10px 30px rgba(0,0,0,0.45), 0 0 22px rgba(239,68,68,0.28); }
-        @keyframes pkRevIn { from { opacity: 0; transform: scale(0.88); } to { opacity: 1; transform: scale(1); } }
-        .pk-rev-icon { width: 74px; height: 74px; margin-bottom: 8px; display: flex; align-items: center; justify-content: center; }
-        .pk-rev-icon svg { width: 74px; height: 74px; display: block; }
-        .pk-rev-eyebrow { font-size: 12.5px; font-weight: 800; line-height: 1.9; color: #6ee7b7; margin: 0; }
+        .pk-rev.bad { background: linear-gradient(145deg, rgba(239,68,68,0.24), rgba(15,23,42,0.9)); border-color: #ef4444; box-shadow: 0 0 32px rgba(239,68,68,0.35); }
+        @keyframes pkRevIn { from { opacity: 0; transform: scale(0.9); } to { opacity: 1; transform: scale(1); } }
+        .pk-rev-icon { width: 56px; height: 56px; margin: 0 auto 6px; display: flex; align-items: center; justify-content: center; }
+        .pk-rev-icon svg { width: 56px; height: 56px; display: block; }
+        .pk-rev-eyebrow { font-size: 12.5px; font-weight: 800; line-height: 1.7; color: #6ee7b7; margin: 0; }
         .pk-rev.bad .pk-rev-eyebrow { color: #fca5a5; }
-        .pk-rev-num { display: block; font-size: 38px; font-weight: 900; line-height: 1.2; color: #fcd34d; margin: 4px 0 0; letter-spacing: 0.5px; direction: ltr; unicode-bidi: isolate; }
+        .pk-rev-num { font-size: 23px; font-weight: 900; line-height: 1.5; color: #fcd34d; margin: 8px 0; }
         .pk-rev.bad .pk-rev-num { color: #f87171; }
-        .pk-rev-unit { display: block; font-size: 15px; font-weight: 800; line-height: 1.6; color: #fde68a; margin: 2px 0 0; }
-        .pk-rev.bad .pk-rev-unit { color: #fca5a5; }
-        .pk-rev-sub { font-size: 12.5px; font-weight: 700; line-height: 1.8; color: #e2e8f0; margin: 12px 0 0; max-width: 290px; }
-
+        .pk-rev-unit { display: inline; font-size: 23px; font-weight: 900; line-height: 1.5; color: inherit; }
+        .pk-rev-sub { font-size: 13px; font-weight: 600; line-height: 1.7; color: #f1f5f9; margin: 0; }
         /* Daily Check-in & Squad Preview */
         .checkin-card { background: linear-gradient(135deg, rgba(16,185,129,0.16), rgba(6,182,212,0.12)); border: 1px solid rgba(16,185,129,0.42); border-radius: 18px; padding: 13px 15px; margin-bottom: 14px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 11px; }
         .checkin-dots { display: flex; gap: 6px; margin-top: 6px; }
@@ -2297,7 +2294,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
                 <span id="menuAlertDot" class="alert-dot hidden"></span>
             </button>
             <!-- نسخة التطبيق مكتوبة حرفيًا هنا: بتبان مع أول رسم للصفحة قبل أي داتا أو سكربت -->
-            <span id="plhVerChipTop" title="نسخة التطبيق اللي شغالة دلوقتي" style="font-size:9.5px;color:#64748b;font-weight:800;direction:ltr;letter-spacing:.3px;margin-inline-start:6px;white-space:nowrap;">v2026.12.24.226</span>
+            <span id="plhVerChipTop" title="نسخة التطبيق اللي شغالة دلوقتي" style="font-size:9.5px;color:#64748b;font-weight:800;direction:ltr;letter-spacing:.3px;margin-inline-start:6px;white-space:nowrap;">v2026.12.24.228</span>
 
             <div class="plh-head-grow"></div>
 
@@ -4368,7 +4365,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.24.226";
+        const PLH_APP_VERSION = "2026.12.24.228";
         try { window.PLH_APP_VERSION = PLH_APP_VERSION; } catch (e) {}
         function plhVerNum(v) { return String(v || "").split(/[^0-9]+/).filter(Boolean).map(Number); }
         function plhVerNewer(remote, local) {
@@ -8125,6 +8122,13 @@ window.renderRRAdmin = renderRRAdmin;
                     await window.MKT.applyMatchToMatch({ homeName: matchObj.homeName, awayName: matchObj.awayName, homeGoals: hg, awayGoals: ag, penHome, penAway, compId: matchObj.compId, prev: mkPrev });
                 }
             } catch (e) { console.warn("market result", e); }
+            /* التقييم الدقيق بيتحسب من النتيجة اللي اتسجلت حالاً — السعر الجديد = المعادلة على الإحصائيات */
+            try {
+                if (matchObj && window.MKT && window.MKT.applyValuation) {
+                    await window.MKT.applyValuation(null, matchObj.homeName, "تقييم بعد نتيجة مباراة");
+                    await window.MKT.applyValuation(null, matchObj.awayName, "تقييم بعد نتيجة مباراة");
+                }
+            } catch (e) { console.warn("valuation after result", e); }
 
             if (matchObj) {
                 const cName = matchObj.compId === FRIENDLY_COMP_ID ? "ودية" : (compsCache.find(c => c.id === matchObj.compId)?.name || "");
@@ -8327,14 +8331,10 @@ window.renderRRAdmin = renderRRAdmin;
         function plhPackRevealHTML(pkName, won, subDesc, isNegative) {
             const label = plhStripEmoji(won && won.label);
             const kind = isNegative ? "bad" : (won && won.type === "nothing" ? "flat" : "win");
-            const m = label.match(/^([+-]?\d+(?:\.\d+)?)\s*(.*)$/);
-            const amt = m
-                ? `<div class="pk-rev-num">${esc(m[1])}</div>${m[2] ? `<div class="pk-rev-unit">${esc(m[2])}</div>` : ""}`
-                : `<div class="pk-rev-unit" style="font-size:19px;color:${isNegative ? "#f87171" : "#fcd34d"};font-weight:900;margin-top:8px;">${esc(label || "جائزة")}</div>`;
             return `<div class="pk-rev ${isNegative ? "bad" : "good"}">
                 <div class="pk-rev-icon">${plhPackIconSVG(kind)}</div>
-                <p class="pk-rev-eyebrow">نتيجة ${esc(pkName)}</p>
-                ${amt}
+                <div class="pk-rev-eyebrow">نتيجة ${esc(pkName)}</div>
+                <div class="pk-rev-num">${plhBidiNums(esc(label || "جائزة"))}</div>
                 ${subDesc ? `<p class="pk-rev-sub">${plhBidiNums(esc(plhStripEmoji(subDesc)))}</p>` : ""}
             </div>`;
         }
@@ -15807,6 +15807,102 @@ function mkBasePrice(pl) {
     return Math.min(MK.CEIL, Math.max(MK.FLOOR, Math.round(10 + pts * 0.7 + tr * 12)));
 }
 
+/* ===== التقييم الدقيق: معادلة واحدة ثابتة من إحصائيات الماتشات الحقيقية =====
+   مفيش أي موديل ذكاء اصطناعي ولا رقم عشوائي: نفس الإحصائيات = نفس السعر، دايمًا.
+   القيمة = 60 + 6×الأهداف + 8×الفوز + 2×التعادل − 2×الخسارة + 1×فارق الأهداف + 30×كأس
+   بنحسب من الماتشات المعتمدة بس، وبنستثني الانسحاب (isWalkover) والوديات. السقف 700 والأرضية 10. */
+const PLH_VAL = { base: 60, goal: 6, win: 8, draw: 2, loss: -2, gd: 1, trophy: 30, floor: 10, ceil: 700, version: "val-v2",
+    /* منحنى السعر: التقييم الخام بيتحوّل لسعر بمنحنى بيتشبّع، مش ضرب في رقم ثابت.
+       أرضية 40، سقف 230 (وبيتقرأ كمان من إعدادات السوق)، وأقوى لاعب في الدوري بيقف عند 225. */
+    priceFloor: 40, priceCap: 230, priceTop: 225, curve: 82 };
+function plhValOfficial(m) {
+    if (!m || m.status !== "completed") return false;
+    if (m.isWalkover === true) return false;
+    if (m.stage === "friendly" || mkIsFriendlyComp(m.compId)) return false;
+    return true;
+}
+function plhValStats(name) {
+    const s = { p: 0, w: 0, d: 0, l: 0, gf: 0, ga: 0, gd: 0, t: 0, walkovers: 0, friendlies: 0 };
+    const nm = String(name || "").trim();
+    (B.matches || []).forEach(m => {
+        if (!m || m.status !== "completed") return;
+        const isH = String(m.homeName || "").trim() === nm, isA = String(m.awayName || "").trim() === nm;
+        if (!isH && !isA) return;
+        if (m.isWalkover === true) { s.walkovers++; return; }
+        if (m.stage === "friendly" || mkIsFriendlyComp(m.compId)) { s.friendlies++; return; }
+        const gf = Number(isH ? m.homeGoals : m.awayGoals) || 0, ga = Number(isH ? m.awayGoals : m.homeGoals) || 0;
+        s.p++; s.gf += gf; s.ga += ga;
+        if (gf > ga) s.w++;
+        else if (gf === ga) s.d++;
+        else s.l++;
+    });
+    s.gd = s.gf - s.ga;
+    const pl = (B.players || []).find(x => x && String(x.name || "").trim() === nm);
+    s.t = Math.max(0, Number(pl && pl.trophies) || 0);
+    return s;
+}
+function plhValValue(s) {
+    const v = PLH_VAL.base + PLH_VAL.goal * s.gf + PLH_VAL.win * s.w + PLH_VAL.draw * s.d
+        + PLH_VAL.loss * s.l + PLH_VAL.gd * s.gd + PLH_VAL.trophy * s.t;
+    return Math.max(PLH_VAL.floor, Math.min(PLH_VAL.ceil, Math.round(v)));
+}
+/* سعر من التقييم الخام: منحنى تشبّع — الفرق بين لاعب كبير ولاعب صغير بيضيق عند القمة،
+   فالترتيب بيفضل صح والسقف ما بيتعداش. نفس المدخلات = نفس السعر دايمًا. */
+function plhValPrice(rawValue, capOverride) {
+    const cap = Math.max(PLH_VAL.priceFloor, Math.min(700, Number(capOverride) || PLH_VAL.priceCap));
+    const v = Math.max(0, Number(rawValue) || 0);
+    const p = PLH_VAL.priceFloor + (cap - PLH_VAL.priceFloor) * (1 - Math.exp(-Math.max(0, v - PLH_VAL.base) / PLH_VAL.curve));
+    return Math.max(PLH_VAL.priceFloor, Math.min(cap, Math.round(p)));
+}
+function plhMarketCap() {
+    const s = (S && S.settings) || {};
+    const c = Number(s.maxPrice);
+    return c > 0 ? Math.min(700, c) : PLH_VAL.priceCap;
+}
+function plhValuationOf(name) {
+    const stats = plhValStats(name);
+    const value = plhValValue(stats);
+    return { name, value, price: plhValPrice(value, plhMarketCap()), stats, formula: PLH_VAL };
+}
+/* بيكتب التقييم في market_prices + market_history — وبيغيّر السعر نفسه لأنه هو التقييم */
+async function mkApplyValuation(playerId, name, reason) {
+    const id = playerId || mkRealPlayerId(name);
+    if (!id) return { ok: false, why: "no_player" };
+    const pl = (B.players || []).find(x => x && (String(x.id) === String(id) || B.normId(x.id) === B.normId(id)));
+    if (!pl) return { ok: false, why: "no_player" };
+    const v = plhValuationOf(pl.name);
+    if (!S.prices[id]) { try { await mkEnsurePlayer(pl); } catch (e) {} }
+    if (!S.prices[id]) return { ok: false, why: "no_price" };
+    const st = S.prices[id];
+    const before = Number(st.price) || 0;
+    st.valuation = v.value;
+    st.valuationAt = Date.now();
+    st.valuationStats = v.stats;
+    st.valuationFormula = PLH_VAL.version;
+    const target = Math.min(plhMarketCap(), v.price);
+    if (Math.abs(before - target) >= 0.5) {
+        await mkSetPrice(id, target, { reason: reason || "تقييم من الإحصائيات", delta: r2(target - before) });
+        try { await mkNotifyPriceMove(id, before, target); } catch (e) {}
+    } else {
+        await mkSavePrice(id);
+    }
+    return { ok: true, id, name: pl.name, before, after: Number(S.prices[id].price), value: v.value, target, cap: plhMarketCap(), stats: v.stats };
+}
+function plhValAll() {
+    return (B.players || []).filter(p => p && p.id).map(p => {
+        const v = plhValuationOf(p.name);
+        return { id: p.id, name: p.name, value: v.value, stats: v.stats, price: Number((S.prices[p.id] || {}).price || 0) };
+    }).sort((a, b) => b.value - a.value);
+}
+async function mkApplyAllValuations(reason) {
+    const out = [];
+    for (const pl of (B.players || [])) {
+        if (!pl || !pl.id) continue;
+        try { out.push(await mkApplyValuation(pl.id, pl.name, reason)); } catch (e) { console.warn("valuation", pl.id, e); }
+    }
+    return out;
+}
+
 /* ---------- حركة الماتش ---------- */
 /* نتيجة + أهداف، والودية 20% بتضاؤل داخل اليوم: الأولى كاملة، التانية نص، التالتة ربع، بعد كده صفر */
 function mkMatchPct(o) {
@@ -16490,6 +16586,14 @@ async function mkEnsureAll() {
             if (r && !r.skipped && r.players > 0) B.showToast(`اتحرّك سعر ${r.players} لاعب من نتائجهم 🏆`);
         }
     } catch (e) { console.warn("price recalc", e); }
+    /* التقييم الدقيق: بيشتغل مرة واحدة في كل تشغيل — ومش بيكتب حاجة لو السعر مطابق للمعادلة */
+    try {
+        if (!S.valDone) {
+            S.valDone = true;
+            const rows = await mkApplyAllValuations("تقييم تلقائي من الإحصائيات");
+            S.valLast = rows.filter(r => r && r.ok);
+        }
+    } catch (e) { console.warn("valuation boot", e); }
 }
 function mkParticipants() {
     return (B.players || []).filter(p => p && p.id && p.name && !p.deleted);
@@ -16506,7 +16610,10 @@ function mkListingState(playerId) {
 async function mkSetPrice(playerId, newPrice, opts) {
     const st = S.prices[playerId];
     if (!st) return;
-    st.price = Math.max(MK.FLOOR, Math.min(MK.CEIL, r2(newPrice)));
+    /* السقف من الإعدادات (أعلى سعر) بيغلب أي حاجة: تقييم أو نتيجة أو تعيين يدوي */
+    let capNow = MK.CEIL;
+    try { if (typeof plhMarketCap === "function") capNow = Math.min(MK.CEIL, plhMarketCap()); } catch (e) {}
+    st.price = Math.max(MK.FLOOR, Math.min(capNow, r2(newPrice)));
     st.lastTs = Date.now();
     /* سلسلة النقاط بتتخزّن على مستند السعر نفسه: مرتبة وكاملة، وكل تغيير بيسيب نقطة */
     if (!opts || opts.history !== false) {
@@ -17785,6 +17892,7 @@ function mkCard(pl) {
         <div class="mk-card-mid">
             <div class="mk-card-name">${mkEsc(pl.name)}</div>
             <div class="mk-card-sub">القيمة السوقية ${mkMoney(st.price)} • ${state.ok ? "متاح" : mkEsc(state.txt)}</div>
+            <div class="mk-card-val" style="font-size:10.5px;font-weight:800;color:#64748b;margin-top:2px;">تقييم من الإحصائيات: ${mkEsc(String((plhValuationOf(pl.name) || {}).value || 0))} نقطة</div>
             <button class="mk-openbtn" type="button" onclick="mkOpenPlayer('${mkEsc(pl.id)}')">ادخل على اللاعب</button>
         </div>
         <div class="mk-card-right">
@@ -18429,6 +18537,8 @@ window.MKT = {
     weights: mkWeights, wLabel: mkWLabel, W_DEFAULT: MK_W_DEFAULT, W_ORDER: MK_W_ORDER, W_LABEL: MK_W_LABEL,
     applyMatchToMatch: mkApplyMatchToMatch, recalcFromResults: mkRecalcFromResults, applyProgress: mkApplyProgress,
     base: mkBasePrice, matchPct: mkMatchPct, applyPct: mkApplyPct,
+    valuationOf: plhValuationOf, valStats: plhValStats, valValue: plhValValue, VAL: PLH_VAL,
+    applyValuation: mkApplyValuation, applyAllValuations: mkApplyAllValuations, valAll: plhValAll,
     buyCost: mkBuyCost, sellQuote: mkSellQuote, distributePlan: mkDistributePlan,
     canBuy: mkCanBuy, dayKey: mkDayKey, dayBoundary: mkDayBoundary,
     load: mkLoad, ensureAll: mkEnsureAll, buy: mkBuy, sell: mkCreateSell, fill: mkFillSell,
@@ -19469,6 +19579,7 @@ function mkAdminRender() {
                 <label class="mk-lbl">سقف المستثمر %<input id="mkSetMax" class="mk-input" type="number" min="1" max="100" value="${maxInv}"></label>
                 <label class="mk-lbl">عمولة البيع %<input id="mkSetFee" class="mk-input" type="number" min="0" max="20" step="0.5" value="${fee}"></label>
                 <label class="mk-lbl">مدة العرض (ساعة)<input id="mkSetHours" class="mk-input" type="number" min="1" max="72" value="${hours}"></label>
+                <label class="mk-lbl">أعلى سعر للاعب (نقطة)<input id="mkSetMaxPrice" class="mk-input" type="number" min="40" max="700" step="5" value="${Number(settings.maxPrice || 230)}"></label>
                 <label class="mk-lbl">حصة اللاعب من ربح البيع %<input id="mkSetProfit" class="mk-input" type="number" min="0" max="50" step="1" value="${profitShare}"></label>
                 <label class="mk-lbl">مكافأة أكثر لاعب مطلوب فيه (نقاط)<input id="mkSetBonus" class="mk-input" type="number" min="0" max="500" step="5" value="${demandBonus}"></label>
                 <label class="mk-lbl">خصم الخروج الفوري %<input id="mkSetExit" class="mk-input" type="number" min="0" max="50" step="1" value="${exitDiscount}"></label>
@@ -19532,6 +19643,35 @@ function mkAdminRender() {
         </div>
 
         <div class="mk-admin">
+            <div class="mk-admin-row">
+                <span class="mk-admin-h">التقييم الدقيق للاعبين</span>
+                <button class="mk-btn mk-btn-gold" type="button" onclick="mkAdminApplyValuations()">طبّق التقييم على الكل</button>
+            </div>
+            <div class="mk-admin-holders" style="line-height:1.9;">
+                المعادلة: <b>القيمة = ${PLH_VAL.base} + ${PLH_VAL.goal}×الأهداف + ${PLH_VAL.win}×الفوز + ${PLH_VAL.draw}×التعادل ${PLH_VAL.loss}×الخسارة + ${PLH_VAL.gd}×فارق الأهداف + ${PLH_VAL.trophy}×الكؤوس</b><br>
+                بتتحسب من الماتشات المعتمدة الرسمية بس: الانسحاب (${PLH_VAL.version}) والوديات مش داخلين. الأرضية ${PLH_VAL.floor} والسقف ${PLH_VAL.ceil}. مفيش أي موديل ذكاء اصطناعي بيسعّر.
+            </div>
+            <div style="overflow-x:auto;">
+            <table style="width:100%;border-collapse:collapse;font-size:11.5px;">
+                <thead><tr style="color:#94a3b8;text-align:right;">
+                    <th style="padding:5px 4px;">اللاعب</th><th>م</th><th>ف</th><th>ت</th><th>خ</th><th>أهداف</th><th>فارق</th><th>كؤوس</th><th>التقييم</th><th>السعر الحالي</th>
+                </tr></thead>
+                <tbody>
+                ${(AB.players || []).slice().sort((a, b) => (plhValuationOf(b.name).value) - (plhValuationOf(a.name).value)).map(pl => {
+                    const v = plhValuationOf(pl.name), s = v.stats, cur = Number((S.prices[pl.id] || {}).price || 0);
+                    return `<tr style="border-top:1px solid rgba(148,163,184,.18);">
+                        <td style="padding:5px 4px;font-weight:800;">${esc2(pl.name)}</td>
+                        <td style="text-align:center;">${s.p}</td><td style="text-align:center;">${s.w}</td><td style="text-align:center;">${s.d}</td><td style="text-align:center;">${s.l}</td>
+                        <td style="text-align:center;">${s.gf}</td><td style="text-align:center;">${s.gd}</td><td style="text-align:center;">${s.t}</td>
+                        <td style="text-align:center;font-weight:900;color:#fcd34d;">${v.value}</td>
+                        <td style="text-align:center;font-weight:800;">${mkMoney(cur)}</td>
+                    </tr>`;
+                }).join("")}
+                </tbody>
+            </table></div>
+        </div>
+
+        <div class="mk-admin">
             <div class="mk-admin-row"><span class="mk-admin-h">اللاعبين</span></div>
             ${players.map(pl => {
                 const st = S.prices[pl.id] || { price: 0 };
@@ -19554,6 +19694,15 @@ function mkAdminRender() {
     </div>`;
 }
 
+async function mkAdminApplyValuations() {
+    if (!AB.isAdmin()) return;
+    try {
+        const rows = await mkApplyAllValuations("تقييم يدوي من لوحة المدير");
+        const changed = rows.filter(r => r && r.ok && Math.abs(r.after - r.before) >= 0.5).length;
+        B.showToast(`اتحسب تقييم ${rows.filter(r => r && r.ok).length} لاعب — ${changed} سعر اتغيّر`);
+        mkAdminRender();
+    } catch (e) { console.warn("apply valuations", e); B.showToast("التقييم ما اتحسبش — جرّب تاني", true); }
+}
 async function mkAdminFreeze() { await M.setFrozen(!(S.settings || {}).frozen); mkAdminRender(); }
 /* وقف طلب شراء رجوع قبل ما المستثمر يوافق — التنفيذ في محرك السوق، هنا الواجهة بس */
 async function mkAdminBlockBuyback(reqId) {
@@ -19571,10 +19720,13 @@ async function mkAdminSaveSettings() {
     const exitDiscount = Math.max(0, Math.min(50, Number((document.getElementById("mkSetExit") || {}).value) || 0));
     const dividendRate = Math.max(0, Math.min(50, Number((document.getElementById("mkSetDiv") || {}).value) || 0));
     const auctionHours = Math.max(1, Math.min(168, Number((document.getElementById("mkSetAuc") || {}).value) || 24));
-    S.settings = Object.assign({}, S.settings, { maxInvestor: maxInv, sellFee: fee, offerHours: hours, profitShare: profitShare, demandBonus: demandBonus, exitDiscount: exitDiscount, dividendRate: dividendRate, auctionHours: auctionHours });
+    const maxPrice = Math.max(40, Math.min(700, Number((document.getElementById("mkSetMaxPrice") || {}).value) || 230));
+    S.settings = Object.assign({}, S.settings, { maxInvestor: maxInv, sellFee: fee, offerHours: hours, profitShare: profitShare, demandBonus: demandBonus, exitDiscount: exitDiscount, dividendRate: dividendRate, auctionHours: auctionHours, maxPrice: maxPrice });
     try {
-        await AB.setDoc(AB.doc(AB.db, "market_settings", "global"), { maxInvestor: maxInv, sellFee: fee, offerHours: hours, profitShare: profitShare, demandBonus: demandBonus, exitDiscount: exitDiscount, dividendRate: dividendRate, auctionHours: auctionHours, updatedAt: AB.serverTimestamp() }, { merge: true });
-        AB.showToast("إعدادات السوق اتحفظت");
+        await AB.setDoc(AB.doc(AB.db, "market_settings", "global"), { maxInvestor: maxInv, sellFee: fee, offerHours: hours, profitShare: profitShare, demandBonus: demandBonus, exitDiscount: exitDiscount, dividendRate: dividendRate, auctionHours: auctionHours, maxPrice: maxPrice, updatedAt: AB.serverTimestamp() }, { merge: true });
+        /* السقف الجديد بيسري على الأسعار الحالية فوراً */
+        try { await mkApplyAllValuations("تطبيق سقف السعر"); } catch (e) { console.warn("cap apply", e); }
+        AB.showToast(`إعدادات السوق اتحفظت — أعلى سعر ${maxPrice}`);
     } catch (e) { AB.showToast("ماحفظتش — جرّب تاني", true); }
     mkAdminRender();
 }

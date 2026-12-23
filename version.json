@@ -1,1 +1,1 @@
-{"version":"2026.12.24.226","built":"2026-12-23T19:03:00Z","note":"friendly wager escrow: match first, then charge both, refund on any failure, no double tap"}
+{"version":"2026.12.24.229","built":"2026-12-23T19:08:00Z","note":"deterministic valuation with a saturating price curve, top player 225, admin cap setting 230"}

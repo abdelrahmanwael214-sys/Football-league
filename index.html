@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.24.151">
+    <meta name="plh-build" content="2026.12.24.152">
     <meta name="mobile-web-app-capable" content="yes">
     <title>دوري المحترفين | Pro League Hub</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -4348,7 +4348,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.24.151";
+        const PLH_APP_VERSION = "2026.12.24.152";
         function plhVerNum(v) { return String(v || "").split(/[^0-9]+/).filter(Boolean).map(Number); }
         function plhVerNewer(remote, local) {
             const a = plhVerNum(remote), b = plhVerNum(local);
@@ -20320,10 +20320,17 @@ Object.assign(window, {
         ? "\n\n[برو] اللاعب مشترك برو: لو فيه صورة تشكيلة، ادي تحليل كامل — الشكل والمراكز، نقاط القوة والضعف، وتعديلات مقترحة، وبعدها خطة مخصوصة للماتش الجاي في ٣-٥ نقاط."
         : "\n\n[مجاني] ادي رد مختصر عن الصورة (٢-٣ سطور) وسطر واحد إن التحليل الكامل وخطة الماتش في عروض برو.");
     try { window.__plhPayloadLen = payload.length; } catch (e) {}
-    /* Apps Script بيرفض الـ URL الطويل: بنقصّر الحمولة قبل الإرسال */
-    if (payload.length > 5200) {
-      payload = payload.slice(0, 5200) + "\n[ملاحظة: باقي البيانات اتقصّت لحد الطول المسموح]";
-      try { window.__plhPayloadTrimmed = true; } catch (e) {}
+    try { window.__plhPayloadTail = payload.slice(-600); } catch (e) {}
+    /* ممنوع قص بيانات التطبيق: الـ POST مش متحدد بطول، فبنبعت الحمولة كاملة.
+       القص (لو احتاجناه يوم) بيشيل نصوص الكلام بس، وعمره ما بيلمس بلوك البيانات. */
+    if (payload.length > 60000) {
+      const cutAt = payload.indexOf("[بيانات التطبيق]");
+      if (cutAt > 0) {
+        const head = payload.slice(0, cutAt);
+        const rest = payload.slice(cutAt);
+        const room = Math.max(0, 60000 - rest.length);
+        payload = head.slice(0, room) + rest;
+      }
     }
     let data = null, diag = [];
     try { data = await coachPostAsk(payload, imageDoc, _mode); }

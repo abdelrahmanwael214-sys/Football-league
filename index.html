@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.24.242">
+    <meta name="plh-build" content="2026.12.24.243">
     <meta name="mobile-web-app-capable" content="yes">
     <title>دوري المحترفين | Pro League Hub</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -2294,7 +2294,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
                 <span id="menuAlertDot" class="alert-dot hidden"></span>
             </button>
             <!-- نسخة التطبيق مكتوبة حرفيًا هنا: بتبان مع أول رسم للصفحة قبل أي داتا أو سكربت -->
-            <span id="plhVerChipTop" title="نسخة التطبيق اللي شغالة دلوقتي" style="font-size:9.5px;color:#64748b;font-weight:800;direction:ltr;letter-spacing:.3px;margin-inline-start:6px;white-space:nowrap;">v2026.12.24.242</span>
+            <span id="plhVerChipTop" title="نسخة التطبيق اللي شغالة دلوقتي" style="font-size:9.5px;color:#64748b;font-weight:800;direction:ltr;letter-spacing:.3px;margin-inline-start:6px;white-space:nowrap;">v2026.12.24.243</span>
 
             <div class="plh-head-grow"></div>
 
@@ -4370,7 +4370,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.24.242";
+        const PLH_APP_VERSION = "2026.12.24.243";
         try { window.PLH_APP_VERSION = PLH_APP_VERSION; } catch (e) {}
         function plhVerNum(v) { return String(v || "").split(/[^0-9]+/).filter(Boolean).map(Number); }
         function plhVerNewer(remote, local) {
@@ -20530,6 +20530,16 @@ Object.assign(window, {
   }
   /* ===== حدود الخطة: فويس / صور / اختبارات / كليبات — الصوت واحد مشترك بين اللاعب والمدرب ===== */
   const TRIAL_PLAN = { id: "trial", label: "تجربة برو — يوم", price: 0, days: 1, min: 8, voice: 10, img: 5, quiz: 5, clips: 4, trial: true, pro: true };
+  /* التجربة المجانية مرة واحدة في العمر: العلامة على مستند اللاعب نفسه، مش على الجهاز */
+  function coachTrialUsed(p) {
+    const c = (p && p.coach) || {};
+    return !!(c.trialUsedAt || c.trialUsed);
+  }
+  function coachTrialActive(p) {
+    const c = (p && p.coach) || {};
+    const e = Number(c.trialEndsAt || 0);
+    return e > Date.now();
+  }
   function coachPlanOf(p) {
     const act = coachActivePlan(p);
     if (act) return act;
@@ -20552,7 +20562,20 @@ Object.assign(window, {
     return !!(act.pro || act.trial || Number(act.price) > 0);
   }
   /* علامة برو للجميع: إطار الاسم ولونه في كل القوايم — بيتحسب محليًا من غير أي قراءة */
+  /* سطر واحد بس لما التجربة تخلص، وبيتسجل على المستند عشان ما يتكررش */
+  function coachTrialEndNotice() {
+    try {
+      const p = myPlayerDoc(); if (!p) return;
+      const c = p.coach || {};
+      if (!c.trialEndsAt || !c.trialUsedAt) return;
+      if (Number(c.trialEndsAt) > Date.now()) return;
+      if (c.trialEndNoticeAt) return;
+      saveCoachField(C.pid || p.id, { trialEndNoticeAt: Date.now() }).catch(() => {});
+      try { B.showToast("خلصت تجربتك المجانية لبرو — رجعت للخطة المجانية"); } catch (e) {}
+    } catch (e) {}
+  }
   function proSync() {
+    try { coachTrialEndNotice(); } catch (e) {}
     const set = { ids: {}, names: {}, labels: {} };
     const adm = { ids: {}, names: {} };
     try {
@@ -20664,11 +20687,11 @@ Object.assign(window, {
     const p = myPlayerDoc();
     if (!p) return;
     const c = p.coach || {};
-    if (c.trialUsed) return B.showToast("جربت البرو قبل كده — التجربة مرة واحدة بس", true);
+    if (coachTrialUsed(p)) return B.showToast("جربت البرو قبل كده — التجربة مرة واحدة بس", true);
     if (coachActivePlan(p)) return B.showToast("عندك خطة شغالة خلاص", true);
     try {
       await saveCoachField(C.pid || p.id, {
-        trialUsed: true, trialAt: Date.now(),
+        trialUsed: true, trialAt: Date.now(), trialUsedAt: Date.now(), trialEndsAt: Date.now() + 86400000,
         plan: { id: "trial", name: "برو بلس (تجربة)", label: TRIAL_PLAN.label, price: 0, days: 1, min: TRIAL_PLAN.min, voice: TRIAL_PLAN.voice, img: TRIAL_PLAN.img, quiz: TRIAL_PLAN.quiz, clips: TRIAL_PLAN.clips, trial: true, pro: true, deep: true, startedAt: Date.now(), endsAt: Date.now() + 86400000 }
       });
       try { window.mkDialogClose(); } catch (e) {}
@@ -23205,7 +23228,14 @@ Object.assign(window, {
     const paid = plans.filter(p => Number(p.price) > 0);
     const free = plans.find(p => String(p.id) === "free") || { min: 2, voice: 2, img: 1, quiz: 1, clips: 2 };
     const me = myPlayerDoc();
-    const trialUsed = !!(me && (me.coach || {}).trialUsed);
+    const trialUsed = coachTrialUsed(me);
+    const onPaid = !!(coachActivePlan(me) && Number((coachActivePlan(me) || {}).price) > 0);
+    const trialActive = coachTrialActive(me);
+    const trialLeftTxt = trialActive ? (() => {
+      const ms = Number((me.coach || {}).trialEndsAt) - Date.now();
+      const h = Math.floor(ms / 3600000), m = Math.max(0, Math.floor((ms % 3600000) / 60000));
+      return `${h} ساعة ${m} دقيقة`;
+    })() : "";
     const rows = paid.map(pl => {
       const m = PRO_META[pl.id] || { en: pl.name || "Pro", a: "#6d28d9", b: "#a855f7", dur: (Number(pl.days) || 0) + " يوم" };
       const deep = ["p15", "p20"].indexOf(String(pl.id)) >= 0;
@@ -23239,7 +23269,8 @@ Object.assign(window, {
       <div class="plh-ps-price">
         <b class="plh-ps-amt plh-ps-amt-free">مجاني</b>
         <span class="plh-ps-dur">دايم</span>
-        <button class="plh-ps-buy plh-ps-trial" type="button" onclick="coachTrialStart()" ${trialUsed ? "disabled" : ""}>${trialUsed ? "اتجربت" : "جرّب برو يوم"}</button>
+        ${trialActive ? `<span class="plh-ps-dur" style="color:#c4b5fd;font-weight:900;">التجربة شغالة — فاضل ${esc(trialLeftTxt)}</span>`
+          : (trialUsed || onPaid) ? "" : `<button class="plh-ps-buy plh-ps-trial" type="button" onclick="coachTrialStart()">جرّب برو مجانًا ليوم واحد</button>`}
       </div>
       <div class="plh-ps-grid plh-ps-grid-free">
         ${proStatCol("min", free.min, "دقايق", "#94a3b8")}

@@ -1,1 +1,1 @@
-{"version":"2026.12.24.242","built":"2026-12-23T21:05:00Z","note":"admin market pane always paints: a failed market read no longer skips the render; shows settings and the device snapshot with an offline line"}
+{"version":"2026.12.24.243","built":"2026-12-23T21:07:00Z","note":"one-time 24h Pro trial: trialUsedAt/trialEndsAt on the player document, offer disappears for good, one line when it ends"}

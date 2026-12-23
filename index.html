@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.24.100">
+    <meta name="plh-build" content="2026.12.24.101">
     <meta name="mobile-web-app-capable" content="yes">
     <title>دوري المحترفين | Pro League Hub</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -3948,6 +3948,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         .mk-admin-name.mk-say b{font-weight:900}
   .co-admcard-sel{width:100%;margin-top:5px;padding:8px 10px;border-radius:10px;border:1px solid rgba(148,163,184,.45);background:#0f172a;color:#e2e8f0;font-size:12.5px;font-weight:800}
   .co-admcard-sel:focus{outline:none;border-color:#f59e0b}
+    .co-mic.wait{opacity:.7}
 </style>
         </div><!-- /.plh-main -->
     </div>
@@ -4256,7 +4257,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.24.100";
+        const PLH_APP_VERSION = "2026.12.24.101";
         function plhVerNum(v) { return String(v || "").split(/[^0-9]+/).filter(Boolean).map(Number); }
         function plhVerNewer(remote, local) {
             const a = plhVerNum(remote), b = plhVerNum(local);
@@ -19974,7 +19975,8 @@ Object.assign(window, {
   function micLog(p) { try { window.__micPath = p; console.log("[coach mic] " + p); } catch (e) {} }
   /* مفيش رفع ملف خلاص — لو المايك مش شغال بنقول السبب بصراحة */
   function micFail(why) {
-    const msg = why === "denied" ? "المايك مرفوض — افتح صلاحية المايك للتطبيق من إعدادات الموبايل وجرب تاني"
+    const msg = why === "timeout" ? "المايك مش بيرد — التطبيق محتاج صلاحية الميكروفون من إعدادات الموبايل (صلاحيات التطبيق ← الميكروفون)، وبعدها جرّب تاني"
+      : why === "denied" ? "المايك مرفوض — افتح صلاحية المايك للتطبيق من إعدادات الموبايل وجرب تاني"
       : why === "insecure" ? "التسجيل محتاج اتصال آمن (https) — التطبيق لازم يفتح من الرابط الرسمي"
       : why === "unsupported" ? "الجهاز أو النسخة دي مش بتدعم التسجيل من جوه التطبيق"
       : "التسجيل مش راضي يشتغل على الجهاز ده";
@@ -19993,15 +19995,24 @@ Object.assign(window, {
     REC.stream = null; REC.on = false; recPaint();
   }
   async function startRecording() {
+    /* رد فوري على اللمسة الأول — قبل أي انتظار */
+    const btn0 = document.getElementById("coMic");
+    if (btn0) { btn0.classList.add("wait"); const sp0 = btn0.querySelector("span"); if (sp0) sp0.textContent = "…"; }
     let stream;
     try {
-      stream = await navigator.mediaDevices.getUserMedia({ audio: true });   /* جوه اللمسة */
+      /* لو الـ WebView مش بيرد خالص على طلب المايك، بنقطع بعد 6 ثواني وبنقول السبب */
+      stream = await Promise.race([
+        navigator.mediaDevices.getUserMedia({ audio: true }),
+        new Promise((_, rej) => setTimeout(() => { const er = new Error("mic timeout"); er.name = "TimeoutError"; rej(er); }, 6000))
+      ]);
     } catch (e) {
       const nm = (e && e.name) || "";
+      if (btn0) btn0.classList.remove("wait");
       micLog("denied:" + (nm || "err"));
-      micFail(nm === "NotAllowedError" || nm === "SecurityError" ? "denied" : nm === "NotFoundError" ? "unsupported" : "denied");
+      micFail(nm === "TimeoutError" ? "timeout" : nm === "NotAllowedError" || nm === "SecurityError" ? "denied" : nm === "NotFoundError" ? "unsupported" : "denied");
       return;
     }
+    if (btn0) btn0.classList.remove("wait");
     try {
       const mime = (window.MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported("audio/webm")) ? "audio/webm" : "";
       const rec = mime ? new MediaRecorder(stream, { mimeType: mime }) : new MediaRecorder(stream);

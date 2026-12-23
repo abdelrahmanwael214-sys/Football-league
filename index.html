@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.24.222">
+    <meta name="plh-build" content="2026.12.24.224">
     <meta name="mobile-web-app-capable" content="yes">
     <title>دوري المحترفين | Pro League Hub</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -2280,7 +2280,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
                 <span id="menuAlertDot" class="alert-dot hidden"></span>
             </button>
             <!-- نسخة التطبيق مكتوبة حرفيًا هنا: بتبان مع أول رسم للصفحة قبل أي داتا أو سكربت -->
-            <span id="plhVerChipTop" title="نسخة التطبيق اللي شغالة دلوقتي" style="font-size:9.5px;color:#64748b;font-weight:800;direction:ltr;letter-spacing:.3px;margin-inline-start:6px;white-space:nowrap;">v2026.12.24.222</span>
+            <span id="plhVerChipTop" title="نسخة التطبيق اللي شغالة دلوقتي" style="font-size:9.5px;color:#64748b;font-weight:800;direction:ltr;letter-spacing:.3px;margin-inline-start:6px;white-space:nowrap;">v2026.12.24.224</span>
 
             <div class="plh-head-grow"></div>
 
@@ -4351,7 +4351,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.24.222";
+        const PLH_APP_VERSION = "2026.12.24.224";
         try { window.PLH_APP_VERSION = PLH_APP_VERSION; } catch (e) {}
         function plhVerNum(v) { return String(v || "").split(/[^0-9]+/).filter(Boolean).map(Number); }
         function plhVerNewer(remote, local) {
@@ -5621,7 +5621,16 @@ window.plhDebugRole = () => {
         /* الحيّ (onSnapshot) للكليبس والأصوات والجولات بس — دي اللي لازم تتحدث في نفس اللحظة.
            الباقي بيتقرا مرة، بيتخزن على الجهاز، وبيتعاد قراءته بعد مدة أو لما القسم يتفتح. */
         const PLH_CACHE_PREFIX = "plh_cache2:";
-        const PLH_LIVE_COLS = {};                                   /* مفيش استماع حيّ من أول ما التطبيق يفتح */
+        /* كل المجموعات اللي التطبيق بيقراها بقت حيّة من أول الفتح:
+           الشاشة ما بتستناش شاشة تانية تفتح، وأي تغيير من جهاز تاني بيوصل لوحده */
+        const PLH_LIVE_COLS = {
+            players: 1, competitions: 1, comp_matches: 1, seasons: 1, champions_finals: 1,
+            packs: 1, pack_history: 1, reward_store: 1, avatar_frames: 1, notifications: 1,
+            posts: 1, post_comments: 1, post_reactions: 1, clips: 1, clip_votes: 1,
+            clip_rounds: 1, clip_reactions: 1, points_log: 1, store_orders: 1,
+            friendly_requests: 1, join_requests: 1, active_cards: 1, predictions: 1,
+            match_comments: 1, presence: 1
+        };
         /* دول بس بيستمعوا حيّ — ولما قسم الكليبس أو البوابة تتفتح، ويتقفلوا معاهم */
         const PLH_SECTION_LIVE = {};   /* مفيش استماع حيّ لمجموعة كاملة: كل استماع = قراءة كل مستنداتها. البوابة بتقرا الجولة المفتوحة بس */
         /* الصلاحية للداتا الباردة على جهاز جديد بس. اللي المستخدم بيكتبه بيتحدّث في نفس اللحظة
@@ -5639,14 +5648,8 @@ window.plhDebugRole = () => {
             predictions: 10 * 60000, active_cards: 10 * 60000, match_comments: 5 * 60000, finals: 10 * 60000
         };
         /* مجموعات مش بتتقرا أول ما التطبيق يفتح — بتتقرا أول ما القسم اللي بيستخدمها يتفتح */
-        const PLH_DEFER_BOOT = {
-            comp_matches: 1, champions_finals: 1, avatar_frames: 1, reward_store: 1, packs: 1,
-            posts: 1, post_reactions: 1, post_comments: 1, clip_reactions: 1, points_log: 1,
-            pack_history: 1, match_comments: 1, predictions: 1, active_cards: 1, store_orders: 1,
-            clip_votes: 1, friendly_requests: 1, join_requests: 1, presence: 1, vote_gate_penalties: 1,
-            market_prices: 1, market_holdings: 1, market_orders: 1, market_listings: 1,
-            market_trades: 1, market_settings: 1, market_requests: 1, market_auctions: 1
-        };
+        /* مفيش تأجيل: كل حاجة بتتحمل مع الفتح (كان التأجيل هو اللي بيخلي شاشة الباكدجات فاضية) */
+        const PLH_DEFER_BOOT = {};
         const PLH_WATCH = [];
         let plhWatchPaused = false;
 
@@ -5756,7 +5759,10 @@ window.plhDebugRole = () => {
             const _decide = () => {
                 const _fresh = !!(window.__PLH_DV_FRESH && PLH_DATA_V_COLS.indexOf(name) >= 0 && plhCacheGet(name));
                 if (_fresh) { entry.readAt = Date.now(); return; }
-                if (!PLH_DEFER_BOOT[name] && Date.now() - entry.readAt > ttl) entry.read();
+                if (!PLH_DEFER_BOOT[name]) { if (Date.now() - entry.readAt > ttl) entry.read(); }
+                /* مجموعة مؤجلة: المستمع بتاعها بيتعمل لما شاشتها تفتح — ولازم تتقرا في اللحظة دي،
+                   وإلا تفضل فاضية للأبد (ده اللي كان بيخلي شاشة الباكدجات فاضية) */
+                else if (!entry.readAt && !entry.wantLive) { entry.read(); }
             };
             if (PLH_DATA_V_COLS.indexOf(name) >= 0 && window.__PLH_DV_READY && window.__PLH_DV_READY.then) {
                 window.__PLH_DV_READY.then(_decide).catch(_decide);
@@ -6250,10 +6256,20 @@ window.plhDebugRole = () => {
             storeSec: [watchStoreOrders],
             matchesSec: [watchPredictions, watchMatchComments, watchFriendlyReqs],
             standingsSec: [watchActiveCards],
-            packsSec: [watchPackHistory],
+            packsSec: [watchPacks, watchPackHistory],   /* الباكدجات نفسها بتتقرا مع فتح الشاشة — قبل كده كانت الشاشة تفضل فاضية */
             adminSec: [watchJoinRequests, watchStoreOrders, watchFriendlyReqs]
         };
+        /* كل المستمعين بيتعملوا مرة واحدة مع فتح التطبيق — plhLazy بيمنع التكرار */
+        function plhBootAllData() {
+            [watchPointsLog, watchStoreOrders, watchActiveCards, watchRewardStore, watchAvatarFrames,
+             watchPacks, watchPackHistory, watchPredictions, watchMatchComments, watchFriendlyReqs,
+             watchJoinRequests, watchSeasons, watchChampionsFinals].forEach(fn => {
+                try { if (typeof fn === "function") fn(); } catch (e) { console.warn("boot watch", e); }
+            });
+        }
+        window.plhBootAllData = plhBootAllData;
         function plhLoadSection(secId) {
+            try { plhBootAllData(); } catch (e) {}
             (PLH_SEC_LOADERS[secId] || []).forEach(fn => { try { fn(); } catch (e) { console.warn(e); } });
             /* القسم اللي بيفتح بيترسم كامل مرة واحدة — الباقي مستني دوره */
             try { renderAll(true); } catch (e) { console.warn(e); }
@@ -6262,6 +6278,8 @@ window.plhDebugRole = () => {
             /* مستمع المتواجدين بيتفصل أول ما يسيب قسم الإدارة — مفيش قراءات وهو مش باصص */
             if (secId !== "adminSec") { try { plhPresenceWatch(false); } catch (e) {} }
         }
+        /* بنشغّل كل المستمعين دلوقتي — البيانات بتوصل والشاشات بترسم تاني لما توصل */
+        try { plhBootAllData(); } catch (e) { console.warn("boot all", e); }
 
 
 
@@ -8303,7 +8321,7 @@ window.renderRRAdmin = renderRRAdmin;
                                 : `
                                     ${(myFree > 0 && price > 0) ? `<button id="pkOpenF_${pk.id}" class="btn btn-gold btn-full btn-sm" onclick="openPackWithAnimation('${pk.id}', true)">🎁 فتح بتذكرة مجانية (متبقي ${myFree})</button>` : ""}
                                     <button id="pkOpenP_${pk.id}" class="btn ${myPts >= price ? "btn-emerald" : "btn-danger"} btn-full btn-sm" onclick="openPackWithAnimation('${pk.id}', false)">
-                                        ${price === 0 ? "فتح الباكدج مجاناً (مرة واحدة) ✨" : `فتح الباكدج (${price} نقطة) ✨`}
+                                        ${price === 0 ? `فتح الباكدج مجاناً (متبقي ${Math.max(0, maxOpens - myOpens)}) ✨` : `فتح الباكدج (${price} نقطة) ✨`}
                                     </button>`}
                         </div>
                     </div>`;
@@ -8436,17 +8454,11 @@ window.renderRRAdmin = renderRRAdmin;
                 let roll = Math.random() * totalW, won = items[items.length - 1];
                 for (const it of items) { roll -= Math.max(1, Number(it.weight || 1)); if (roll <= 0) { won = it; break; } }
 
-                $("packOpenModal").classList.remove("hidden");
-                $("packAnimState").classList.remove("hidden");
-                $("packRevealState").classList.add("hidden");
-                $("closePackModalBtn").classList.add("hidden");
-                $("packAnimIcon").textContent = pk.icon || "🎁";
-                $("packAnimTitle").textContent = `جاري تفتيح ${pk.name}...`;
-                $("packFlashEl").classList.remove("boom");
-
+                /* الشاشة بتتكشف بعد ما الجايزة تتكتب — مش قبلها */
                 let subDesc = "", isNegative = false;
                 const ptsAfterEntry = Math.max(0, Number(me.points || 0) - (useFree ? 0 : price));
-
+                /* كل الجوايز بتتحفظ الأول، والشاشة بعدها. أي فشل في الكتابة = استرجاع الخصم والتذكرة والعدّاد */
+                try {
                 if (won.type === "points") {
                     const pts = Math.max(1, parseInt(won.value, 10) || 1);
                     await adjustPoints(meDocId, me.name, pts, `جائزة باكدج (${pk.name}): ${won.label}`, false);
@@ -8491,10 +8503,31 @@ window.renderRRAdmin = renderRRAdmin;
                     subDesc = "حظ أوفر المرة الجاية يا بطل! 😅";
                 }
 
-                await addDoc(collection(db, "pack_history"), {
+                /* سجل الفتحة بنفس مفتاح المطالبة: إعادة المحاولة ما بتعملش سطرين */
+                await setDoc(doc(db, "pack_history", claimId), {
                     playerId: meDocId, playerName: me.name, packName: pk.name, icon: pk.icon || "🎁",
-                    rewardLabel: won.label, itemType: won.type, usedFree: Boolean(useFree), createdAt: serverTimestamp()
-                });
+                    rewardLabel: won.label, itemType: won.type, usedFree: Boolean(useFree), at: Date.now(), createdAt: serverTimestamp()
+                }, { merge: true });
+                } catch (awErr) {
+                    console.warn("pack award", awErr);
+                    try { if (!useFree && price > 0) await adjustPoints(meDocId, me.name, price, `استرجاع سعر باكدج (${pk.name}) — الفتحة ما اتمتش`, false); } catch (_) {}
+                    try { if (useFree) await updateDoc(doc(db, "players", meDocId), { freePacks: increment(1) }); } catch (_) {}
+                    try { await updateDoc(doc(db, "packs", pk.id), { [`openedCounts.${meDocId}`]: increment(-1) }); } catch (_) {}
+                    try { await deleteDoc(claimRef); } catch (_) {}
+                    isOpeningPack = false; plhPackBusy(packId, false);
+                    showToast("الفتحة ما اتمتش — الجايزة ما اتحفظتش، والخصم والتذكرة اترجعوا", true);
+                    return;
+                }
+                /* الجايزة والسجل اتكتبوا: دلوقتي بنكشف الشاشة */
+                $("packOpenModal").classList.remove("hidden");
+                $("packAnimState").classList.remove("hidden");
+                $("packRevealState").classList.add("hidden");
+                $("closePackModalBtn").classList.add("hidden");
+                $("packAnimIcon").textContent = pk.icon || "🎁";
+                $("packAnimTitle").textContent = `جاري تفتيح ${pk.name}...`;
+                $("packFlashEl").classList.remove("boom");
+
+
                 /* الإعلان عن الجايزة مربوط بفتح صورة الباكدج نفسها — مش بلحظة الكتابة */
                 let packAnnounced = false;
                 const announcePack = () => {

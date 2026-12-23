@@ -4348,7 +4348,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.24.161";
+        const PLH_APP_VERSION = "2026.12.24.162";
         function plhVerNum(v) { return String(v || "").split(/[^0-9]+/).filter(Boolean).map(Number); }
         function plhVerNewer(remote, local) {
             const a = plhVerNum(remote), b = plhVerNum(local);
@@ -4921,12 +4921,25 @@ window.plhDebugRole = () => {
                 const b = document.createElement("div");
                 b.id = "plhQuotaBanner";
                 b.className = "plh-quota-banner";
-                b.innerHTML = `<span>الداتابيز وصلت حد القرايات النهاردة — البيانات بتتحدث الساعة 10 الصبح</span><button type="button" aria-label="قفل">✕</button>`;
+                b.innerHTML = `<span>الداتابيز وصلت حد اليوم — هيترجع الساعة ١٠ الصبح</span><button type="button" aria-label="قفل">✕</button>`;
                 b.querySelector("button").onclick = () => b.remove();
                 document.body.appendChild(b);
             } catch (e) {}
         }
         window.plhQuotaBanner = plhQuotaBanner;
+        /* لما الحد اليومي يخلص: بنقفل كل الاستماع الحيّ فوراً */
+        let plhQuotaStop = false;
+        function plhQuotaStopAll() {
+            plhQuotaStop = true;
+            try {
+                (PLH_WATCH || []).forEach(e => {
+                    if (e.unsub) { try { e.unsub(); } catch (x) {} e.unsub = null; }
+                    if (e.timer) { clearTimeout(e.timer); e.timer = null; }
+                });
+            } catch (x) {}
+            try { if (typeof plhQuotaStopClips === "function") plhQuotaStopClips(); } catch (x) {}
+        }
+        window.plhQuotaStopAll = plhQuotaStopAll;
 
         /* القيم اللي اتغيرت على الشاشة ولسه السيرفر ما أكدهاش — بتتحفظ بالقيمة المطلقة */
         const plhPendingSync = {};
@@ -5609,7 +5622,7 @@ window.plhDebugRole = () => {
                 if (cached.docs.length) paint(cached.docs);
             }
             entry.read = async () => {
-                if (entry.busy) return;
+                if (entry.busy || plhQuotaStop) return;
                 entry.busy = true;
                 entry.readAt = Date.now();                              /* بنقفلها بدري عشان مفيش قراءتين ورا بعض */
                 try {
@@ -5624,12 +5637,12 @@ window.plhDebugRole = () => {
                 } catch (e) {
                     entry.readAt = 0;
                     console.warn("watch read", name, e);
-                    if (plhIsQuotaErr(e)) { try { plhQuotaBanner(); } catch (_) {} }
+                    if (plhIsQuotaErr(e)) { try { plhQuotaBanner(); } catch (_) {} try { plhQuotaStopAll(); } catch (_) {} }
                     if (typeof errCb === "function") { try { errCb(e); } catch (_) {} }
                 } finally { entry.busy = false; }
             };
             entry.attach = () => {
-                if (entry.unsub || !entry.canLive || !entry.wantLive || plhWatchPaused) return;
+                if (entry.unsub || !entry.canLive || !entry.wantLive || plhWatchPaused || plhQuotaStop) return;
                 entry.unsub = onSnapshot(ref, (snap) => {
                     const docs = snap.docs.map(d => ({ id: d.id, data: d.data() }));
                     try { window.__PLH_READS = (window.__PLH_READS || 0) + docs.length; } catch (e) {}
@@ -5637,7 +5650,10 @@ window.plhDebugRole = () => {
                     entry.partial = false;
                     plhCacheSet(name, docs);
                     paint(docs);
-                }, (err) => { if (typeof errCb === "function") { try { errCb(err); } catch (_) {} } });
+                }, (err) => {
+                    if (plhIsQuotaErr(err)) { try { plhQuotaBanner(); } catch (_) {} try { plhQuotaStopAll(); } catch (_) {} }
+                    if (typeof errCb === "function") { try { errCb(err); } catch (_) {} }
+                });
             };
             if (entry.wantLive) entry.attach();
             if (!PLH_DEFER_BOOT[name] && Date.now() - entry.readAt > ttl) entry.read();   /* الكاش لسه طازة = مفيش قراءة */
@@ -5657,6 +5673,7 @@ window.plhDebugRole = () => {
                 /* أرضية إعادة القراءة بقت 5 دقايق بدل 30 ثانية — التنقل بين الأقسام مايكلّفش قراءات */
                 if (!force && !e.partial && Date.now() - e.readAt < Math.min(Number(e.ttl || 0) || 300000, 300000)) return;
                 /* حماية: لو الجلسة قربت من السقف بنبطّل القراءات الاختيارية (الكتابة لسه بتشتغل) */
+                if (plhQuotaStop && !force) return;
                 if (!force && PLH_READS_SESSION > PLH_READS_CAP) return;
                 try { e.read(); } catch (err) {}
             });

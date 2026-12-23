@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.24.198">
+    <meta name="plh-build" content="2026.12.24.199">
     <meta name="mobile-web-app-capable" content="yes">
     <title>دوري المحترفين | Pro League Hub</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -4352,7 +4352,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.24.198";
+        const PLH_APP_VERSION = "2026.12.24.199";
         try { window.PLH_APP_VERSION = PLH_APP_VERSION; } catch (e) {}
         function plhVerNum(v) { return String(v || "").split(/[^0-9]+/).filter(Boolean).map(Number); }
         function plhVerNewer(remote, local) {
@@ -5735,7 +5735,9 @@ window.plhDebugRole = () => {
             }
             const live = !!PLH_LIVE_COLS[name];
             const canLive = live || !!PLH_SECTION_LIVE[name];
-            const ttl = Number(PLH_TTL_MS[name] || 15 * 60000);
+            const ttl = (window.__PLH_DV_FRESH && PLH_DATA_V_COLS.indexOf(name) >= 0)
+                ? 24 * 60 * 60 * 1000
+                : Number(PLH_TTL_MS[name] || 15 * 60000);
             const entry = { name, ref, live, canLive, wantLive: live, ttl, unsub: null, readAt: 0, timer: null, subs: [cb], reads: 0, demand: false,
                 partial: !!(ref && String(ref.type || "") === "query") };   /* query = قراءة بحد، مش المجموعة كلها */
             const paint = (docs) => {
@@ -5761,6 +5763,7 @@ window.plhDebugRole = () => {
                     entry.readAt = Date.now();
                     entry.partial = false;
                     plhCacheSet(name, docs);
+                    if (PLH_DATA_V_COLS.indexOf(name) >= 0) plhDataVSave();
                     paint(docs);
                 } catch (e) {
                     entry.readAt = 0;
@@ -5777,6 +5780,7 @@ window.plhDebugRole = () => {
                     entry.readAt = Date.now();
                     entry.partial = false;
                     plhCacheSet(name, docs);
+                    if (PLH_DATA_V_COLS.indexOf(name) >= 0) plhDataVSave();
                     paint(docs);
                 }, (err) => {
                     if (plhIsQuotaErr(err)) { try { plhQuotaBanner(); } catch (_) {} try { plhQuotaStopAll(); } catch (_) {} }
@@ -5784,14 +5788,52 @@ window.plhDebugRole = () => {
                 });
             };
             if (entry.wantLive) entry.attach();
-            if (!PLH_DEFER_BOOT[name] && Date.now() - entry.readAt > ttl) entry.read();   /* الكاش لسه طازة = مفيش قراءة */
+            /* البيانات الكبيرة: بنستنى نتيجة البصمة الأول؛ لو مطابقة بنستخدم كاش الجهاز من غير أي قراءة */
+            const _decide = () => {
+                const _fresh = !!(window.__PLH_DV_FRESH && PLH_DATA_V_COLS.indexOf(name) >= 0 && plhCacheGet(name));
+                if (_fresh) { entry.readAt = Date.now(); return; }
+                if (!PLH_DEFER_BOOT[name] && Date.now() - entry.readAt > ttl) entry.read();
+            };
+            if (PLH_DATA_V_COLS.indexOf(name) >= 0 && window.__PLH_DV_READY && window.__PLH_DV_READY.then) {
+                window.__PLH_DV_READY.then(_decide).catch(_decide);
+            } else { _decide(); }
             PLH_WATCH.push(entry);
             PLH_WATCH_BY_NAME[name] = entry;
             return () => { const i = entry.subs.indexOf(cb); if (i >= 0) entry.subs.splice(i, 1); };
         }
 
         /* تحديث مجموعة معينة (أو الكل) لو عدّت ٣٠ ثانية على آخر قراءة */
+        /* ===== بصمة الداتا: مستند صغير برقم واحد =====
+           لو الرقم اللي على الجهاز هو نفسه اللي على السيرفر، مفيش داعي نقرا المجموعات تاني —
+           إعادة التحميل بتكلّف قراءة واحدة بدل ٨٤. أي كتابة بترفع الرقم، فالجهاز بيقرا من جديد. */
+        const PLH_DATA_V_COLS = ["comp_matches", "players", "competitions"];
+        const PLH_DATA_V_DOC = ["app_settings", "data_v"];
+        function plhDataVBump() {
+            try {
+                setDoc(doc(db, PLH_DATA_V_DOC[0], PLH_DATA_V_DOC[1]), { v: Date.now(), at: Date.now() }, { merge: true }).catch(() => {});
+            } catch (e) {}
+        }
+        async function plhDataVCheck() {
+            try {
+                const snap = await getDoc(doc(db, PLH_DATA_V_DOC[0], PLH_DATA_V_DOC[1]));
+                const remote = snap && snap.exists() ? String((snap.data() || {}).v || "") : "";
+                const local = String(localStorage.getItem("plh_data_v") || "");
+                window.__PLH_DV = remote;
+                window.__PLH_DV_FRESH = !!(remote && local && remote === local);
+                plhReads(1);
+            } catch (e) {
+                window.__PLH_DV = "";
+                window.__PLH_DV_FRESH = false;
+            }
+            return window.__PLH_DV_FRESH;
+        }
+        window.plhDataVCheck = plhDataVCheck;
+        function plhDataVSave() {
+            try { if (window.__PLH_DV) localStorage.setItem("plh_data_v", String(window.__PLH_DV)); } catch (e) {}
+        }
+
         function plhWatchRefresh(name, force) {
+            try { if (name && PLH_DATA_V_COLS.indexOf(name) >= 0) plhDataVBump(); } catch (e) {}
             (PLH_WATCH || []).forEach(e => {
                 if (name && e.name !== name) return;
                 if (e.live) return;                                     /* الحيّ بيتحدّث لوحده */
@@ -6135,6 +6177,8 @@ window.plhDebugRole = () => {
 
         /* أول قراءة للمباريات بحد أقصى ٤٠ — اللي البيت بيتعرض فعلاً. باقي التاريخ بيتقري
            لما شاشة تحتاجه (ترتيب/إحصائيات/بطولات/حسابي/مدير) عن طريق plhMatchesFull. */
+        /* بنقرا البصمة الأول (قراءة واحدة) قبل ما نقرر نقرا المجموعات ولا لأ */
+        try { window.__PLH_DV_READY = plhDataVCheck(); } catch (e) {}
         plhWatch("comp_matches", collection(db, "comp_matches"), (snap) => {
             matchesCache = snap.docs.map(d => ({ id: d.id, ...d.data() }))
                 .sort((a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0));

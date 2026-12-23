@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.23.96">
+    <meta name="plh-build" content="2026.12.23.97">
     <meta name="mobile-web-app-capable" content="yes">
     <title>دوري المحترفين | Pro League Hub</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -4256,7 +4256,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.23.96";
+        const PLH_APP_VERSION = "2026.12.23.97";
         function plhVerNum(v) { return String(v || "").split(/[^0-9]+/).filter(Boolean).map(Number); }
         function plhVerNewer(remote, local) {
             const a = plhVerNum(remote), b = plhVerNum(local);
@@ -4856,6 +4856,7 @@ window.plhDebugRole = () => {
             try { if (typeof clpState !== "undefined" && clpState) clpStop(); } catch (e) {}
             document.querySelectorAll(".sec").forEach(s => s.classList.add("hidden"));
             $(secId).classList.remove("hidden");
+            try { document.body.classList.toggle("coach-open", secId === "coachSec"); } catch (e) {}
             if (secId === "coachSec") { try { if (window.coachOpen) window.coachOpen(); } catch (e) {} }
             document.querySelectorAll(".nav-tab, .drawer-item").forEach(b => {
                 b.classList.toggle("active", b.dataset.sec === secId);
@@ -14792,6 +14793,7 @@ window.PLH_BRIDGE = {
     get user() { return currentUser; },
     get players() { return (playersCache || []).slice(); },
     get matches() { return (typeof matchesCache !== "undefined" ? matchesCache : []); },
+    get comps() { return (typeof compsCache !== "undefined" ? compsCache : []); },
     get clipRounds() { return (typeof clipRoundsCache !== "undefined" ? clipRoundsCache : []).slice(); },
     get posts() { return (typeof postsCache !== "undefined" ? postsCache : []).slice(); },
     get clips() { return (typeof clipsCache !== "undefined" ? clipsCache : []).slice(); },
@@ -20412,14 +20414,11 @@ Object.assign(window, {
   async function coachOpenGo() {
     try { render(); } catch (e) {}                 /* الهيكل الأول — قبل أي انتظار */
     try { B.go("coachSec"); } catch (e) {}
+    /* المدرب بياخد الشاشة كلها: شريط التطبيق (الاسم والنقاط ومدير) بيتشال وهو مفتوح */
     try {
-      const bar = document.querySelector(".topbar");
+      document.body.classList.add("coach-open");
       const sec = document.getElementById("coachSec");
-      if (bar && sec) {
-        const r = bar.getBoundingClientRect();
-        const top = Math.max(0, Math.round(r.bottom + 6));
-        if (top > 20 && top < 220) sec.style.top = top + "px";
-      }
+      if (sec) sec.style.top = "0px";
     } catch (e) {}
     const root = document.getElementById("coachRoot");
     if (root) root.innerHTML = `<div class="co-wrap"><div class="co-card"><div class="co-sub">بنحمّل المدرب…</div></div></div>`;
@@ -20511,7 +20510,8 @@ Object.assign(window, {
   try {
     const style = document.createElement("style");
     style.textContent = `
-    #coachSec:not(.hidden){position:fixed;top:78px;left:0;right:0;bottom:0;z-index:400;background:linear-gradient(180deg,#070b14,#0a1322 55%,#070b14);display:flex;flex-direction:column;overflow:hidden}
+    body.coach-open .topbar{display:none !important}
+    #coachSec:not(.hidden){position:fixed;top:0;left:0;right:0;bottom:0;z-index:400;background:linear-gradient(180deg,#070b14,#0a1322 55%,#070b14);display:flex;flex-direction:column;overflow:hidden}
     #coachSec:not(.hidden) #coachRoot{flex:1 1 auto;min-height:0;display:flex;flex-direction:column}
     .co-wrap{display:flex;flex-direction:column;gap:0;height:100%;padding:0;box-sizing:border-box}
     .co-top{display:flex;align-items:center;justify-content:space-between;gap:8px;background:transparent;border:0;border-bottom:1px solid rgba(255,255,255,.07);border-radius:0;padding:8px 12px;flex:0 0 auto}

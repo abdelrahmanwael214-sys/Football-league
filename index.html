@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.24.236">
+    <meta name="plh-build" content="2026.12.24.237">
     <meta name="mobile-web-app-capable" content="yes">
     <title>دوري المحترفين | Pro League Hub</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -2294,7 +2294,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
                 <span id="menuAlertDot" class="alert-dot hidden"></span>
             </button>
             <!-- نسخة التطبيق مكتوبة حرفيًا هنا: بتبان مع أول رسم للصفحة قبل أي داتا أو سكربت -->
-            <span id="plhVerChipTop" title="نسخة التطبيق اللي شغالة دلوقتي" style="font-size:9.5px;color:#64748b;font-weight:800;direction:ltr;letter-spacing:.3px;margin-inline-start:6px;white-space:nowrap;">v2026.12.24.236</span>
+            <span id="plhVerChipTop" title="نسخة التطبيق اللي شغالة دلوقتي" style="font-size:9.5px;color:#64748b;font-weight:800;direction:ltr;letter-spacing:.3px;margin-inline-start:6px;white-space:nowrap;">v2026.12.24.237</span>
 
             <div class="plh-head-grow"></div>
 
@@ -4370,7 +4370,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.24.236";
+        const PLH_APP_VERSION = "2026.12.24.237";
         try { window.PLH_APP_VERSION = PLH_APP_VERSION; } catch (e) {}
         function plhVerNum(v) { return String(v || "").split(/[^0-9]+/).filter(Boolean).map(Number); }
         function plhVerNewer(remote, local) {
@@ -22608,18 +22608,39 @@ Object.assign(window, {
     try {
       const ch = document.getElementById("coChat");
       const inp = document.getElementById("coInput");
-      sessionStorage.setItem("plh_coach_ui", JSON.stringify({ scroll: ch ? ch.scrollTop : 0, draft: inp ? inp.value : (C.draft || ""), left: (C.liveLeft == null ? null : C.liveLeft), paused: !!C.paused, at: Date.now(), day: dayKeyCairo() }));
+      const row = JSON.stringify({ scroll: ch ? ch.scrollTop : 0, draft: inp ? inp.value : (C.draft || ""), left: (C.liveLeft == null ? null : C.liveLeft), paused: !!C.paused, at: Date.now(), day: dayKeyCairo() });
+      /* المسودة بتتحفظ في التخزين الدايم: إغلاق الصفحة أو إعادة التحميل ما يضيّعش اللي كتبه */
+      try { localStorage.setItem("plh_coach_ui", row); } catch (e) {}
+      try { sessionStorage.setItem("plh_coach_ui", row); } catch (e) {}
     } catch (e) {}
   }
   window.saveCoachUI = saveCoachUI;   /* inline handlers بتحتاجها على window */
+  /* كل ما يكتب، بنحفظ المسودة بعد وقفة قصيرة — لو خرج من الشاشة من غير ما يبعت، الكلام بيفضل */
+  (function plhCoachDraftBindOnce() {
+    if (window.__plhDraftBound) return;
+    window.__plhDraftBound = 1;
+    document.addEventListener("input", (e) => {
+      const t = e.target;
+      if (!t || t.id !== "coInput") return;
+      clearTimeout(window.__plhDraftT);
+      window.__plhDraftT = setTimeout(() => { try { saveCoachUI(); } catch (err) {} }, 700);
+    }, true);
+  })();
   function readCoachUI() {
-    try { return JSON.parse(sessionStorage.getItem("plh_coach_ui") || "{}") || {}; } catch (e) { return {}; }
+    try {
+      const ls = localStorage.getItem("plh_coach_ui");
+      const ss = sessionStorage.getItem("plh_coach_ui");
+      const a = ls ? JSON.parse(ls) : null, b = ss ? JSON.parse(ss) : null;
+      if (a && b) return Number(b.at || 0) > Number(a.at || 0) ? b : a;
+      return a || b || {};
+    } catch (e) { return {}; }
   }
   function restoreCoachUI(first) {
     try {
       const ui = readCoachUI();
       const inp = document.getElementById("coInput");
-      if (inp && ui.draft && Number(ui.at || 0) > Date.now() - 600000) { inp.value = ui.draft; C.draft = ui.draft; }
+      /* المسودة بتفضل 7 أيام — مش 10 دقايق */
+      if (inp && ui.draft && Number(ui.at || 0) > Date.now() - 7 * 86400000) { inp.value = ui.draft; C.draft = ui.draft; }
       const ch = document.getElementById("coChat");
       if (ch && first && typeof ui.scroll === "number" && ui.scroll > 0) { ch.scrollTop = ui.scroll; C.holdScroll = Date.now(); }
       if (ch && !ch.__plhScroll) {

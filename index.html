@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.24.113">
+    <meta name="plh-build" content="2026.12.24.114">
     <meta name="mobile-web-app-capable" content="yes">
     <title>دوري المحترفين | Pro League Hub</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -4270,7 +4270,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.24.113";
+        const PLH_APP_VERSION = "2026.12.24.114";
         function plhVerNum(v) { return String(v || "").split(/[^0-9]+/).filter(Boolean).map(Number); }
         function plhVerNewer(remote, local) {
             const a = plhVerNum(remote), b = plhVerNum(local);
@@ -19860,11 +19860,28 @@ Object.assign(window, {
   function speakIndex(i) {
     return voiceTap(i);
   }
+  function voiceKey() { return "plh_coach_voice_" + String(C.pid || "me"); }
+  function voiceLoad() {
+    try {
+      const v = localStorage.getItem(voiceKey());
+      if (v === null) return;                     /* أول مرة: نحترم الاختيار القديم */
+      C.voiceOn = v === "1";
+    } catch (e) {}
+  }
   function toggleVoice() {
     C.voiceOn = !C.voiceOn;
-    try { localStorage.setItem("plh_coach_voice", C.voiceOn ? "1" : "0"); } catch (e) {}
-    if (!C.voiceOn) stopSpeech(); else B.showToast("الصوت شغال — هسمعك كل رد");
+    try { localStorage.setItem(voiceKey(), C.voiceOn ? "1" : "0"); localStorage.setItem("plh_coach_voice", C.voiceOn ? "1" : "0"); } catch (e) {}
+    if (!C.voiceOn) stopSpeech(); else B.showToast("الصوت شغال — هسمعك كل رد أوتوماتيك");
     render();
+  }
+  /* الرد الجديد بيتسمع لوحده لما الصوت شغال — مش محتاج يدوس سماعة */
+  function coachAutoPlay(i) {
+    try {
+      if (!C.voiceOn || !TTS_OK) return;
+      const m = (C.thread && C.thread.msgs || [])[i];
+      if (!m || m.r !== "c" || m.err || !String(m.t || "").trim()) return;
+      setTimeout(() => { try { voiceTap(i); } catch (e) {} }, 300);
+    } catch (e) {}
   }
 
   /* ---------- الرسم ---------- */
@@ -20205,7 +20222,7 @@ Object.assign(window, {
       C.thread.msgs.push({ r: "u", t: transcript || "🎙️ فويس", at: Date.now(), voice: { src: dataUrl, dur } });
       let ans = (res && (res.answer || (res.data && res.data.answer))) || "";
       if (ans && replyIsEcho(ans, transcript || "")) ans = "مش متأكد إني فهمت قصدك صح — تقدر توضّحلي في سطر؟";
-      if (ans) C.thread.msgs.push({ r: "c", t: String(ans), at: Date.now() });
+      if (ans) { C.thread.msgs.push({ r: "c", t: String(ans), at: Date.now() }); coachAutoPlay(C.thread.msgs.length - 1); }
       else C.thread.msgs.push({ r: "c", t: "وصلني الصوت بس مش قادر أرد دلوقتي — جرّب تاني.", at: Date.now(), err: true });
       await saveThread();
     } catch (e) {
@@ -20230,7 +20247,7 @@ Object.assign(window, {
     return j;
   }
   /* المايك: تسجيل جوه التطبيق لو الإذن اتقبل، وإلا بيكمّل باختيار تسجيل جاهز */
-  const REC = { on: false, rec: null, chunks: [], t0: 0, iv: null, stream: null };
+  const REC = { on: false, rec: null, chunks: [], t0: 0, iv: null, stream: null, starting: false, sending: false, lastSig: "", lastAt: 0 };
   /* تشخيص المايك: بنطبع اللي حصل بالظبط بدل ما يفضل ساكت */
   const MICD = { a: "", v: "", resumes: 0 };
   function micShortErr(e) {
@@ -20280,6 +20297,8 @@ Object.assign(window, {
     REC.stream = null; REC.on = false; recPaint();
   }
   async function startRecording() {
+    if (REC.starting || REC.on) return;
+    REC.starting = true;
     /* رد فوري على اللمسة الأول — قبل أي انتظار */
     const btn0 = document.getElementById("coMic");
     if (btn0) { btn0.classList.add("wait"); const sp0 = btn0.querySelector("span"); if (sp0) sp0.textContent = "…"; }
@@ -20304,11 +20323,13 @@ Object.assign(window, {
           micLog("audio-only-ok-fallback");
         } catch (e2) {
           MICD.a = micShortErr(e2);
+          REC.starting = false;
           if (btn0) btn0.classList.remove("wait");
           micFail("denied-final");
           return;
         }
       } else {
+        REC.starting = false;
         if (btn0) btn0.classList.remove("wait");
         micFail("denied-final");
         return;
@@ -20320,6 +20341,7 @@ Object.assign(window, {
       vt.forEach(t => { try { t.stop(); } catch (e) {} try { stream.removeTrack(t); } catch (e) {} });
       if (vt.length) micLog("video-released");
     } catch (e) {}
+    REC.starting = false;
     if (btn0) btn0.classList.remove("wait");
     try { localStorage.removeItem("plh_mic_retry"); } catch (e) {}
     try {
@@ -20329,20 +20351,25 @@ Object.assign(window, {
       try { localStorage.removeItem("plh_mic_resume_n"); localStorage.removeItem("plh_mic_retry"); } catch (e) {}
       rec.ondataavailable = (e) => { if (e.data && e.data.size) REC.chunks.push(e.data); };
       rec.onstop = async () => {
-        if (REC.cancel) { REC.cancel = false; recStopAll(); return; }
+        if (REC.cancel) { REC.cancel = false; REC.sending = false; recStopAll(); return; }
         const chunks = REC.chunks.slice();
         const dur = Math.round((Date.now() - REC.t0) / 1000);
         recStopAll();
-        if (!chunks.length) return;
+        if (!chunks.length) { REC.sending = false; return; }
         const blob = new Blob(chunks, { type: chunks[0].type || "audio/webm" });
         micLog("recorded:" + dur + "s");
+        /* نفس التسجيل مايتبعتش مرتين لو حصلت لمسة زيادة */
+        const sig = blob.size + ":" + dur;
+        if (sig === REC.lastSig && Date.now() - REC.lastAt < 15000) { micLog("dup-send-blocked"); REC.sending = false; return; }
+        REC.lastSig = sig; REC.lastAt = Date.now();
         const hasSound = await blobHasSound(blob);
         if (!hasSound) {
           micLog("silent-discarded");
           try { C.thread.msgs.push({ r: "c", t: "التسجيل فاضي — مفيش صوت اتسجل. جرّب تاني واتكلم قريب من المايك.", at: Date.now(), err: true }); render(); } catch (e) {}
+          REC.sending = false;
           return;
         }
-        await sendVoiceBlob(blob, dur);
+        try { await sendVoiceBlob(blob, dur); } finally { REC.sending = false; }
       };
       rec.start();
       REC.iv = setInterval(() => { recPaint(); if (Date.now() - REC.t0 >= 60000) { try { rec.stop(); } catch (e) {} } }, 500);
@@ -20396,7 +20423,9 @@ Object.assign(window, {
   setTimeout(() => { try { coachMicResume(); } catch (e) {} }, 3000);
   setTimeout(() => { try { coachMicResume(); } catch (e) {} }, 9000);
   window.coachMic = () => {
-    if (REC.on) { try { REC.rec.stop(); } catch (e) { recStopAll(); } return; }
+    /* لمسة واحدة = بداية واحدة، ومفيش أي لمسة وهي بتبدأ أو بترفع */
+    if (REC.starting || REC.sending || C.busy) return;
+    if (REC.on) { REC.sending = true; try { REC.rec.stop(); } catch (e) { REC.sending = false; recStopAll(); } return; }
     if (!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia && window.MediaRecorder)) {
       micLog("no-api");
       micFail(window.isSecureContext === false ? "insecure" : "unsupported");
@@ -20867,6 +20896,7 @@ Object.assign(window, {
     const root = document.getElementById("coachRoot");
     if (root) root.innerHTML = `<div class="co-wrap"><div class="co-card"><div class="co-sub">بنحمّل المدرب…</div></div></div>`;
     C.pid = (B.user && B.user.id) || "";
+    try { voiceLoad(); } catch (e) {}
     if (!C.pid) { render(); return; }
     try { await loadPlaybook(); } catch (e) {}
     try { await loadThread(); } catch (e) {}
@@ -20904,6 +20934,7 @@ Object.assign(window, {
   window.coachQuick = (q) => sendMessage(q);
   window.coachSpeak = (i) => speakIndex(Number(i));
   window.coachStopVoice = () => stopSpeech();
+  window.toggleVoice = () => toggleVoice();      /* الزر بينده من الـ HTML — لازم يكون على window */
   window.coachToggleVoice = () => toggleVoice();
   window.coachToggleForm = () => {
     const d = document.getElementById("coFormDrawer");

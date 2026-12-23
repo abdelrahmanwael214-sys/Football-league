@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.24.117">
+    <meta name="plh-build" content="2026.12.24.118">
     <meta name="mobile-web-app-capable" content="yes">
     <title>دوري المحترفين | Pro League Hub</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -4273,7 +4273,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.24.117";
+        const PLH_APP_VERSION = "2026.12.24.118";
         function plhVerNum(v) { return String(v || "").split(/[^0-9]+/).filter(Boolean).map(Number); }
         function plhVerNewer(remote, local) {
             const a = plhVerNum(remote), b = plhVerNum(local);
@@ -20030,27 +20030,72 @@ Object.assign(window, {
     const comps = (B.comps || []).filter(c => c && c.name);
     const eq = (x, n) => String(x || "").trim() === String(n || "").trim();
     /* مش بناخد أول تطابق لو فيه أكتر من واحد بنفس الاسم — بنسيب المستخدم يختار */
+    /* تطبيع عربي قبل المقارنة: حركات وتطويل، أ/إ/آ ← ا، ى ← ي، ة ← ه، «ال» تتشال، ومسافات وعلامات تتشال */
+    const normAr = (x) => String(x == null ? "" : x)
+      .replace(/[\u064B-\u0652\u0640\u0670]/g, "")
+      .replace(/[أإآٱ]/g, "ا")
+      .replace(/ى/g, "ي")
+      .replace(/ة/g, "ه")
+      .replace(/[^\w\u0600-\u06FF]+/g, "")
+      .toLowerCase()
+      .replace(/^ال/, "");
+    const lev = (a, b) => {
+      if (a === b) return 0;
+      const m = a.length, n2 = b.length;
+      if (!m) return n2; if (!n2) return m;
+      let prev = new Array(n2 + 1);
+      for (let j = 0; j <= n2; j++) prev[j] = j;
+      for (let i = 1; i <= m; i++) {
+        const cur = [i];
+        for (let j = 1; j <= n2; j++) {
+          cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+        }
+        prev = cur;
+      }
+      return prev[n2];
+    };
+    const tolFor = (s2) => (s2.length <= 5 ? 1 : 2);
     const loose = (name, q) => {
-      const a = String(name || "").toLowerCase().replace(/\s+/g, " ").trim();
-      const b = String(q || "").toLowerCase().replace(/\s+/g, " ").trim();
+      const a = normAr(name), b = normAr(q);
       if (!a || !b) return false;
-      if (a === b || a.includes(b) || b.includes(a)) return true;
-      return a.split(" ")[0] === b.split(" ")[0];
+      if (a === b) return true;
+      if (a.includes(b) || b.includes(a)) return true;
+      return lev(a, b) <= tolFor(b.length <= a.length ? b : a);
     };
-    const pickP = (n) => {
-      const exact = players.filter(p => eq(p.name, n));
+    /* واحد بس جوه السماحية = هو. اتنين = مفيش اختيار تلقائي، الكارت بيعرضهم */
+    const pickOne = (list, q) => {
+      const exact = list.filter(x => eq(x.name, q));
       if (exact.length === 1) return exact[0];
       if (exact.length > 1) return null;
-      const near = players.filter(p => loose(p.name, n));
-      return near.length === 1 ? near[0] : null;
+      const a = normAr(q);
+      if (!a) return null;
+      const same = list.filter(x => normAr(x.name) === a);
+      if (same.length === 1) return same[0];
+      if (same.length > 1) return null;
+      const near = list.filter(x => lev(normAr(x.name), a) <= tolFor(a));
+      if (near.length === 1) return near[0];
+      if (near.length > 1) return null;
+      const inside = list.filter(x => { const b = normAr(x.name); return b.includes(a) || a.includes(b); });
+      if (inside.length === 1) return inside[0];
+      if (inside.length > 1) return null;
+      /* عربي مقابل لاتيني: بنقارن الهيكل الساكن (بلال = BELAL) — تطابق كامل بس، ومفيش اختيار لو اتنين */
+      const sk = skelOf(q);
+      if (!sk) return null;
+      const bySkel = list.filter(x => skelOf(x.name) === sk);
+      return bySkel.length === 1 ? bySkel[0] : null;
     };
-    const pickC = (n) => {
-      const exact = comps.filter(c => eq(c.name, n));
-      if (exact.length === 1) return exact[0];
-      if (exact.length > 1) return null;
-      const near = comps.filter(c => loose(c.name, n));
-      return near.length === 1 ? near[0] : null;
-    };
+    function skelOf(str) {
+      const AR2LAT = { "ا": "a", "ب": "b", "ت": "t", "ث": "t", "ج": "j", "ح": "h", "خ": "k", "د": "d", "ذ": "d", "ر": "r", "ز": "z", "س": "s", "ش": "x", "ص": "s", "ض": "d", "ط": "t", "ظ": "d", "ع": "a", "غ": "g", "ف": "f", "ق": "k", "ك": "k", "ل": "l", "م": "m", "ن": "n", "ه": "h", "و": "w", "ي": "y", "ء": "", "ئ": "y", "ؤ": "w" };
+      const n = normAr(str);
+      let out = "";
+      for (const ch of n) {
+        if (AR2LAT[ch] !== undefined) out += AR2LAT[ch];
+        else if (/[a-z0-9]/.test(ch)) out += ch;
+      }
+      return out.replace(/[aeiouwy]/g, "").replace(/sh/g, "x");
+    }
+    const pickP = (n) => pickOne(players, n);
+    const pickC = (n) => pickOne(comps, n);
     const a = pickP(d.playerA), b = pickP(d.playerB), c = pickC(d.competition);
     const narrow = (list, q) => { const n = list.filter(x => loose(x.name, q)); return n.length > 1 ? n : list; };
     const aOpts = narrow(players, d.playerA);

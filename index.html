@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.24.235">
+    <meta name="plh-build" content="2026.12.24.236">
     <meta name="mobile-web-app-capable" content="yes">
     <title>دوري المحترفين | Pro League Hub</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -2294,7 +2294,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
                 <span id="menuAlertDot" class="alert-dot hidden"></span>
             </button>
             <!-- نسخة التطبيق مكتوبة حرفيًا هنا: بتبان مع أول رسم للصفحة قبل أي داتا أو سكربت -->
-            <span id="plhVerChipTop" title="نسخة التطبيق اللي شغالة دلوقتي" style="font-size:9.5px;color:#64748b;font-weight:800;direction:ltr;letter-spacing:.3px;margin-inline-start:6px;white-space:nowrap;">v2026.12.24.235</span>
+            <span id="plhVerChipTop" title="نسخة التطبيق اللي شغالة دلوقتي" style="font-size:9.5px;color:#64748b;font-weight:800;direction:ltr;letter-spacing:.3px;margin-inline-start:6px;white-space:nowrap;">v2026.12.24.236</span>
 
             <div class="plh-head-grow"></div>
 
@@ -4370,7 +4370,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.24.235";
+        const PLH_APP_VERSION = "2026.12.24.236";
         try { window.PLH_APP_VERSION = PLH_APP_VERSION; } catch (e) {}
         function plhVerNum(v) { return String(v || "").split(/[^0-9]+/).filter(Boolean).map(Number); }
         function plhVerNewer(remote, local) {
@@ -10848,7 +10848,9 @@ window.renderRRAdmin = renderRRAdmin;
             { id: "clasico", label: "الكلاسيكو",      shape: "target", color: "gold",   mode: "auto", rule: "clasico", builtin: true },
             { id: "packs",   label: "الباكدجات",        shape: "chest",  color: "gold",   mode: "auto", rule: "packs",   builtin: true },
             { id: "clips_goal", label: "درع أفضل هدف", shape: "goalShield", color: "gold", mode: "auto", rule: "clips_goal", builtin: true },
-            { id: "clips_save", label: "درع أفضل تصدي", shape: "saveShield", color: "gold", mode: "auto", rule: "clips_save", builtin: true }
+            { id: "clips_save", label: "درع أفضل تصدي", shape: "saveShield", color: "gold", mode: "auto", rule: "clips_save", builtin: true },
+            /* منح يدوي من المدير: الكارت ده بيقرا players.trophyBonus.manual — نفس الرقم اللي بيتكتب في عدّاد البطولات */
+            { id: "manual", label: "منح يدوي", shape: "star", color: "gold", mode: "manual", builtin: true }
         ];
         let trhCustomAwards = []; // من app_settings/trophy_awards
         let trhPlayerId = null;   // null = صاحب الحساب الحالي
@@ -11993,7 +11995,7 @@ window.renderRRAdmin = renderRRAdmin;
                 if (!p) return showToast("اختر العضو أولاً!", true);
                 if (!await plhAsk(`تصفير كل المنح اليدوي لـ ${p.name}؟ (الكؤوس المحسوبة تلقائياً مش هتتأثر)`)) return;
                 try {
-                    await updateDoc(doc(db, "players", p.id), { trophyBonus: {} });
+                    await updateDoc(doc(db, "players", p.id), { "trophyBonus.manual": 0 });
                     showToast("تم تصفير المنح اليدوي.");
                 } catch (e) {
                     console.error(e);
@@ -15821,6 +15823,9 @@ window.PLH_BRIDGE = {
         const response = await fetch("https://script.google.com/macros/s/AKfycby6lxtb0tiLfw9t5kVf7TZKZ2MYYQsNgENCDZGLf0hVKegxIWzgiwT4D_rUJ6yBCWXt/exec", {method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify({action:"admin_trophies_set",playerId:user.uid,idToken,targetPlayerId:pid,value:val,requestId}),cache:"no-store",credentials:"omit"});
         const result = await response.json();
         if (!result.ok) throw new Error(result.error || "فشل حفظ البطولات");
+        /* الكارت في قاعة الجوايز بيقرا من trophyBonus — بنكتبه بنفس الرقم عشان الرقم والكارت يتفقوا على كل جهاز */
+        try { await updateDoc(doc(db, "players", pid), { "trophyBonus.manual": val }); }
+        catch (e) { notify("العدّاد اتغير بس كارت المنح اليدوي ما اتكتبش — جرّب الحفظ تاني", true); throw e; }
         try { window.plhWatchRefresh && window.plhWatchRefresh("players"); } catch (e) {}
         notify(result.duplicate ? "العملية مسجلة بالفعل؛ لم يتم تكرارها." : `تم تعديل عدد البطولات إلى ${val} 🏆`);
       } catch (e) { notify(e.message || "تعذر تعديل البطولات بأمان.", true); }

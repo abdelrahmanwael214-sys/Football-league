@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.24.107">
+    <meta name="plh-build" content="2026.12.24.108">
     <meta name="mobile-web-app-capable" content="yes">
     <title>دوري المحترفين | Pro League Hub</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -4270,7 +4270,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.24.107";
+        const PLH_APP_VERSION = "2026.12.24.108";
         function plhVerNum(v) { return String(v || "").split(/[^0-9]+/).filter(Boolean).map(Number); }
         function plhVerNewer(remote, local) {
             const a = plhVerNum(remote), b = plhVerNum(local);
@@ -20133,33 +20133,41 @@ Object.assign(window, {
     if (btn0) { btn0.classList.add("wait"); const sp0 = btn0.querySelector("span"); if (sp0) sp0.textContent = "…"; }
     let stream = null;
     const withTimeout = (pr, ms) => Promise.race([pr, new Promise((_, rej) => setTimeout(() => { const er = new Error("mic timeout"); er.name = "TimeoutError"; rej(er); }, ms))]);
-    /* المحاولة الأولى: صوت بس، وبسرعة — لو الرد مش جاي بنكمّل على طول */
+    /* غلاف الـ APK بيرد بس على الطلبات اللي فيها كاميرا، فبنطلب صوت+كاميرا من أول مرة */
+    MICD.a = "لم تُنفَّذ";
+    try { localStorage.setItem("plh_mic_retry", "1"); } catch (e) {}
     try {
-      stream = await withTimeout(navigator.mediaDevices.getUserMedia({ audio: true }), 2000);
-      micLog("audio-only-ok");
+      stream = await withTimeout(navigator.mediaDevices.getUserMedia({ audio: true, video: true }), 12000);
+      MICD.v = "نجح";
+      micLog("av-ok");
     } catch (e1) {
-      try { MICD.a = micShortErr(e1); } catch (x) {}
-      micLog("audio-only-failed:" + ((e1 && e1.name) || "err"));
-      /* غلاف الـ APK بيرد بس لما الطلب فيه كاميرا: بنطلب صوت+كاميرا، وبعدها نقفل الكاميرا فوراً */
-      try {
-        try { localStorage.setItem("plh_mic_retry", "1"); } catch (e) {}
-        if (btn0) { const sp1 = btn0.querySelector("span"); if (sp1) sp1.textContent = "…"; }
-        stream = await withTimeout(navigator.mediaDevices.getUserMedia({ audio: true, video: true }), 12000);
-        micLog("av-ok");
-      } catch (e2) {
-        const nm = (e2 && e2.name) || "";
-        try { MICD.v = micShortErr(e2); } catch (x) {}
+      const nm1 = (e1 && e1.name) || "";
+      MICD.v = micShortErr(e1);
+      micLog("av-failed:" + (nm1 || "err"));
+      /* مفيش كاميرا على الجهاز؟ بنجرب صوت بس */
+      if (nm1 === "NotFoundError" || nm1 === "NotReadableError" || nm1 === "OverconstrainedError") {
+        try {
+          stream = await withTimeout(navigator.mediaDevices.getUserMedia({ audio: true }), 8000);
+          MICD.a = "نجح";
+          micLog("audio-only-ok-fallback");
+        } catch (e2) {
+          MICD.a = micShortErr(e2);
+          if (btn0) btn0.classList.remove("wait");
+          micFail("denied-final");
+          return;
+        }
+      } else {
         if (btn0) btn0.classList.remove("wait");
-        micLog("av-failed:" + (nm || "err"));
-        micFail(nm === "NotFoundError" ? "unsupported" : "denied-final");
+        micFail("denied-final");
         return;
       }
-      /* الكاميرا تتقفل قبل التسجيل خالص — مفيش صورة ولا لمبة كاميرا */
-      try {
-        stream.getVideoTracks().forEach(t => { try { t.stop(); } catch (e) {} try { stream.removeTrack(t); } catch (e) {} });
-      } catch (e) {}
-      micLog("video-released");
     }
+    /* الكاميرا تتقفل قبل التسجيل خالص — مفيش صورة ولا لمبة كاميرا */
+    try {
+      const vt = stream.getVideoTracks ? stream.getVideoTracks() : [];
+      vt.forEach(t => { try { t.stop(); } catch (e) {} try { stream.removeTrack(t); } catch (e) {} });
+      if (vt.length) micLog("video-released");
+    } catch (e) {}
     if (btn0) btn0.classList.remove("wait");
     try { localStorage.removeItem("plh_mic_retry"); } catch (e) {}
     try {
@@ -20213,7 +20221,7 @@ Object.assign(window, {
     try { flag = localStorage.getItem("plh_mic_retry"); n = Number(localStorage.getItem("plh_mic_resume_n") || 0) || 0; } catch (e) {}
     if (!flag) return;
     /* سقف محاولتين تلقائيتين بعد الريفريش — مفيش لوب لا نهائي */
-    if (n >= 2) {
+    if (n >= 4) {
       try { localStorage.removeItem("plh_mic_retry"); } catch (e) {}
       MICD.resumes = n;
       try { C.thread.msgs.push({ r: "c", t: "وقفت المحاولة التلقائية — جرّب تدوس «سجل» تاني بعد ما تقبل صلاحية المايك.", at: Date.now(), err: true }); C.thread.msgs.push({ r: "c", t: micDiagLine(), at: Date.now(), err: true }); render(); } catch (e) {}

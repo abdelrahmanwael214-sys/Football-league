@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.24.219">
+    <meta name="plh-build" content="2026.12.24.220">
     <meta name="mobile-web-app-capable" content="yes">
     <title>دوري المحترفين | Pro League Hub</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -2280,7 +2280,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
                 <span id="menuAlertDot" class="alert-dot hidden"></span>
             </button>
             <!-- نسخة التطبيق مكتوبة حرفيًا هنا: بتبان مع أول رسم للصفحة قبل أي داتا أو سكربت -->
-            <span id="plhVerChipTop" title="نسخة التطبيق اللي شغالة دلوقتي" style="font-size:9.5px;color:#64748b;font-weight:800;direction:ltr;letter-spacing:.3px;margin-inline-start:6px;white-space:nowrap;">v2026.12.24.219</span>
+            <span id="plhVerChipTop" title="نسخة التطبيق اللي شغالة دلوقتي" style="font-size:9.5px;color:#64748b;font-weight:800;direction:ltr;letter-spacing:.3px;margin-inline-start:6px;white-space:nowrap;">v2026.12.24.220</span>
 
             <div class="plh-head-grow"></div>
 
@@ -4351,7 +4351,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.24.219";
+        const PLH_APP_VERSION = "2026.12.24.220";
         try { window.PLH_APP_VERSION = PLH_APP_VERSION; } catch (e) {}
         function plhVerNum(v) { return String(v || "").split(/[^0-9]+/).filter(Boolean).map(Number); }
         function plhVerNewer(remote, local) {
@@ -7638,7 +7638,14 @@ window.renderRRAdmin = renderRRAdmin;
                 await updateDoc(doc(db, "predictions", p.id), { settled: true, won: p.pick === actual });
                 if (p.pick === actual) {
                     const pts = matchObj.isPeak ? 2 : 1;
-                    await adjustPoints(p.userId, p.userName, pts, `توقع صحيح${matchObj.isPeak ? " لماتش القمة ⭐" : ""}: ${matchObj.homeName} ضد ${matchObj.awayName}`, true);
+                    /* قفل دفع لكل توقع: إعادة تسوية نفس الماتش (كاش قديم أو تصحيح نتيجة)
+                       مش بتدفع التوقع مرتين */
+                    let paidBefore = false;
+                    try { const ls = await getDoc(doc(db, "prediction_awards", p.id)); paidBefore = !!(ls && ls.exists()); } catch (e) { console.warn("pred award check", e); }
+                    if (!paidBefore) {
+                        const okPay = await adjustPoints(p.userId, p.userName, pts, `توقع صحيح${matchObj.isPeak ? " لماتش القمة ⭐" : ""}: ${matchObj.homeName} ضد ${matchObj.awayName}`, true);
+                        if (okPay !== false) { try { await setDoc(doc(db, "prediction_awards", p.id), { predictionId: p.id, matchId: matchObj.id, playerId: p.userId, points: pts, paid: true, at: Date.now() }, { merge: true }); } catch (e) { console.warn("pred award lock", e); } }
+                    }
                 }
             }
         }
@@ -19096,7 +19103,15 @@ async function qzFinish() {
         }, { merge: true });
         qzState.attempt.status = "done";
         try { qzState.seenCount = (await qzSeenAdd(me.id, qzState.qs.map(q => q.id))).length; } catch (e) {}
-        if (me) await QB.adjustPoints(me.id, me.name, pts, `كويز يومي: ${score}/${QZ.PER_DAY}`, false);
+        if (me) {
+            /* قفل لكل محاولة: إنهاء نفس المحاولة تاني مش بيدفع تاني */
+            let qPaid = false;
+            try { const qs = await QB.getDoc(QB.doc(QB.db, "quiz_awards", String(qzState.attempt.id))); qPaid = !!(qs && qs.exists()); } catch (e) { console.warn("quiz award check", e); }
+            if (!qPaid) {
+                const qOk = await QB.adjustPoints(me.id, me.name, pts, `كويز يومي: ${score}/${QZ.PER_DAY}`, false);
+                if (qOk !== false) { try { await QB.setDoc(QB.doc(QB.db, "quiz_awards", String(qzState.attempt.id)), { attemptId: qzState.attempt.id, playerId: me.id, score, points: pts, paid: true, at: Date.now() }, { merge: true }); } catch (e) { console.warn("quiz award lock", e); } }
+            }
+        }
         try { await QB.pushNotification("points", `🧠 كويز اليوم`, `${me.name}: ${score}/${QZ.PER_DAY} — +${pts} نقطة`); } catch (e) {}
         QB.showToast(`خلصت الكويز: ${score}/${QZ.PER_DAY} — +${pts} نقطة`);
     } catch (e) { console.warn("quiz finish", e); }

@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.24.166">
+    <meta name="plh-build" content="2026.12.24.167">
     <meta name="mobile-web-app-capable" content="yes">
     <title>دوري المحترفين | Pro League Hub</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -4348,7 +4348,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.24.166";
+        const PLH_APP_VERSION = "2026.12.24.167";
         try { window.PLH_APP_VERSION = PLH_APP_VERSION; } catch (e) {}
         function plhVerNum(v) { return String(v || "").split(/[^0-9]+/).filter(Boolean).map(Number); }
         function plhVerNewer(remote, local) {
@@ -20299,6 +20299,15 @@ Object.assign(window, {
     return L.join("\n");
   }
   try { window.plhLeagueSnapshot = leagueSnapshot; } catch (e) {}
+  /* لو المدرب قال إن حاجة مش مسجلة، لازم يقفل بعرض واحد إنه يضيفها — من غير ما نطلب من اللاعب يعمل حاجة */
+  function ensureMissingOffer(t) {
+    try {
+      const s2 = String(t || "");
+      if (!/مش مسجل|غير مسجل|مفيش (مباراة|ماتش|نتيجة)|لا توجد|مش موجود/.test(s2)) return s2;
+      if (/تحب (أ|ا)ضيف|تحب نسجل|أضيفها|اضيفها|أسجلها|اسجلها/.test(s2)) return s2;
+      return s2.trim() + "\n\nتحب أضيفها؟";
+    } catch (e) { return t; }
+  }
   function proxyContext(c) {
     if (!c) return "مفيش سياق متاح.";
     const L = [];
@@ -20556,7 +20565,7 @@ Object.assign(window, {
     "- ممنوع تطلب من اللاعب يعمل حاجة التطبيق أو أنت تقدروا تعملوها. ممنوع «ضيف المباراة» أو «ارفعها بنفسك» أو «ادخل النتيجة». لو مباراة ناقصة: قول إنها مش مسجلة، واعرض إنك تضيفها، ولو اللاعب أدمن ابدأ الإضافة من مسار إضافة المباراة اللي في التطبيق.\n" +
     "- ممنوع تسأل مين اللي بيدير البطولة أو مين بيدخل النتائج أو مين الأدمن. صاحب الحساب هو الأدمن، والتطبيق جاوب على ده خلاص.\n" +
     "- ممنوع تطلب سكرين شوت لحاجة موجودة في بيانات التطبيق تحت. اطلب صورة بس لحاجة التطبيق مش بيخزنها (تشكيلة، كارت لاعب).\n" +
-    "- لو البيانات ناقصة: اقول بالظبط إيه الناقص، واعرض إضافته في سطر واحد، وبعدها كمّل باللي عندك.\n" +
+    "- لو البيانات ناقصة: اقول بالظبط إيه الناقص، وبعدها اقفل الرد بسؤال عرض واحد: «تحب أضيفها؟» (أو «تحب أسجل النتيجة؟» لو المباراة موجودة من غير نتيجة). العرض إلزامي ومينفعش تسيبه.\n" +
     "[بيانات التطبيق]\n" + leagueSnapshot() + "\n" + coachIntelSnapshot(C.ctx) + "\n" +
       "١٠) أي قايمة (لاعبين، بطولات، نقاط) تتكتب مرقّمة ١. ٢. ٣. — كل عنصر في سطر لوحده بفاصل سطر حقيقي (\\n)، مش ورا بعض بفواصل.\n\n[سياق اللاعب من التطبيق]\n" + proxyContext(C.ctx) +
       (coachIsDeep(myPlayerDoc())
@@ -20599,7 +20608,7 @@ Object.assign(window, {
       throw err;
     }
     if (!data || data.ok !== true || !data.answer) throw new Error((data && data.error) || "رد المدرب مش مفهوم — جرّب تاني.");
-    return normalizeList(guardReply(String(data.answer), payload));
+    return normalizeList(ensureMissingOffer(guardReply(String(data.answer), payload)));
   }
   async function sendMessage(txt) {
     const q = String(txt || "").trim();

@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.24.189">
+    <meta name="plh-build" content="2026.12.24.190">
     <meta name="mobile-web-app-capable" content="yes">
     <title>دوري المحترفين | Pro League Hub</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -4352,7 +4352,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.24.189";
+        const PLH_APP_VERSION = "2026.12.24.190";
         try { window.PLH_APP_VERSION = PLH_APP_VERSION; } catch (e) {}
         function plhVerNum(v) { return String(v || "").split(/[^0-9]+/).filter(Boolean).map(Number); }
         function plhVerNewer(remote, local) {
@@ -5138,6 +5138,8 @@ window.plhDebugRole = () => {
             $(secId).classList.remove("hidden");
             try { document.body.classList.toggle("coach-open", secId === "coachSec"); } catch (e) {}
             if (secId === "coachSec") { try { if (window.coachOpen) window.coachOpen(); } catch (e) {} }
+            /* الشاشات اللي بتعرض تاريخ كامل: نقرا المباريات كلها مرة واحدة وقتها */
+            try { if (["statsSec","standingsSec","matchesSec","compsSec","profileSec","adminSec"].indexOf(secId) >= 0) plhMatchesFull(); } catch (e) {}
             document.querySelectorAll(".nav-tab, .drawer-item").forEach(b => {
                 b.classList.toggle("active", b.dataset.sec === secId);
             });
@@ -5704,6 +5706,19 @@ window.plhDebugRole = () => {
         }
 
         const PLH_WATCH_BY_NAME = {};
+        /* ترقية قراءة المباريات للكل: بتتنادى أول ما شاشة تحتاج التاريخ كامل */
+        function plhMatchesFull() {
+            try {
+                const e = PLH_WATCH_BY_NAME["comp_matches"];
+                if (!e || !e.partial) return;
+                e.partial = false;
+                e.ref = collection(db, "comp_matches");
+                e.readAt = 0;
+                e.read();
+            } catch (err) { console.warn("matches full", err); }
+        }
+        window.plhMatchesFull = plhMatchesFull;
+
         function plhWatch(name, ref, cb, errCb) {
             /* نفس المجموعة بتتطلب من أكتر من مكان؟ مشترك واحد بس، وكل المستمعين بياخدوا نفس الداتا */
             const dup = PLH_WATCH_BY_NAME[name];
@@ -5716,7 +5731,8 @@ window.plhDebugRole = () => {
             const live = !!PLH_LIVE_COLS[name];
             const canLive = live || !!PLH_SECTION_LIVE[name];
             const ttl = Number(PLH_TTL_MS[name] || 15 * 60000);
-            const entry = { name, ref, live, canLive, wantLive: live, ttl, unsub: null, readAt: 0, timer: null, subs: [cb], reads: 0, demand: false };
+            const entry = { name, ref, live, canLive, wantLive: live, ttl, unsub: null, readAt: 0, timer: null, subs: [cb], reads: 0, demand: false,
+                partial: !!(ref && String(ref.type || "") === "query") };   /* query = قراءة بحد، مش المجموعة كلها */
             const paint = (docs) => {
                 const merged = plhMergePending(name, docs);      /* اللي لسه بيتأكد بيفضل ظاهر فوق اللي جاي من السيرفر */
                 entry.docs = merged;
@@ -6112,7 +6128,9 @@ window.plhDebugRole = () => {
             scheduleFullRender();
         });
 
-        plhWatch("comp_matches", collection(db, "comp_matches"), (snap) => {
+        /* أول قراءة للمباريات بحد أقصى ٤٠ — اللي البيت بيتعرض فعلاً. باقي التاريخ بيتقري
+           لما شاشة تحتاجه (ترتيب/إحصائيات/بطولات/حسابي/مدير) عن طريق plhMatchesFull. */
+        plhWatch("comp_matches", query(collection(db, "comp_matches"), orderBy("createdAt", "desc"), limit(40)), (snap) => {
             matchesCache = snap.docs.map(d => ({ id: d.id, ...d.data() }))
                 .sort((a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0));
             scheduleFullRender();

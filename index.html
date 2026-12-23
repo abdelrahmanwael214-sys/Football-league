@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.24.135">
+    <meta name="plh-build" content="2026.12.24.136">
     <meta name="mobile-web-app-capable" content="yes">
     <title>دوري المحترفين | Pro League Hub</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -4283,7 +4283,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.24.135";
+        const PLH_APP_VERSION = "2026.12.24.136";
         function plhVerNum(v) { return String(v || "").split(/[^0-9]+/).filter(Boolean).map(Number); }
         function plhVerNewer(remote, local) {
             const a = plhVerNum(remote), b = plhVerNum(local);
@@ -4328,6 +4328,31 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         }
         function plhUpdClearTry() { try { sessionStorage.removeItem(PLH_UPD_TRY_KEY); } catch (e) {} }
 
+        /* رجوع لنفس الشاشة اللي كان فيها بعد التحديث */
+        (function plhUpdRestoreSection() {
+            let sec = "";
+            try { sec = sessionStorage.getItem("plh_upd_sec") || ""; } catch (e) {}
+            if (!sec) return;
+            try { sessionStorage.removeItem("plh_upd_sec"); } catch (e) {}
+            let tries = 0;
+            const iv = setInterval(() => {
+                tries++;
+                try {
+                    if (typeof plhGo === "function") { plhGo(sec); clearInterval(iv); }
+                } catch (e) {}
+                if (tries > 20) clearInterval(iv);
+            }, 500);
+        })();
+        /* رجوع التطبيق للمقدمة = فحص تحديث واحد (مش بولّنج) */
+        try {
+            document.addEventListener("visibilitychange", () => {
+                if (document.visibilityState !== "visible") return;
+                const now = Date.now();
+                if (now - (window.__plhUpdFgAt || 0) < 300000) return;
+                window.__plhUpdFgAt = now;
+                try { plhCheckUpdate(true); } catch (e) {}
+            });
+        } catch (e) {}
         /* الأعلام القديمة اللي كانت بتوقف التحديث نهائي على الجهاز — بنشيلها مرة واحدة عند الفتح */
         try { localStorage.removeItem("plh_upd_off"); localStorage.removeItem("plh_upd_done"); localStorage.removeItem("plh_upd_win"); } catch (e) {}
 
@@ -4361,6 +4386,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
                     }
                 } catch (e) {}
                 const u = new URL(location.href);
+                try { const cur = (typeof plhNavCur === "function" ? plhNavCur() : ""); if (cur) sessionStorage.setItem("plh_upd_sec", String(cur)); } catch (e) {}
                 u.searchParams.set("v", remote.replace(/[^0-9A-Za-z._-]/g, ""));   /* نسخة جديدة في الرابط = مفيش كاش قديم */
                 u.searchParams.set("r", String(Date.now()));
                 location.replace(u.toString());

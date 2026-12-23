@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.24.183">
+    <meta name="plh-build" content="2026.12.24.184">
     <meta name="mobile-web-app-capable" content="yes">
     <title>دوري المحترفين | Pro League Hub</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -4352,7 +4352,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.24.183";
+        const PLH_APP_VERSION = "2026.12.24.184";
         try { window.PLH_APP_VERSION = PLH_APP_VERSION; } catch (e) {}
         function plhVerNum(v) { return String(v || "").split(/[^0-9]+/).filter(Boolean).map(Number); }
         function plhVerNewer(remote, local) {
@@ -5290,6 +5290,7 @@ window.plhDebugRole = () => {
         function plhClassifyLoginFailure(code, message, httpStatus) {
             const raw = String(code || "") + " " + String(message || "");
             const low = raw.toLowerCase();
+            if (/تجاوز عدد الطلبات|rate.?limit|too.?many/i.test(raw)) return { kind: "ratelimit", code: "RATE-01", message: "استنى دقيقة وجرب تاني — السيرفر مشغول شوية." };
             if (/pin|كلمة.?السر|رمز.?سري|بيانات الدخول|wrong.?password|invalid.?credential|unauthenticated/.test(low) && !/quota|network|timeout|server|500|429/.test(low))
                 return { kind: "credentials", code: "AUTH-02", message: "الاسم أو رمز PIN غير صحيح." };
             if (/quota|resource.?exhausted|429|unavailable|firestore|database|قاعدة البيانات/.test(low) || httpStatus === 429 || httpStatus === 503)
@@ -5373,6 +5374,12 @@ window.plhDebugRole = () => {
                     showToast("تم تسجيل الدخول الآمن بنجاح.");
                     return;
                 }
+                /* السيرفر بيرفض مؤقتًا لأنه ليميت — ده مش PIN غلط، وممنوع نروح للطريقة الاحتياطية */
+                const _rl = String((result && (result.code || result.error)) || "") + " " + String(responseText || "");
+                if ((result && String(result.code || "") === "RATE_LIMIT") || /تجاوز عدد الطلبات|rate.?limit|too.?many/i.test(_rl)) {
+                    $("loginErr").textContent = "استنى دقيقة وجرب تاني — السيرفر مشغول شوية. [RATE-01]";
+                    return;
+                }
                 const failure = plhClassifyLoginFailure(result && (result.code || result.error), result && result.error || responseText, httpStatus);
                 if (failure.kind === "credentials") {
                     $("loginErr").textContent = `${failure.message} [${failure.code}]`;
@@ -5392,6 +5399,7 @@ window.plhDebugRole = () => {
                 console.error("secure login", e);
                 if (e && e.plhKind === "credentials") { $("loginErr").textContent = `${e.message} [${e.plhCode || "AUTH-02"}]`; return; }
                 const failure = e && e.plhKind ? { kind: e.plhKind, code: e.plhCode, message: e.message } : plhClassifyLoginFailure(e && e.code, (e && e.message) || responseText, httpStatus);
+                if (failure.kind === "ratelimit") { $("loginErr").textContent = `${failure.message} [${failure.code}]`; return; }
                 if (failure.kind === "credentials") { $("loginErr").textContent = `${failure.message} [${failure.code}]`; return; }
                 try {
                     const fallback = await plhLegacyLogin(rawName, enteredPin);
@@ -20434,11 +20442,19 @@ Object.assign(window, {
   /* النقل الأول: POST — مفيش حد لطول الرابط، والبروكسي بيقرا السؤال من الحقل question */
   /* الـ auth بيتعرّف في موديول تاني — من غير السطر ده كل نداء بيدّي ReferenceError */
   const auth = (typeof window !== "undefined" && window.__plhAuth) ? window.__plhAuth : { get currentUser() { return null; } };
+  /* الجلسة المحفوظة بترجع من Firebase بعد لحظة من الفتح — بنستناها بدل ما نقول "سجّل الدخول" لحد مسجل */
+  async function authReady(maxMs) {
+    try {
+      if (!auth || typeof auth.authStateReady !== "function") return;
+      await Promise.race([auth.authStateReady(), new Promise(r => setTimeout(r, Number(maxMs) || 2500))]);
+    } catch (e) {}
+  }
   async function coachPostAsk(question, imageDoc, mode, requestId, context) {
     const ctl = (typeof AbortController !== "undefined") ? new AbortController() : null;
     const timer = ctl ? setTimeout(() => { try { ctl.abort(); } catch (e) {} }, 45000) : null;
     try {
       const user = auth.currentUser;
+      await authReady();
       if (!user) { const _e = new Error("سجّل الدخول الأول."); _e.noSession = true; throw _e; }
       const idToken = await user.getIdToken();
       const r = await fetch(COACH_PROXY_URL, {
@@ -20766,6 +20782,7 @@ Object.assign(window, {
     if (hit) return hit;
     try {
       const user = auth.currentUser;
+      await authReady();
       if (!user) { const _e = new Error("سجّل الدخول الأول."); _e.noSession = true; throw _e; }
       const idToken = await user.getIdToken();
       const r = await fetch(COACH_PROXY_URL, { method:"POST", headers:{"Content-Type":"text/plain;charset=utf-8"},
@@ -20910,6 +20927,7 @@ Object.assign(window, {
   }
   async function adminAsk(cmd) {
     const user=auth.currentUser;
+    await authReady();
     if (!user) { const _e = new Error("سجّل الدخول الأول."); _e.noSession = true; throw _e; }
     const idToken=await user.getIdToken();
     const r=await fetch(COACH_PROXY_URL,{method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},
@@ -21495,6 +21513,7 @@ Object.assign(window, {
   }
   async function voiceAsk(audioBase64, mime, text) {
     const user=auth.currentUser;
+    await authReady();
     if (!user) { const _e = new Error("سجّل الدخول الأول."); _e.noSession = true; throw _e; }
     const idToken=await user.getIdToken();
     const body = JSON.stringify({
@@ -23022,6 +23041,21 @@ Object.assign(window, {
     return false;
   }
   var last = 0, busy = false;
+  try { window.__plhBootAt = Date.now(); } catch (e) {}
+  /* شاشة تحديث واضحة — التحديث بيحصل قبل الدخول كمان */
+  function plhUpdateSplash(){
+    try {
+      if (document.getElementById('plhUpdSplash')) return;
+      var d = document.createElement('div');
+      d.id = 'plhUpdSplash';
+      d.setAttribute('dir','rtl');
+      d.style.cssText = 'position:fixed;inset:0;z-index:99999;background:#0b1220;color:#e2e8f0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;font-family:Cairo,sans-serif;text-align:center;padding:24px';
+      d.innerHTML = '<div style="width:44px;height:44px;border-radius:50%;border:3px solid rgba(148,163,184,.25);border-top-color:#a78bfa;animation:coSpin .8s linear infinite"></div>'
+        + '<div style="font-size:16px;font-weight:900">بنحدّث التطبيق لأحدث نسخة…</div>'
+        + '<div style="font-size:12px;color:#94a3b8">ثانية واحدة وهيفتح لوحده</div>';
+      document.body.appendChild(d);
+    } catch (e) {}
+  }
   function check(){
     if (document.hidden) return;
     if (busy || Date.now() - last < 90000) return;
@@ -23032,6 +23066,24 @@ Object.assign(window, {
         if (!j || !j.version) return;
         var v = String(j.version), cur = curBuild();
         if (!cur || !newer(v, cur)) return;
+        /* قبل الدخول: بنطبّق التحديث على طول — اللاعب مش هيعلق على شاشة دخول بنسخة قديمة */
+        /* أول ثواني من الفتح: بنطبّق التحديث على طول (قبل الدخول كمان). بعد كده بنعرض الشريط بس */
+        var onLogin = (Date.now() - (window.__plhBootAt || Date.now()) < 12000);
+        if (onLogin) {
+          try { if (sessionStorage.getItem('plh_auto_upd_' + v) === '1') return; sessionStorage.setItem('plh_auto_upd_' + v, '1'); } catch (e) {}
+          try { plhUpdateSplash(); } catch (e) {}
+          setTimeout(function(){
+            try {
+              if (window.caches && caches.keys) caches.keys().then(function(ks){ ks.forEach(function(k){ try { caches.delete(k); } catch (e) {} }); }).catch(function(){});
+              if (navigator.serviceWorker && navigator.serviceWorker.getRegistrations) navigator.serviceWorker.getRegistrations().then(function(rs){ rs.forEach(function(r){ try { r.unregister(); } catch (e) {} }); }).catch(function(){});
+            } catch (e) {}
+            try {
+              var u = new URL(location.href); u.searchParams.set('v', v); u.searchParams.set('t', String(Date.now()));
+              location.replace(u.toString());
+            } catch (e) { location.reload(); }
+          }, 1400);
+          return;
+        }
         if (dismissed() === v) return;
         try { if (sessionStorage.getItem("plh_upd_s_" + v) === "1") return; } catch (e) {}
         if (busyNow()) return;
@@ -23042,7 +23094,7 @@ Object.assign(window, {
       .then(function(){ busy = false; });
   }
   document.addEventListener("visibilitychange", function(){ if (!document.hidden) setTimeout(check, 2000); });
-  setTimeout(check, 6000);
+  setTimeout(check, 1500);
   setInterval(function(){ if (!document.hidden) check(); }, 90000);
 })();
 </script>

@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.24.213">
+    <meta name="plh-build" content="2026.12.24.214">
     <meta name="mobile-web-app-capable" content="yes">
     <title>دوري المحترفين | Pro League Hub</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -2280,7 +2280,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
                 <span id="menuAlertDot" class="alert-dot hidden"></span>
             </button>
             <!-- نسخة التطبيق مكتوبة حرفيًا هنا: بتبان مع أول رسم للصفحة قبل أي داتا أو سكربت -->
-            <span id="plhVerChipTop" title="نسخة التطبيق اللي شغالة دلوقتي" style="font-size:9.5px;color:#64748b;font-weight:800;direction:ltr;letter-spacing:.3px;margin-inline-start:6px;white-space:nowrap;">v2026.12.24.213</span>
+            <span id="plhVerChipTop" title="نسخة التطبيق اللي شغالة دلوقتي" style="font-size:9.5px;color:#64748b;font-weight:800;direction:ltr;letter-spacing:.3px;margin-inline-start:6px;white-space:nowrap;">v2026.12.24.214</span>
 
             <div class="plh-head-grow"></div>
 
@@ -4351,7 +4351,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.24.213";
+        const PLH_APP_VERSION = "2026.12.24.214";
         try { window.PLH_APP_VERSION = PLH_APP_VERSION; } catch (e) {}
         function plhVerNum(v) { return String(v || "").split(/[^0-9]+/).filter(Boolean).map(Number); }
         function plhVerNewer(remote, local) {
@@ -17639,29 +17639,7 @@ function mkCard(pl) {
     </div>`;
 }
 
-function mkAdminBar() {
-    if (!B.isAdmin()) return "";
-    return `<div class="mk-admin">
-        <div class="mk-admin-row">
-            <span class="mk-admin-h">لوحة السوق</span>
-            <button class="mk-btn mk-btn-ghost" type="button" onclick="mkToggleFreeze()">${S.settings.frozen ? "▶️ رجّع التداول" : "⏸️ جمّد التداول"}</button>
-        </div>
-        <div class="mk-admin-list">
-            ${mkParticipants().map(pl => {
-                const l = S.listings[pl.id] || {};
-                const holders = mkHolders(pl.id);
-                return `<div class="mk-admin-item">
-                    <div class="mk-admin-name">${mkEsc(pl.name)} <span class="mk-admin-state">${l.paused ? "موقوف" : (l.playerApproved && l.adminApproved ? "متاح" : "مستني موافقة")}</span></div>
-                    <div class="mk-admin-actions">
-                        <button class="mk-mini" type="button" onclick="mkAdminPause('${mkEsc(pl.id)}')">${l.paused ? "افتح" : "وقّف"}</button>
-                        <button class="mk-mini" type="button" onclick="mkAdminOpenSection()">التحكم الكامل</button>
-                    </div>
-                    <div class="mk-admin-holders">${holders.length ? holders.map(h => `${mkEsc(h.investorName || h.investorId)} ${h.pct}%`).join(" • ") : "مفيش مستثمرين"}</div>
-                </div>`;
-            }).join("")}
-        </div>
-    </div>`;
-}
+/* لوحة السوق اتشالت من صفحة السوق — كل أدواتها بقت في قسم السوق داخل لوحة المدير */
 
 /* ===== أحداث السوق: مشتقة من البيانات الموجودة، من غير أي قراءة زيادة ===== */
 function mkSeenStore() {
@@ -17739,7 +17717,6 @@ function mkMarketHTML() {
             </div>
             <div class="mk-pill ${S.settings.frozen ? "off" : "on"}">${S.settings.frozen ? "⏸️ السوق متجمّد" : "● السوق مفتوح"}</div>
         </div>
-        ${mkAdminBar()}
         ${mkEventsBarHTML()}
         <div class="mk-tabs">
             ${[["market", "السوق"], ["portfolio", "محفظتي"], ["log", "السجل"], ["leaders", "المتصدرين"]].map(([k, t]) =>

@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.24.177">
+    <meta name="plh-build" content="2026.12.24.178">
     <meta name="mobile-web-app-capable" content="yes">
     <title>دوري المحترفين | Pro League Hub</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -4351,7 +4351,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.24.177";
+        const PLH_APP_VERSION = "2026.12.24.178";
         try { window.PLH_APP_VERSION = PLH_APP_VERSION; } catch (e) {}
         function plhVerNum(v) { return String(v || "").split(/[^0-9]+/).filter(Boolean).map(Number); }
         function plhVerNewer(remote, local) {
@@ -5274,43 +5274,131 @@ window.plhDebugRole = () => {
         };
         $("tabAdmin").onclick = () => { selectedRole = "player"; $("tabPlayer").classList.add("active"); $("tabAdmin").classList.remove("active"); };
 
+        function plhClassifyLoginFailure(code, message, httpStatus) {
+            const raw = String(code || "") + " " + String(message || "");
+            const low = raw.toLowerCase();
+            if (/pin|كلمة.?السر|رمز.?سري|بيانات الدخول|wrong.?password|invalid.?credential|unauthenticated/.test(low) && !/quota|network|timeout|server|500|429/.test(low))
+                return { kind: "credentials", code: "AUTH-02", message: "الاسم أو رمز PIN غير صحيح." };
+            if (/quota|resource.?exhausted|429|unavailable|firestore|database|قاعدة البيانات/.test(low) || httpStatus === 429 || httpStatus === 503)
+                return { kind: "database", code: "DB-429", message: "قاعدة البيانات مش بتستجيب حاليًا. هنحاول الدخول بالطريقة الاحتياطية." };
+            if (/الحساب غير موجود|account.?not.?found|user.?not.?found|no.?such.?user/.test(low))
+                return { kind: "missing", code: "AUTH-04", message: "الحساب مش موجود. راجع الاسم أو اطلب الانضمام." };
+            if (httpStatus >= 500)
+                return { kind: "server", code: "SRV-500", message: "سيرفر تسجيل الدخول رجّع خطأ. هنحاول الطريقة الاحتياطية." };
+            if (/failed to fetch|network|fetch|timeout|networkerror|load failed/.test(low) || !httpStatus)
+                return { kind: "network", code: "NET-01", message: "سيرفر تسجيل الدخول مش بيرد أو فيه مشكلة شبكة. هنحاول الطريقة الاحتياطية." };
+            return { kind: "server", code: "AUTH-05", message: "تعذر إكمال تسجيل الدخول الآمن. هنحاول الطريقة الاحتياطية." };
+        }
+
+        async function plhLegacyLogin(rawName, enteredPin) {
+            const snap = await getDocs(collection(db, "players"));
+            const wanted = String(rawName || "").trim().toLocaleLowerCase();
+            const rows = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+            const player = rows.find(x => {
+                const name = String(x.name || "").trim().toLocaleLowerCase();
+                const username = String(x.username || "").trim().toLocaleLowerCase().replace(/^@/, "");
+                const queryName = wanted.replace(/^@/, "");
+                return name === wanted || username === queryName || String(x.id).toLocaleLowerCase() === wanted;
+            });
+            if (!player) return { ok: false, kind: "missing", code: "AUTH-04", message: "الحساب مش موجود في قاعدة البيانات." };
+            if (String(player.pin == null ? "" : player.pin) !== String(enteredPin))
+                return { ok: false, kind: "credentials", code: "AUTH-02", message: "الاسم أو رمز PIN غير صحيح." };
+            const userObj = { id: player.id, name: player.name || player.username || rawName, role: "player", k: "" };
+            completeLogin(userObj, true, false);
+            showToast("تم الدخول بالوضع الاحتياطي. جاري محاولة تأمين الجلسة في الخلفية.");
+            plhRetryAuthMigration(rawName, enteredPin, player.id);
+            return { ok: true };
+        }
+
+        async function plhRetryAuthMigration(login, pin, expectedPlayerId) {
+            const delays = [1500, 4000, 9000];
+            for (const wait of delays) {
+                await new Promise(resolve => setTimeout(resolve, wait));
+                try {
+                    const response = await fetch("https://script.google.com/macros/s/AKfycby6lxtb0tiLfw9t5kVf7TZKZ2MYYQsNgENCDZGLf0hVKegxIWzgiwT4D_rUJ6yBCWXt/exec", { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify({ action: "auth_migrate", login, pin }), cache: "no-store", credentials: "omit" });
+                    if (!response.ok) continue;
+                    const result = await response.json();
+                    if (!result || !result.ok || !result.customToken || String(result.playerId || "") !== String(expectedPlayerId)) continue;
+                    const credential = await signInWithCustomToken(auth, result.customToken);
+                    const claims = await credential.user.getIdTokenResult(true);
+                    if (credential.user.uid !== expectedPlayerId) { await signOut(auth); continue; }
+                    const snap = await getDoc(doc(db, "players", expectedPlayerId));
+                    if (!snap.exists()) continue;
+                    const d = snap.data();
+                    completeLogin({ id: expectedPlayerId, name: d.name || d.username || login, role: claims.claims.admin === true ? "admin" : "player", k: "" }, true, true);
+                    showToast("تم تأمين جلستك وتحديث تسجيل الدخول بنجاح.");
+                    return true;
+                } catch (e) { console.warn("background auth migration retry", e); }
+            }
+            return false;
+        }
+
         $("loginBtn").onclick = async () => {
             const rawName = $("loginName").value.trim();
             const enteredPin = $("playerPinInput").value.trim();
             $("loginErr").textContent = ""; $("loginOk").classList.add("hidden");
             if (!rawName) return $("loginErr").textContent = "يرجى كتابة اسمك أو اسم المستخدم.";
             if (!/^\d{4,6}$/.test(enteredPin)) return $("loginErr").textContent = "أدخل رمزك السري (PIN) من 4 إلى 6 أرقام فقط.";
-            const btn=$("loginBtn"), oldText=btn.textContent; btn.disabled=true; btn.textContent="بنتحقق من الحساب بأمان...";
+            const btn = $("loginBtn"), oldText = btn.textContent; btn.disabled = true; btn.textContent = "بنتحقق من الحساب بأمان...";
+            let httpStatus = 0, responseText = "";
             try {
-                const response=await fetch("https://script.google.com/macros/s/AKfycby6lxtb0tiLfw9t5kVf7TZKZ2MYYQsNgENCDZGLf0hVKegxIWzgiwT4D_rUJ6yBCWXt/exec",{method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify({action:"auth_migrate",login:rawName,pin:enteredPin}),cache:"no-store",credentials:"omit"});
-                const result=await response.json();
-                if (!result || !result.ok || !result.customToken) {
-                    if (result && /الحساب غير موجود/.test(String(result.error||""))) {
-                        const jr=await fetch("https://script.google.com/macros/s/AKfycby6lxtb0tiLfw9t5kVf7TZKZ2MYYQsNgENCDZGLf0hVKegxIWzgiwT4D_rUJ6yBCWXt/exec",{method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify({action:"join_request",name:rawName}),cache:"no-store",credentials:"omit"});
-                        const jd=await jr.json();
-                        if (jd && jd.ok) { $("loginOk").textContent="تم إرسال طلب انضمامك للمدير. لا ترسل رقمك السري في الطلب."; $("loginOk").classList.remove("hidden"); return; }
-                        throw new Error((jd&&jd.error)||result.error||"تعذر إرسال طلب الانضمام.");
-                    }
-                    throw new Error((result&&result.error)||"تعذر التحقق من الحساب.");
+                const response = await fetch("https://script.google.com/macros/s/AKfycby6lxtb0tiLfw9t5kVf7TZKZ2MYYQsNgENCDZGLf0hVKegxIWzgiwT4D_rUJ6yBCWXt/exec", { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify({ action: "auth_migrate", login: rawName, pin: enteredPin }), cache: "no-store", credentials: "omit" });
+                httpStatus = response.status;
+                responseText = await response.text();
+                let result = null;
+                try { result = JSON.parse(responseText); } catch (_) {}
+                if (response.ok && result && result.ok && result.customToken) {
+                    const credential = await signInWithCustomToken(auth, result.customToken);
+                    const canonicalId = result.playerId || credential.user.uid;
+                    const playerSnap = await getDoc(doc(db, "players", canonicalId));
+                    if (!playerSnap.exists()) throw Object.assign(new Error("الحساب مش موجود في قاعدة البيانات."), { plhKind: "missing", plhCode: "AUTH-04" });
+                    const playerData = playerSnap.data();
+                    const claims = await credential.user.getIdTokenResult(true);
+                    const isAdm = claims.claims.admin === true;
+                    if (credential.user.uid !== canonicalId || isAdm !== (result.role === "admin")) throw Object.assign(new Error("تعذر مطابقة هوية الحساب وصلاحياته."), { plhKind: "identity", plhCode: "AUTH-06" });
+                    completeLogin({ id: canonicalId, name: playerData.name || playerData.username || rawName, role: isAdm ? "admin" : "player", k: "" }, true, false);
+                    showToast("تم تسجيل الدخول الآمن بنجاح.");
+                    return;
                 }
-                const credential=await signInWithCustomToken(auth,result.customToken);
-                const canonicalId=result.playerId || credential.user.uid;
-                const playerSnap=await getDoc(doc(db,"players",canonicalId));
-                if (!playerSnap.exists()) { await signOut(auth); throw new Error("الحساب غير موجود في قاعدة البيانات."); }
-                const playerData=playerSnap.data();
-                const claims=await credential.user.getIdTokenResult(true);
-                const isAdm=claims.claims.admin===true;
-                if (credential.user.uid!==canonicalId || isAdm!==(result.role==="admin")) { await signOut(auth); throw new Error("تعذر مطابقة هوية الحساب وصلاحياته."); }
-                plhClearStoredSession();
-                completeLogin({id:canonicalId,name:playerData.name||playerData.username||rawName,role:isAdm?"admin":"player",k:""},false,false);
-                showToast("تم تسجيل الدخول الآمن بنجاح.");
-            } catch(e) { console.error("secure login",e); $("loginErr").textContent=e&&e.message?e.message:"تعذر تسجيل الدخول. حاول مرة أخرى."; }
-            finally { btn.disabled=false; btn.textContent=oldText; }
+                const failure = plhClassifyLoginFailure(result && (result.code || result.error), result && result.error || responseText, httpStatus);
+                if (failure.kind === "credentials") {
+                    $("loginErr").textContent = `${failure.message} [${failure.code}]`;
+                    return;
+                }
+                if (failure.kind === "missing") {
+                    try {
+                        const jr = await fetch("https://script.google.com/macros/s/AKfycby6lxtb0tiLfw9t5kVf7TZKZ2MYYQsNgENCDZGLf0hVKegxIWzgiwT4D_rUJ6yBCWXt/exec", { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify({ action: "join_request", name: rawName }), cache: "no-store", credentials: "omit" });
+                        const jd = await jr.json();
+                        if (jd && jd.ok) { $("loginOk").textContent = "تم إرسال طلب انضمامك للمدير. لا ترسل رقمك السري في الطلب."; $("loginOk").classList.remove("hidden"); return; }
+                    } catch (_) {}
+                }
+                const fallback = await plhLegacyLogin(rawName, enteredPin);
+                if (fallback.ok) return;
+                $("loginErr").textContent = `${failure.message} [${failure.code}] — ${fallback.message} [${fallback.code}]`;
+            } catch (e) {
+                console.error("secure login", e);
+                if (e && e.plhKind === "credentials") { $("loginErr").textContent = `${e.message} [${e.plhCode || "AUTH-02"}]`; return; }
+                const failure = e && e.plhKind ? { kind: e.plhKind, code: e.plhCode, message: e.message } : plhClassifyLoginFailure(e && e.code, (e && e.message) || responseText, httpStatus);
+                if (failure.kind === "credentials") { $("loginErr").textContent = `${failure.message} [${failure.code}]`; return; }
+                try {
+                    const fallback = await plhLegacyLogin(rawName, enteredPin);
+                    if (fallback.ok) return;
+                    $("loginErr").textContent = `${failure.message} [${failure.code}] — ${fallback.message} [${fallback.code}]`;
+                } catch (legacyError) {
+                    const dbFailure = plhClassifyLoginFailure(legacyError && legacyError.code, legacyError && legacyError.message, 0);
+                    $("loginErr").textContent = `${failure.message} [${failure.code}] — تعذر الوصول لقاعدة بيانات الحسابات [${dbFailure.code === "NET-01" ? "DB-01" : dbFailure.code}]`;
+                }
+            } finally { btn.disabled = false; btn.textContent = oldText; }
         };
 
         function saveSessionPersist(userObj) {
-            // Firebase Authentication persists the signed session; never store a PIN or role locally.
-            try { localStorage.removeItem(SESSION_KEY); return !!auth.currentUser; } catch (_) { return false; }
+            // Store only a recovery hint; never store PIN, tokens, or trusted authorization claims.
+            try {
+                const safe = { id: String(userObj.id || ""), name: String(userObj.name || ""), savedAt: Date.now(), ver: SESSION_VER };
+                if (!safe.id) return false;
+                localStorage.setItem(SESSION_KEY, JSON.stringify(safe));
+                return true;
+            } catch (_) { return false; }
         }
 
         function completeLogin(userObj, saveSession = false, isRestored = false) {
@@ -5326,10 +5414,8 @@ window.plhDebugRole = () => {
                 /* آخر دخول بيتكتب مع كل فتحة للتطبيق — مش أول مرة بس */
                 try { plhPresenceBeat({ lastLoginAt: Date.now() }); } catch (e) {}
             }, 0);
-            if (saveSession) {
-                if (!saveSessionPersist(userObj)) {
-                    try { showToast("مش قادر يحفظ جلستك على الجهاز — هتحتاج تدخل تاني لما تفتح التطبيق", true); } catch (_) {}
-                }
+            if (!saveSessionPersist(userObj)) {
+                try { showToast("تعذر حفظ تلميح الجلسة على الجهاز؛ قد تحتاج لإعادة تسجيل الدخول عند انقطاع الاتصال.", true); } catch (_) {}
             }
 
             $("loginScreen").classList.add("hidden");
@@ -5398,22 +5484,46 @@ window.plhDebugRole = () => {
         }
 
         async function tryAutoRestoreSession() {
-            try {
-                try { await auth.authStateReady(); } catch (_) {}
-                const user = auth.currentUser;
-                if (!user) { plhClearStoredSession(); $("loginScreen").classList.remove("hidden"); return; }
-                const claims = await user.getIdTokenResult(true);
-                const snap = await getDoc(doc(db, "players", user.uid));
-                if (!snap.exists()) { await signOut(auth); plhClearStoredSession(); $("loginScreen").classList.remove("hidden"); return; }
-                const p = snap.data();
-                const isAdm = claims.claims.admin === true;
-                // Authorization comes only from the server-signed custom claim, never the editable profile role.
-                completeLogin({id:user.uid,name:p.name || p.username || user.uid,role:isAdm?"admin":"player",k:""}, false, true);
-            } catch (e) {
-                console.error("auth restore",e);
-                try { await signOut(auth); } catch (_) {}
-                plhClearStoredSession(); $("loginScreen").classList.remove("hidden");
+            let saved = null;
+            try { saved = JSON.parse(localStorage.getItem(SESSION_KEY) || "null"); } catch (_) {}
+            try { await auth.authStateReady(); } catch (_) {}
+            const user = auth.currentUser;
+            if (!user && saved && saved.id) {
+                // Offline continuity only: restore as a regular player, never trust cached admin role.
+                completeLogin({ id: String(saved.id), name: String(saved.name || saved.id), role: "player", k: "" }, false, true);
+                showToast("تم فتح جلستك المحفوظة. جاري استعادة الاتصال الآمن...");
+                return;
             }
+            if (!user) {
+                plhClearStoredSession();
+                $("loginScreen").classList.remove("hidden");
+                return;
+            }
+            const fallbackUser = { id: user.uid, name: String(saved && saved.id === user.uid && saved.name || user.displayName || user.uid), role: "player", k: "" };
+            try { saveSessionPersist(fallbackUser); } catch (_) {}
+            // Do not block rendering on a forced token refresh; Firebase can refresh in the background.
+            completeLogin(fallbackUser, false, true);
+            (async function refreshAndVerify() {
+                const waits = [0, 1500, 4000, 9000];
+                for (const delay of waits) {
+                    if (delay) await new Promise(resolve => setTimeout(resolve, delay));
+                    try {
+                        const claims = await user.getIdTokenResult(delay > 0);
+                        const snap = await getDoc(doc(db, "players", user.uid));
+                        if (!snap.exists()) {
+                            // A confirmed missing player document is not a transient token failure.
+                            doLogout(true);
+                            $("loginErr").textContent = "الحساب مش موجود في قاعدة البيانات. [AUTH-04]";
+                            return;
+                        }
+                        const player = snap.data();
+                        completeLogin({ id: user.uid, name: player.name || player.username || fallbackUser.name, role: claims.claims.admin === true ? "admin" : "player", k: "" }, true, true);
+                        return;
+                    } catch (e) { console.warn("background session refresh", e); }
+                }
+                // Keep the saved session open; retry on next foreground/network recovery.
+                showToast("الاتصال الآمن متعذر مؤقتًا؛ جلستك ما زالت مفتوحة وسيتم إعادة المحاولة.", true);
+            })();
         }
 
         function updateMyWalletUI() {

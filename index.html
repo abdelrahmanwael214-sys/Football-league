@@ -20117,46 +20117,69 @@ Object.assign(window, {
   function leagueSnapshot() {
     const L = [];
     try {
+      const nmv = (x) => String(x == null ? "" : x).trim();
+      const ts = (m) => Number((m && m.createdAt && m.createdAt.seconds) || 0);
+      const blank = () => ({ w: 0, d: 0, l: 0, gf: 0, ga: 0, cs: 0, n: 0, bw: "", bl: "", bwd: -1, bld: -1 });
       const players = (B.players || []).filter(p => p && p.name);
-      const matches = (B.matches || []).filter(m => m && m.status === "completed" && m.homeName && m.awayName);
+      const allM = (B.matches || []).filter(m => m && m.homeName && m.awayName);
+      const matches = allM.filter(m => m.status === "completed");
       const rec = {};
-      players.forEach(p => { rec[String(p.name).trim()] = { w: 0, d: 0, l: 0, gf: 0, ga: 0, cs: 0, n: 0 }; });
+      players.forEach(p => { rec[nmv(p.name)] = blank(); });
       const h2h = {};
       matches.forEach(m => {
-        const h = String(m.homeName || "").trim(), a = String(m.awayName || "").trim();
+        const h = nmv(m.homeName), a = nmv(m.awayName);
         const hg = Number(m.homeGoals) || 0, ag = Number(m.awayGoals) || 0;
-        if (!rec[h]) rec[h] = { w: 0, d: 0, l: 0, gf: 0, ga: 0, cs: 0, n: 0 };
-        if (!rec[a]) rec[a] = { w: 0, d: 0, l: 0, gf: 0, ga: 0, cs: 0, n: 0 };
+        if (!rec[h]) rec[h] = blank();
+        if (!rec[a]) rec[a] = blank();
         rec[h].n++; rec[a].n++; rec[h].gf += hg; rec[h].ga += ag; rec[a].gf += ag; rec[a].ga += hg;
-        if (hg > ag) { rec[h].w++; rec[a].l++; } else if (hg < ag) { rec[a].w++; rec[h].l++; } else { rec[h].d++; rec[a].d++; }
+        if (hg > ag) {
+          rec[h].w++; rec[a].l++;
+          if (hg - ag > rec[h].bwd) { rec[h].bw = `${hg}-${ag} ضد ${a}`; rec[h].bwd = hg - ag; }
+          if (ag - hg > rec[a].bld) { rec[a].bl = `${hg}-${ag} ضد ${h}`; rec[a].bld = ag - hg; }
+        } else if (hg < ag) {
+          rec[a].w++; rec[h].l++;
+          if (ag - hg > rec[a].bwd) { rec[a].bw = `${ag}-${hg} ضد ${h}`; rec[a].bwd = ag - hg; }
+          if (hg - ag > rec[h].bld) { rec[h].bl = `${ag}-${hg} ضد ${a}`; rec[h].bld = hg - ag; }
+        } else { rec[h].d++; rec[a].d++; }
         if (ag === 0) rec[h].cs++;
         if (hg === 0) rec[a].cs++;
         const key = [h, a].sort().join(" | ");
-        (h2h[key] = h2h[key] || []).push(`${h} ${hg}-${ag} ${a}`);
+        (h2h[key] = h2h[key] || []).push({ line: `${h} ${hg}-${ag} ${a}`, t: ts(m) });
       });
-      const ranked = players.slice().sort((x, y) => (Number(y.points || 0) - Number(x.points || 0)) || ((rec[String(y.name).trim()] || {}).w || 0) - ((rec[String(x.name).trim()] || {}).w || 0));
+      const ranked = players.slice().sort((x, y) => (Number(y.points || 0) - Number(x.points || 0)) || ((rec[nmv(y.name)] || {}).w || 0) - ((rec[nmv(x.name)] || {}).w || 0));
       L.push("[الترتيب]");
       ranked.forEach((p, i) => {
-        const n = String(p.name).trim(), r = rec[n] || {};
+        const n = nmv(p.name), r = rec[n] || {};
         const diff = (r.gf || 0) - (r.ga || 0);
         L.push(`${i + 1}. ${n} — ${Number(p.points || 0)} نقطة (${r.w || 0} فوز، ${r.d || 0} تعادل، ${r.l || 0} خسارة، له ${r.gf || 0}، عليه ${r.ga || 0}، فرق ${diff >= 0 ? "+" : ""}${diff}، شباك نظيفة ${r.cs || 0}، ${Number(p.trophies || 0)} بطولة)`);
       });
+      L.push("[إحصاءات كل لاعب]");
+      ranked.forEach(p => {
+        const n = nmv(p.name), r = rec[n] || {};
+        if (!r.n) { L.push(`- ${n}: مفيش ماتشات معتمدة لسه`); return; }
+        L.push(`- ${n}: ${r.n} ماتش • معدل ${(r.gf / r.n).toFixed(1)} هدف له و${(r.ga / r.n).toFixed(1)} عليه • نسبة فوز ${Math.round(((r.w || 0) / r.n) * 100)}%${r.bw ? " • أكبر فوز " + r.bw : ""}${r.bl ? " • أكبر خسارة " + r.bl : ""}`);
+      });
       const compName = (id) => { try { const c = (B.comps || []).find(x => x && String(x.id) === String(id)); return c ? (c.name || "") : ""; } catch (e) { return ""; } };
-      const allSorted = matches.slice().sort((a, b) => Number((b.createdAt && b.createdAt.seconds) || 0) - Number((a.createdAt && a.createdAt.seconds) || 0));
-      const CAP = 60;
-      const recent = allSorted.slice(0, CAP);
-      if (recent.length) {
-        L.push(`[كل الماتشات — آخر ${recent.length}${allSorted.length > CAP ? " من " + allSorted.length : ""}]`);
-        recent.forEach(m => {
-          const dt = m.createdAt && m.createdAt.seconds ? new Date(Number(m.createdAt.seconds) * 1000).toLocaleDateString("ar-EG") : "";
+      const stLabel = (m) => m.status === "completed" ? "معتمد" : (m.status === "scheduled" ? "متجدول" : (m.status || "مفتوح"));
+      const allSorted = allM.slice().sort((a, b) => ts(b) - ts(a));
+      if (allSorted.length) {
+        L.push(`[كل الماتشات — ${allSorted.length} ماتش، ${matches.length} منهم معتمد]`);
+        allSorted.forEach(m => {
+          const t = ts(m);
+          const dt = t ? new Date(t * 1000).toLocaleDateString("ar-EG") : "";
           const cn = compName(m.compId);
-          L.push(`- ${m.homeName} ${Number(m.homeGoals) || 0}-${Number(m.awayGoals) || 0} ${m.awayName}${cn ? " • " + cn : ""}${m.roundName ? " • " + m.roundName : ""}${dt ? " • " + dt : ""} • ${m.status === "completed" ? "معتمد" : (m.status || "مفتوح")}`);
+          const done = m.status === "completed";
+          const mid = done ? `${Number(m.homeGoals) || 0}-${Number(m.awayGoals) || 0}` : "ضد";
+          L.push(`- ${m.homeName} ${mid} ${m.awayName}${cn ? " • " + cn : ""}${m.roundName ? " • " + m.roundName : ""}${dt ? " • " + dt : ""} • ${stLabel(m)}`);
         });
       }
-      const hk = Object.keys(h2h).slice(0, 40);
+      const hk = Object.keys(h2h);
       if (hk.length) {
-        L.push("[مواجهات مباشرة]");
-        hk.forEach(k => { const arr = h2h[k]; L.push(`- ${arr.slice(-3).join(" ، ")}`); });
+        L.push(`[المواجهات المباشرة — ${hk.length} ثنائي]`);
+        hk.forEach(k => {
+          const arr = h2h[k].slice().sort((x, y) => x.t - y.t);
+          L.push(`- ${arr.map(x => x.line).join(" ، ")}`);
+        });
       }
       try {
         const S = (window.MKT && window.MKT.S) || null;
@@ -20174,16 +20197,17 @@ Object.assign(window, {
         comps.forEach(c => {
           const nm = c.name || c.title || "بدون اسم";
           const typ = ({ league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب", cup: "كأس" })[String(c.type || "")] || (c.type || "نوع مش محدد");
-          const st = c.status === "closed" || c.archived ? "خلصت" : (c.registrationOpen || c.open ? "التسجيل مفتوح" : "شغالة");
+          const st = c.status === "closed" || c.archived ? "خلصت" : (c.status === "completed" ? "خلصت" : (c.status === "cancelled" ? "اتلغت" : (c.registrationOpen || c.open ? "التسجيل مفتوح" : "شغالة")));
           const dt = (c.startDate || c.start) ? (" • البداية " + String(c.startDate || c.start)) : "";
           const de = (c.endDate || c.end) ? (" • النهاية " + String(c.endDate || c.end)) : "";
           const cm = (B.matches || []).filter(m => m && m.compId === c.id);
           const done = cm.filter(m => m.status === "completed");
           const playersIn = new Set();
-          done.forEach(m => { if (m.homeName) playersIn.add(String(m.homeName).trim()); if (m.awayName) playersIn.add(String(m.awayName).trim()); });
-          const lastRes = done.slice().sort((a, b) => Number((b.createdAt && b.createdAt.seconds) || 0) - Number((a.createdAt && a.createdAt.seconds) || 0))[0];
+          done.forEach(m => { if (m.homeName) playersIn.add(nmv(m.homeName)); if (m.awayName) playersIn.add(nmv(m.awayName)); });
+          const lastRes = done.slice().sort((a, b) => ts(b) - ts(a))[0];
           const lastTxt = lastRes ? ` • آخر نتيجة ${lastRes.homeName} ${Number(lastRes.homeGoals) || 0}-${Number(lastRes.awayGoals) || 0} ${lastRes.awayName}` : "";
-          L.push(`- ${nm}: ${typ} • ${st} • ${playersIn.size} لاعب • ${done.length} ماتش معتمد${dt}${de}${lastTxt}`);
+          const champ = c.championName ? ` • البطل ${c.championName}` : "";
+          L.push(`- ${nm}: ${typ} • ${st} • ${playersIn.size} لاعب • ${done.length} ماتش معتمد${champ}${dt}${de}${lastTxt}`);
         });
       } else {
         L.push("[البطولات والمسابقات] مفيش أي بطولة متسجلة في التطبيق دلوقتي.");
@@ -20259,7 +20283,7 @@ Object.assign(window, {
         const mm = txt.match(/^[^(]*\(([\s\S]*)\)\s*;?\s*$/);
         if (mm) { try { j = JSON.parse(mm[1]); } catch (e2) { j = null; } }
       }
-      if (!j || j.ok === false) { const err = new Error((j && j.error) || "bad"); err.diag = "getbody"; throw err; }
+      if (!j || j.ok === false) { const err = new Error((j && j.error) || "bad"); err.diag = "getbody"; if (j && j.ok === false && /مرفوض/.test(String(j.error || ""))) err.proxyError = true; throw err; }
       return j;
     } catch (e) {
       if (!e.diag) e.diag = e.name === "AbortError" ? "timeout" : ((e.name || "net") + ":" + String(e.message || "").slice(0, 60));
@@ -20440,14 +20464,14 @@ Object.assign(window, {
     catch (e) {
       if (e && e.proxyError) {
         const msg = String(e.message || "");
-        const err = new Error(/key|مفتاح|غير مصرح|unauthor/i.test(msg) ? "الاتصال بالمدرب محتاج مفتاح جديد — حدّث التطبيق أو كلم المدير" : msg);
+        const err = new Error(/مرفوض/.test(msg) ? "الرابط محمي — التطبيق محتاج تحديث" : (/key|مفتاح|غير مصرح|unauthor/i.test(msg) ? "الاتصال بالمدرب محتاج مفتاح جديد — حدّث التطبيق أو كلم المدير" : msg));
         err.diag = "proxy"; err.proxyError = true; throw err;
       }
       diag.push("post:" + (e.diag || e.name || e.message)); console.warn("coach post", e);
     }
     if (!data) {
       try { data = await coachFetchAsk(payload, imageDoc, _mode); }
-      catch (e) { diag.push("get:" + (e.diag || e.name || e.message)); console.warn("coach get", e); }
+      catch (e) { if (e && e.proxyError) { const er = new Error(/مرفوض/.test(String(e.message || "")) ? "الرابط محمي — التطبيق محتاج تحديث" : String(e.message || "الرابط محمي")); er.diag = "proxy"; er.proxyError = true; throw er; } diag.push("get:" + (e.diag || e.name || e.message)); console.warn("coach get", e); }
     }
     if (!data) {
       try { data = await jsonpAsk(payload, imageDoc); }

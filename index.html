@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.24.104">
+    <meta name="plh-build" content="2026.12.24.105">
     <meta name="mobile-web-app-capable" content="yes">
     <title>دوري المحترفين | Pro League Hub</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -4259,7 +4259,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.24.104";
+        const PLH_APP_VERSION = "2026.12.24.105";
         function plhVerNum(v) { return String(v || "").split(/[^0-9]+/).filter(Boolean).map(Number); }
         function plhVerNewer(remote, local) {
             const a = plhVerNum(remote), b = plhVerNum(local);
@@ -20002,6 +20002,27 @@ Object.assign(window, {
   }
   /* المايك: تسجيل جوه التطبيق لو الإذن اتقبل، وإلا بيكمّل باختيار تسجيل جاهز */
   const REC = { on: false, rec: null, chunks: [], t0: 0, iv: null, stream: null };
+  /* تشخيص المايك: بنطبع اللي حصل بالظبط بدل ما يفضل ساكت */
+  const MICD = { a: "", v: "", resumes: 0 };
+  function micShortErr(e) {
+    try {
+      if (!e) return "خطأ غير معروف";
+      const nm = String(e.name || "Error");
+      if (nm === "TimeoutError") return "مهلة";
+      const msg = String(e.message || "").slice(0, 40);
+      return nm + (msg ? " (" + msg + ")" : "");
+    } catch (x) { return "خطأ"; }
+  }
+  function micDiagLine() {
+    try {
+      const md = (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) ? "موجود" : "مش موجود";
+      let ua = String(navigator.userAgent || "");
+      const av = (ua.match(/Android ([0-9.]+)/) || [])[1] || "";
+      const cv = (ua.match(/Chrome\/([0-9]+)/) || [])[1] || "";
+      ua = av ? ("أندرويد " + av + (cv ? " / كروم " + cv : "")) : ua.slice(0, 48);
+      return `🎙️ تشخيص: getUserMedia=${md} • صوت: ${MICD.a || "—"} • صوت+كاميرا: ${MICD.v || "—"} • محاولات تلقائية: ${MICD.resumes} • ${ua}`;
+    } catch (x) { return "🎙️ تشخيص: مش قادر أجمعه"; }
+  }
   function micLog(p) { try { window.__micPath = p; console.log("[coach mic] " + p); } catch (e) {} }
   /* مفيش رفع ملف خلاص — لو المايك مش شغال بنقول السبب بصراحة */
   function micFail(why) {
@@ -20011,7 +20032,11 @@ Object.assign(window, {
       : why === "insecure" ? "التسجيل محتاج اتصال آمن (https) — التطبيق لازم يفتح من الرابط الرسمي"
       : why === "unsupported" ? "الجهاز أو النسخة دي مش بتدعم التسجيل من جوه التطبيق"
       : "التسجيل مش راضي يشتغل على الجهاز ده";
-    try { C.thread.msgs.push({ r: "c", t: msg, at: Date.now(), err: true }); render(); } catch (e) {}
+    try {
+      C.thread.msgs.push({ r: "c", t: msg, at: Date.now(), err: true });
+      C.thread.msgs.push({ r: "c", t: micDiagLine(), at: Date.now(), err: true });
+      render();
+    } catch (e) {}
     try { B.showToast(msg, true); } catch (e) {}
   }
   function recPaint() {
@@ -20036,6 +20061,7 @@ Object.assign(window, {
       stream = await withTimeout(navigator.mediaDevices.getUserMedia({ audio: true }), 2000);
       micLog("audio-only-ok");
     } catch (e1) {
+      try { MICD.a = micShortErr(e1); } catch (x) {}
       micLog("audio-only-failed:" + ((e1 && e1.name) || "err"));
       /* غلاف الـ APK بيرد بس لما الطلب فيه كاميرا: بنطلب صوت+كاميرا، وبعدها نقفل الكاميرا فوراً */
       try {
@@ -20045,6 +20071,7 @@ Object.assign(window, {
         micLog("av-ok");
       } catch (e2) {
         const nm = (e2 && e2.name) || "";
+        try { MICD.v = micShortErr(e2); } catch (x) {}
         if (btn0) btn0.classList.remove("wait");
         micLog("av-failed:" + (nm || "err"));
         micFail(nm === "NotFoundError" ? "unsupported" : "denied-final");
@@ -20062,6 +20089,7 @@ Object.assign(window, {
       const mime = (window.MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported("audio/webm")) ? "audio/webm" : "";
       const rec = mime ? new MediaRecorder(stream, { mimeType: mime }) : new MediaRecorder(stream);
       REC.stream = stream; REC.rec = rec; REC.chunks = []; REC.on = true; REC.t0 = Date.now();
+      try { localStorage.removeItem("plh_mic_resume_n"); localStorage.removeItem("plh_mic_retry"); } catch (e) {}
       rec.ondataavailable = (e) => { if (e.data && e.data.size) REC.chunks.push(e.data); };
       rec.onstop = async () => {
         if (REC.cancel) { REC.cancel = false; recStopAll(); return; }
@@ -20104,9 +20132,18 @@ Object.assign(window, {
   }
   /* الغلاف بيعمل reload وقت ما بياخد صلاحيات من أندرويد — بنكمل المحاولة لوحدنا بعد الرجوع */
   function coachMicResume() {
-    let flag = null;
-    try { flag = localStorage.getItem("plh_mic_retry"); } catch (e) {}
+    let flag = null, n = 0;
+    try { flag = localStorage.getItem("plh_mic_retry"); n = Number(localStorage.getItem("plh_mic_resume_n") || 0) || 0; } catch (e) {}
     if (!flag) return;
+    /* سقف محاولتين تلقائيتين بعد الريفريش — مفيش لوب لا نهائي */
+    if (n >= 2) {
+      try { localStorage.removeItem("plh_mic_retry"); } catch (e) {}
+      MICD.resumes = n;
+      try { C.thread.msgs.push({ r: "c", t: "وقفت المحاولة التلقائية — جرّب تدوس «سجل» تاني بعد ما تقبل صلاحية المايك.", at: Date.now(), err: true }); C.thread.msgs.push({ r: "c", t: micDiagLine(), at: Date.now(), err: true }); render(); } catch (e) {}
+      return;
+    }
+    try { localStorage.setItem("plh_mic_resume_n", String(n + 1)); } catch (e) {}
+    MICD.resumes = n + 1;
     const sec = document.getElementById("coachSec");
     if (!sec || sec.classList.contains("hidden")) return;      /* مش في المدرب — نسيبها لما يفتحه */
     try { localStorage.removeItem("plh_mic_retry"); } catch (e) {}

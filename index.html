@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.24.130">
+    <meta name="plh-build" content="2026.12.24.133">
     <meta name="mobile-web-app-capable" content="yes">
     <title>دوري المحترفين | Pro League Hub</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -4278,7 +4278,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.24.130";
+        const PLH_APP_VERSION = "2026.12.24.133";
         function plhVerNum(v) { return String(v || "").split(/[^0-9]+/).filter(Boolean).map(Number); }
         function plhVerNewer(remote, local) {
             const a = plhVerNum(remote), b = plhVerNum(local);
@@ -19813,7 +19813,10 @@ Object.assign(window, {
   async function endSession(why) {
     stopSpeech();
     timerStop();
-    if (!C.thread || !C.thread.open) return;
+    /* المدير مفتوح دايماً: مفيش نهاية جلسة ولا كارت «خلصنا الجلسة» */
+    if (isCoachAdmin()) { C.busy = false; C.thread && (C.thread.open = true); try { render(); } catch (e) {} return; }
+    if (!C.thread || !C.thread.open) { C.busy = false; try { render(); } catch (e) {} return; }
+    C.busy = false;
     await persistTimer();
     C.thread.open = false;
     C.thread.endedAt = Date.now();
@@ -19984,10 +19987,26 @@ Object.assign(window, {
   /* القوايم: كل بند مرقّم أو نقطة في سطر لوحده، حتى لو الموديل بعتهم ورا بعض */
   function normalizeList(t) {
     let s2 = String(t || "");
+    /* بنود مرقّمة أو نقط في سطور لوحدها */
     s2 = s2.replace(/[ \t]+(?=\d{1,2}[.)]\s)/g, "\n");
     s2 = s2.replace(/[ \t]+(?=[-•*]\s)/g, "\n");
     s2 = s2.replace(/\n{3,}/g, "\n\n");
-    return s2.trim();
+    /* لو لسه سطر واحد فيه قايمة مفصولة بفواصل: نفصلها سطر لكل عنصر */
+    const lines = s2.split("\n");
+    const out = lines.map(line => {
+      const commas = (line.match(/[،,]/g) || []).length;
+      if (commas < 3 || line.length > 400) return line;
+      const parts = line.split(/[،,]/).map(x => x.trim()).filter(Boolean);
+      if (parts.length < 4) return line;
+      const short = parts.every(x => x.length <= 40);
+      if (!short) return line;
+      /* لو أول جزء تمهيد بينتهي بنقطتين، يفضل سطر لوحده من غير ترقيم */
+      let head = "", items = parts;
+      if (/[:：]$/.test(parts[0])) { head = parts[0]; items = parts.slice(1); }
+      const body = items.map((x, i) => (/^\d{1,2}[.)]/.test(x) ? x : (i + 1) + ". " + x)).join("\n");
+      return head ? head + "\n" + body : body;
+    });
+    return out.join("\n").replace(/\n{3,}/g, "\n\n").trim();
   }
   /* فلتر قبل العرض: أي جملة فيها نتيجة أو خسائر مش موجودة في البيانات اللي اتبعتت بتتشال */
   function guardReply(txt, ctx) {
@@ -20105,7 +20124,7 @@ Object.assign(window, {
       await new Promise(r => setTimeout(r, 350));
       C.thread.msgs.push({ r: "c", t: ans, at: Date.now() });
       await saveThread();
-    } catch (e) { console.warn("coach reply", e); C.thread.msgs.push({ r: "c", t: "حصلت مشكلة وأنا بجهز الرد — جرّب تبعت السؤال تاني.", at: Date.now() }); }
+    } catch (e) { console.warn("coach reply", e); C.busy = false; C.thread.msgs.push({ r: "c", t: "حصلت مشكلة وأنا بجهز الرد — جرّب تبعت السؤال تاني.", at: Date.now() }); }
     C.busy = false;
     { const _c = document.getElementById("coChat"); if (_c && (_c.scrollHeight - _c.scrollTop - _c.clientHeight > 120)) C.newPill = true; }
     render();
@@ -20668,14 +20687,19 @@ Object.assign(window, {
     const st0 = cState(myPlayerDoc());
     if (st0.left <= 0) return B.showToast("خلص وقتك النهاردة، هيتفتح بكرة", true);
     if (!(await usageGate("voice"))) return;
-    await usageCharge("voice");
-    C.busy = true; render();
+    /* الفويس بيظهر في الشات على طول بحالة «بيتبعت…» — مش بعد ما السيرفر يرد */
+    let localSrc = "";
+    try { localSrc = URL.createObjectURL(blob); } catch (e) { localSrc = ""; }
+    const tmp = { r: "u", t: "🎙️ فويس", at: Date.now(), voice: { src: localSrc, dur: dur, local: true }, sending: true };
+    C.thread.msgs.push(tmp);
+    render();
     try {
       const b64 = await blobToBase64(blob);
       const mime = blob.type || "audio/webm";
       const dataUrl = "data:" + mime + ";base64," + b64;
       /* المدة الحقيقية من الملف نفسه — مش من عدّاد الشاشة */
       try { const real = await blobDuration(blob); if (real > 0.3) dur = Math.round(real); } catch (e) {}
+      C.busy = true; render();   /* المؤشر بيبدأ بعد ما الرسالة اتسجلت */
       const res = await voiceAsk(b64, mime, "");
       const transcript = (res && (res.transcript || res.text || (res.data && (res.data.transcript || res.data.text)))) || "";
       /* قال «لا» في التسجيل نفسه؟ بنرميه في السكوت، مش بنبعته ولا بنرد عليه */
@@ -20684,15 +20708,23 @@ Object.assign(window, {
         C.busy = false; render(); return;
       }
       if (coachMicCommand(transcript)) { C.busy = false; render(); return; }
-      C.thread.msgs.push({ r: "u", t: transcript || "🎙️ فويس", at: Date.now(), voice: { src: dataUrl, dur } });
+      /* بنحدّث نفس الرسالة بدل ما نضيف واحدة تانية */
+      tmp.t = transcript || "🎙️ فويس";
+      tmp.voice = { src: dataUrl, dur: dur };
+      tmp.sending = false;
+      tmp.k = tmp.k || null;
+      try { if (localSrc) URL.revokeObjectURL(localSrc); } catch (e) {}
+      render();
       let ans = (res && (res.answer || (res.data && res.data.answer))) || "";
       if (ans && replyIsEcho(ans, transcript || "")) ans = "مش متأكد إني فهمت قصدك صح — تقدر توضّحلي في سطر؟";
       if (ans) { C.thread.msgs.push({ r: "c", t: String(ans), at: Date.now() }); coachAutoPlay(C.thread.msgs.length - 1); }
       else C.thread.msgs.push({ r: "c", t: "وصلني الصوت بس مش قادر أرد دلوقتي — جرّب تاني.", at: Date.now(), err: true });
       await saveThread();
     } catch (e) {
-      C.thread.msgs.push({ r: "u", t: "🎙️ فويس", at: Date.now() });
-      C.thread.msgs.push({ r: "c", t: "الفويس ما اتبعتش — جرّب تاني أو اكتب سؤالك.", at: Date.now(), err: true });
+      console.warn("voice send", e);
+      tmp.sending = false;
+      tmp.failed = true;
+      C.thread.msgs.push({ r: "c", t: "الفويس ما وصلش للسيرفر — جرّب تاني أو اكتب سؤالك.", at: Date.now(), err: true });
     }
     C.busy = false; render();
   }
@@ -21250,7 +21282,7 @@ Object.assign(window, {
         ? `<div class="co-ava-me">${esc(String((p.name || "?").trim().charAt(0)))}</div>`
         : `<div class="co-ava-coach"><img src="coach_avatar_small.png" alt="" onload="this.parentNode.classList.add('on')" onerror="this.parentNode.classList.add('noimg');this.remove()"><span>م</span></div>`;
       const avaCell = lastOfGroup ? ava : `<div class="co-ava-ghost"></div>`;
-      const body = `${m.img ? `<img class="co-img" src="${m.img}" alt="">` : ""}${m.voice ? `<div class="co-myvoice"><button class="co-myvoice-btn" type="button" onclick="coachPlayMine(${i})">${(window.__minePlaying === i) ? "■" : "▶"}</button><span class="co-myvoice-dur">${m.voice.dur ? m.voice.dur + "″" : "🎙️"}</span></div>${m.t ? `<div class="co-myvoice-txt">${fmt(m.t)}</div>` : ""}` : fmt(m.t)}`;
+      const body = `${m.img ? `<img class="co-img" src="${m.img}" alt="">` : ""}${m.voice ? `<div class="co-myvoice"><button class="co-myvoice-btn" type="button" onclick="coachPlayMine(${i})">${(window.__minePlaying === i) ? "■" : "▶"}</button><span class="co-myvoice-dur">${m.sending ? "بيتبعت…" : (m.voice.dur ? m.voice.dur + "″" : "🎙️")}</span>${m.failed ? `<span class="co-myvoice-dur" style="color:#fca5a5">ما اتبعتش</span>` : ""}</div>${m.t ? `<div class="co-myvoice-txt">${fmt(m.t)}</div>` : ""}` : fmt(m.t)}`;
       const txtLen = mine ? 0 : speakable(m.t).length;
       const vbOn = !mine && !m.err && TTS_OK && C.voiceOn && st.voiceLeft > 0 && txtLen > 0 && txtLen <= TTS_MAX_CHARS && vbState(i).state !== "fail";
       const cardHTML = (m.card && C.pendingCmd) ? adminCardHTML() : "";
@@ -21268,7 +21300,7 @@ Object.assign(window, {
           </div>
         </div>`;
     }).join("");
-    const typing = C.busy ? `<div class="co-row coach" id="coTyping">
+    const typing = (C.busy && th.open) ? `<div class="co-row coach" id="coTyping">
         <div class="co-ava-coach"><img src="coach_avatar_small.png" alt="" onload="this.parentNode.classList.add('on')" onerror="this.parentNode.classList.add('noimg');this.remove()"><span>م</span></div>
         <div class="co-bcol"><div class="co-bub coach co-typing"><span class="co-dots"><i></i><i></i><i></i></span></div></div>
       </div>` : "";

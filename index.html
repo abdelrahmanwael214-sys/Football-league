@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.24.203">
+    <meta name="plh-build" content="2026.12.24.204">
     <meta name="mobile-web-app-capable" content="yes">
     <title>دوري المحترفين | Pro League Hub</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -4352,7 +4352,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.24.203";
+        const PLH_APP_VERSION = "2026.12.24.204";
         try { window.PLH_APP_VERSION = PLH_APP_VERSION; } catch (e) {}
         function plhVerNum(v) { return String(v || "").split(/[^0-9]+/).filter(Boolean).map(Number); }
         function plhVerNewer(remote, local) {
@@ -9355,6 +9355,18 @@ window.renderRRAdmin = renderRRAdmin;
                 });
                 const result = await response.json();
                 if (!response.ok || !result || result.ok !== true) throw new Error((result && result.error) || "الخادم لم يؤكد القرار.");
+                /* الخادم أكّد القرار — الطلب بيخرج من قائمة المعلّقين في نفس اللحظة.
+                   القراءة اللي بعد كده تأكيد بس، مش شرط لعرض النتيجة. */
+                try {
+                    const _ri = requestsCache.findIndex(r => r && String(r.id) === String(reqId));
+                    if (_ri >= 0) requestsCache[_ri] = Object.assign({}, requestsCache[_ri], {
+                        status: approve ? "approved" : "rejected",
+                        decidedAt: Date.now(),
+                        decidedBy: user.uid
+                    });
+                    else requestsCache = requestsCache.filter(r => r && String(r.id) !== String(reqId));
+                    renderAdminInbox();
+                } catch (_e) { console.warn("join decision local update", _e); }
                 if (!approve) return showToast(result.duplicate ? "الطلب مرفوض بالفعل." : `تم رفض طلب "${req.name}" من الخادم.`);
                 if (result.pinSetupRequired) return showToast(`تم قبول "${req.name}" وإنشاء الحساب. عيّن له PIN من لوحة الإدارة قبل أول تسجيل دخول.`);
                 return showToast(result.duplicate ? `الطلب مقبول بالفعل: ${req.name}.` : `تم قبول "${req.name}" وإنشاء حسابه بأمان.`);
@@ -15298,7 +15310,9 @@ async function plhPresenceRender(force) {
         plhPresenceWatch(true);
     } catch (e) {
         console.warn("presence read", e);
-        box.innerHTML = `<div class="panel"><div class="sec-head"><div class="sec-title"><i data-lucide="users"></i><span>المتواجدون</span></div></div><div class="empty">مش قادرين نقرا المتواجدين دلوقتي — جرّب تحديث بعد شوية.</div></div>`;
+        /* كود الخطأ في وش الشاشة مؤقتًا: بدل التخمين، البانر بيقول السبب */
+        const _pc = String((e && (e.code || e.message)) || "unknown").slice(0, 80);
+        box.innerHTML = `<div class="panel"><div class="sec-head"><div class="sec-title"><i data-lucide="users"></i><span>المتواجدون</span></div></div><div class="empty">مش قادرين نقرا المتواجدين دلوقتي (${esc(_pc)}) — جرّب تحديث بعد شوية.</div></div>`;
     }
 }
 /* كل اللاعبين، وكل واحد جانب اسمه نسخته من مستند الظهور.

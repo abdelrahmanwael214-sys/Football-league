@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.24.215">
+    <meta name="plh-build" content="2026.12.24.217">
     <meta name="mobile-web-app-capable" content="yes">
     <title>دوري المحترفين | Pro League Hub</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -2280,7 +2280,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
                 <span id="menuAlertDot" class="alert-dot hidden"></span>
             </button>
             <!-- نسخة التطبيق مكتوبة حرفيًا هنا: بتبان مع أول رسم للصفحة قبل أي داتا أو سكربت -->
-            <span id="plhVerChipTop" title="نسخة التطبيق اللي شغالة دلوقتي" style="font-size:9.5px;color:#64748b;font-weight:800;direction:ltr;letter-spacing:.3px;margin-inline-start:6px;white-space:nowrap;">v2026.12.24.215</span>
+            <span id="plhVerChipTop" title="نسخة التطبيق اللي شغالة دلوقتي" style="font-size:9.5px;color:#64748b;font-weight:800;direction:ltr;letter-spacing:.3px;margin-inline-start:6px;white-space:nowrap;">v2026.12.24.217</span>
 
             <div class="plh-head-grow"></div>
 
@@ -4351,7 +4351,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.24.215";
+        const PLH_APP_VERSION = "2026.12.24.217";
         try { window.PLH_APP_VERSION = PLH_APP_VERSION; } catch (e) {}
         function plhVerNum(v) { return String(v || "").split(/[^0-9]+/).filter(Boolean).map(Number); }
         function plhVerNewer(remote, local) {
@@ -18666,6 +18666,114 @@ function qzBuildBank() {
         const so = qzOpts(String(n), [n + 1, n - 1, n + 2].map(String), "d_players_n");
         if (so) out.push({ id: "d_players_n", diff: "hard", q: "كام لاعب مسجل في التطبيق؟", opts: so.opts, a: so.a, why: "عدد اللاعبين المسجلين " + n + "." });
     }
+    /* 8) أعلى لاعب سجل جوه بطولة معينة */
+    comps.filter(c => c && c.id).slice(0, 4).forEach(c => {
+        const rows = {};
+        done.filter(m => String(m.compId) === String(c.id)).forEach(m => {
+            const h = qzClean(m.homeName), a = qzClean(m.awayName);
+            if (h) rows[h] = (rows[h] || 0) + (Number(m.homeGoals) || 0);
+            if (a) rows[a] = (rows[a] || 0) + (Number(m.awayGoals) || 0);
+        });
+        const list = Object.entries(rows).sort((x, y) => y[1] - x[1]);
+        if (list.length >= 4 && list[0][1] > 0 && list[1][1] < list[0][1]) {
+            q("d_comp_scorer_" + c.id, "medium", "مين أكتر لاعب سجل في " + qzClean(c.name || c.title || "البطولة") + "؟", list[0][0],
+              list.slice(1, 5).map(x => x[0]), list[0][0] + " سجل " + list[0][1] + " هدف في البطولة دي.");
+        }
+    });
+    /* 9) أكتر شبكة نظيفة (ماتش كامل من غير ما يدخل مرماه هدف) */
+    const clean = tally((m, t) => {
+        const h = qzClean(m.homeName), a = qzClean(m.awayName);
+        if (h && (Number(m.awayGoals) || 0) === 0) t[h] = (t[h] || 0) + 1;
+        if (a && (Number(m.homeGoals) || 0) === 0) t[a] = (t[a] || 0) + 1;
+    });
+    if (clean.length >= 4 && clean[0][1] > 0 && clean[1][1] < clean[0][1]) {
+        q("d_clean_top", "medium", "مين أكتر لاعب حافظ على شبكته نظيفة؟", clean[0][0], clean.slice(1, 5).map(x => x[0]),
+          clean[0][0] + " خلص " + clean[0][1] + " ماتش من غير ما يدخل مرماه هدف.");
+    }
+    /* 10) أكتر بطولات (من مستندات اللاعبين) */
+    const tr = players.filter(p => p && Number.isFinite(Number(p.trophies)) && Number(p.trophies) > 0)
+        .map(p => [qzClean(p.name), Number(p.trophies)]).filter(x => x[0]).sort((a, b) => b[1] - a[1]);
+    if (tr.length >= 4 && tr[1][1] < tr[0][1]) {
+        q("d_trophies_top", "medium", "مين أكتر لاعب عنده بطولات؟", tr[0][0], tr.slice(1, 5).map(x => x[0]),
+          tr[0][0] + " عنده " + tr[0][1] + " بطولة.");
+    }
+    /* 11) أطول سلسلة فوز متتالية — بترتيب تاريخ الماتش */
+    const seq = done.slice().sort((a, b) => Number((a.createdAt && a.createdAt.seconds) || 0) - Number((b.createdAt && b.createdAt.seconds) || 0));
+    const streak = {}; const best = {};
+    seq.forEach(m => {
+        const h = qzClean(m.homeName), a = qzClean(m.awayName);
+        const hg = Number(m.homeGoals) || 0, ag = Number(m.awayGoals) || 0;
+        if (!h || !a) return;
+        streak[h] = hg > ag ? (streak[h] || 0) + 1 : 0;
+        streak[a] = ag > hg ? (streak[a] || 0) + 1 : 0;
+        [h, a].forEach(n => { best[n] = Math.max(best[n] || 0, streak[n] || 0); });
+    });
+    const st = Object.entries(best).sort((x, y) => y[1] - x[1]);
+    if (st.length >= 4 && st[0][1] > 0 && st[1][1] < st[0][1]) {
+        q("d_streak_top", "hard", "مين عنده أطول سلسلة فوز متتالية؟", st[0][0], st.slice(1, 5).map(x => x[0]),
+          st[0][0] + " كسب " + st[0][1] + " ماتش ورا بعض.");
+    }
+    /* 12) أكبر فرق أهداف في ماتش */
+    const margins = done.map(m => ({ m: m, d: Math.abs((Number(m.homeGoals) || 0) - (Number(m.awayGoals) || 0)) }))
+        .filter(x => x.d > 0).sort((a, b) => b.d - a.d);
+    if (margins.length >= 4 && margins[1].d < margins[0].d) {
+        const d0 = margins[0].d;
+        const so = qzOpts(String(d0), [d0 + 1, d0 - 1, d0 + 2].filter(v => v > 0).map(String), "d_margin");
+        if (so) out.push({ id: "d_margin", diff: "hard", q: "إيه أكبر فرق أهداف في ماتش واحد؟", opts: so.opts, a: so.a, why: qzClean(margins[0].m.homeName) + " ضد " + qzClean(margins[0].m.awayName) + " بفرق " + d0 + " هدف." });
+    }
+    /* 13) أكتر لاعب لعب ماتشات */
+    const played = tally((m, t) => addName(m, t));
+    if (played.length >= 4 && played[0][1] > 0 && played[1][1] < played[0][1]) {
+        q("d_played_top", "easy", "مين أكتر لاعب لعب ماتشات؟", played[0][0], played.slice(1, 5).map(x => x[0]),
+          played[0][0] + " لعب " + played[0][1] + " ماتش.");
+    }
+    /* 14) أفضل فارق أهداف للاعب */
+    const gd = {};
+    done.forEach(m => {
+        const h = qzClean(m.homeName), a = qzClean(m.awayName);
+        const hg = Number(m.homeGoals) || 0, ag = Number(m.awayGoals) || 0;
+        if (h) gd[h] = (gd[h] || 0) + (hg - ag);
+        if (a) gd[a] = (gd[a] || 0) + (ag - hg);
+    });
+    const gdl = Object.entries(gd).sort((x, y) => y[1] - x[1]);
+    if (gdl.length >= 4 && gdl[1][1] < gdl[0][1]) {
+        q("d_gd_top", "hard", "مين أفضل لاعب في فارق الأهداف؟", gdl[0][0], gdl.slice(1, 5).map(x => x[0]),
+          gdl[0][0] + " فارق أهدافه " + gdl[0][1] + ".");
+    }
+    /* 15) مين كسب ماتش معينة — من نتيجة الماتش نفسه */
+    const decided = done.filter(m => (Number(m.homeGoals) || 0) !== (Number(m.awayGoals) || 0)).slice(-3).reverse();
+    decided.forEach((m, i) => {
+        const hg = Number(m.homeGoals) || 0, ag = Number(m.awayGoals) || 0;
+        const win = hg > ag ? qzClean(m.homeName) : qzClean(m.awayName);
+        const lose = hg > ag ? qzClean(m.awayName) : qzClean(m.homeName);
+        if (!win || !lose) return;
+        q("d_match_" + (m.id || i), "hard", "مين كسب ماتش " + qzClean(m.homeName) + " ضد " + qzClean(m.awayName) + " (" + hg + "-" + ag + ")؟",
+          win, names.filter(n => n !== win), win + " كسب الماتش " + Math.max(hg, ag) + "-" + Math.min(hg, ag) + ".");
+    });
+    /* 16) مواجهة مباشرة بين لاعبين — من نتايج ماتشاتهم مع بعض */
+    if (names.length >= 5) {
+        const pair = (() => {
+            const seen = {};
+            done.forEach(m => {
+                const h = qzClean(m.homeName), a = qzClean(m.awayName);
+                if (!h || !a) return;
+                const k = [h, a].sort().join("|");
+                seen[k] = seen[k] || { h: h, a: a, w: {}, n: 0 };
+                seen[k].n++;
+                const hg = Number(m.homeGoals) || 0, ag = Number(m.awayGoals) || 0;
+                if (hg !== ag) { const win = hg > ag ? h : a; seen[k].w[win] = (seen[k].w[win] || 0) + 1; }
+            });
+            const list = Object.values(seen).filter(x => x.n >= 3).sort((a, b) => b.n - a.n);
+            return list[0] || null;
+        })();
+        if (pair) {
+            const w = Object.entries(pair.w).sort((a, b) => b[1] - a[1]);
+            if (w.length === 1) {
+                q("d_h2h", "medium", "في مواجهات " + pair.h + " و" + pair.a + "، مين أكتر واحد كسب؟", w[0][0],
+                  names.filter(n => n !== w[0][0]), w[0][0] + " كسب " + w[0][1] + " من " + pair.n + " ماتش بينهم.");
+            }
+        }
+    }
     /* 8) أعلى نتيجة في ماتش واحد */
     const big = done.map(m => ({ m: m, t: (Number(m.homeGoals) || 0) + (Number(m.awayGoals) || 0) })).sort((a, b) => b.t - a.t);
     if (big.length >= 4 && big[0].t > 0 && big[1].t < big[0].t) {
@@ -18760,6 +18868,15 @@ function qzDailySet(dayKey, seenSet, salt) {
         const take = per + (ki === 2 ? extra : 0);
         for (let i = 0; i < take && i < list.length; i++) picks.push(list[(start + i) % list.length]);
     });
+    /* لو مستوى معين ناقص في البيانات، بنكمّل من باقي البنك — 15 سؤال من داتا حقيقية أهم من التقسيمة */
+    if (picks.length < QZ.PER_DAY) {
+        const _usedIds = new Set(picks.map(q => q.id));
+        for (const q of QUIZ_BANK) {
+            if (picks.length >= QZ.PER_DAY) break;
+            if (!q || _usedIds.has(q.id)) continue;
+            picks.push(q); _usedIds.add(q.id);
+        }
+    }
     /* اللي اللاعب شافه قبل كده بيتستبدل بواحد من نفس المستوى لسه ما شافهوش */
     const used = new Set(picks.map(q => q.id));
     const rank = { easy: 0, medium: 1, hard: 2 };

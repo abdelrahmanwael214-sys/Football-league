@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.24.243">
+    <meta name="plh-build" content="2026.12.24.244">
     <meta name="mobile-web-app-capable" content="yes">
     <title>دوري المحترفين | Pro League Hub</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -627,6 +627,25 @@
         /* ===== ADMIN TABS ===== */
         .admin-tabs { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 6px; margin-bottom: 14px; -webkit-overflow-scrolling: touch; scrollbar-width: none; }
         .admin-tabs::-webkit-scrollbar { display: none; }
+        /* ===== الأسماء الكاملة: بتلف بدل ما تتقطع بنقط (كانت بتطلع «…hman» في المتواجدين) ===== */
+        #presenceBox .plh-pres-nm b,
+        .plh-pres-nm b,
+        .plh-nm,
+        .plh-hl-who b,
+        .plh-champ-who b,
+        .plh-champ-top strong,
+        .mk-card-name,
+        .mk-admin-name,
+        .plh-nm-top,
+        .team-cell b {
+            white-space: normal !important;
+            overflow: visible !important;
+            text-overflow: clip !important;
+            max-width: none !important;
+            overflow-wrap: anywhere;
+            word-break: break-word;
+            line-height: 1.35;
+        }
         .admin-tab-btn { display: inline-flex; align-items: center; gap: 6px; padding: 10px 13px; border-radius: 13px; border: 1px solid var(--border); background: var(--bg-card); color: var(--muted); font-size: 12.5px; font-weight: 800; cursor: pointer; white-space: nowrap; flex-shrink: 0; }
         .admin-tab-btn.active { background: linear-gradient(135deg, var(--purple), #6d28d9); color: #fff; border-color: rgba(139,92,246,0.7); }
 
@@ -2294,7 +2313,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
                 <span id="menuAlertDot" class="alert-dot hidden"></span>
             </button>
             <!-- نسخة التطبيق مكتوبة حرفيًا هنا: بتبان مع أول رسم للصفحة قبل أي داتا أو سكربت -->
-            <span id="plhVerChipTop" title="نسخة التطبيق اللي شغالة دلوقتي" style="font-size:9.5px;color:#64748b;font-weight:800;direction:ltr;letter-spacing:.3px;margin-inline-start:6px;white-space:nowrap;">v2026.12.24.243</span>
+            <span id="plhVerChipTop" title="نسخة التطبيق اللي شغالة دلوقتي" style="font-size:9.5px;color:#64748b;font-weight:800;direction:ltr;letter-spacing:.3px;margin-inline-start:6px;white-space:nowrap;">v2026.12.24.244</span>
 
             <div class="plh-head-grow"></div>
 
@@ -4370,7 +4389,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.24.243";
+        const PLH_APP_VERSION = "2026.12.24.244";
         try { window.PLH_APP_VERSION = PLH_APP_VERSION; } catch (e) {}
         function plhVerNum(v) { return String(v || "").split(/[^0-9]+/).filter(Boolean).map(Number); }
         function plhVerNewer(remote, local) {

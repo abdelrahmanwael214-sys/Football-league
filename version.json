@@ -1,1 +1,1 @@
-{"version":"2026.12.24.243","built":"2026-12-23T21:07:00Z","note":"one-time 24h Pro trial: trialUsedAt/trialEndsAt on the player document, offer disappears for good, one line when it ends"}
+{"version":"2026.12.24.244","built":"2026-12-23T21:11:00Z","note":"player names wrap instead of being clipped with an ellipsis in presence, market, hall and admin lists"}

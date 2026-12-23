@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.24.199">
+    <meta name="plh-build" content="2026.12.24.200">
     <meta name="mobile-web-app-capable" content="yes">
     <title>دوري المحترفين | Pro League Hub</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -4352,7 +4352,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.24.199";
+        const PLH_APP_VERSION = "2026.12.24.200";
         try { window.PLH_APP_VERSION = PLH_APP_VERSION; } catch (e) {}
         function plhVerNum(v) { return String(v || "").split(/[^0-9]+/).filter(Boolean).map(Number); }
         function plhVerNewer(remote, local) {
@@ -5816,7 +5816,11 @@ window.plhDebugRole = () => {
         async function plhDataVCheck() {
             try {
                 const snap = await getDoc(doc(db, PLH_DATA_V_DOC[0], PLH_DATA_V_DOC[1]));
-                const remote = snap && snap.exists() ? String((snap.data() || {}).v || "") : "";
+                let remote = snap && snap.exists() ? String((snap.data() || {}).v || "") : "";
+                if (!remote) {                     /* أول مرة: بنعمل المستند بنفسه عشان المرات الجاية تطابقه */
+                    remote = String(Date.now());
+                    try { await setDoc(doc(db, PLH_DATA_V_DOC[0], PLH_DATA_V_DOC[1]), { v: remote, at: Date.now() }, { merge: true }); } catch (e) {}
+                }
                 const local = String(localStorage.getItem("plh_data_v") || "");
                 window.__PLH_DV = remote;
                 window.__PLH_DV_FRESH = !!(remote && local && remote === local);

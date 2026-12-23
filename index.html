@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.24.231">
+    <meta name="plh-build" content="2026.12.24.232">
     <meta name="mobile-web-app-capable" content="yes">
     <title>دوري المحترفين | Pro League Hub</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -2294,7 +2294,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
                 <span id="menuAlertDot" class="alert-dot hidden"></span>
             </button>
             <!-- نسخة التطبيق مكتوبة حرفيًا هنا: بتبان مع أول رسم للصفحة قبل أي داتا أو سكربت -->
-            <span id="plhVerChipTop" title="نسخة التطبيق اللي شغالة دلوقتي" style="font-size:9.5px;color:#64748b;font-weight:800;direction:ltr;letter-spacing:.3px;margin-inline-start:6px;white-space:nowrap;">v2026.12.24.231</span>
+            <span id="plhVerChipTop" title="نسخة التطبيق اللي شغالة دلوقتي" style="font-size:9.5px;color:#64748b;font-weight:800;direction:ltr;letter-spacing:.3px;margin-inline-start:6px;white-space:nowrap;">v2026.12.24.232</span>
 
             <div class="plh-head-grow"></div>
 
@@ -2979,6 +2979,11 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
                         <tbody id="walletBody"></tbody>
                     </table>
                 </div>
+            </div>
+
+            <div class="panel">
+                <div class="sec-head"><div class="sec-title"><i data-lucide="coins" style="color:#f59e0b;"></i><span>أرباحي من السوق</span></div></div>
+                <div id="mkEarningsBox"></div>
             </div>
 
             <div class="panel">
@@ -4365,7 +4370,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.24.231";
+        const PLH_APP_VERSION = "2026.12.24.232";
         try { window.PLH_APP_VERSION = PLH_APP_VERSION; } catch (e) {}
         function plhVerNum(v) { return String(v || "").split(/[^0-9]+/).filter(Boolean).map(Number); }
         function plhVerNewer(remote, local) {
@@ -9261,7 +9266,63 @@ window.renderRRAdmin = renderRRAdmin;
                 </tr>`).join("");
         }
 
+        /* ===== أرباحي من السوق: من دفتر النقاط نفسه — مفيش أي قراءة زيادة ===== */
+        function plhMarketEarnRows() {
+            const me = getCurrentPlayerDoc();
+            if (!me || !me.id) return [];
+            const mid = String(me.id);
+            return (pointsLogCache || []).filter(l => l && String(l.playerId) === mid && Number(l.delta) > 0
+                && /حصة من ربح بيع|عمولة بيع|توزيع دوري/.test(String(l.reason || "")));
+        }
+        function plhIsDivRow(l) { return /توزيع دوري/.test(String((l && l.reason) || "")); }
+        function renderMarketEarnings(rowsIn) {
+            const box = $("mkEarningsBox");
+            if (!box) return;
+            const rows = Array.isArray(rowsIn) ? rowsIn : plhMarketEarnRows();
+            const sum = a => Math.round(a.reduce((s, l) => s + (Number(l.delta) || 0), 0) * 100) / 100;
+            const divRows = rows.filter(plhIsDivRow), saleRows = rows.filter(l => !plhIsDivRow(l));
+            const total = sum(rows), saleTotal = sum(saleRows), divTotal = sum(divRows);
+            const fmt = d => {
+                try {
+                    const dt = d && d.seconds ? new Date(d.seconds * 1000) : (d && d.toDate ? d.toDate() : null);
+                    return dt ? dt.toLocaleDateString("ar-EG", { day: "numeric", month: "long", year: "numeric" }) : "—";
+                } catch (e) { return "—"; }
+            };
+            if (!rows.length) {
+                box.innerHTML = `<div class="empty">لسه مفيش أرباح من السوق. اشتري حصة من لاعب، وأي ربح من بيع أو توزيع دوري هيظهر هنا بالتاريخ.</div>`;
+                return;
+            }
+            box.innerHTML = `
+                <div class="stat-hero" style="margin-bottom:10px;">
+                    <div class="stat-hero-label">إجمالي أرباحك من السوق</div>
+                    <div class="stat-hero-who" style="font-size:22px;font-weight:900;color:#fcd34d;">${total} نقطة</div>
+                </div>
+                <div style="display:flex;gap:8px;margin-bottom:10px;">
+                    <div class="panel" style="flex:1;padding:10px;text-align:center;">
+                        <div style="font-size:11px;color:var(--muted);font-weight:800;">حصص البيع</div>
+                        <div style="font-size:16px;font-weight:900;color:#34d399;">${saleTotal}</div>
+                    </div>
+                    <div class="panel" style="flex:1;padding:10px;text-align:center;">
+                        <div style="font-size:11px;color:var(--muted);font-weight:800;">أرباح دورية</div>
+                        <div style="font-size:16px;font-weight:900;color:#fcd34d;">${divTotal}</div>
+                    </div>
+                </div>
+                ${rows.slice(0, 12).map(l => `
+                    <div class="notif-card result" style="padding:9px 11px;">
+                        <div>
+                            <div style="font-size:12.5px;font-weight:900;display:flex;justify-content:space-between;gap:8px;">
+                                <span style="color:#526d8e;">${esc(plhIsDivRow(l) ? "توزيع دوري" : "حصة بيع")}</span>
+                                <span style="color:#34d399;">+${l.delta} نقطة</span>
+                            </div>
+                            <div style="font-size:11.5px;color:#526d8e;margin-top:2px;">${esc(l.reason || "")}</div>
+                            <div class="notif-time">${fmt(l.createdAt)}</div>
+                        </div>
+                    </div>`).join("")}`;
+        }
+        try { window.renderMarketEarnings = renderMarketEarnings; } catch (e) {}
+
         function renderPointsLog() {
+            try { renderMarketEarnings(); } catch (e) { console.warn("market earnings", e); }
             const box = $("pointsLogList");
             if (!pointsLogCache.length) { box.innerHTML = `<div class="empty">لا توجد حركات نقاط بعد.</div>`; return; }
             box.innerHTML = pointsLogCache.slice(0, 30).map(l => `

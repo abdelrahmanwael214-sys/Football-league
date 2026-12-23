@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.24.234">
+    <meta name="plh-build" content="2026.12.24.235">
     <meta name="mobile-web-app-capable" content="yes">
     <title>دوري المحترفين | Pro League Hub</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -2294,7 +2294,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
                 <span id="menuAlertDot" class="alert-dot hidden"></span>
             </button>
             <!-- نسخة التطبيق مكتوبة حرفيًا هنا: بتبان مع أول رسم للصفحة قبل أي داتا أو سكربت -->
-            <span id="plhVerChipTop" title="نسخة التطبيق اللي شغالة دلوقتي" style="font-size:9.5px;color:#64748b;font-weight:800;direction:ltr;letter-spacing:.3px;margin-inline-start:6px;white-space:nowrap;">v2026.12.24.234</span>
+            <span id="plhVerChipTop" title="نسخة التطبيق اللي شغالة دلوقتي" style="font-size:9.5px;color:#64748b;font-weight:800;direction:ltr;letter-spacing:.3px;margin-inline-start:6px;white-space:nowrap;">v2026.12.24.235</span>
 
             <div class="plh-head-grow"></div>
 
@@ -4370,7 +4370,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.24.234";
+        const PLH_APP_VERSION = "2026.12.24.235";
         try { window.PLH_APP_VERSION = PLH_APP_VERSION; } catch (e) {}
         function plhVerNum(v) { return String(v || "").split(/[^0-9]+/).filter(Boolean).map(Number); }
         function plhVerNewer(remote, local) {
@@ -4981,10 +4981,25 @@ window.plhDebugRole = () => {
         }
         window.plhApplyPointsLocal = plhApplyPointsLocal;
 
-        async function adjustPoints(pid, playerName, delta, reason, notify = true) {
+        async function adjustPoints(pid, playerName, delta, reason, notify = true, idemKey = null) {
             /* بيرجّع true لو السيرفر قبل الكتابة، وfalse لو حصل أي فشل —
                أي عملية بتاخد نقاط لازم تتأكد من الرد قبل ما تكمّل (فتح باكدج مثلاً) */
             if (!pid || !delta) return false;
+            /* مفتاح منع التكرار: أي قيد أرباح ليه مفتاح ثابت — محاولة تانية بنفس المفتاح ما بتكتبش سطر تاني.
+               ولو مقدرناش نتأكد إن المفتاح مستعمل قبل كده، بنقفل العملية بدل ما ندفع مرتين. */
+            let idemRef = null;
+            if (idemKey) {
+                const lockId = "pts_" + String(idemKey).replace(/[^A-Za-z0-9_.\-]/g, "_").slice(0, 220);
+                idemRef = doc(db, "points_locks", lockId);
+                try {
+                    const ls = await getDoc(idemRef);
+                    if (ls && ls.exists()) return false;
+                } catch (e) {
+                    console.warn("idem read", e);
+                    try { showToast("مش قادرين نتأكد إن القيد ما اتعملش قبل كده — العملية اتقفلت", true); } catch (_) {}
+                    return false;
+                }
+            }
             /* ٠) مفيش كتابة على مستند مش موجود: بنتأكد الأول. لو القراءة فشلت أو الحساب مش موجود
                مفيش كتابة ومفيش سطر في دفتر النقاط — العملية بتقف بصوت عالي. */
             let startPts = null;
@@ -5015,6 +5030,10 @@ window.plhDebugRole = () => {
                     reason: reason || (delta > 0 ? "إضافة نقاط" : "خصم نقاط"),
                     createdAt: serverTimestamp()
                 });
+                if (idemRef) {
+                    try { await setDoc(idemRef, { playerId: pid, delta, reason: reason || "", at: Date.now(), createdAt: serverTimestamp() }, { merge: true }); }
+                    catch (e) { console.warn("idem write", e); }
+                }
                 if (notify && delta > 0) {
                     await pushNotification("points", `💰 نقاط جديدة لـ ${playerName}`, `حصل ${playerName} على +${delta} نقطة • ${reason}`);
                 }
@@ -16053,10 +16072,10 @@ function mkPlayerProfitCut(playerId, playerName, investorName, pct, price, holdi
     if (profit <= 0) return { cut: 0, profit };
     return { cut: r2(profit * share), profit };
 }
-async function mkPayPlayerProfitCut(playerId, playerName, investorName, pct, price, holdingPct, holdingCost) {
+async function mkPayPlayerProfitCut(playerId, playerName, investorName, pct, price, holdingPct, holdingCost, orderId) {
     const pc = mkPlayerProfitCut(playerId, playerName, investorName, pct, price, holdingPct, holdingCost);
     if (pc.cut > 0) {
-        try { await B.adjustPoints(playerId, playerName, pc.cut, `حصة من ربح بيع ${investorName} — ${pct}%`, false); } catch (e) { console.warn("profit share", e); }
+        try { await B.adjustPoints(playerId, playerName, pc.cut, `حصة من ربح بيع ${investorName} — ${pct}%`, false, `cut_${orderId || "x"}_${playerId}_${pct}`); } catch (e) { console.warn("profit share", e); }
     }
     return pc;
 }
@@ -16480,7 +16499,7 @@ async function mkPayCycleDividend() {
         const pl = (B.players || []).find(p => p && String(p.id) === String(h.playerId));
         const nm = (pl && pl.name) || h.playerName || h.playerId;
         try {
-            const ok = await B.adjustPoints(h.playerId, nm, amt, `توزيع دوري رقم ${cyc.idx} — ${new Date(cyc.start).toLocaleDateString("ar-EG", { day: "numeric", month: "long" })}`, false);
+            const ok = await B.adjustPoints(h.playerId, nm, amt, `توزيع دوري رقم ${cyc.idx} — ${new Date(cyc.start).toLocaleDateString("ar-EG", { day: "numeric", month: "long" })}`, false, `div_${cyc.idx}_${h.playerId}`);
             if (ok !== false) paid.push({ playerId: h.playerId, name: nm, pct: h.pct, amount: amt });
         } catch (e) { console.warn("div pay", h.playerId, e); }
     }
@@ -16540,7 +16559,7 @@ async function mkPayDividend(compId, compName, sinceMs) {
         const t = totals[invId];
         if (!t.total) continue;
         try {
-            await B.adjustPoints(invId, t.name || invId, t.total, `توزيع أرباح ${compName || "مسابقة"} — ${t.parts.map(x => `${x.p} ${x.pct}%`).join(" • ")}`, false);
+            await B.adjustPoints(invId, t.name || invId, t.total, `توزيع أرباح ${compName || "مسابقة"} — ${t.parts.map(x => `${x.p} ${x.pct}%`).join(" • ")}`, false, `divc_${compId}_${invId}`);
             paid.push({ investorId: invId, total: t.total, parts: t.parts });
             try { await B.pushNotification("market", `💰 توزيع أرباح ${compName || "مسابقة"}`, `+${mkMoney(t.total)} نقطة — ${t.parts.map(x => `${x.p} ${mkMoney(x.amount)}`).join(" • ")}`, invId); } catch (e) {}
         } catch (e) { console.warn("dividend pay", e); }
@@ -17308,12 +17327,12 @@ async function mkFillSell(orderId) {
     const claimed = await mkClaim(`sell_${o.id}_${o.investorId}_${pct}`, { kind: "sell", orderId: o.id, playerId: o.playerId, investorId: o.investorId, pct, gross: q.gross });
     if (!claimed) return B.showToast("العرض ده اتنفذ قبل كده — مفيش دفع تاني", true);
     /* حصة اللاعب من ربح البائع — من غير ما تنقص من اللي البائع بياخده */
-    const pc = await mkPayPlayerProfitCut(o.playerId, o.playerName, o.investorName, pct, o.price, sH0.pct, sH0.cost);
+    const pc = await mkPayPlayerProfitCut(o.playerId, o.playerName, o.investorName, pct, o.price, sH0.pct, sH0.cost, o.id);
     S.busy = true;
     try {
         await B.adjustPoints(me.id, me.name, -q.gross, `شراء عرض ${o.pct}% من ${o.playerName}`, false);
         await B.adjustPoints(o.investorId, o.investorName, q.net, `بيع ${o.pct}% من ${o.playerName} (بعد عمولة 3%)`, false);
-        if (pl) await B.adjustPoints(pl.id, pl.name, q.toPlayer, `عمولة بيع 2% من ${o.playerName}`, false);
+        if (pl) await B.adjustPoints(pl.id, pl.name, q.toPlayer, `عمولة بيع 2% من ${o.playerName}`, false, `sellfee_${o.id}_${pl.id}`);
         const sH = S.holdings.find(h => h.playerId === o.playerId && h.investorId === o.investorId);
         const left = r2(Math.max(0, Number(sH ? sH.pct : 0) - pct));
         if (sH) { sH.pct = left; await setDoc(doc(db, "market_holdings", sH.id), { pct: left, updatedAt: serverTimestamp() }, { merge: true }); }

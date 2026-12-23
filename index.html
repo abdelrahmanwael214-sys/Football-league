@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.24.155">
+    <meta name="plh-build" content="2026.12.24.157">
     <meta name="mobile-web-app-capable" content="yes">
     <title>دوري المحترفين | Pro League Hub</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -4348,7 +4348,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.24.155";
+        const PLH_APP_VERSION = "2026.12.24.157";
         function plhVerNum(v) { return String(v || "").split(/[^0-9]+/).filter(Boolean).map(Number); }
         function plhVerNewer(remote, local) {
             const a = plhVerNum(remote), b = plhVerNum(local);
@@ -20954,6 +20954,10 @@ Object.assign(window, {
     if (m) return { kind: "points", who: m[2], val: -Number(m[1]) };
     m = norm.match(/^(?:اعلن|أعلن|انشر|قول للكل)\s+(.+)$/);
     if (m) return { kind: "announce", text: m[1] };
+    m = norm.match(/^(?:وافق|موافق|اقبل|اعتمد)\s*(?:على|علي)?\s*(?:طلب)?\s*(.*)$/);
+    if (m) return { kind: "reqok", who: String(m[1] || "").trim() };
+    m = norm.match(/^(?:ارفض|رفض|الغي|ألغي)\s*(?:طلب)?\s*(.*)$/);
+    if (m) return { kind: "reqno", who: String(m[1] || "").trim() };
     if (/(?:جمد|جمّد|وقف|اقفل)\s+(?:ال)?سوق/.test(norm)) return { kind: "freeze", on: true };
     if (/(?:فك|افتح|شغل)\s+(?:تجميد\s+)?(?:ال)?سوق/.test(norm)) return { kind: "freeze", on: false };
     return null;
@@ -20963,6 +20967,23 @@ Object.assign(window, {
       .replace(/[\u064B-\u0652\u0640\u0670]/g, "")
       .replace(/[أإآٱ]/g, "ا").replace(/ى/g, "ي").replace(/ة/g, "ه")
       .replace(/[^\w\u0600-\u06FF]+/g, "").toLowerCase().replace(/^ال/, "");
+  }
+  const ADM_AR2LAT = { "ا": "a", "ب": "b", "ت": "t", "ث": "t", "ج": "j", "ح": "h", "خ": "k", "د": "d", "ذ": "d", "ر": "r", "ز": "z", "س": "s", "ش": "x", "ص": "s", "ض": "d", "ط": "t", "ظ": "d", "ع": "a", "غ": "g", "ف": "f", "ق": "k", "ك": "k", "ل": "l", "م": "m", "ن": "n", "ه": "h", "و": "w", "ي": "y", "ء": "", "ئ": "y", "ؤ": "w" };
+  function admSkel(x) {
+    const n0 = admNorm(x);
+    let out = "";
+    for (const ch of n0) {
+      if (ADM_AR2LAT[ch] !== undefined) out += ADM_AR2LAT[ch];
+      else if (/[a-z0-9]/.test(ch)) out += ch;
+    }
+    return out.replace(/[aeiouwy]/g, "").replace(/sh/g, "x");
+  }
+  function admNameMatch(a, b) {
+    const x = admNorm(a), y = admNorm(b);
+    if (!x || !y) return false;
+    if (x === y || x.includes(y) || y.includes(x)) return true;
+    const sx = admSkel(a), sy = admSkel(b);
+    return !!sx && !!sy && (sx === sy || (Math.abs(sx.length - sy.length) <= 1 && sx.slice(0, 2) === sy.slice(0, 2) && (sx.includes(sy) || sy.includes(sx))));
   }
   function adminFindPlayer(who) {
     const list = (B.players || []).filter(p => p && p.name);
@@ -21040,6 +21061,32 @@ Object.assign(window, {
       if (d.kind === "announce") {
         await B.pushNotification("admin", "📣 إعلان من المدير", String(d.text || "").slice(0, 300));
         return say("الإعلان اتنشر للكل.");
+      }
+      if (d.kind === "reqok" || d.kind === "reqno") {
+        const S2 = (window.MKT && window.MKT.S) || null;
+        if (!S2) return say("السوق مش محمّل دلوقتي — افتح السوق وجرب.", true);
+        const pend = (S2.requests || []).filter(r => r && r.status === "pending");
+        if (!pend.length) return say("مفيش طلبات استثمار مستنية.", true);
+        const key = admNorm(d.who);
+        let target = null;
+        if (!key) target = pend.length === 1 ? pend[0] : null;
+        else {
+          const hits = pend.filter(r => admNameMatch(r.playerName, d.who) || admNameMatch(r.investorName, d.who));
+          if (hits.length === 1) target = hits[0];
+          else if (hits.length > 1) return say("فيه " + hits.length + " طلبات للاسم ده — حدد بالاسم الكامل.", true);
+        }
+        if (!target) {
+          return say("الطلبات المستنية: " + pend.slice(0, 5).map(r => (r.playerName || "?") + " ← " + (r.investorName || "?") + " (" + (r.pct || 0) + "%)").join(" ، ") + ". قول اسم اللاعب.", true);
+        }
+        const desc = (target.playerName || "لاعب") + " ← " + (target.investorName || "لاعب") + " (" + (target.pct || 0) + "%)";
+        if (d.kind === "reqok") {
+          if (!(window.MKT && window.MKT.approveRequest)) return say("الموافقة مش متاحة دلوقتي.", true);
+          await window.MKT.approveRequest(target.id);
+          return say("اتوافق على طلب " + desc + ".");
+        }
+        if (!(window.MKT && window.MKT.rejectRequest)) return say("الرفض مش متاح دلوقتي.", true);
+        await window.MKT.rejectRequest(target.id);
+        return say("اترفض طلب " + desc + ".");
       }
       if (d.kind === "freeze") {
         if (!window.mkToggleFreeze) return say("السوق مش محمّل دلوقتي.", true);

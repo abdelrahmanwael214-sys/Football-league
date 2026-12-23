@@ -5139,7 +5139,7 @@ window.plhDebugRole = () => {
             try { document.body.classList.toggle("coach-open", secId === "coachSec"); } catch (e) {}
             if (secId === "coachSec") { try { if (window.coachOpen) window.coachOpen(); } catch (e) {} }
             /* الشاشات اللي بتعرض تاريخ كامل: نقرا المباريات كلها مرة واحدة وقتها */
-            try { if (["statsSec","standingsSec","matchesSec","compsSec","profileSec","adminSec"].indexOf(secId) >= 0) plhMatchesFull(); } catch (e) {}
+            try { if (["statsSec","standingsSec","matchesSec","compsSec","profileSec","adminSec"].indexOf(secId) >= 0 && window.plhMatchesFull) window.plhMatchesFull(); } catch (e) {}
             document.querySelectorAll(".nav-tab, .drawer-item").forEach(b => {
                 b.classList.toggle("active", b.dataset.sec === secId);
             });

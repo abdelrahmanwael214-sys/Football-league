@@ -4348,7 +4348,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.24.162";
+        const PLH_APP_VERSION = "2026.12.24.163";
         function plhVerNum(v) { return String(v || "").split(/[^0-9]+/).filter(Boolean).map(Number); }
         function plhVerNewer(remote, local) {
             const a = plhVerNum(remote), b = plhVerNum(local);
@@ -4927,7 +4927,6 @@ window.plhDebugRole = () => {
             } catch (e) {}
         }
         window.plhQuotaBanner = plhQuotaBanner;
-        /* لما الحد اليومي يخلص: بنقفل كل الاستماع الحيّ فوراً */
         let plhQuotaStop = false;
         function plhQuotaStopAll() {
             plhQuotaStop = true;
@@ -4937,7 +4936,6 @@ window.plhDebugRole = () => {
                     if (e.timer) { clearTimeout(e.timer); e.timer = null; }
                 });
             } catch (x) {}
-            try { if (typeof plhQuotaStopClips === "function") plhQuotaStopClips(); } catch (x) {}
         }
         window.plhQuotaStopAll = plhQuotaStopAll;
 
@@ -5729,15 +5727,26 @@ window.plhDebugRole = () => {
             profileSec: ["players", "seasons", "comp_matches", "pack_history", "points_log", "active_cards"],
             adminSec: ["join_requests", "friendly_requests", "store_orders", "points_log", "pack_history", "players", "notifications", "comp_matches", "vote_gate_penalties"]
         };
+        const PLH_STARTERS = {
+            seasons: () => { try { watchSeasons(); } catch (e) {} },
+            champions_finals: () => { try { watchChampionsFinals(); } catch (e) {} },
+            avatar_frames: () => { try { watchAvatarFrames(); } catch (e) {} },
+            reward_store: () => { try { watchRewardStore(); } catch (e) {} },
+            packs: () => { try { watchPacks(); } catch (e) {} }
+        };
         function plhRefreshForSection(sec) {
             /* التوقعات وتعليقات المباريات كانت بتتقري في دالة محدش بينادي عليها — بقت تتقرا مع شاشتها */
             if (sec === "matchesSec" || sec === "homeSec" || sec === "profileSec" || sec === "standingsSec") {
                 try { watchPredictions(); } catch (e) {}
             }
             if (sec === "matchesSec") { try { watchMatchComments(); } catch (e) {} }
+            if (sec === "clipsSec") { try { if (typeof clipsBoot === "function") clipsBoot(); } catch (e) {} }
             const cols = PLH_SEC_COLS[sec];
             if (!cols) return;
-            cols.forEach(c => { try { plhWatchRefresh(c); } catch (e) {} });
+            cols.forEach(c => {
+                try { const st = PLH_STARTERS[c]; if (st && typeof plhEntryOf === "function" && !plhEntryOf(c)) st(); } catch (e) {}
+                try { plhWatchRefresh(c); } catch (e) {}
+            });
         }
         window.plhRefreshForSection = plhRefreshForSection;
 
@@ -5959,7 +5968,8 @@ window.plhDebugRole = () => {
             scheduleFullRender();
         });
 
-        plhWatch("seasons", collection(db, "seasons"), (snap) => {
+        function watchSeasons() {
+            plhLazy("seasons", () => plhWatch("seasons", collection(db, "seasons"), (snap) => {
             seasonsCache = snap.docs.map(d => ({ id: d.id, ...d.data() }))
                 .sort((a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0));
             if (seasonsCache.length && (activeSeasonId === "ALL" || !seasonsCache.some(s => s.id === activeSeasonId))) {
@@ -5967,21 +5977,26 @@ window.plhDebugRole = () => {
                 activeSeasonId = openSeason ? openSeason.id : seasonsCache[0].id;
             }
             scheduleFullRender();
-        });
+            }));
+        }
 
-        plhWatch("champions_finals", collection(db, "champions_finals"), (snap) => {
+        function watchChampionsFinals() {
+            plhLazy("champions_finals", () => plhWatch("champions_finals", collection(db, "champions_finals"), (snap) => {
             finalsCache = snap.docs.map(d => ({ id: d.id, ...d.data() }))
                 .sort((a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0));
             scheduleFullRender();
-        });
+            }));
+        }
 
-        plhWatch("avatar_frames", collection(db, "avatar_frames"), (snap) => {
+        function watchAvatarFrames() {
+            plhLazy("avatar_frames", () => plhWatch("avatar_frames", collection(db, "avatar_frames"), (snap) => {
             customFramesCache = snap.docs.map(d => ({ id: d.id, ...d.data() }));
             customFramesLoaded = true;
             try { plhScheduleHeal(); } catch (e) {}
             updateMyWalletUI();
             scheduleFullRender();
-        });
+            }));
+        }
 
         plhWatch("competitions", collection(db, "competitions"), (snap) => {
             compsCache = snap.docs.map(d => ({ id: d.id, ...d.data() }))
@@ -6035,10 +6050,12 @@ window.plhDebugRole = () => {
                 if (typeof renderPointsLog === "function") renderPointsLog();
             }));
         }
-        plhWatch("reward_store", collection(db, "reward_store"), (snap) => {
+        function watchRewardStore() {
+            plhLazy("reward_store", () => plhWatch("reward_store", collection(db, "reward_store"), (snap) => {
             storeItemsCache = snap.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => (a.cost || 0) - (b.cost || 0));
             scheduleFullRender();
-        });
+            }));
+        }
         function watchStoreOrders() {
             plhLazy("store_orders", () => plhWatch("store_orders", collection(db, "store_orders"), (snap) => {
                 storeOrdersCache = snap.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0));
@@ -6064,10 +6081,12 @@ window.plhDebugRole = () => {
                 if (typeof renderMatches === "function") renderMatches();
             }));
         }
-        plhWatch("packs", collection(db, "packs"), (snap) => {
+        function watchPacks() {
+            plhLazy("packs", () => plhWatch("packs", collection(db, "packs"), (snap) => {
             packsCache = snap.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => (a.price || 0) - (b.price || 0));
             scheduleFullRender();
-        });
+            }));
+        }
         function watchPackHistory() {
             plhLazy("pack_history", () => plhWatch("pack_history", query(collection(db, "pack_history"), orderBy("createdAt", "desc"), limit(PLH_GROWING_LIMIT)), (snap) => {
                 packHistoryCache = snap.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0));
@@ -11887,7 +11906,9 @@ function clipsRenderFeed() {
     if (clipFeedTab === "talk") { clipsRenderPosts(); return; }
     const round = clipsCurrentRound();
     if (!round) {
-        feed.innerHTML = `<div class="cl-empty"><b>مفيش جولة كليبس مفتوحة</b><span>أول ما المدير يفتح جولة، هتقدر ترفع كليب وتصوّت.</span></div>`;
+        feed.innerHTML = clipsLoading
+            ? `<div class="cl-empty"><b>بيتحمّل الكليبس…</b><span>ثانية واحدة وكل الكليبس تظهر.</span></div>`
+            : `<div class="cl-empty"><b>مفيش جولة كليبس مفتوحة</b><span>أول ما المدير يفتح جولة، هتقدر ترفع كليب وتصوّت.</span></div>`;
         if (note) note.textContent = "";
         return;
     }
@@ -13379,8 +13400,10 @@ function clipsRestoreAdminSel(keep) {
 
 let clipsUnsubs = [];
 let clipsTimerStarted = false;
+let clipsLoading = false;
 function clipsBoot(force) {
     if (clipsBooted && !force) return;
+    clipsLoading = true;
     if (force) {
         clipsUnsubs.forEach(f => { try { f(); } catch (e) {} });
         clipsUnsubs = [];
@@ -13389,6 +13412,7 @@ function clipsBoot(force) {
     try {
         clipsUnsubs.push(plhWatch("clip_rounds", collection(db, "clip_rounds"), (snap) => {
             clipRoundsCache = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+            clipsLoading = false;
             try { plhGateLoad(); } catch (e) {}
             clipsScheduleRender();
         }, (err) => console.warn("clip_rounds", err)));
@@ -13443,7 +13467,7 @@ function clipsOnAuthChange() {
     plhVotesFull = false; plhGateVotes = []; plhGateClips = []; plhGateReady = false; plhGateRoundKey = "";
     clipPlayBusy = false;
     try { if (clpState) clpClose(true); } catch (e) {}
-    if (uid) { clipsBoot(true); clipsScheduleRender(); }
+    if (uid) { try { if (plhNavCur() === "clipsSec") clipsBoot(true); } catch (e) {} clipsScheduleRender(); }
     else { clipsScheduleRender(); }
     try { plhVoteGateRefresh(); } catch (e) {}
 }
@@ -13455,9 +13479,7 @@ clipsRenderAdmin = function () {
     try { __clipsRenderAdminRaw(); } finally { clipsRestoreAdminSel(keep); }
 };
 
-document.addEventListener("DOMContentLoaded", () => { try { clipsBoot(); } catch (e) { console.warn(e); } });
-setTimeout(() => { try { clipsBoot(); } catch (e) {} }, 1200);
-try { clipsBoot(); } catch (e) {}
+/* الكليبس مش بتتقرا أول ما التطبيق يفتح — بتتقري أول ما شاشتها تفتح (أغلى مجموعة في التطبيق) */
 
 /* ---------- discussion posts ---------- */
 const CLIP_REACTIONS = ["⚽", "🔥", "😂", "👏", "😮"];
@@ -19390,49 +19412,30 @@ Object.assign(window, {
     if (!me) return null;
     const players = B.players || [];
     const mine = players.find(p => p && nid(p.id) === nid(me.id)) || me;
-    const sorted = players.slice().sort((a, b) => Number(b.points || 0) - Number(a.points || 0));
+    const sorted = players.slice().sort((a,b) => (Number(b.points||0)-Number(a.points||0)));
     const rank = sorted.findIndex(p => p && nid(p.id) === nid(me.id)) + 1;
     const name = mine.name || me.name || "اللاعب";
     const matches = (B.matches || []).filter(m => m && m.status === "completed" && (m.homeName === name || m.awayName === name));
-    const allAsc = matches.slice().sort((a, b) => Number((a.createdAt && a.createdAt.seconds) || 0) - Number((b.createdAt && b.createdAt.seconds) || 0)).map(m => {
-      const home = m.homeName === name;
-      const gf = Number(home ? m.homeGoals : m.awayGoals) || 0;
-      const ga = Number(home ? m.awayGoals : m.homeGoals) || 0;
-      return { opp: home ? m.awayName : m.homeName, gf, ga, res: gf > ga ? "فوز" : gf < ga ? "خسارة" : "تعادل", comp: m.roundName || "", at: Number((m.createdAt && m.createdAt.seconds) || 0) * 1000 };
+    const allAsc = matches.slice().sort((a,b) => Number((a.createdAt&&a.createdAt.seconds)||0)-Number((b.createdAt&&b.createdAt.seconds)||0)).map(m => {
+      const home=m.homeName===name, gf=Number(home?m.homeGoals:m.awayGoals)||0, ga=Number(home?m.awayGoals:m.homeGoals)||0;
+      return {opp:home?m.awayName:m.homeName,gf,ga,res:gf>ga?"فوز":gf<ga?"خسارة":"تعادل",comp:m.roundName||"",compId:m.compId||"",at:Number((m.createdAt&&m.createdAt.seconds)||0)*1000};
     });
-    const all = allAsc.slice(-40);
-    const last = all.slice(-5).reverse();
-    const wins = last.filter(x => x.res === "فوز").length;
-    const draws = last.filter(x => x.res === "تعادل").length;
-    const losses = last.filter(x => x.res === "خسارة").length;
-    const gf = last.reduce((s, x) => s + x.gf, 0), ga = last.reduce((s, x) => s + x.ga, 0);
-    const clipWins = (B.clipRounds || []).filter(r => {
-      if (!r || r.status !== "settled" || !r.winners) return false;
-      return ["goal", "save"].some(k => r.winners[k] && r.winners[k].playerName === name);
-    }).length;
-    const trophies = Number(mine.trophies || 0) || 0;
-    let holdings = [], price = 0, value = 0;
-    try {
-      const S = (window.MKT && window.MKT.S) || null;
-      if (S) {
-        const st = (S.prices || {})[nid(mine.id)] || (S.prices || {})[mine.id] || {};
-        price = Number(st.price || 0) || 0;
-        holdings = (S.holdings || []).filter(h => h && nid(h.investorId) === nid(me.id)).map(h => {
-          const pl = players.find(p => p && nid(p.id) === nid(h.playerId)) || {};
-          const pst = (S.prices || {})[nid(h.playerId)] || {};
-          const pct = Number(h.pct) || 0;
-          const cur = Number(pst.price || 0);
-          const val = Math.round(cur * pct) / 100;
-          value += val;
-          return { name: pl.name || h.playerId, pct, cost: Number(h.cost || 0), val, pl: cur };
-        });
-      }
-    } catch (e) { console.warn("coach holdings", e); }
-    return {
-      id: mine.id, name, points: Number(mine.points || 0) || 0, rank: rank || 0, total: players.length,
-      trophies, clipWins, last, all, wins, draws, losses, gf, ga,
-      holdings, price, value, joined: mine.createdAt ? fmtDay((mine.createdAt.seconds || 0) * 1000) : ""
-    };
+    const all=allAsc.slice(-100), last=all.slice(-5).reverse(), last10=all.slice(-10), last20=all.slice(-20);
+    const count=a=>({n:a.length,w:a.filter(x=>x.res==="فوز").length,d:a.filter(x=>x.res==="تعادل").length,l:a.filter(x=>x.res==="خسارة").length,gf:a.reduce((v,x)=>v+x.gf,0),ga:a.reduce((v,x)=>v+x.ga,0)});
+    const byOpp={}; all.forEach(m=>{const k=String(m.opp||"غير معروف");const o=byOpp[k]||(byOpp[k]={name:k,n:0,w:0,d:0,l:0,gf:0,ga:0});o.n++;o[m.res==="فوز"?"w":m.res==="تعادل"?"d":"l"]++;o.gf+=m.gf;o.ga+=m.ga;});
+    const opponents=Object.values(byOpp).sort((a,b)=>b.n-a.n);
+    const periods={last5:count(all.slice(-5)),last10:count(last10),last20:count(last20),all:count(all)};
+    const monthKey=ms=>{try{return new Date(ms).toLocaleDateString("en-CA",{timeZone:"Africa/Cairo",year:"numeric",month:"2-digit"}).slice(0,7)}catch(e){return ""}};
+    const monthly={}; all.forEach(m=>{const k=monthKey(m.at)||"غير محدد";const o=monthly[k]||(monthly[k]={month:k,n:0,w:0,d:0,l:0,gf:0,ga:0});o.n++;o[m.res==="فوز"?"w":m.res==="تعادل"?"d":"l"]++;o.gf+=m.gf;o.ga+=m.ga;});
+    let holdings=[],price=0,value=0;
+    try{const S=(window.MKT&&window.MKT.S)||null;if(S){const st=(S.prices||{})[nid(mine.id)]||(S.prices||{})[mine.id]||{};price=Number(st.price||0)||0;holdings=(S.holdings||[]).filter(h=>h&&nid(h.investorId)===nid(me.id)).map(h=>{const pl=players.find(x=>x&&nid(x.id)===nid(h.playerId))||{},pst=(S.prices||{})[nid(h.playerId)]||{},pct=Number(h.pct)||0,cur=Number(pst.price||0),val=Math.round(cur*pct)/100;value+=val;return{name:pl.name||h.playerId,pct,cost:Number(h.cost||0),val,price:cur};});}}catch(e){console.warn("coach holdings",e)}
+    const coach=mine.coach||{};
+    const form=coach.form||{};
+    const clipWins=(B.clipRounds||[]).filter(r=>r&&r.status==="settled"&&r.winners&&["goal","save"].some(k=>r.winners[k]&&r.winners[k].playerName===name)).length;
+    const trophies=Number(mine.trophies||0)||0;
+    const comps=(B.comps||[]).filter(x=>x&&(x.name||x.title)).map(x=>({name:x.name||x.title,type:x.type||"",status:x.status||"",start:x.startDate||x.start||"",end:x.endDate||x.end||""}));
+    const ranking=sorted.slice(0,10).map((x,i)=>({rank:i+1,name:x.name||"",points:Number(x.points||0),trophies:Number(x.trophies||0)}));
+    return {id:mine.id,name,points:Number(mine.points||0)||0,rank:rank||0,total:players.length,trophies,clipWins,last,all,last10,last20,periods,opponents,monthly:Object.values(monthly).sort((a,b)=>a.month.localeCompare(b.month)).slice(-12),holdings,price,value,joined:mine.createdAt?fmtDay((mine.createdAt.seconds||0)*1000):"",formation:mine.formation||mine.formationName||coach.formation||"",coachName:mine.coachName||mine.managerName||"",squad:mine.squad||mine.players||null,formationImageSaved:!!form.data,coachMemory:Array.isArray(coach.aiMemory)?coach.aiMemory.slice(-12):[],coachReports:Array.isArray(coach.reports)?coach.reports.slice(-8):[],comps,ranking};
   }
 
   function ctxLine(c) {
@@ -19446,6 +19449,46 @@ Object.assign(window, {
     if (c.price) bits.push(`سعرك في السوق ${c.price}`);
     if (c.holdings.length) bits.push(`شايل ${c.holdings.length} حصة في السوق بقيمة حوالي ${Math.round(c.value)}`);
     return bits.join(" • ") + ".";
+  }
+
+  /* ---------- AI COACH PRO: طبقة ذكاء وتحليل منظمة من بيانات التطبيق ---------- */
+  function coachIntelSnapshot(c) {
+    if (!c) return "لا يوجد سياق لاعب مسجل.";
+    const p=c.periods||{}, fmt=x=>x?`${x.n} مباراة: ${x.w} فوز، ${x.d} تعادل، ${x.l} خسارة، أهداف ${x.gf}-${x.ga}`:"لا توجد عينة";
+    const weak=(c.opponents||[]).filter(x=>x.n>=2).sort((a,b)=>(b.l-b.w)-(a.l-a.w)).slice(0,5);
+    const best=(c.opponents||[]).filter(x=>x.n>=2).sort((a,b)=>(b.w-b.l)-(a.w-a.l)).slice(0,5);
+    return [
+      "[ملف اللاعب التحليلي المنظم]",
+      `اللاعب: ${c.name} | الترتيب: ${c.rank}/${c.total} | النقاط: ${c.points} | البطولات: ${c.trophies} | جولات الكليبس الفائزة: ${c.clipWins}`,
+      `آخر 5: ${fmt(p.last5)} | آخر 10: ${fmt(p.last10)} | آخر 20: ${fmt(p.last20)} | كل السجل المتاح: ${fmt(p.all)}`,
+      `التشكيلة/الخطة المسجلة: ${c.formation||"غير مسجلة"} | اسم المدرب المسجل: ${c.coachName||"غير مسجل"} | صورة تشكيلة محفوظة: ${c.formationImageSaved?"نعم":"لا"}`,
+      `أكثر خصوم تكراراً: ${(c.opponents||[]).slice(0,8).map(x=>`${x.name} (${x.n}: ${x.w}-${x.d}-${x.l}, أهداف ${x.gf}-${x.ga})`).join("؛ ")||"لا يوجد"}`,
+      `مواجهات صعبة محتملة (عينة مباراتين فأكثر فقط): ${weak.map(x=>`${x.name} (${x.n}: ${x.w}-${x.d}-${x.l})`).join("؛ ")||"العينة غير كافية"}`,
+      `مواجهات ناجحة متكررة (عينة مباراتين فأكثر فقط): ${best.map(x=>`${x.name} (${x.n}: ${x.w}-${x.d}-${x.l})`).join("؛ ")||"العينة غير كافية"}`,
+      `التغير الشهري: ${(c.monthly||[]).map(x=>`${x.month}: ${x.n}م ${x.w}-${x.d}-${x.l} وأهداف ${x.gf}-${x.ga}`).join(" | ")||"لا توجد بيانات شهرية"}`,
+      `أعلى 10 ترتيباً: ${(c.ranking||[]).map(x=>`${x.rank}. ${x.name} (${x.points} نقطة)`).join("؛ ")}`,
+      `البطولات: ${(c.comps||[]).map(x=>`${x.name} [${x.type||"نوع غير مسجل"}/${x.status||"حالة غير مسجلة"}]`).join("؛ ")||"لا توجد بطولات مسجلة"}`,
+      `ذاكرة المدرب السابقة: ${(c.coachMemory||[]).map(x=>`${x.q||""} => ${x.a||""}`).join(" | ")||"لا توجد ذاكرة محفوظة"}`,
+      `تقارير سابقة: ${(c.coachReports||[]).map(x=>x.title||x.type||"تقرير").join("، ")||"لا توجد تقارير محفوظة"}`,
+      "حدود البيانات: لا توجد إحصائيات استحواذ أو تسديدات أو تمريرات أو خريطة تحركات أو تقييمات بطاقات إلا إذا أرسلها المستخدم أو كانت حقولها موجودة صراحة. لا تستنتجها من النتيجة وحدها."
+    ].join("\n");
+  }
+  function coachMemoryEntry(q,a) {
+    const clean=x=>String(x||"").replace(/\s+/g," ").trim().slice(0,420);
+    return {q:clean(q),a:clean(a),at:Date.now()};
+  }
+  async function coachSaveArtifact(q,a) {
+    const t=String(q||"").toLowerCase(), answer=String(a||"");
+    const c=myPlayerDoc()||{}, old=(c.coach||{});
+    const patch={};
+    const stamp=Date.now();
+    const reportIntent=/(تقرير|ملخص|الأسبوع|اسبوع|الشهر|شهري|موسم|موسمي|تطور|تقدمي|تحليل شامل)/.test(t);
+    const trainingIntent=/(تدريب|اتدرب|أتدرب|خطة تطوير|طور مستوايا|حسّن مستوايا|حسن مستوايا)/.test(t);
+    const missionIntent=/(مهمة اليوم|مهام اليوم|تحدي اليوم|مهمات يومية|daily mission)/.test(t);
+    if(reportIntent){const rows=Array.isArray(old.reports)?old.reports.slice(-7):[];rows.push({id:"r_"+stamp,title:t.includes("أسبوع")||t.includes("اسبوع")?"تقرير أسبوعي":t.includes("شهر")?"تقرير شهري":t.includes("موسم")?"تقرير موسمي":"تقرير أداء",query:String(q||"").slice(0,180),body:answer.slice(0,5000),at:stamp});patch.reports=rows.slice(-8);patch.lastReportAt=stamp;}
+    if(trainingIntent){patch.trainingPlan={title:"خطة تدريب شخصية",body:answer.slice(0,5000),source:String(q||"").slice(0,180),createdAt:stamp};}
+    if(missionIntent){const rows=Array.isArray(old.dailyMissions)?old.dailyMissions.slice(-6):[];rows.push({id:"m_"+stamp,body:answer.slice(0,2500),createdAt:stamp,status:"suggested"});patch.dailyMissions=rows.slice(-7);}
+    if(Object.keys(patch).length) await saveCoachField(C.pid,patch);
   }
 
   /* ---------- كتاب المدرب ---------- */
@@ -20134,69 +20177,46 @@ Object.assign(window, {
   function leagueSnapshot() {
     const L = [];
     try {
-      const nmv = (x) => String(x == null ? "" : x).trim();
-      const ts = (m) => Number((m && m.createdAt && m.createdAt.seconds) || 0);
-      const blank = () => ({ w: 0, d: 0, l: 0, gf: 0, ga: 0, cs: 0, n: 0, bw: "", bl: "", bwd: -1, bld: -1 });
       const players = (B.players || []).filter(p => p && p.name);
-      const allM = (B.matches || []).filter(m => m && m.homeName && m.awayName);
-      const matches = allM.filter(m => m.status === "completed");
+      const matches = (B.matches || []).filter(m => m && m.status === "completed" && m.homeName && m.awayName);
       const rec = {};
-      players.forEach(p => { rec[nmv(p.name)] = blank(); });
+      players.forEach(p => { rec[String(p.name).trim()] = { w: 0, d: 0, l: 0, gf: 0, ga: 0, cs: 0, n: 0 }; });
       const h2h = {};
       matches.forEach(m => {
-        const h = nmv(m.homeName), a = nmv(m.awayName);
+        const h = String(m.homeName || "").trim(), a = String(m.awayName || "").trim();
         const hg = Number(m.homeGoals) || 0, ag = Number(m.awayGoals) || 0;
-        if (!rec[h]) rec[h] = blank();
-        if (!rec[a]) rec[a] = blank();
+        if (!rec[h]) rec[h] = { w: 0, d: 0, l: 0, gf: 0, ga: 0, cs: 0, n: 0 };
+        if (!rec[a]) rec[a] = { w: 0, d: 0, l: 0, gf: 0, ga: 0, cs: 0, n: 0 };
         rec[h].n++; rec[a].n++; rec[h].gf += hg; rec[h].ga += ag; rec[a].gf += ag; rec[a].ga += hg;
-        if (hg > ag) {
-          rec[h].w++; rec[a].l++;
-          if (hg - ag > rec[h].bwd) { rec[h].bw = `${hg}-${ag} ضد ${a}`; rec[h].bwd = hg - ag; }
-          if (ag - hg > rec[a].bld) { rec[a].bl = `${hg}-${ag} ضد ${h}`; rec[a].bld = ag - hg; }
-        } else if (hg < ag) {
-          rec[a].w++; rec[h].l++;
-          if (ag - hg > rec[a].bwd) { rec[a].bw = `${ag}-${hg} ضد ${h}`; rec[a].bwd = ag - hg; }
-          if (hg - ag > rec[h].bld) { rec[h].bl = `${ag}-${hg} ضد ${a}`; rec[h].bld = hg - ag; }
-        } else { rec[h].d++; rec[a].d++; }
+        if (hg > ag) { rec[h].w++; rec[a].l++; } else if (hg < ag) { rec[a].w++; rec[h].l++; } else { rec[h].d++; rec[a].d++; }
         if (ag === 0) rec[h].cs++;
         if (hg === 0) rec[a].cs++;
         const key = [h, a].sort().join(" | ");
-        (h2h[key] = h2h[key] || []).push({ line: `${h} ${hg}-${ag} ${a}`, t: ts(m) });
+        (h2h[key] = h2h[key] || []).push(`${h} ${hg}-${ag} ${a}`);
       });
-      const ranked = players.slice().sort((x, y) => (Number(y.points || 0) - Number(x.points || 0)) || ((rec[nmv(y.name)] || {}).w || 0) - ((rec[nmv(x.name)] || {}).w || 0));
+      const ranked = players.slice().sort((x, y) => (Number(y.points || 0) - Number(x.points || 0)) || ((rec[String(y.name).trim()] || {}).w || 0) - ((rec[String(x.name).trim()] || {}).w || 0));
       L.push("[الترتيب]");
       ranked.forEach((p, i) => {
-        const n = nmv(p.name), r = rec[n] || {};
+        const n = String(p.name).trim(), r = rec[n] || {};
         const diff = (r.gf || 0) - (r.ga || 0);
         L.push(`${i + 1}. ${n} — ${Number(p.points || 0)} نقطة (${r.w || 0} فوز، ${r.d || 0} تعادل، ${r.l || 0} خسارة، له ${r.gf || 0}، عليه ${r.ga || 0}، فرق ${diff >= 0 ? "+" : ""}${diff}، شباك نظيفة ${r.cs || 0}، ${Number(p.trophies || 0)} بطولة)`);
       });
-      L.push("[إحصاءات كل لاعب]");
-      ranked.forEach(p => {
-        const n = nmv(p.name), r = rec[n] || {};
-        if (!r.n) { L.push(`- ${n}: مفيش ماتشات معتمدة لسه`); return; }
-        L.push(`- ${n}: ${r.n} ماتش • معدل ${(r.gf / r.n).toFixed(1)} هدف له و${(r.ga / r.n).toFixed(1)} عليه • نسبة فوز ${Math.round(((r.w || 0) / r.n) * 100)}%${r.bw ? " • أكبر فوز " + r.bw : ""}${r.bl ? " • أكبر خسارة " + r.bl : ""}`);
-      });
       const compName = (id) => { try { const c = (B.comps || []).find(x => x && String(x.id) === String(id)); return c ? (c.name || "") : ""; } catch (e) { return ""; } };
-      const stLabel = (m) => m.status === "completed" ? "معتمد" : (m.status === "scheduled" ? "متجدول" : (m.status || "مفتوح"));
-      const allSorted = allM.slice().sort((a, b) => ts(b) - ts(a));
-      if (allSorted.length) {
-        L.push(`[كل الماتشات — ${allSorted.length} ماتش، ${matches.length} منهم معتمد]`);
-        allSorted.forEach(m => {
-          const t = ts(m);
-          const dt = t ? new Date(t * 1000).toLocaleDateString("ar-EG") : "";
+      const allSorted = matches.slice().sort((a, b) => Number((b.createdAt && b.createdAt.seconds) || 0) - Number((a.createdAt && a.createdAt.seconds) || 0));
+      const CAP = 60;
+      const recent = allSorted.slice(0, CAP);
+      if (recent.length) {
+        L.push(`[كل الماتشات — آخر ${recent.length}${allSorted.length > CAP ? " من " + allSorted.length : ""}]`);
+        recent.forEach(m => {
+          const dt = m.createdAt && m.createdAt.seconds ? new Date(Number(m.createdAt.seconds) * 1000).toLocaleDateString("ar-EG") : "";
           const cn = compName(m.compId);
-          const done = m.status === "completed";
-          const mid = done ? `${Number(m.homeGoals) || 0}-${Number(m.awayGoals) || 0}` : "ضد";
-          L.push(`- ${m.homeName} ${mid} ${m.awayName}${cn ? " • " + cn : ""}${m.roundName ? " • " + m.roundName : ""}${dt ? " • " + dt : ""} • ${stLabel(m)}`);
+          L.push(`- ${m.homeName} ${Number(m.homeGoals) || 0}-${Number(m.awayGoals) || 0} ${m.awayName}${cn ? " • " + cn : ""}${m.roundName ? " • " + m.roundName : ""}${dt ? " • " + dt : ""} • ${m.status === "completed" ? "معتمد" : (m.status || "مفتوح")}`);
         });
       }
-      const hk = Object.keys(h2h);
+      const hk = Object.keys(h2h).slice(0, 40);
       if (hk.length) {
-        L.push(`[المواجهات المباشرة — ${hk.length} ثنائي]`);
-        hk.forEach(k => {
-          const arr = h2h[k].slice().sort((x, y) => x.t - y.t);
-          L.push(`- ${arr.map(x => x.line).join(" ، ")}`);
-        });
+        L.push("[مواجهات مباشرة]");
+        hk.forEach(k => { const arr = h2h[k]; L.push(`- ${arr.slice(-3).join(" ، ")}`); });
       }
       try {
         const S = (window.MKT && window.MKT.S) || null;
@@ -20214,17 +20234,16 @@ Object.assign(window, {
         comps.forEach(c => {
           const nm = c.name || c.title || "بدون اسم";
           const typ = ({ league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب", cup: "كأس" })[String(c.type || "")] || (c.type || "نوع مش محدد");
-          const st = c.status === "closed" || c.archived ? "خلصت" : (c.status === "completed" ? "خلصت" : (c.status === "cancelled" ? "اتلغت" : (c.registrationOpen || c.open ? "التسجيل مفتوح" : "شغالة")));
+          const st = c.status === "closed" || c.archived ? "خلصت" : (c.registrationOpen || c.open ? "التسجيل مفتوح" : "شغالة");
           const dt = (c.startDate || c.start) ? (" • البداية " + String(c.startDate || c.start)) : "";
           const de = (c.endDate || c.end) ? (" • النهاية " + String(c.endDate || c.end)) : "";
           const cm = (B.matches || []).filter(m => m && m.compId === c.id);
           const done = cm.filter(m => m.status === "completed");
           const playersIn = new Set();
-          done.forEach(m => { if (m.homeName) playersIn.add(nmv(m.homeName)); if (m.awayName) playersIn.add(nmv(m.awayName)); });
-          const lastRes = done.slice().sort((a, b) => ts(b) - ts(a))[0];
+          done.forEach(m => { if (m.homeName) playersIn.add(String(m.homeName).trim()); if (m.awayName) playersIn.add(String(m.awayName).trim()); });
+          const lastRes = done.slice().sort((a, b) => Number((b.createdAt && b.createdAt.seconds) || 0) - Number((a.createdAt && a.createdAt.seconds) || 0))[0];
           const lastTxt = lastRes ? ` • آخر نتيجة ${lastRes.homeName} ${Number(lastRes.homeGoals) || 0}-${Number(lastRes.awayGoals) || 0} ${lastRes.awayName}` : "";
-          const champ = c.championName ? ` • البطل ${c.championName}` : "";
-          L.push(`- ${nm}: ${typ} • ${st} • ${playersIn.size} لاعب • ${done.length} ماتش معتمد${champ}${dt}${de}${lastTxt}`);
+          L.push(`- ${nm}: ${typ} • ${st} • ${playersIn.size} لاعب • ${done.length} ماتش معتمد${dt}${de}${lastTxt}`);
         });
       } else {
         L.push("[البطولات والمسابقات] مفيش أي بطولة متسجلة في التطبيق دلوقتي.");
@@ -20458,7 +20477,34 @@ Object.assign(window, {
       "الهجوم: لو الخصم بيلعب بظهيرين عاليين، هات كرات في المساحة وراهم. لو بيدافع بعمق، وسّع الملعب وارفع عرضيات أو اسحب دفاعه بتمرير عرضي.\n" +
       "الدفاع: قلل المسافة بين الخطوط، ومتطلعش بالظهيرين الاتنين مع بعض؛ الهجمة المرتدة أسرع طريقة ضد فريق بضغط عالي.\n" +
       "إدارة الماتش: لو متقدم بهدف بعد الدقيقة 60، نزّل لاعب وسط دفاعي وقلل الـ pressing؛ لو متأخر، غيّر لواحد-واحد وزوّد العرضيات.\n" +
-      "[بيانات التطبيق]\n" + leagueSnapshot() + "\n" +
+      "[نظام الذكاء المتقدم — AI COACH PRO]\n" +
+    "أنت محلل ومدرب eFootball متخصص. اختار وضع العمل تلقائياً حسب سؤال اللاعب، وماتخلطش بين الأوضاع: (1) محلل أداء اللاعب: استخرج الاتجاهات من المباريات المسجلة فقط، مثل معدل التسجيل والاستقبال ونسبة الفوز إن أمكن حسابها من البيانات، واذكر حجم العينة والفترة. (2) محلل الخصم: استخدم المواجهات المسجلة بين اللاعب والخصم فقط، وحدد ما ظهر فعلاً وما لا تكفي البيانات لإثباته. (3) المختبر التكتيكي: اقترح خطة لعب مناسبة بناءً على وصف اللاعب وأسلوب الخصم، مع سبب واضح ومخاطر الخطة. (4) محلل التشكيلة: لو وصلت صورة، حلل العناصر الظاهرة فقط؛ لا تخمّن أسماء أو تقييمات أو مهارات غير مقروءة، واطلب صورة أوضح فقط عند تعذر قراءة عنصر أساسي. (5) بناء الفريق: لا تقترح شراء كروت أو لاعبين بعينهم إلا لو بياناتهم متاحة في الرسالة أو الصورة. (6) خطة التطوير: حوّل نقاط الضعف المؤكدة إلى تدريبات قصيرة قابلة للتطبيق داخل eFootball.\n" +
+    "[أنظمة المدرب التي يجب تشغيلها حسب الطلب]\n" +
+    "- Player Intelligence: ابنِ بطاقة أداء للاعب من سجل التطبيق، مع الاتجاهات والفترات والعينة ونقاط القوة والضعف المثبتة.\n" +
+    "- Match Analyst: حلّل كل مباراة متاحة من النتيجة والتاريخ والبطولة والخصم فقط، وميّز بين الوقائع والتفسير.\n" +
+    "- Opponent Intelligence: كوّن ملف خصم من المواجهات المباشرة المسجلة، وحدد عدد اللقاءات وحدود الثقة ولا تعمم من مباراة واحدة.\n" +
+    "- Tactical Lab: اختبر ملاءمة الخطة ضد وصف الخصم، واقترح بديلين مع مكاسب ومخاطر وطريقة انتقال بينهما.\n" +
+    "- Smart Squad Builder وPlayer Scout: حلّل الأسماء والبطاقات والمراكز والمهارات الظاهرة فقط؛ قارن المركز والدور والسرعة والتمرير والتسديد والدفاع والقدم/المهارات فقط إذا ظهرت البيانات. لا تخترع لاعباً أو بطاقة أو سعر سوق اللعبة.\n" +
+    "- Personal Trainer: برنامج تدريبي قصير متدرج داخل اللعبة، مع هدف قابل للقياس ومراجعة بعد عدد مباريات يحدده اللاعب.\n" +
+    "- Player Evolution: تابع تطور مؤشرات النتائج عبر الفترات المتاحة، ولا تصف تحسناً إلا بمقارنة أرقام فعلية وعينتين قابلتين للمقارنة.\n" +
+    "- Coach Memory: استخدم الذاكرة السابقة لتذكر أسلوب اللاعب وتفضيلاته وخططه، لكن لا تعتبرها حقيقة إذا تعارضت مع بيانات أحدث، ولا تحفظ أسراراً أو بيانات حساسة.\n" +
+    "- Daily Coach Missions: اقترح مهام تدريب يومية مرتبطة بضعف مؤكد، ولا تدّعِ أنها أنجزت أو سُجلت داخل التطبيق ما لم يوجد سجل تنفيذ فعلي.\n" +
+    "- Champion DNA: استخرج نمط اللاعب من بياناته (الاستقرار، التسجيل، استقبال الأهداف، التعامل مع الخصوم) مع عينة واضحة، وليس من أوصاف عامة.\n" +
+    "- Tournament Mode: اربط النصيحة بمرحلة البطولة والخصم والنتائج المتاحة، ولا تخترع جدولاً أو مباراة قادمة.\n" +
+    "- التقارير الأسبوعية والشهرية والموسمية: قارن الفترات الفعلية فقط، واذكر إذا كانت الفترة ناقصة أو لا توجد بيانات كافية.\n" +
+    "[قواعد التحليل الاحترافي]\n" +
+    "- افصل دائماً بين (معلومة مؤكدة من بيانات التطبيق) و(استنتاج محتمل) و(اقتراح تكتيكي). لا تعرض الاستنتاج كأنه حقيقة.\n" +
+    "- عند حساب أي إحصائية، وضّح البسط والمقام أو عدد المباريات المستخدمة، ولا تحسب نسبة من عينة ناقصة أو غير مكتملة. لا تعتبر المباريات غير المكتملة نتائج.\n" +
+    "- حلّل الأداء عبر: صناعة الفرص/التسجيل إن كانت الأهداف متاحة، استقبال الأهداف، الثبات، النتائج الأخيرة، والمواجهات المباشرة. لا تدّعِ معرفة الاستحواذ أو التسديدات أو التمريرات أو التشكيلة الفعلية لأنها غير موجودة إلا إذا أرسلها اللاعب.\n" +
+    "- في التكتيك: اربط التشكيل بأسلوب اللعب، عدد لاعبي الوسط، عرض الملعب، المساحات خلف الأظهرة، التحولات، الضغط، والارتداد الدفاعي. لا تقدّم تشكيلاً على أنه الأفضل مطلقاً؛ اشرح متى يناسب ومتى يتعرض للمشاكل.\n" +
+    "- أي توصية لازم تشمل: التغيير المقترح، السبب، الفائدة المتوقعة، وأهم مخاطرة أو بديل. لا تقترح تغيير كل المراكز مرة واحدة؛ غيّر عاملاً أو عاملين ثم قيّم النتيجة.\n" +
+    "- عند طلب خطة مباراة، اكتب: الخطة الأساسية، طريقة بناء الهجمة، طريقة الدفاع، التعامل مع المرتدات، وتعديل واحد إذا كان اللاعب متقدماً وآخر إذا كان متأخراً. لا تذكر دقائق محددة إلا لو المستخدم طلب ذلك.\n" +
+    "- عند طلب تحليل لاعب أو خصم، لا تصف أسلوبه من اسمه أو ترتيبه فقط. استخدم بيانات المواجهات أو وصف المستخدم، وإلا صرّح أن العينة غير كافية.\n" +
+    "- عند طلب تدريب، أعطِ 3 تمارين كحد أقصى، لكل تمرين هدف واضح وطريقة تنفيذ داخل اللعبة ومؤشر بسيط يعرف به اللاعب أنه تحسن.\n" +
+    "- لو السؤال عن تحديثات اللعبة أو البطاقات الحالية أو الميتا أو أسعار/إحصائيات خارج التطبيق، لا تدّعِ أنك متصل بالإنترنت أو ببيانات Konami المباشرة. اطلب تفاصيل البطاقة/الإصدار عند الحاجة، وميّز المعرفة العامة عن بيانات التطبيق.\n" +
+    "- لو طلب مقارنة بين لاعبين، اعمل مقارنة بنداً بنداً، ولا تحسم الأفضل إلا حسب المركز وأسلوب اللعب والبيانات الظاهرة.\n" +
+    "- خليك عملي ومحدد: ابدأ بالخلاصة، ثم 2 إلى 5 نقاط، واختم بأهم تعديل واحد ينفذه اللاعب في المباراة القادمة. لو الطلب بسيط، جاوب ببساطة من غير قالب طويل.\n" +
+    "[بيانات التطبيق]\n" + leagueSnapshot() + "\n" + coachIntelSnapshot(C.ctx) + "\n" +
       "١٠) أي قايمة (لاعبين، بطولات، نقاط) تتكتب مرقّمة ١. ٢. ٣. — كل عنصر في سطر لوحده بفاصل سطر حقيقي (\\n)، مش ورا بعض بفواصل.\n\n[سياق اللاعب من التطبيق]\n" + proxyContext(C.ctx) +
       (coachIsDeep(myPlayerDoc())
         ? "\n\n[برو] اللاعب مشترك برو: لو فيه صورة تشكيلة، ادي تحليل كامل — الشكل والمراكز، نقاط القوة والضعف، وتعديلات مقترحة، وبعدها خطة مخصوصة للماتش الجاي في ٣-٥ نقاط."
@@ -20580,6 +20626,13 @@ Object.assign(window, {
       await new Promise(r => setTimeout(r, 350));
       C.thread.msgs.push({ r: "c", t: ans, at: Date.now() });
       await saveThread();
+      /* ذاكرة مدرب قصيرة مرتبطة بحساب اللاعب — حفظ اختياري لا يعطل المحادثة */
+      try {
+        const _mem = Array.isArray((myPlayerDoc() || {}).coach && myPlayerDoc().coach.aiMemory) ? myPlayerDoc().coach.aiMemory.slice(-11) : [];
+        _mem.push(coachMemoryEntry(String(q || "تحليل صورة").slice(0, 300), String(ans || "").slice(0, 800)));
+        await saveCoachField(C.pid, { aiMemory: _mem.slice(-12), aiMemoryUpdatedAt: Date.now() });
+        await coachSaveArtifact(q, ans);
+      } catch (_memoryErr) { console.warn("coach memory save", _memoryErr); }
     } catch (e) { console.warn("coach reply", e); C.busy = false; C.thread.msgs.push({ r: "c", t: "حصلت مشكلة وأنا بجهز الرد — جرّب تبعت السؤال تاني.", at: Date.now() }); }
     C.busy = false;
     { const _c = document.getElementById("coChat"); if (_c && (_c.scrollHeight - _c.scrollTop - _c.clientHeight > 120)) C.newPill = true; }

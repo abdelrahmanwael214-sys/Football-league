@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.24.157">
+    <meta name="plh-build" content="2026.12.24.158">
     <meta name="mobile-web-app-capable" content="yes">
     <title>دوري المحترفين | Pro League Hub</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -4348,7 +4348,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.24.157";
+        const PLH_APP_VERSION = "2026.12.24.158";
         function plhVerNum(v) { return String(v || "").split(/[^0-9]+/).filter(Boolean).map(Number); }
         function plhVerNewer(remote, local) {
             const a = plhVerNum(remote), b = plhVerNum(local);
@@ -20026,11 +20026,27 @@ Object.assign(window, {
     const stamp = Date.now();
     /* بنكتب كل رسالة في خريطة M بمفتاحها: كتابتين ورا بعض بيتجمعوا، مش بيمسحوا بعض */
     const M = {};
-    (th.msgs || []).forEach((m, i) => { if (!m) return; const k = msgKey(m, i); M[k] = Object.assign({}, m, { k }); });
+    (th.msgs || []).forEach((m, i) => {
+      if (!m) return;
+      const k = msgKey(m, i);
+      const mm = Object.assign({}, m, { k });
+      /* الصورة مش بتتخزن جوه المحادثة: مستند واحد أقصى 1MB، وصورة واحدة بتعديه */
+      if (mm.img && String(mm.img).length > 8000) { mm.imgDoc = mm.imgDoc || ""; mm.img = ""; }
+      M[k] = mm;
+    });
+    const _keys = Object.keys(M);
+    const _tooBig = _keys.length > 120;
     /* الكاش المحلي بعد ما المفاتيح تتثبت — عشان المراجعة ما تعملش نسخ مكررة */
     try { localStorage.setItem("plh_coach_th_" + C.pid, JSON.stringify(th)); } catch (e) {}
+    let _patchM = M;
+    if (_tooBig) {
+      /* سقف للخريطة: بنسيب آخر 120 رسالة ونكتب المستند من الأول (مسح الباقي) */
+      const _sorted = _keys.sort((a, b) => Number(M[a].at || 0) - Number(M[b].at || 0)).slice(-120);
+      _patchM = {};
+      _sorted.forEach(k => { _patchM[k] = M[k]; });
+    }
     try {
-      await setDoc(doc(db, "coach_threads", C.pid), { M, open: !!th.open, startedAt: Number(th.startedAt || 0) || 0, updatedAt: serverTimestamp(), localStamp: stamp }, { merge: true });
+      await setDoc(doc(db, "coach_threads", C.pid), { M: _patchM, open: !!th.open, startedAt: Number(th.startedAt || 0) || 0, updatedAt: serverTimestamp(), localStamp: stamp }, { merge: !_tooBig });
       return;
     } catch (e) {
       /* ما نعلنش فشل غير لما نتأكد: قراءة واحدة للمستند ومقارنة */
@@ -20124,10 +20140,17 @@ Object.assign(window, {
         const diff = (r.gf || 0) - (r.ga || 0);
         L.push(`${i + 1}. ${n} — ${Number(p.points || 0)} نقطة (${r.w || 0} فوز، ${r.d || 0} تعادل، ${r.l || 0} خسارة، له ${r.gf || 0}، عليه ${r.ga || 0}، فرق ${diff >= 0 ? "+" : ""}${diff}، شباك نظيفة ${r.cs || 0}، ${Number(p.trophies || 0)} بطولة)`);
       });
-      const recent = matches.slice().sort((a, b) => Number((b.createdAt && b.createdAt.seconds) || 0) - Number((a.createdAt && a.createdAt.seconds) || 0)).slice(0, 12);
+      const compName = (id) => { try { const c = (B.comps || []).find(x => x && String(x.id) === String(id)); return c ? (c.name || "") : ""; } catch (e) { return ""; } };
+      const allSorted = matches.slice().sort((a, b) => Number((b.createdAt && b.createdAt.seconds) || 0) - Number((a.createdAt && a.createdAt.seconds) || 0));
+      const CAP = 60;
+      const recent = allSorted.slice(0, CAP);
       if (recent.length) {
-        L.push("[آخر النتايج]");
-        recent.forEach(m => L.push(`- ${m.homeName} ${Number(m.homeGoals) || 0}-${Number(m.awayGoals) || 0} ${m.awayName}${m.roundName ? " (" + m.roundName + ")" : ""}`));
+        L.push(`[كل الماتشات — آخر ${recent.length}${allSorted.length > CAP ? " من " + allSorted.length : ""}]`);
+        recent.forEach(m => {
+          const dt = m.createdAt && m.createdAt.seconds ? new Date(Number(m.createdAt.seconds) * 1000).toLocaleDateString("ar-EG") : "";
+          const cn = compName(m.compId);
+          L.push(`- ${m.homeName} ${Number(m.homeGoals) || 0}-${Number(m.awayGoals) || 0} ${m.awayName}${cn ? " • " + cn : ""}${m.roundName ? " • " + m.roundName : ""}${dt ? " • " + dt : ""} • ${m.status === "completed" ? "معتمد" : (m.status || "مفتوح")}`);
+        });
       }
       const hk = Object.keys(h2h).slice(0, 40);
       if (hk.length) {
@@ -21843,7 +21866,7 @@ Object.assign(window, {
         ? `<div class="co-ava-me">${esc(String((p.name || "?").trim().charAt(0)))}</div>`
         : `<div class="co-ava-coach"><img src="coach_avatar_small.png" alt="" onload="this.parentNode.classList.add('on')" onerror="this.parentNode.classList.add('noimg');this.remove()"><span>م</span></div>`;
       const avaCell = lastOfGroup ? ava : `<div class="co-ava-ghost"></div>`;
-      const body = `${m.img ? `<img class="co-img" src="${m.img}" alt="">` : ""}${m.voice ? `<div class="co-myvoice"><button class="co-myvoice-btn" type="button" onclick="coachPlayMine(${i})">${(window.__minePlaying === i) ? "■" : "▶"}</button><span class="co-myvoice-dur">${m.sending ? "بيتبعت…" : (m.voice.dur ? m.voice.dur + "″" : "🎙️")}</span>${m.failed ? `<span class="co-myvoice-dur" style="color:#fca5a5">ما اتبعتش</span>` : ""}</div>${m.t ? `<div class="co-myvoice-txt">${fmt(m.t)}</div>` : ""}` : fmt(m.t)}`;
+      const body = `${m.img ? `<img class="co-img" src="${m.img}" alt="">` : (m.imgDoc ? `<div class="co-img-ph" onclick="coachLoadImg('${esc(m.imgDoc)}')">📷 صورة — اضغط لعرضها</div>` : "")}${m.voice ? `<div class="co-myvoice"><button class="co-myvoice-btn" type="button" onclick="coachPlayMine(${i})">${(window.__minePlaying === i) ? "■" : "▶"}</button><span class="co-myvoice-dur">${m.sending ? "بيتبعت…" : (m.voice.dur ? m.voice.dur + "″" : "🎙️")}</span>${m.failed ? `<span class="co-myvoice-dur" style="color:#fca5a5">ما اتبعتش</span>` : ""}</div>${m.t ? `<div class="co-myvoice-txt">${fmt(m.t)}</div>` : ""}` : fmt(m.t)}`;
       const txtLen = mine ? 0 : speakable(m.t).length;
       const vbOn = !mine && !m.err && TTS_OK && C.voiceOn && st.voiceLeft > 0 && txtLen > 0 && txtLen <= TTS_MAX_CHARS && vbState(i).state !== "fail";
       const cardHTML = (m.card && C.pendingCmd) ? adminCardHTML() : "";
@@ -22394,6 +22417,18 @@ Object.assign(window, {
     render();
     await sendMessage("دي صورة تشكيلتي — حلّلها واديني رأيك في مراكزي");
   };
+  window.coachLoadImg = async (docId) => {
+    try {
+      const snap = await getDoc(doc(db, "coach_images", docId));
+      if (!snap || !snap.exists()) return B.showToast("الصورة مش موجودة", true);
+      const d = snap.data() || {};
+      const src = d.b64 ? ("data:" + (d.mime || "image/jpeg") + ";base64," + d.b64) : (d.data || "");
+      if (!src) return B.showToast("الصورة مش موجودة", true);
+      const m = (C.thread.msgs || []).find(x => x && x.imgDoc === docId);
+      if (m) m.img = src;
+      render();
+    } catch (e) { B.showToast("مش قادرين نجيب الصورة", true); }
+  };
   window.coachPickImage = () => { const el = document.getElementById("coFile"); if (el) el.click(); };
   window.coachClearImg = () => { C.img = null; render(); };
   window.coachOnFile = async (input) => {
@@ -22476,6 +22511,7 @@ Object.assign(window, {
     .co-use-i{font-size:9.5px;font-weight:700;color:#cbd5e1;background:rgba(148,163,184,.14);border:1px solid rgba(148,163,184,.22);border-radius:999px;padding:1px 7px;line-height:1.7}
     .co-use-i b{color:#93c5fd;font-weight:900}
     .co-use-i i{font-style:normal;color:#86efac;font-weight:800}
+    .co-img-ph{font-size:11px;font-weight:800;color:#cbd5e1;background:rgba(148,163,184,.16);border:1px dashed rgba(148,163,184,.4);border-radius:10px;padding:8px 10px;text-align:center;cursor:pointer}
     .co-discl{font-size:9.5px;line-height:1.5;color:#94a3b8;text-align:center;padding:2px 10px 4px;opacity:.85}
     body[data-theme="light"] .co-discl{color:#64748b}
     .co-compose-off{flex-direction:column;gap:8px;padding:12px;cursor:pointer}

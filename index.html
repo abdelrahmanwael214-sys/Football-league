@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.24.184">
+    <meta name="plh-build" content="2026.12.24.185">
     <meta name="mobile-web-app-capable" content="yes">
     <title>دوري المحترفين | Pro League Hub</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -4352,7 +4352,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.24.184";
+        const PLH_APP_VERSION = "2026.12.24.185";
         try { window.PLH_APP_VERSION = PLH_APP_VERSION; } catch (e) {}
         function plhVerNum(v) { return String(v || "").split(/[^0-9]+/).filter(Boolean).map(Number); }
         function plhVerNewer(remote, local) {
@@ -20217,6 +20217,11 @@ Object.assign(window, {
       const mm = Object.assign({}, m, { k });
       /* الصورة مش بتتخزن جوه المحادثة: مستند واحد أقصى 1MB، وصورة واحدة بتعديه */
       if (mm.img && String(mm.img).length > 8000) { mm.imgDoc = mm.imgDoc || ""; mm.img = ""; }
+      /* الفويس مش بيتخزن جوه المحادثة: الصوت مئات الكيلوبايت وبيعدّي حد المستند 1MB —
+         بنسيب المدة بس، والصوت بيفضل في الذاكرة/الكاش المحلي */
+      if (mm.voice && mm.voice.src && String(mm.voice.src).length > 2000) {
+        mm.voice = { dur: Number(mm.voice.dur) || 0, local: true, notStored: true };
+      }
       M[k] = mm;
     });
     const _keys = Object.keys(M);
@@ -20231,6 +20236,7 @@ Object.assign(window, {
       _sorted.forEach(k => { _patchM[k] = M[k]; });
     }
     try {
+      /* M بس — مصفوفة msgs القديمة مش بتتكتب تاني، فمفيش نسختين بيكبروا مع بعض */
       await setDoc(doc(db, "coach_threads", C.pid), { M: _patchM, open: !!th.open, startedAt: Number(th.startedAt || 0) || 0, updatedAt: serverTimestamp(), localStamp: stamp }, { merge: !_tooBig });
       th.savedAt = stamp;
       th.remoteSyncedAt = stamp;

@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.24.160">
+    <meta name="plh-build" content="2026.12.24.164">
     <meta name="mobile-web-app-capable" content="yes">
     <title>دوري المحترفين | Pro League Hub</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -4348,7 +4348,8 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.24.163";
+        const PLH_APP_VERSION = "2026.12.24.164";
+        try { window.PLH_APP_VERSION = PLH_APP_VERSION; } catch (e) {}
         function plhVerNum(v) { return String(v || "").split(/[^0-9]+/).filter(Boolean).map(Number); }
         function plhVerNewer(remote, local) {
             const a = plhVerNum(remote), b = plhVerNum(local);
@@ -4437,6 +4438,22 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
             finally { plhUpdBusy = false; }
             try {
                 if (!remote || remote === String(PLH_APP_VERSION)) { plhUpdClearTry(); return; }   /* إحنا على النسخة الصح */
+                /* مفيش ريلود تلقائي خالص: بنعرض الشريط مرة واحدة لكل نسخة جديدة،
+                   ولو قفله بنسجّل النسخة فمش بنسأل عنها تاني، ومش بنقاطع المدرب ولا الكتابة. */
+                try {
+                    /* نسخة أحدث بجد بس — لو نفس النسخة أو أقدم مفيش أي تنبيه */
+                    if (!plhVerNewer(String(remote), String(PLH_APP_VERSION))) return;
+                    const dv = localStorage.getItem("plh_upd_dismissed") || "";
+                    if (dv === String(remote)) return;
+                    if (sessionStorage.getItem("plh_upd_s_" + remote) === "1") return;
+                    const inCoach = (() => { try { return plhNavCur() === "coachSec"; } catch (e) { return false; } })();
+                    const typing = (() => { try { const a = document.activeElement; return !!(a && (a.tagName === "INPUT" || a.tagName === "TEXTAREA" || a.isContentEditable)); } catch (e) { return false; } })();
+                    if (!inCoach && !typing) {
+                        const b = document.getElementById("plhUpdBar");
+                        if (b) { b.setAttribute("data-v", String(remote)); b.style.display = "flex"; try { sessionStorage.setItem("plh_upd_s_" + remote, "1"); } catch (e) {} }
+                    }
+                } catch (e) {}
+                return;
                 if (plhUpdateBlocked()) {
                     try { showToast("فيه نسخة جديدة — بنحدّث التطبيق دلوقتي"); } catch (e) {}
                     await new Promise(r => setTimeout(r, 1500));
@@ -22804,8 +22821,9 @@ Object.assign(window, {
 
 </script>
 
-<div id="plhUpdBar" style="display:none;position:fixed;left:0;right:0;bottom:78px;z-index:900;justify-content:center;pointer-events:none">
-  <button type="button" onclick="location.reload()" style="pointer-events:auto;border:0;border-radius:999px;padding:9px 16px;font-size:12px;font-weight:900;background:#7c3aed;color:#fff;box-shadow:0 8px 24px rgba(0,0,0,.45)">في تحديث جديد — اضغط للتحديث</button>
+<div id="plhUpdBar" style="display:none;position:fixed;left:0;right:0;bottom:78px;z-index:900;justify-content:center;align-items:center;gap:8px;pointer-events:none">
+  <button type="button" onclick="(function(b){try{var v=b.getAttribute('data-v')||'';if(v)localStorage.setItem('plh_upd_dismissed',v);}catch(e){}location.reload();})(document.getElementById('plhUpdBar'))" style="pointer-events:auto;border:0;border-radius:999px;padding:9px 16px;font-size:12px;font-weight:900;background:#7c3aed;color:#fff;box-shadow:0 8px 24px rgba(0,0,0,.45)">في تحديث جديد — اضغط للتحديث</button>
+  <button type="button" aria-label="بعدين" onclick="(function(b){try{var v=b.getAttribute('data-v')||'';if(v)localStorage.setItem('plh_upd_dismissed',v);}catch(e){}b.style.display='none';})(document.getElementById('plhUpdBar'))" style="pointer-events:auto;border:0;border-radius:999px;width:32px;height:32px;background:rgba(148,163,184,.28);color:#e2e8f0;font-size:14px;font-weight:900">✕</button>
 </div>
 <div id="plhBootFail" style="display:none;position:fixed;left:0;right:0;top:0;bottom:0;z-index:9500;background:#070b14;align-items:center;justify-content:center;flex-direction:column;gap:14px;padding:28px;text-align:center">
   <div style="font-size:16px;font-weight:900;color:#fff">الصفحة ما اتحمّلتش</div>
@@ -22852,20 +22870,54 @@ Object.assign(window, {
 </script>
 <script>
 (function(){
-  var BUILT = (document.querySelector('meta[name="plh-build"]')||{}).content || "";
-  if (!BUILT) return;
+  var KEY = "plh_upd_dismissed";
+  function curBuild(){
+    try { if (window.PLH_APP_VERSION) return String(window.PLH_APP_VERSION); } catch (e) {}
+    var m = (document.querySelector('meta[name="plh-build"]') || {}).content || "";
+    return String(m);
+  }
+  function dismissed(){ try { return localStorage.getItem(KEY) || ""; } catch (e) { return ""; } }
+  function newer(a, b){
+    var pa = String(a || "").split(/[^0-9]+/).filter(function(x){ return x !== ""; }).map(Number);
+    var pb = String(b || "").split(/[^0-9]+/).filter(function(x){ return x !== ""; }).map(Number);
+    var n = Math.max(pa.length, pb.length);
+    for (var i = 0; i < n; i++) { var x = pa[i] || 0, y = pb[i] || 0; if (x !== y) return x > y; }
+    return false;
+  }
+  function busyNow(){
+    try {
+      var a = document.activeElement;
+      if (a && (a.tagName === "INPUT" || a.tagName === "TEXTAREA" || a.isContentEditable)) return true;
+      var coach = document.getElementById("coachSec");
+      if (coach && !coach.classList.contains("hidden")) return true;
+      var cur = (typeof window.plhNavCur === "function" ? window.plhNavCur() : "");
+      if (cur === "coachSec") return true;
+    } catch (e) {}
+    return false;
+  }
   var last = 0, busy = false;
   function check(){
-    if (busy || Date.now() - last < 60000) return;
+    if (document.hidden) return;
+    if (busy || Date.now() - last < 90000) return;
     last = Date.now(); busy = true;
     fetch("version.json?cb=" + Date.now(), { cache: "no-store" })
       .then(function(r){ return r.ok ? r.json() : null; })
-      .then(function(j){ if (j && j.version && String(j.version) !== String(BUILT)) { var b = document.getElementById("plhUpdBar"); if (b) b.style.display = "flex"; } })
+      .then(function(j){
+        if (!j || !j.version) return;
+        var v = String(j.version), cur = curBuild();
+        if (!cur || !newer(v, cur)) return;
+        if (dismissed() === v) return;
+        try { if (sessionStorage.getItem("plh_upd_s_" + v) === "1") return; } catch (e) {}
+        if (busyNow()) return;
+        var b = document.getElementById("plhUpdBar");
+        if (b) { b.setAttribute("data-v", v); b.style.display = "flex"; try { sessionStorage.setItem("plh_upd_s_" + v, "1"); } catch (e) {} }
+      })
       .catch(function(){})
       .then(function(){ busy = false; });
   }
-  document.addEventListener("visibilitychange", function(){ if (!document.hidden) setTimeout(check, 1500); });
-  setTimeout(check, 5000);
+  document.addEventListener("visibilitychange", function(){ if (!document.hidden) setTimeout(check, 2000); });
+  setTimeout(check, 6000);
+  setInterval(function(){ if (!document.hidden) check(); }, 90000);
 })();
 </script>
 

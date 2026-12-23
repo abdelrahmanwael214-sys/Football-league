@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.24.181">
+    <meta name="plh-build" content="2026.12.24.182">
     <meta name="mobile-web-app-capable" content="yes">
     <title>دوري المحترفين | Pro League Hub</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -4352,7 +4352,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.24.181";
+        const PLH_APP_VERSION = "2026.12.24.182";
         try { window.PLH_APP_VERSION = PLH_APP_VERSION; } catch (e) {}
         function plhVerNum(v) { return String(v || "").split(/[^0-9]+/).filter(Boolean).map(Number); }
         function plhVerNewer(remote, local) {
@@ -4915,8 +4915,20 @@ window.plhDebugRole = () => {
             $("lightboxModal").classList.remove("hidden");
         };
 
+        /* ضربة مزدوجة أو دبل كليك ميعملوش إشعارين: نفس النوع + نفس النص خلال ٦٠ ثانية = واحد بس */
+        const PLH_NOTIF_RECENT = new Map();
+        function plhNotifDup(type, title, body, toId) {
+            const key = [type, title, body, toId || ""].join("|");
+            const now = Date.now();
+            const last = Number(PLH_NOTIF_RECENT.get(key) || 0);
+            if (last && now - last < 60000) return true;
+            PLH_NOTIF_RECENT.set(key, now);
+            if (PLH_NOTIF_RECENT.size > 200) { const it = PLH_NOTIF_RECENT.keys(); for (let i = 0; i < 100; i++) { const k = it.next(); if (k.done) break; PLH_NOTIF_RECENT.delete(k.value); } }
+            return false;
+        }
         async function pushNotification(type, title, body, toId) {
             try {
+                if (plhNotifDup(type, title, body, toId)) return;   /* نفس الإشعار تاني = مش بنكتبه */
                 const row = { type, title, body, createdAt: serverTimestamp() };
                 /* إشعار موجّه للاعب واحد بس (طلب استثمار فيك) — من غير toId الإشعار للكل زي الأول */
                 if (toId) row.toId = String(toId);
@@ -20590,6 +20602,7 @@ Object.assign(window, {
     const _now = Date.now();
     if (window.__plhLastSend && window.__plhLastSend.sig === _sig && (_now - window.__plhLastSend.at) < 2500) return;
     window.__plhLastSend = { sig: _sig, at: _now };
+    try { if (C.voiceOn) ttsUnlock(); } catch (e) {}   /* نفس اللمسة اللي بعتت = إذن الصوت */
     /* الكومبوزر بيتفضّى لحظة الإرسال — مش بعد الرد */
     try {
       const _inp = document.getElementById("coInput");
@@ -20685,7 +20698,7 @@ Object.assign(window, {
     { const _c = document.getElementById("coChat"); if (_c && (_c.scrollHeight - _c.scrollTop - _c.clientHeight > 120)) C.newPill = true; }
     C.forceBottom = true;
     render();
-    if (C.voiceOn && TTS_OK) {
+    if (C.voiceOn && TTS_OK && voicePaid()) {
       const last = (C.thread.msgs || []).length - 1;
       const lm = C.thread.msgs[last];
       if (lm && lm.r === "c" && !lm.err && speakable(lm.t).length > 0 && speakable(lm.t).length <= TTS_MAX_CHARS) voiceTap(last);
@@ -20694,6 +20707,14 @@ Object.assign(window, {
 
   /* ---------- الصوت (Web Speech) ---------- */
   let TTS_VOICE = null, TTS_OK = false, TTS_TRIED = false, TTS_ENGINE = "none", TTS_AUDIO = null, TTS_PROXY_DEAD = false;
+  /* عنصر صوت واحد بيتفتح من أول لمسة (الإرسال) — بعدها الرد بيتكلم لوحده من غير لمسة تانية */
+  let TTS_EL = null;
+  const TTS_SILENT = "data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAgD4AAAB9AAACABAAZGF0YQAAAAA=";
+  function ttsEl() { if (!TTS_EL) { try { TTS_EL = new Audio(); TTS_EL.preload = "auto"; } catch (e) { TTS_EL = null; } } return TTS_EL; }
+  function ttsUnlock() {
+    try { const a = ttsEl(); if (!a || a.__blessed) return; a.__blessed = true; a.muted = true; a.src = TTS_SILENT;
+      const p = a.play(); if (p && p.catch) p.catch(() => {}); } catch (e) {}
+  }
   let TTS_NETFAILS = 0, TTS_WARNED = false;
   const TTS_CACHE = new Map();
   const TTS_MAX_CHARS = 1200;
@@ -20831,7 +20852,7 @@ Object.assign(window, {
   /* الرد الجديد بيتسمع لوحده لما الصوت شغال — مش محتاج يدوس سماعة */
   function coachAutoPlay(i) {
     try {
-      if (!C.voiceOn || !TTS_OK) return;
+      if (!C.voiceOn || !TTS_OK || !voicePaid()) return;
       const m = (C.thread && C.thread.msgs || [])[i];
       if (!m || m.r !== "c" || m.err || !String(m.t || "").trim()) return;
       setTimeout(() => { try { voiceTap(i); } catch (e) {} }, 300);
@@ -21491,7 +21512,7 @@ Object.assign(window, {
     return j;
   }
   /* المايك: تسجيل جوه التطبيق لو الإذن اتقبل، وإلا بيكمّل باختيار تسجيل جاهز */
-  const REC = { on: false, rec: null, chunks: [], t0: 0, iv: null, stream: null, starting: false, sending: false, lastSig: "", lastAt: 0 };
+  const REC = { on: false, rec: null, chunks: [], t0: 0, iv: null, stream: null, starting: false, sending: false, lastSig: "", lastAt: 0, previewEl: null, previewOn: false, played: false };
   /* تشخيص المايك: بنطبع اللي حصل بالظبط بدل ما يفضل ساكت */
   const MICD = { a: "", v: "", resumes: 0 };
   function micShortErr(e) {
@@ -21538,7 +21559,7 @@ Object.assign(window, {
       <button class="co-rb-x" type="button" onclick="coachRecCancel()" title="إلغاء">
         <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12"/><path d="M18 6L6 18"/></svg>
       </button>
-      <button class="co-rb-stop" type="button" onclick="coachRecStop()" title="${ready ? "استمع" : "وقف"}">${ready ? `<svg viewBox="0 0 24 24" width="15" height="15" fill="currentColor"><path d="M8 5l11 7-11 7z"/></svg>` : ""}</button>
+      <button class="co-rb-stop${ready && REC.previewOn ? " playing" : (ready && REC.played ? " done" : "")}" type="button" onclick="coachRecStop()" title="${ready ? (REC.previewOn ? "وقف" : (REC.played ? "استمع تاني" : "استمع")) : "وقف"}">${ready ? (REC.previewOn ? `<svg viewBox="0 0 24 24" width="15" height="15" fill="currentColor"><rect x="7" y="7" width="10" height="10" rx="2"/></svg>` : `<svg viewBox="0 0 24 24" width="15" height="15" fill="currentColor"><path d="M8 5l11 7-11 7z"/></svg>`) : ""}</button>
       <div class="co-rb-wave" id="coRecWave">${bars}</div>
       <span class="co-rb-time" id="coRecTime">${mmss(secs)}</span>
       <button class="co-rb-send" type="button" onclick="coachRecSend()" ${ready ? "" : "disabled"} title="ابعت">
@@ -21550,13 +21571,27 @@ Object.assign(window, {
     /* إلغاء = كأنه ما سجلش: مفيش إرسال ومفيش خصم من عدّاد الفويس */
     REC.cancel = true;
     REC.ready = null;
+    try { if (REC.previewEl) { REC.previewEl.pause(); } } catch (e) {}
+    REC.previewEl = null; REC.previewOn = false; REC.played = false;
     try { if (REC.rec && REC.on) REC.rec.stop(); else recStopAll(); } catch (e) { recStopAll(); }
     REC.sending = false;
     try { render(); } catch (e) {}
   };
   window.coachRecStop = () => {
     if (REC.on) { REC.sending = false; try { REC.rec.stop(); } catch (e) { recStopAll(); } return; }
-    if (REC.ready) { /* معاينة سريعة قبل الإرسال */ try { const a = new Audio(URL.createObjectURL(REC.ready.blob)); a.play(); } catch (e) {} }
+    if (REC.ready) {                     /* معاينة: تشغيل / وقف، والزر بيبان إنه اتسمع */
+      try { if (REC.previewEl) { REC.previewEl.pause(); try { REC.previewEl.currentTime = 0; } catch (e2) {} } } catch (e) {}
+      if (REC.previewOn) { REC.previewOn = false; REC.played = true; try { render(); } catch (e) {} return; }
+      try {
+        const a = new Audio(URL.createObjectURL(REC.ready.blob));
+        REC.previewEl = a; REC.previewOn = true; REC.played = true;
+        a.onended = () => { REC.previewOn = false; try { render(); } catch (e) {} };
+        a.onerror = () => { REC.previewOn = false; try { render(); } catch (e) {} };
+        const pr = a.play();
+        if (pr && pr.catch) pr.catch(() => { REC.previewOn = false; try { render(); } catch (e) {} });
+      } catch (e) { REC.previewOn = false; }
+      try { render(); } catch (e) {}
+    }
   };
   window.coachRecSend = async () => {
     if (!REC.ready || REC.sending) return;
@@ -21698,6 +21733,7 @@ Object.assign(window, {
         }
         /* مش بيتبعت لوحده: بيتحفظ جاهز، والإرسال بزر السهم */
         REC.ready = { blob: blob, dur: dur };
+        REC.previewEl = null; REC.previewOn = false; REC.played = false;
         REC.sending = false;
         try { render(); } catch (e) {}
       };
@@ -21855,9 +21891,18 @@ Object.assign(window, {
     const frac = st.dur ? Math.min(1, st.cur / st.dur) : 0;
     bars.forEach((b, k) => b.classList.toggle("on", k / bars.length < frac));
   }
+  /* الصوت لمشتركي برو: غير المشترك بيوصله طلب الاشتراك بدل الصوت */
+  function voicePaid() {
+    try { if (isCoachAdmin()) return true; return !!coachIsPro(myPlayerDoc()); } catch (e) { return true; }
+  }
+  function voicePaywall() {
+    try { B.showToast("الاستماع للردود صوتيًا لمشتركي برو — افتح خطط الاشتراك واختار خطتك", true); } catch (e) {}
+    try { if (window.coachPlansOpen) window.coachPlansOpen(); } catch (e) {}
+  }
   async function voiceTap(i) {
     const m = (C.thread && C.thread.msgs || [])[i];
     if (!m || m.r !== "c") return;
+    if (!voicePaid()) { voicePaywall(); return; }
     const st = vbState(i);
     if (st.state === "play" && st.el) { try { st.el.pause(); } catch (e) {} st.state = "pause"; paintVB(i); return; }
     if (st.state === "pause" && st.el) { try { st.el.play(); st.state = "play"; paintVB(i); } catch (e) {} return; }
@@ -21869,7 +21914,10 @@ Object.assign(window, {
     if (!src) { st.state = "fail"; paintVB(i); render(); return; }
     st.src = src;
     try {
-      const a = new Audio(src);
+      const a = ttsEl() || new Audio(src);
+      try { a.muted = false; } catch (e) {}
+      try { a.pause(); } catch (e) {}
+      a.src = src;
       try { a.volume = 0.8; } catch (e) {}
       st.el = a; st.cur = 0; st.dur = 0;
       COACH_AUDIO = { kind: "tts", i, el: a };
@@ -22515,12 +22563,24 @@ Object.assign(window, {
       const plan = coachPlans().find(p => String(p.id) === String(planId));
       if (!plan) return;
       try { window.mkDialogClose(); } catch (e) {}
-      const ref = B.doc(B.collection(B.db, "coach_sub_requests"));
+      /* مستند واحد لكل لاعب+خطة: الضغط مرتين بيكتب على نفس المستند ومش بيبعت إشعار تاني */
+      const _rid = "sub_" + String(C.pid || "anon") + "_" + String(plan.id);
+      const ref = B.doc(B.db, "coach_sub_requests", _rid);
+      let _prev = null;
+      try { const _snap = await B.getDoc(ref); _prev = _snap && _snap.exists() ? (_snap.data() || {}) : null; } catch (e) { _prev = null; }
+      const _pending = !!(_prev && String(_prev.status || "") === "pending" && String(_prev.planId || "") === String(plan.id));
+      if (_pending) {
+        try { await B.setDoc(ref, { lastAskAt: Date.now() }, { merge: true }); } catch (e) {}
+        try { B.showToast("طلبك لـ " + plan.label + " لسه عند المدير — مش محتاج تبعته تاني"); } catch (e) {}
+        C.thread.msgs.push({ r: "c", t: `طلبك لـ ${plan.label} لسه عند المدير — أول ما يفعّله، حدودك بتزيد على طول.`, at: Date.now() });
+        render();
+        return;
+      }
       await B.setDoc(ref, {
         id: ref.id, playerId: C.pid || "", playerName: (B.user && B.user.name) || "",
         planId: plan.id, planLabel: plan.label, price: Number(plan.price) || 0,
-        status: "pending", at: Date.now(), createdAt: B.serverTimestamp()
-      });
+        status: "pending", at: Date.now(), lastAskAt: Date.now(), createdAt: B.serverTimestamp()
+      }, { merge: true });
       try { await B.pushNotification("coach", "💳 طلب اشتراك برو", `${(B.user && B.user.name) || "لاعب"} طلب ${plan.label} — ${plan.price} جنيه. فعّله من لوحة المدير.`); } catch (e) {}
       try { B.showToast("طلبك راح للمدير — هيتفعّل لما يستلم المبلغ"); } catch (e) {}
       C.thread.msgs.push({ r: "c", t: `طلبك لـ ${plan.label} وصل للمدير. أول ما يفعّله، حدودك بتزيد على طول.`, at: Date.now() });
@@ -22763,6 +22823,8 @@ Object.assign(window, {
     .co-recbar button{border:0;background:transparent;color:#e5e7eb;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;padding:0}
     .co-rb-x{width:30px;height:30px;border-radius:50%;background:rgba(148,163,184,.16) !important;color:#cbd5e1 !important}
     .co-rb-stop{width:34px;height:34px;border-radius:50%;background:#ef4444 !important;color:#fff !important;box-shadow:0 0 0 4px rgba(239,68,68,.18)}
+    .co-rb-stop.playing{background:#ef4444 !important;box-shadow:0 0 0 4px rgba(239,68,68,.18)}
+    .co-rb-stop.done{background:rgba(148,163,184,.22) !important;color:#cbd5e1 !important;box-shadow:none}
     .co-rb-wave{flex:1 1 auto;display:flex;align-items:center;justify-content:center;gap:3px;height:26px;min-width:0;overflow:hidden}
     .co-wf-b{display:block;width:3px;border-radius:2px;background:linear-gradient(180deg,#7dd3fc,#38bdf8);height:4px;transition:height .12s ease-out}
     .co-rb-time{font-size:12px;font-weight:800;color:#cbd5e1;font-variant-numeric:tabular-nums;min-width:34px;text-align:center;direction:ltr}

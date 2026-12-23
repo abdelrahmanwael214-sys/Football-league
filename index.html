@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.24.240">
+    <meta name="plh-build" content="2026.12.24.241">
     <meta name="mobile-web-app-capable" content="yes">
     <title>دوري المحترفين | Pro League Hub</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -2294,7 +2294,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
                 <span id="menuAlertDot" class="alert-dot hidden"></span>
             </button>
             <!-- نسخة التطبيق مكتوبة حرفيًا هنا: بتبان مع أول رسم للصفحة قبل أي داتا أو سكربت -->
-            <span id="plhVerChipTop" title="نسخة التطبيق اللي شغالة دلوقتي" style="font-size:9.5px;color:#64748b;font-weight:800;direction:ltr;letter-spacing:.3px;margin-inline-start:6px;white-space:nowrap;">v2026.12.24.240</span>
+            <span id="plhVerChipTop" title="نسخة التطبيق اللي شغالة دلوقتي" style="font-size:9.5px;color:#64748b;font-weight:800;direction:ltr;letter-spacing:.3px;margin-inline-start:6px;white-space:nowrap;">v2026.12.24.241</span>
 
             <div class="plh-head-grow"></div>
 
@@ -4370,7 +4370,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.24.240";
+        const PLH_APP_VERSION = "2026.12.24.241";
         try { window.PLH_APP_VERSION = PLH_APP_VERSION; } catch (e) {}
         function plhVerNum(v) { return String(v || "").split(/[^0-9]+/).filter(Boolean).map(Number); }
         function plhVerNewer(remote, local) {
@@ -5721,7 +5721,24 @@ window.plhDebugRole = () => {
         function plhCacheSet(name, docs) {
             try {
                 if (!Array.isArray(docs) || docs.length > 400) return;
+                /* نسخة فاضية مش بتطمس نسخة كويسة: القراءة اللي رجعت فاضية (أو فشلت) ما بتضيّعش آخر نسخة محفوظة */
+                if (!docs.length) {
+                    const prev = plhCacheGet(name);
+                    if (prev && Array.isArray(prev.docs) && prev.docs.length) return;
+                }
                 localStorage.setItem(PLH_CACHE_PREFIX + name, JSON.stringify({ t: Date.now(), docs }));
+            } catch (e) {}
+        }
+        /* شريط صادق لما بنعرض نسخة محفوظة على الجهاز بدل قراءة فشلت */
+        function plhStaleBanner() {
+            try {
+                if (document.getElementById("plhStaleBar")) return;
+                const b = document.createElement("div");
+                b.id = "plhStaleBar";
+                b.style.cssText = "position:fixed;left:8px;right:8px;bottom:64px;z-index:99998;background:#1e293b;color:#fde68a;border:1px solid rgba(245,158,11,.45);border-radius:12px;padding:8px 12px;font-size:11.5px;font-weight:800;text-align:center;box-shadow:0 8px 22px rgba(0,0,0,.35);";
+                b.textContent = "البيانات دي آخر نسخة محفوظة على جهازك — مش هنعرض شاشة فاضية";
+                document.body.appendChild(b);
+                setTimeout(() => { try { b.remove(); } catch (e) {} }, 6000);
             } catch (e) {}
         }
         function plhSnapOf(docs) {
@@ -5788,6 +5805,11 @@ window.plhDebugRole = () => {
                     entry.readAt = 0;
                     console.warn("watch read", name, e);
                     if (plhIsQuotaErr(e)) { try { plhQuotaBanner(); } catch (_) {} try { plhQuotaStopAll(); } catch (_) {} }
+                    /* القراءة فشلت: بنرسم آخر نسخة محفوظة على الجهاز بدل شاشة فاضية */
+                    try {
+                        const c = plhCacheGet(name);
+                        if (c && Array.isArray(c.docs) && c.docs.length) { paint(c.docs); plhStaleBanner(); }
+                    } catch (_) {}
                     if (typeof errCb === "function") { try { errCb(e); } catch (_) {} }
                 } finally { entry.busy = false; }
             };

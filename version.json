@@ -1,1 +1,1 @@
-{"version":"2026.12.24.240","built":"2026-12-23T20:18:00Z","note":"avatar falls back to the name initials when the image itself fails to load"}
+{"version":"2026.12.24.241","built":"2026-12-23T20:20:00Z","note":"device snapshot fallback: a failed read paints the last saved snapshot with an honest line, and an empty read never overwrites a good one"}

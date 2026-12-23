@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.24.206">
+    <meta name="plh-build" content="2026.12.24.207">
     <meta name="mobile-web-app-capable" content="yes">
     <title>دوري المحترفين | Pro League Hub</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -4352,7 +4352,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.24.206";
+        const PLH_APP_VERSION = "2026.12.24.207";
         try { window.PLH_APP_VERSION = PLH_APP_VERSION; } catch (e) {}
         function plhVerNum(v) { return String(v || "").split(/[^0-9]+/).filter(Boolean).map(Number); }
         function plhVerNewer(remote, local) {
@@ -9485,11 +9485,14 @@ window.renderRRAdmin = renderRRAdmin;
             /* أول الترتيب: أعلى لاعب في جدول الموسم وقت الإغلاق — المفتاح بيتكتب مع الإغلاق نفسه، فمستحيل يتكرر */
             const topName = $("closeSeasonModal").dataset.topName || "";
             const topClaimed = !s.standingsTopAwarded;
+            /* الموسم اللي اتقفل قبل كده واتفتح تاني: الكأس والنهائي ما بيتكرروش */
+            const championAwarded = !!s.championAwarded;
             await updateDoc(doc(db, "seasons", s.id), {
                 status: "closed", championName: p1Name, runnerUpName: p2Name,
                 topScorerName: topScorer?.gf > 0 ? topScorer.name : "", closedAt: serverTimestamp(),
                 standingsTopName: topName || s.standingsTopName || "",
-                standingsTopAwarded: true
+                standingsTopAwarded: true,
+                championAwarded: true
             });
             if (topName && topClaimed) {
                 const topPl = findPlayerByName(topName);
@@ -9499,10 +9502,12 @@ window.renderRRAdmin = renderRRAdmin;
                 }
             }
             const p1Obj = findPlayerByName(p1Name);
-            if (p1Obj) await updateDoc(doc(db, "players", p1Obj.id), { trophies: increment(1) });
-            try { if (window.MKT && window.MKT.applyProgress) window.MKT.applyProgress(p1Obj.id, 1, "leagueTitle"); } catch (e) {}
+            if (p1Obj && !championAwarded) {
+                await updateDoc(doc(db, "players", p1Obj.id), { trophies: increment(1) });
+                try { if (window.MKT && window.MKT.applyProgress) window.MKT.applyProgress(p1Obj.id, 1, "leagueTitle"); } catch (e) {}
+            }
 
-            await addDoc(collection(db, "champions_finals"), {
+            if (!championAwarded) await addDoc(collection(db, "champions_finals"), {
                 seasonId: s.id, title, prize, bonusPts, p1Name, p2Name,
                 s1: 0, s2: 0, pen1: "", pen2: "", winnerName: "",
                 status: "open", createdAt: serverTimestamp(), completedAt: null
@@ -9517,6 +9522,9 @@ window.renderRRAdmin = renderRRAdmin;
         window.saveChampionsFinalResult = async (finId) => {
             if (!isAdminUser()) return;
             const fin = finalsCache.find(x => x.id === finId); if (!fin) return;
+            /* نهائي معتمد قبل كده: التعديل مسموح لكن من غير كأس ولا نقاط تانية */
+            const finAlready = fin.status === "completed" || !!fin.awardedAt;
+            if (finAlready && !await plhAsk("النهائي ده معتمد قبل كده وجوايزه اتوزعت. تعديل النتيجة مش هيدّي كأس ولا نقاط تاني — نكمّل؟")) return;
             const s1 = parseInt($(`finS1_${finId}`)?.value, 10);
             const s2 = parseInt($(`finS2_${finId}`)?.value, 10);
             if (isNaN(s1) || isNaN(s2) || s1 < 0 || s2 < 0) return showToast("أدخل نتيجة صحيحة للنهائي!", true);
@@ -9533,8 +9541,11 @@ window.renderRRAdmin = renderRRAdmin;
             }
 
             await updateDoc(doc(db, "champions_finals", finId), {
-                s1, s2, pen1, pen2, winnerName, status: "completed", completedAt: serverTimestamp()
+                s1, s2, pen1, pen2, winnerName, status: "completed", completedAt: serverTimestamp(),
+                awardedAt: fin.awardedAt || Date.now()
             });
+
+            if (finAlready) return showToast("النتيجة اتعدّلت — مفيش كأس ولا نقاط جديدة اتوزعت.");
 
             const wPl = findPlayerByName(winnerName);
             if (wPl) {
@@ -9556,7 +9567,12 @@ window.renderRRAdmin = renderRRAdmin;
 
         window.reopenSeason = async (sid) => {
             if (!isAdminUser() || !await plhAsk("إعادة فتح هذا الموسم؟")) return;
-            await updateDoc(doc(db, "seasons", sid), { status: "open", closedAt: null });
+            await updateDoc(doc(db, "seasons", sid), { status: "open", closedAt: null, championAwarded: false });
+            /* النهائي اللي اتفتح مع الإغلاق ولسه ما اتلعبش بيتشال، عشان الإغلاق الجاي ما يعملش نهائي تاني */
+            try {
+                const openFins = (finalsCache || []).filter(f => f && String(f.seasonId) === String(sid) && f.status !== "completed");
+                for (const f of openFins) { try { await deleteDoc(doc(db, "champions_finals", f.id)); } catch (e) { console.warn("reopen final", e); } }
+            } catch (e) { console.warn("reopen finals", e); }
             showToast("تم إعادة فتح الموسم 🟢");
         };
 
@@ -10709,8 +10725,44 @@ window.renderRRAdmin = renderRRAdmin;
                 }
             }
         } catch (e) { console.warn("trh cfg", e); }
-        function trhSaveCfg() {
+        /* الحقيقة بقت على السيرفر: app_settings/trophy_config — أي جهاز بيقراها،
+           والجهاز بيفضل محتفظ بنسخة محلية عشان يشتغل من غير شبكة. */
+        let trhCfgReady = false, trhCfgPushTimer = null;
+        function trhCfgNormalize(d) {
+            d = d || {};
+            return { v: TRH_CFG_VERSION,
+                thresholds: Object.assign({}, TRH_CFG_DEFAULT.thresholds, d.thresholds || {}),
+                compAwards: d.compAwards || {},
+                overrides: d.overrides || {} };
+        }
+        try {
+            onSnapshot(doc(db, "app_settings", "trophy_config"), (snap) => {
+                try {
+                    if (snap && snap.exists()) {
+                        trhCfg = trhCfgNormalize(snap.data() || {});
+                        try { localStorage.setItem(TRH_CFG_KEY, JSON.stringify(trhCfg)); } catch (_) {}
+                        try { if (typeof renderTrophyHall === "function") renderTrophyHall(); } catch (_) {}
+                    }
+                } catch (e) { console.warn("trophy config apply", e); }
+                trhCfgReady = true;
+            }, (err) => { trhCfgReady = true; console.warn("trophy config listen", err); });
+        } catch (e) { trhCfgReady = true; console.warn("trophy config listen", e); }
+        function trhSaveCfg(pushRemote) {
             try { localStorage.setItem(TRH_CFG_KEY, JSON.stringify(trhCfg)); } catch (e) { console.warn(e); }
+            /* مفيش كتابة على السيرفر قبل ما نقرا نسخته — ما نطمسش إعدادات المدير بالافتراضي */
+            if (pushRemote === false || !trhCfgReady) return;
+            try { if (typeof isAdminUser === "function" && !isAdminUser()) return; } catch (e) {}
+            if (trhCfgPushTimer) clearTimeout(trhCfgPushTimer);
+            trhCfgPushTimer = setTimeout(() => {
+                trhCfgPushTimer = null;
+                try {
+                    fsSetDoc(doc(db, "app_settings", "trophy_config"), {
+                        v: TRH_CFG_VERSION, thresholds: trhCfg.thresholds,
+                        compAwards: trhCfg.compAwards, overrides: trhCfg.overrides,
+                        updatedAt: serverTimestamp()
+                    }, { merge: true }).catch(e => console.warn("trophy config save", e));
+                } catch (e) { console.warn("trophy config save", e); }
+            }, 500);
         }
         function trhOverrideFor(playerId, awardId) {
             const o = trhCfg.overrides && trhCfg.overrides[playerId];
@@ -14605,6 +14657,7 @@ function plhVoteGateRender() {
                     <b data-gate-prog-text>اتفرّجت على ${prog.done} من ${prog.total}</b>
                     <span class="bar"><i data-gate-prog-bar style="width:${prog.total ? Math.round((prog.done / prog.total) * 100) : 0}%"></i></span>
                 </div>
+                <div data-gate-due style="font-size:11.5px;color:#94a3b8;font-weight:700;margin-top:7px;">${esc(plhGateDeadlineText((clipRoundsCache || []).find(r => r && r.id === groups[0].roundId) || null))}</div>
             </div>
             <div class="plh-gate-list">
                 ${[["goal","⚽ الأهداف","goals"],["save","🧤 التصديات","saves"]].map(([k, label, cls]) => {
@@ -17748,6 +17801,7 @@ function mkMarketHTML() {
             </div>
             <div class="mk-pill ${S.settings.frozen ? "off" : "on"}">${S.settings.frozen ? "⏸️ السوق متجمّد" : "● السوق مفتوح"}</div>
         </div>
+        ${mkAdminBar()}
         ${mkEventsBarHTML()}
         <div class="mk-tabs">
             ${[["market", "السوق"], ["portfolio", "محفظتي"], ["log", "السجل"], ["leaders", "المتصدرين"]].map(([k, t]) =>

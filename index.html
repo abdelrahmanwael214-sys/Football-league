@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.24.133">
+    <meta name="plh-build" content="2026.12.24.135">
     <meta name="mobile-web-app-capable" content="yes">
     <title>دوري المحترفين | Pro League Hub</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -3953,6 +3953,11 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
   .co-admcard-sel{width:100%;margin-top:5px;padding:8px 10px;border-radius:10px;border:1px solid rgba(148,163,184,.45);background:#0f172a;color:#e2e8f0;font-size:12.5px;font-weight:800}
   .co-admcard-sel:focus{outline:none;border-color:#f59e0b}
     .co-mic.wait{opacity:.7}
+    .plh-dhikr{position:fixed;left:0;right:0;bottom:calc(64px + env(safe-area-inset-bottom,0px));z-index:60;display:flex;justify-content:center;pointer-events:none}
+    .plh-dhikr .plh-dhikr-t{pointer-events:auto;cursor:pointer;display:inline-block;max-width:92%;padding:5px 14px;border-radius:999px;font-size:11.5px;font-weight:700;line-height:1.6;color:#0f172a;background:rgba(255,255,255,.86);border:1px solid rgba(15,23,42,.10);box-shadow:0 4px 14px rgba(15,23,42,.10);transition:opacity .22s ease;opacity:1;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    body[data-theme="dark"] .plh-dhikr .plh-dhikr-t, .dark .plh-dhikr .plh-dhikr-t{color:#e2e8f0;background:rgba(30,41,59,.88);border-color:rgba(148,163,184,.25)}
+    body.plh-recording .plh-dhikr{display:none}
+    @media (min-width:900px){.plh-dhikr{bottom:18px}}
     .role-chip{display:inline-block;font-size:9px;font-weight:900;border-radius:999px;padding:1px 6px;margin:0 4px;vertical-align:middle;letter-spacing:.2px;line-height:1.5}
     .role-chip.admin{color:#3a2a06;background:linear-gradient(135deg,#f5c453,#e8a33d)}
     .role-chip.pro{color:#f5f3ff;background:linear-gradient(135deg,#7c3aed,#a855f7);border:1px solid rgba(245,196,83,.55)}
@@ -4278,7 +4283,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.24.133";
+        const PLH_APP_VERSION = "2026.12.24.135";
         function plhVerNum(v) { return String(v || "").split(/[^0-9]+/).filter(Boolean).map(Number); }
         function plhVerNewer(remote, local) {
             const a = plhVerNum(remote), b = plhVerNum(local);
@@ -4361,6 +4366,52 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
                 location.replace(u.toString());
             } catch (e) { /* أي فشل: التطبيق بيكمل زي ما هو */ }
         }
+        /* ===== شريط ذكر ثابت تحت: جملة كل 20 ثانية، بتلاشي ناعم، من غير أي قراءة ===== */
+        (function plhDhikrStrip() {
+            const LINES = [
+                "صلّي على النبي ﷺ",
+                "سبحان الله وبحمده",
+                "استغفر الله العظيم",
+                "لا إله إلا الله وحده لا شريك له",
+                "اللهم صلِّ وسلِّم على نبينا محمد",
+                "«فَاذْكُرُونِي أَذْكُرْكُمْ»",
+                "قال ﷺ: الكلمة الطيبة صدقة",
+                "«وَذَكِّرْ فَإِنَّ الذِّكْرَىٰ تَنفَعُ الْمُؤْمِنِينَ»",
+                "سبحان الله والحمد لله ولا إله إلا الله والله أكبر",
+                "حسبي الله ونعم الوكيل",
+                "لا حول ولا قوة إلا بالله",
+                "اللهم اغفر لي ولوالديّ",
+                "أستغفر الله وأتوب إليه"
+            ];
+            let i = -1, el = null, txt = null, iv = null;
+            function pick() {
+                let n = Math.floor(Math.random() * LINES.length);
+                if (n === i) n = (n + 1) % LINES.length;
+                i = n;
+                return LINES[i];
+            }
+            function show() {
+                if (!txt) return;
+                txt.style.opacity = "0";
+                setTimeout(() => { txt.textContent = pick(); txt.style.opacity = "1"; }, 220);
+            }
+            function build() {
+                if (el || !document.body) return;
+                el = document.createElement("div");
+                el.id = "plhDhikrStrip";
+                el.className = "plh-dhikr";
+                txt = document.createElement("span");
+                txt.className = "plh-dhikr-t";
+                txt.textContent = pick();
+                el.appendChild(txt);
+                el.addEventListener("click", (e) => { e.preventDefault(); show(); });
+                document.body.appendChild(el);
+                if (iv) clearInterval(iv);
+                iv = setInterval(show, 20000);
+            }
+            if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", build);
+            else build();
+        })();
         /* ===== تذكير ديني مرة واحدة كل فتحة للتطبيق، بعد 60 ثانية ===== */
         (function plhDhikrOnce() {
             const LINES = [
@@ -4685,8 +4736,9 @@ window.plhDebugRole = () => {
             const _pro = (() => { try { const P = window.__PLH_PRO || {}; return !!((P.names || {})[_nm] || (pl && (P.ids || {})[String(pl.id)])); } catch (e) { return false; } })();
             const proStyle = ((_pro || _isAdmin) && !activeFr?.nameColor) ? `style="color:${_isAdmin ? "#f5c453" : "#c4b5fd"};font-weight:900;"` : "";
             const _style = nameStyle || proStyle;
+            const _plabel = (() => { try { const P = window.__PLH_PRO || {}; return (P.labels || {})[_nm] || "برو"; } catch (e) { return "برو"; } })();
             const proChip = _isAdmin ? `<span class="role-chip admin" title="مدير">مدير</span>`
-              : _pro ? `<span class="role-chip pro" title="اشتراك برو">برو</span>`
+              : _pro ? `<span class="role-chip pro" title="اشتراك">${esc(_plabel)}</span>`
               : `<span class="role-chip free" title="حساب مجاني">مجاني</span>`;
             const base = clickable
                 ? `<span class="plh-nm-name clickable-name" ${_style} onclick="openMemberRecord('${escJs(name)}')">${esc(name)}</span>`
@@ -19462,11 +19514,11 @@ Object.assign(window, {
   }
   const COACH_PLANS_DEFAULT = [
     { id: "free",  label: "مجاني",       price: 0,  days: 0,  min: 2,  voice: 2,  img: 1,  quiz: 1,  clips: 2 },
-    { id: "p5",    label: "5 جنيه — 3 أيام",   price: 5,  days: 3,  min: 5,  voice: 5,  img: 3,  quiz: 3,  clips: 4 },
-    { id: "p10",   label: "10 جنيه — 7 أيام",  price: 10, days: 7,  min: 8,  voice: 10, img: 5,  quiz: 5,  clips: 6 },
-    { id: "p15",   label: "15 جنيه — 14 يوم",  price: 15, days: 14, min: 10, voice: 15, img: 8,  quiz: 8,  clips: 10 },
-    { id: "p20",   label: "20 جنيه — 30 يوم",  price: 20, days: 30, min: 15, voice: 20, img: 12, quiz: 12, clips: 12 },
-    { id: "p30",   label: "30 جنيه — 60 يوم",  price: 30, days: 60, min: 20, voice: -1, img: -1, quiz: -1, clips: -1 }
+    { id: "p5",    name: "برو لايت", label: "برو لايت — 5 جنيه — 3 أيام",   price: 5,  days: 3,  min: 5,  voice: 5,  img: 3,  quiz: 3,  clips: 4 },
+    { id: "p10",   name: "برو", label: "برو — 10 جنيه — أسبوع",  price: 10, days: 7,  min: 8,  voice: 10, img: 5,  quiz: 5,  clips: 6 },
+    { id: "p15",   name: "برو بلس", label: "برو بلس — 15 جنيه — أسبوعين",  price: 15, deep: true, days: 14, min: 10, voice: 15, img: 8,  quiz: 8,  clips: 10 },
+    { id: "p20",   name: "برو بريميوم", label: "برو بريميوم — 20 جنيه — شهر",  price: 20, deep: true, days: 30, min: 15, voice: 20, img: 12, quiz: 12, clips: 12 },
+    { id: "p30",   name: "برو ماكس", label: "برو ماكس — 30 جنيه — شهرين",  price: 30, deep: true, days: 60, min: 20, voice: -1, img: -1, quiz: -1, clips: -1 }
   ];
   function coachPlans() {
     const p = (C.settings && Array.isArray(C.settings.plans) && C.settings.plans.length) ? C.settings.plans : COACH_PLANS_DEFAULT;
@@ -19487,6 +19539,17 @@ Object.assign(window, {
     if (act) return act;
     return coachPlans().find(x => String(x.id) === "free") || { voice: 2, img: 1, quiz: 1, clips: 1, min: 2 };
   }
+  function coachIsDeep(p) {
+    const act = coachActivePlan(p);
+    if (!act) return false;
+    if (act.deep === true || act.trial === true) return true;
+    return ["p15", "p20", "p30"].indexOf(String(act.id)) >= 0;
+  }
+  function coachPlanName(p) {
+    const act = coachActivePlan(p);
+    if (!act) return "مجاني";
+    return act.name || String(act.label || "برو").split("—")[0].trim();
+  }
   function coachIsPro(p) {
     const act = coachActivePlan(p);
     if (!act) return false;
@@ -19494,7 +19557,7 @@ Object.assign(window, {
   }
   /* علامة برو للجميع: إطار الاسم ولونه في كل القوايم — بيتحسب محليًا من غير أي قراءة */
   function proSync() {
-    const set = { ids: {}, names: {} };
+    const set = { ids: {}, names: {}, labels: {} };
     const adm = { ids: {}, names: {} };
     try {
       (B.players || []).forEach(pl => {
@@ -19505,7 +19568,7 @@ Object.assign(window, {
         try { pro = coachIsPro(pl); } catch (e) { pro = false; }
         if (!pro) return;
         try { set.ids[String(pl.id)] = 1; } catch (e) {}
-        try { if (pl.name) set.names[String(pl.name).trim()] = 1; } catch (e) {}
+        try { if (pl.name) { set.names[String(pl.name).trim()] = 1; set.labels[String(pl.name).trim()] = coachPlanName(pl); set.ids[String(pl.id)] = 1; set.labels["#"+String(pl.id)] = coachPlanName(pl); } } catch (e) {}
       });
     } catch (e) {}
     try { window.__PLH_PRO = set; } catch (e) {}
@@ -19599,7 +19662,7 @@ Object.assign(window, {
     try {
       await saveCoachField(C.pid || p.id, {
         trialUsed: true, trialAt: Date.now(),
-        plan: { id: "trial", label: TRIAL_PLAN.label, price: 0, days: 1, min: TRIAL_PLAN.min, voice: TRIAL_PLAN.voice, img: TRIAL_PLAN.img, quiz: TRIAL_PLAN.quiz, clips: TRIAL_PLAN.clips, trial: true, pro: true, startedAt: Date.now(), endsAt: Date.now() + 86400000 }
+        plan: { id: "trial", name: "برو بلس (تجربة)", label: TRIAL_PLAN.label, price: 0, days: 1, min: TRIAL_PLAN.min, voice: TRIAL_PLAN.voice, img: TRIAL_PLAN.img, quiz: TRIAL_PLAN.quiz, clips: TRIAL_PLAN.clips, trial: true, pro: true, deep: true, startedAt: Date.now(), endsAt: Date.now() + 86400000 }
       });
       try { window.mkDialogClose(); } catch (e) {}
       try { proSync(); } catch (e) {}
@@ -20054,7 +20117,7 @@ Object.assign(window, {
       "إدارة الماتش: لو متقدم بهدف بعد الدقيقة 60، نزّل لاعب وسط دفاعي وقلل الـ pressing؛ لو متأخر، غيّر لواحد-واحد وزوّد العرضيات.\n" +
       "[بيانات التطبيق]\n" + leagueSnapshot() + "\n" +
       "١٠) أي قايمة (لاعبين، بطولات، نقاط) تتكتب مرقّمة ١. ٢. ٣. — كل عنصر في سطر لوحده بفاصل سطر حقيقي (\\n)، مش ورا بعض بفواصل.\n\n[سياق اللاعب من التطبيق]\n" + proxyContext(C.ctx) +
-      (coachIsPro(myPlayerDoc())
+      (coachIsDeep(myPlayerDoc())
         ? "\n\n[برو] اللاعب مشترك برو: لو فيه صورة تشكيلة، ادي تحليل كامل — الشكل والمراكز، نقاط القوة والضعف، وتعديلات مقترحة، وبعدها خطة مخصوصة للماتش الجاي في ٣-٥ نقاط."
         : "\n\n[مجاني] ادي رد مختصر عن الصورة (٢-٣ سطور) وسطر واحد إن التحليل الكامل وخطة الماتش في عروض برو.");
     const data = await jsonpAsk(payload, imageDocs, imageUrls);
@@ -20873,6 +20936,7 @@ Object.assign(window, {
     try { recLevelStop(); } catch (e) {}
     try { if (REC.stream) REC.stream.getTracks().forEach(t => t.stop()); } catch (e) {}
     REC.stream = null; REC.on = false; recPaint();
+    try { document.body.classList.remove("plh-recording"); } catch (e) {}
   }
   async function startRecording() {
     if (REC.starting || REC.on) return;
@@ -20926,6 +20990,7 @@ Object.assign(window, {
       const mime = (window.MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported("audio/webm")) ? "audio/webm" : "";
       const rec = mime ? new MediaRecorder(stream, { mimeType: mime }) : new MediaRecorder(stream);
       REC.stream = stream; REC.rec = rec; REC.chunks = []; REC.on = true; REC.t0 = Date.now();
+      try { document.body.classList.add("plh-recording"); } catch (e) {}
       try { localStorage.removeItem("plh_mic_resume_n"); localStorage.removeItem("plh_mic_retry"); } catch (e) {}
       rec.ondataavailable = (e) => { if (e.data && e.data.size) REC.chunks.push(e.data); };
       rec.onstop = async () => {
@@ -21473,7 +21538,7 @@ Object.assign(window, {
     const now = Date.now();
     const base = cur && String(cur.id) === String(plan.id) ? Number(cur.endsAt) : now;
     const endsAt = base + (Number(plan.days) || 0) * 86400000;
-    await saveCoachField(pid, { plan: { id: plan.id, label: plan.label, min: Number(plan.min) || 0, voice: Number(plan.voice), img: Number(plan.img), quiz: Number(plan.quiz), clips: Number(plan.clips), price: Number(plan.price) || 0, pro: true, startedAt: now, endsAt } });
+    await saveCoachField(pid, { plan: { id: plan.id, name: plan.name || "", label: plan.label, min: Number(plan.min) || 0, voice: Number(plan.voice), img: Number(plan.img), quiz: Number(plan.quiz), clips: Number(plan.clips), price: Number(plan.price) || 0, pro: true, deep: !!plan.deep, startedAt: now, endsAt } });
     try { proSync(); } catch (e) {}
     if (reqId) { try { await B.updateDoc(B.doc(B.db, "coach_sub_requests", reqId), { status: "active", activatedAt: now }); } catch (e) {} }
     try { await B.pushNotification("coach", "✅ اشتراكك اتفعّل", `${plan.label} اتفعّل على حسابك لحد ${new Date(endsAt).toLocaleDateString("ar-EG")}.`, pid); } catch (e) {}
@@ -21635,7 +21700,7 @@ Object.assign(window, {
     const plans = coachPlans().filter(p => Number(p.price) > 0);
     const _lim = (v, u) => Number(v) < 0 ? u + " بلا حد" : Number(v) + " " + u;
     const rows = plans.map(p => `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid rgba(148,163,184,.18)">
-        <div style="text-align:right;flex:1 1 auto;min-width:0"><b style="font-size:13.5px;color:#ffffff">${esc(p.label)}</b><div style="font-size:11px;color:#cbd5e1;margin-top:2px">${Number(p.min)} دقيقة يوميًا • ${_lim(p.voice, "فويس")} • ${_lim(p.img, "صورة")} • ${_lim(p.quiz, "اختبار")} • ${_lim(p.clips, "كليب أسبوعيًا")}</div><div style="font-size:11px;color:#f5c453;margin-top:2px">رد أولوية • إطار برو • تحليل تشكيلة كامل وخطة ماتش</div></div>
+        <div style="text-align:right;flex:1 1 auto;min-width:0"><b style="font-size:14px;color:#f5c453">${esc(p.name || String(p.label || "").split("—")[0].trim())}</b><div style="font-size:11.5px;color:#e2e8f0;margin-top:1px">${esc(String(p.label || "").replace(String(p.name || ""), "").replace(/^\s*—\s*/, ""))}</div><div style="font-size:11px;color:#cbd5e1;margin-top:2px">${Number(p.min)} دقيقة يوميًا • ${_lim(p.voice, "فويس")} • ${_lim(p.img, "صورة")} • ${_lim(p.quiz, "اختبار")} • ${_lim(p.clips, "كليب أسبوعيًا")}</div><div style="font-size:11px;color:#f5c453;margin-top:2px">رد أولوية • إطار برو • تحليل تشكيلة كامل وخطة ماتش</div></div>
         <button class="co-mini gold" type="button" style="flex:0 0 auto;white-space:nowrap;padding:7px 14px;min-width:64px" onclick="coachPlanRequest('${esc(p.id)}')">اطلب</button>
       </div>`).join("");
     const _p = myPlayerDoc();

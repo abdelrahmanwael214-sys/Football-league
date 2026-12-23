@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.24.186">
+    <meta name="plh-build" content="2026.12.24.187">
     <meta name="mobile-web-app-capable" content="yes">
     <title>دوري المحترفين | Pro League Hub</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -4352,7 +4352,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.24.186";
+        const PLH_APP_VERSION = "2026.12.24.187";
         try { window.PLH_APP_VERSION = PLH_APP_VERSION; } catch (e) {}
         function plhVerNum(v) { return String(v || "").split(/[^0-9]+/).filter(Boolean).map(Number); }
         function plhVerNewer(remote, local) {
@@ -9184,11 +9184,16 @@ window.renderRRAdmin = renderRRAdmin;
             ["aInboxBadge","deskAdminBadge","mobAdminBadge"].forEach(id => { $(id).textContent = total; $(id).classList.toggle("hidden", !showA); });
 
             $("reqCountBadge").textContent = `${pReqs.length} طلب`;
-            $("joinRequestsList").innerHTML = !pReqs.length ? `<div class="empty" style="padding:12px;">لا توجد طلبات انضمام.</div>` : pReqs.map(r => `
+            $("joinRequestsList").innerHTML = !pReqs.length ? `<div class="empty" style="padding:12px;">لا توجد طلبات انضمام.</div>` : pReqs.map(r => {
+                const _nm = String(r.name || "").trim();
+                const _arName = /[\u0600-\u06FF]/.test(_nm);
+                const _srcAr = String(r.source || "") === "secure_onboarding" ? "وصل من شاشة الدخول الآمن" : "وصل من داخل التطبيق";
+                const _title = _arName ? `طلب انضمام جديد من ${esc(_nm)}` : "طلب انضمام جديد";
+                return `
                 <div class="notif-card request">
-                    <div><div style="font-size:14px;font-weight:900;">طلب انضمام: ${esc(r.name)}</div><div style="font-size:11.5px;color:#526d8e;">رمز الدخول لا يُعرض داخل قائمة الطلبات.</div><div class="notif-time">${formatTime(r.createdAt)}</div></div>
+                    <div><div style="font-size:14px;font-weight:900;">${_title}</div><div style="font-size:11.5px;color:#526d8e;">${_srcAr} • رمز الدخول لا يُعرض داخل قائمة الطلبات.</div>${(!_arName && _nm) ? `<div style="font-size:11.5px;color:#7c8aa0;">الاسم المكتوب في الطلب: «${esc(_nm)}»</div>` : ""}<div class="notif-time">${formatTime(r.createdAt)}</div></div>
                     <div style="display:flex;gap:6px;"><button class="btn btn-emerald btn-sm" onclick="approveJoinRequest('${r.id}')">قبول ✓</button><button class="btn btn-danger btn-sm" onclick="rejectJoinRequest('${r.id}')">رفض ✕</button></div>
-                </div>`).join("");
+                </div>`; }).join("");
 
             $("orderPendingBadge").textContent = `${pOrders.length} معلق`;
             $("adminOrdersList").innerHTML = !storeOrdersCache.length ? `<div class="empty" style="padding:12px;">لا توجد طلبات متجر.</div>` : storeOrdersCache.slice(0, 20).map(o => `

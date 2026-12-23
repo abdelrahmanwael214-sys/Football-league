@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.24.208">
+    <meta name="plh-build" content="2026.12.24.209">
     <meta name="mobile-web-app-capable" content="yes">
     <title>دوري المحترفين | Pro League Hub</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -4289,9 +4289,6 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
             plhIconsDirty = true;
             try { fn(); } catch (e) { console.warn("render " + key, e); }
         }
-        function plhSigIds(arr, extra) {
-            try { return (arr || []).length + "|" + (extra || "") + "|" + (arr || []).map(x => x && x.id).join(","); } catch (e) { return String(Math.random()); }
-        }
         function scheduleFullRender() {
             if (_renderRafId) return;
             _renderRafId = requestAnimationFrame(() => {
@@ -4352,7 +4349,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.24.208";
+        const PLH_APP_VERSION = "2026.12.24.209";
         try { window.PLH_APP_VERSION = PLH_APP_VERSION; } catch (e) {}
         function plhVerNum(v) { return String(v || "").split(/[^0-9]+/).filter(Boolean).map(Number); }
         function plhVerNewer(remote, local) {
@@ -4399,20 +4396,6 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         function plhUpdClearTry() { try { sessionStorage.removeItem(PLH_UPD_TRY_KEY); } catch (e) {} }
 
         /* رجوع لنفس الشاشة اللي كان فيها بعد التحديث */
-        (function plhUpdRestoreSection() {
-            let sec = "";
-            try { sec = sessionStorage.getItem("plh_upd_sec") || ""; } catch (e) {}
-            if (!sec) return;
-            try { sessionStorage.removeItem("plh_upd_sec"); } catch (e) {}
-            let tries = 0;
-            const iv = setInterval(() => {
-                tries++;
-                try {
-                    if (typeof plhGo === "function") { plhGo(sec); clearInterval(iv); }
-                } catch (e) {}
-                if (tries > 20) clearInterval(iv);
-            }, 500);
-        })();
         /* رجوع التطبيق للمقدمة = فحص تحديث واحد (مش بولّنج) */
         try {
             document.addEventListener("visibilitychange", () => {
@@ -4525,46 +4508,6 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
             else build();
         })();
         /* ===== تذكير ديني مرة واحدة كل فتحة للتطبيق، بعد 60 ثانية ===== */
-        (function plhDhikrOnce() {
-            /* الشكل القديم اتشال خالص — بقى فيه شريط واحد بس (الشريط الثابت تحت) */
-            return;
-            const LINES = [
-                "صلّي على النبي ﷺ",
-                "سبحان الله وبحمده",
-                "استغفر الله العظيم",
-                "لا إله إلا الله وحده لا شريك له",
-                "اللهم صلِّ وسلِّم على نبينا محمد",
-                "«فَاذْكُرُونِي أَذْكُرْكُمْ»",
-                "قال ﷺ: الكلمة الطيبة صدقة",
-                "«وَذَكِّرْ فَإِنَّ الذِّكْرَىٰ تَنفَعُ الْمُؤْمِنِينَ»"
-            ];
-            let shown = false;
-            function busyNow() {
-                try {
-                    const i = document.getElementById("coInput");
-                    if (i && document.activeElement === i) return true;
-                    const sec = document.getElementById("coachSec");
-                    if (sec && !sec.classList.contains("hidden") && (window.__micOn || (document.getElementById("coMic") || {}).classList && document.getElementById("coMic").classList.contains("on"))) return true;
-                } catch (e) {}
-                return false;
-            }
-            function show() {
-                if (shown) return;
-                try {
-                    if (!currentUser || document.hidden) { setTimeout(show, 20000); return; }
-                    if (busyNow()) { setTimeout(show, 20000); return; }   /* بيكتب أو بيسجل: نأجلها */
-                    shown = true;
-                    const d = document.createElement("div");
-                    d.id = "plhDhikr";
-                    d.textContent = LINES[Math.floor(Math.random() * LINES.length)];
-                    d.onclick = () => { try { d.remove(); } catch (e) {} };
-                    document.body.appendChild(d);
-                    requestAnimationFrame(() => { try { d.classList.add("show"); } catch (e) {} });
-                    setTimeout(() => { try { d.classList.remove("show"); setTimeout(() => d.remove(), 400); } catch (e) {} }, 8000);
-                } catch (e) {}
-            }
-            setTimeout(show, 60000);
-        })();
         window.plhCheckUpdate = plhCheckUpdate;
         /* زرار التحديث في الرئيسية: بيمسح الكاش والسيرفس وركر ويفتح الصفحة من الشبكة */
         window.plhForceRefresh = async () => {
@@ -7261,12 +7204,6 @@ window.plhDebugRole = () => {
         }
 
         /* ===== شجرة خروج المغلوب بشكل ملعب الليلة — CSS + SVG بس، من غير صور ===== */
-        function plhBkCrown(cls) {
-            return `<svg class="${cls}" viewBox="0 0 24 18" aria-hidden="true">
-                <path d="M2 16h20l-1.6-10.2-5.1 3.6L12 2 8.7 9.4 3.6 5.8z" fill="#fbbf24" stroke="#b45309" stroke-width=".7" stroke-linejoin="round"/>
-                <circle cx="12" cy="2.6" r="1.4" fill="#fde68a"/><circle cx="3.4" cy="5.4" r="1.2" fill="#fde68a"/><circle cx="20.6" cy="5.4" r="1.2" fill="#fde68a"/>
-            </svg>`;
-        }
         function plhBkCup(cls, size) {
             return `<svg class="${cls || "plh-bk-cup"}"${size ? ` width="${size}" height="${size}"` : ""} viewBox="0 0 64 64" aria-hidden="true">
                 <defs><linearGradient id="plhCupG" x1="0" y1="0" x2="1" y2="1">
@@ -7280,17 +7217,6 @@ window.plhDebugRole = () => {
                 <rect x="18" y="44" width="28" height="6" rx="2.6" fill="#b45309"/>
                 <circle cx="32" cy="16" r="4.2" fill="#0b1220" opacity=".28"/>
             </svg>`;
-        }
-        function plhBkSlotHTML(t, style) {
-            const winA = t.winner && t.winner === t.teamA;
-            const winB = t.winner && t.winner === t.teamB;
-            const sc = (v) => (t.doneCount ? v : "-");
-            const pen = (t.aPen !== null && t.bPen !== null) ? `<div style="font-size:8.5px;color:#fcd34d;font-weight:900;text-align:center;margin-top:1px;">🥅 ${t.aPen} - ${t.bPen}</div>` : "";
-            return `<div class="plh-bk-slot ${winA || winB ? "win" : ""}" title="${esc(t.round || "")}" style="${style || ""}">
-                <div class="row"><span class="nm">${esc(t.teamA || "—")}</span><span class="sc">${sc(t.aTotal)}</span></div>
-                <div class="row"><span class="nm">${esc(t.teamB || "—")}</span><span class="sc">${sc(t.bTotal)}</span></div>
-                ${pen}
-            </div>`;
         }
 
         let plhBkCentreTimer = null;
@@ -7539,11 +7465,6 @@ function plhConfirmDlg(title, bodyHTML, okLabel) {
 }
 
 /* ===== جدول كامل: كل لاعب ضد كل لاعب (مرة واحدة) ===== */
-function rrPairsOf(names) {
-    const out = [];
-    for (let i = 0; i < names.length; i++) for (let j = i + 1; j < names.length; j++) out.push([names[i], names[j]]);
-    return out;
-}
 /* توزيع المواجهات على جولات بطريقة الدايرة: كل لاعب يلعب مرة في كل جولة */
 function rrRounds(names) {
     const list = names.slice();
@@ -11712,42 +11633,6 @@ window.renderRRAdmin = renderRRAdmin;
             renderCabinet();
             switchSec("cabinetSec");
         };
-        (function cabBind() {
-            const sec = $("cabinetSec");
-            if (!sec) return;
-            sec.addEventListener("click", (e) => {
-                const cup = e.target.closest("[data-cab-idx]");
-                if (cup) {
-                    const list = cup.dataset.cabSrc === "zoom" ? cabZoomList : cabInstances;
-                    cabOpenDetail(list[Number(cup.dataset.cabIdx)]);
-                    return;
-                }
-                const z = $("cabZoom");
-                if (z && !z.classList.contains("hidden") && e.target === z) { cabCloseZoom(); return; }
-                const d = $("cabDetail");
-                if (d && !d.classList.contains("hidden") && e.target === d) cabCloseDetail();
-            });
-            document.addEventListener("keydown", (e) => {
-                if (e.key !== "Escape") return;
-                const d = $("cabDetail");
-                if (d && !d.classList.contains("hidden")) { cabCloseDetail(); return; }
-                if (cabZoomOpen) cabCloseZoom();
-            });
-            let wasHidden = sec.classList.contains("hidden");
-            new MutationObserver(() => {
-                const hidden = sec.classList.contains("hidden");
-                if (wasHidden && !hidden) setTimeout(renderCabinet, 40);
-                wasHidden = hidden;
-            }).observe(sec, { attributes: true, attributeFilter: ["class"] });
-            window.addEventListener("resize", () => {
-                clearTimeout(cabResizeTimer);
-                cabResizeTimer = setTimeout(() => {
-                    if (!sec || sec.classList.contains("hidden")) return;
-                    if (cabSlots(false) !== cabLastSlots) renderCabinet();
-                    else if (cabZoomOpen) renderCabZoom();
-                }, 160);
-            });
-        })();
 
         // ===== أدوات المدير: منح يدوي + ربط كأس ببطولة + إنشاء نوع كأس جديد =====
         function trhFillSelect(sel, options, keepValue) {
@@ -14971,9 +14856,6 @@ function plhGateDecisionOf(playerId, roundId) {
     const at = Number(d.decidedAt || 0) || (d.updatedAt && d.updatedAt.seconds ? d.updatedAt.seconds * 1000 : 0);
     return { id: k, decision: dec, points: Number(d.points || 0), days: Number(d.days || d.daysApplied || 0), at };
 }
-function plhGateDecisionsFor(roundId) {
-    return (playersCache || []).filter(p => p && p.name && plhGateDecisionOf(p.id, roundId)).map(p => Object.assign({ name: p.name, playerId: p.id }, plhGateDecisionOf(p.id, roundId)));
-}
 
 async function plhGateLoadDecisions(force) {
     if (plhGateDecisionsBusy) return;
@@ -15130,7 +15012,6 @@ function plhGateDueFor(playerId, playerName) {
     return { due, days, parts };
 }
 
-function plhGateMarkerId(playerId, round) { return `${playerId}__${round ? round.id : "none"}`; }
 
 /* الموافقة: بتخصم المستحق مرة واحدة بالظبط، بعد تأكيد بيفصّل اللي هيتخصم. */
 async function plhGateApproveNow(playerId, playerName, roundId) {
@@ -16302,7 +16183,6 @@ function mkHeldBy(playerId, investorId) {
 function mkHolders(playerId) { return S.holdings.filter(h => h.playerId === playerId && Number(h.pct) > 0); }
 
 /* ---------- قراءة السوق ---------- */
-function mkIdxHoldings() { /* المحفظة بقت مصفوفة مسطحة من مستندات السوق */ }
 const MK_LOAD_TTL = 10 * 60000;
 async function mkLoad(force) {
     if (S.loading) return;
@@ -16417,11 +16297,6 @@ function mkParticipants() {
     return (B.players || []).filter(p => p && p.id && p.name && !p.deleted);
 }
 /* كل لاعب في السوق على طول — مفيش موافقة لاعب ولا انتظار. التحكم بس من المدير: تجميد أو إيقاف لاعب. */
-function mkIsTradable(playerId) {
-    const l = S.listings[playerId];
-    if (S.settings.frozen) return false;
-    return !(l && l.paused);
-}
 function mkListingState(playerId) {
     const l = S.listings[playerId] || {};
     if (S.settings.frozen) return { ok: false, txt: "السوق متجمّد" };
@@ -16941,7 +16816,6 @@ async function mkCreateSell(playerId, pctWanted, opts) {
     const q = mkSellQuote(st.price, pct);
     S.busy = true;
     try {
-        const ref = await B.addDoc ? null : null;
         const docRef = doc(collection(db, "market_orders"));
         await setDoc(docRef, {
             type: "sell", playerId, playerName: pl.name, investorId: me.id, investorName: me.name,
@@ -19844,18 +19718,6 @@ Object.assign(window, {
     return {id:mine.id,name,points:Number(mine.points||0)||0,rank:rank||0,total:players.length,trophies,clipWins,last,all,last10,last20,periods,opponents,wins:_aggs.wins,draws:_aggs.draws,losses:_aggs.losses,gf:_aggs.gf,ga:_aggs.ga,monthly:Object.values(monthly).sort((a,b)=>a.month.localeCompare(b.month)).slice(-12),holdings,price,value,joined:mine.createdAt?fmtDay((mine.createdAt.seconds||0)*1000):"",formation:mine.formation||mine.formationName||coach.formation||"",coachName:mine.coachName||mine.managerName||"",squad:mine.squad||mine.players||null,formationImageSaved:!!form.data,coachMemory:Array.isArray(coach.aiMemory)?coach.aiMemory.slice(-12):[],coachReports:Array.isArray(coach.reports)?coach.reports.slice(-8):[],comps,ranking};
   }
 
-  function ctxLine(c) {
-    if (!c) return "";
-    const bits = [];
-    bits.push(`يا ${c.name}، عندك ${c.points} نقطة${c.rank ? ` وترتيبك ${c.rank} من ${c.total}` : ""}`);
-    if (c.last.length) bits.push(`آخر ${c.last.length} مباريات: ${c.wins} فوز و${c.draws} تعادل و${c.losses} خسارة، أهدافك ${c.gf} عليك ${c.ga}`);
-    else bits.push("لسه مفيش مباريات معتمدة باسمك");
-    if (c.clipWins) bits.push(`كسبت ${c.clipWins} جولة كليبس`);
-    if (c.trophies) bits.push(`عندك ${c.trophies} بطولة`);
-    if (c.price) bits.push(`سعرك في السوق ${c.price}`);
-    if (c.holdings.length) bits.push(`شايل ${c.holdings.length} حصة في السوق بقيمة حوالي ${Math.round(c.value)}`);
-    return bits.join(" • ") + ".";
-  }
 
   /* ---------- AI COACH PRO: طبقة ذكاء وتحليل منظمة من بيانات التطبيق ---------- */
   function coachIntelSnapshot(c) {
@@ -20068,18 +19930,6 @@ Object.assign(window, {
     if (has(["تشكيلتي", "تشكيلتي؟", "رأيك في", "رأيك", "بخسر من", "خصمي", "أغلبه", "اغلبه", "مين بيكسبني", "خطط", "خطتي", "ألعب إزاي", "العب ازاي"])) return "team";
     if (pickSection(q)) return "book";
     return "unknown";
-  }
-  function coachReply(q, c) {
-    const st = c ? coachStats(c) : null;
-    const kind = detectIntent(q);
-    const book = coachBook(q);
-    if (kind === "market" && c) return coachMarket(c);
-    if (kind === "form" && c) return coachForm(c, st);
-    if (kind === "team" && c) return coachH2H(c, st);
-    if (kind === "book" && book) return book;
-    if (kind === "unknown") return NEED_SMART;
-    if (c && st && st.all.length) return [coachH2H(c, st), book ? `\n${book}` : ""].filter(Boolean).join("\n");
-    return book || NEED_SMART;
   }
 
   /* ---------- الوقت (ميزانية المدرب اليومية) ---------- */
@@ -21135,11 +20985,6 @@ Object.assign(window, {
     const mime = String(d.mime || inner.mime || "audio/mpeg");
     return "data:" + mime + ";base64," + cand;
   }
-  async function chargeVoiceUse() {
-    /* عدّاد واحد للصوت: رسالة اللاعب الصوتية + رد المدرب الصوتي = استخدام واحد */
-    if (isCoachAdmin()) return;
-    try { await usageCharge("voice"); } catch (e) {}
-  }
   function ttsWarnOnce() {
     if (TTS_WARNED) return;
     TTS_WARNED = true;
@@ -21150,24 +20995,6 @@ Object.assign(window, {
     C.speaking = null;
     render();
     ttsWarnOnce();
-  }
-  function ttsHardFail() {
-    TTS_PROXY_DEAD = true; TTS_OK = false; TTS_ENGINE = "none";
-    try { if (TTS_AUDIO) { TTS_AUDIO.pause(); TTS_AUDIO = null; } } catch (e) {}
-    C.speaking = null;
-    render();
-  }
-  function playSrc(i, src) {
-    try {
-      const a = new Audio(src);
-      try { a.volume = 0.8; } catch (e) {}
-      TTS_AUDIO = a;
-      a.onended = () => { if (C.speaking === i) { C.speaking = null; TTS_AUDIO = null; render(); } };
-      a.onerror = () => { if (C.speaking === i) ttsSoftFail(); };
-      const pr = a.play();
-      if (pr && pr.catch) pr.catch(() => { if (C.speaking === i) ttsSoftFail(); });
-      return true;
-    } catch (e) { ttsSoftFail(); return false; }
   }
   /* المكبر الصغير والفويس نوت بيمشوا من نفس المكان: نفس الطلب، نفس الصوت، نفس الكاش */
   function speakIndex(i) {
@@ -21229,12 +21056,6 @@ Object.assign(window, {
     if (a) a.innerHTML = formationCardHTML();
     const b = document.getElementById("coachFormMount");
     if (b) b.innerHTML = formationCardHTML();
-  }
-  function statePill(st) {
-    if (st.open) return `<span class="co-pill on">● مفتوح دايماً</span>`;
-    if (st.credits > 0) return `<span class="co-pill gold">${st.credits} جلسة إضافية</span>`;
-    if (st.free) return `<span class="co-pill on">● جلسة مجانية متاحة</span>`;
-    return `<span class="co-pill off">⏳ الجلسة الجاية ${fmtLeft(st.freeAt)}</span>`;
   }
   /* الرد اللي مجرد بيعيد كلام اللاعب مش رد — بنستبدله بسؤال قصير */
   function replyIsEcho(reply, said) {
@@ -21781,13 +21602,6 @@ Object.assign(window, {
   };
 
   /* ---------- فويس من اللاعب ---------- */
-  function recPaint() {
-    const lab = document.getElementById("coRecLabel");
-    if (lab && !lab.textContent) lab.textContent = "";
-  }
-  function recCleanup() {}
-  function recStop() {}
-  function recFinish() {}
   function recFallback(err) { recCleanup(); micFail("unsupported"); }
   function blobToBase64(blob) {
     return new Promise((resolve, reject) => {
@@ -22182,19 +21996,6 @@ Object.assign(window, {
         a.onerror = () => done(0);
         a.src = url;
         setTimeout(() => done(0), 3500);
-      } catch (e) { resolve(0); }
-    });
-  }
-  function audioDuration(file) {
-    return new Promise((resolve) => {
-      try {
-        const url = URL.createObjectURL(file);
-        const a = new Audio();
-        a.preload = "metadata";
-        a.onloadedmetadata = () => { const d = Number(a.duration) || 0; URL.revokeObjectURL(url); resolve(d); };
-        a.onerror = () => { URL.revokeObjectURL(url); resolve(0); };
-        a.src = url;
-        setTimeout(() => resolve(0), 4000);
       } catch (e) { resolve(0); }
     });
   }
@@ -23348,7 +23149,7 @@ Object.assign(window, {
   window.plhReportDismiss = async (id) => {
     if (!plhIsAdm()) return;
     try { await updateDoc(doc(db, "reports", id), { status: "dismissed", handledAt: Date.now(), handledBy: currentUser && currentUser.id || "" }); plhReportsRender(); showToast("الإبلاغ اتقفل"); }
-    catch (e) { showToast("ما اتقفلش — جرّب تاني", true); }
+    catch (e) { showToast("ما اتقفلش — " + String((e && (e.message || e.code)) || "جرّب تاني"), true); }
   };
   window.plhReportBan = async (id, ownerId, ownerName) => {
     if (!plhIsAdm()) return;
@@ -23365,7 +23166,7 @@ Object.assign(window, {
   window.plhUnban = async (pid) => {
     if (!plhIsAdm()) return;
     try { await updateDoc(doc(db, "players", pid), { banned: false, unbannedAt: Date.now() }); showToast("الحظر اترفع"); }
-    catch (e) { showToast("ما اترفعش", true); }
+    catch (e) { showToast("ما اترفعش — " + String((e && (e.message || e.code)) || "جرّب تاني"), true); }
   };
   function mountProfileCard() {
     try {

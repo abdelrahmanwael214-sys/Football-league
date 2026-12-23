@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.24.118">
+    <meta name="plh-build" content="2026.12.24.120">
     <meta name="mobile-web-app-capable" content="yes">
     <title>دوري المحترفين | Pro League Hub</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -3953,6 +3953,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
   .co-admcard-sel{width:100%;margin-top:5px;padding:8px 10px;border-radius:10px;border:1px solid rgba(148,163,184,.45);background:#0f172a;color:#e2e8f0;font-size:12.5px;font-weight:800}
   .co-admcard-sel:focus{outline:none;border-color:#f59e0b}
     .co-mic.wait{opacity:.7}
+    .pro-chip{display:inline-block;font-size:9.5px;font-weight:900;color:#111;background:linear-gradient(135deg,#f5c453,#e8a33d);border-radius:999px;padding:1px 6px;margin:0 4px;vertical-align:middle;letter-spacing:.2px}
     .co-top button, .co-plus, .co-mic, .co-send-round{touch-action:manipulation;-webkit-tap-highlight-color:transparent;transition:transform .07s ease, opacity .07s ease}
     .co-top button:active, .co-plus:active, .co-mic:active, .co-send-round:active{transform:scale(.93);opacity:.82}
     .plh-refresh{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:6px 2px 8px;padding:7px 10px;border-radius:12px;background:rgba(15,23,42,.06);border:1px solid rgba(15,23,42,.10)}
@@ -4273,7 +4274,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.24.118";
+        const PLH_APP_VERSION = "2026.12.24.120";
         function plhVerNum(v) { return String(v || "").split(/[^0-9]+/).filter(Boolean).map(Number); }
         function plhVerNewer(remote, local) {
             const a = plhVerNum(remote), b = plhVerNum(local);
@@ -4675,10 +4676,14 @@ window.plhDebugRole = () => {
             const titleChip = titleTxt ? `<span class="title-chip" ${remTxt ? `title="متبقي: ${remTxt}"` : ""}>${esc(titleTxt)}${remTxt ? ` <span style="opacity:.75;font-size:9px;">(${remTxt})</span>` : ""}</span>` : "";
             const bInfo = bountyMap[name];
             const bountyChip = bInfo?.isWanted ? `<span class="bounty-chip" title="مطلوب للعدالة: اكسبه وخد +${bInfo.reward} نقاط!">🎯 مطلوب +${bInfo.reward}</span>` : "";
+            const _pro = (() => { try { const P = window.__PLH_PRO || {}; const nm = String(name || "").trim(); return !!((P.names || {})[nm] || (pl && (P.ids || {})[String(pl.id)])); } catch (e) { return false; } })();
+            const proStyle = (_pro && !activeFr?.nameColor) ? `style="color:#f5c453;text-shadow:0 0 10px rgba(245,196,83,.45);font-weight:900;"` : "";
+            const _style = nameStyle || proStyle;
+            const proChip = _pro ? `<span class="pro-chip" title="عضو برو">⭐ برو</span>` : "";
             const base = clickable
-                ? `<span class="plh-nm-name clickable-name" ${nameStyle} onclick="openMemberRecord('${escJs(name)}')">${esc(name)}</span>`
-                : `<span class="plh-nm-name" ${nameStyle}>${esc(name)}</span>`;
-            return `<span class="plh-nm-line">${base}${titleChip}${bountyChip}</span>`;
+                ? `<span class="plh-nm-name clickable-name" ${_style} onclick="openMemberRecord('${escJs(name)}')">${esc(name)}</span>`
+                : `<span class="plh-nm-name" ${_style}>${esc(name)}</span>`;
+            return `<span class="plh-nm-line">${base}${proChip}${titleChip}${bountyChip}</span>`;
         }
 
         function formatTime(ts) {
@@ -12793,6 +12798,11 @@ window.clipsPost = async () => {
         return showToast("الجولة مش مفتوحة للتصويت دلوقتي", true);
     }
     if (!clipDraft) return showToast("اختار فيديو الأول", true);
+    /* حد الكليبات الأسبوعي حسب الخطة — العدّاد في موديول المدرب */
+    try {
+        if (window.plhUsageGate && !(await window.plhUsageGate("clips"))) return;
+        if (window.plhUsageCharge) await window.plhUsageCharge("clips");
+    } catch (e) { console.warn("clips usage", e); }
     const btn = $("clPostBtn");
     const type = ($("clUploadModal").dataset.type === "save") ? "save" : "goal";
     const matchSel = $("clMatchSel");
@@ -18435,6 +18445,11 @@ async function qzStart() {
     const me = QB.user;
     if (!me) return;
     if (qzState.attempt && qzState.attempt.status !== "cancelled") return QB.showToast("محاولتك النهاردة بدأت خلاص", true);
+    /* حد الاختبارات اليومي حسب الخطة — العدّاد في موديول المدرب */
+    try {
+        if (window.plhUsageGate && !(await window.plhUsageGate("quiz"))) return;
+        if (window.plhUsageCharge) await window.plhUsageCharge("quiz");
+    } catch (e) { console.warn("quiz usage", e); }
     const docRef = QB.doc(QB.db, "quiz_attempts", qzAttemptId(qzState.dayKey, me.id));
     const row = {
         dayKey: qzState.dayKey, playerId: me.id, playerName: me.name || me.id,
@@ -19403,14 +19418,11 @@ Object.assign(window, {
     const minMin = Number(c.minMin || 0) || 0;
     const daysOv = Number(c.days || 0) || 0;
     const voiceOff = !!c.voiceOff;
-    const planNow = coachActivePlan(p);
-    const planV = planNow ? Number(planNow.voice) : null;
-    const voiceLimit = (c.voiceLimit === undefined || c.voiceLimit === null || c.voiceLimit === "")
-      ? (planV !== null && !isNaN(planV) ? planV : (Number(S.voiceLimit) >= 0 ? Number(S.voiceLimit) : 2))
-      : (Number(c.voiceLimit) || 0);
-    const voiceDay = c.voiceDay === today ? today : today;
-    const voiceUsed = c.voiceDay === today ? (Number(c.voiceUsed || 0) || 0) : 0;
-    const planMin = planNow ? Number(planNow.min || 0) : 0;
+    const _u = usageOf(p);
+    const _ov = (c.voiceLimit === undefined || c.voiceLimit === null || c.voiceLimit === "") ? null : (Number(c.voiceLimit) || 0);
+    const voiceLimit = _ov !== null ? _ov : usageLimitOf(p, "voice");
+    const voiceUsed = _u.voice;
+    const planMin = Number(coachPlanOf(p).min || 0) || 0;
     const total = Math.round((minMin || (planMin > 0 ? planMin : Number(S.dailyMin || 2))) * 60) + extraSec;
     const left = Math.max(0, total - secUsed);
     const open = !!c.open;
@@ -19441,12 +19453,12 @@ Object.assign(window, {
     return next;
   }
   const COACH_PLANS_DEFAULT = [
-    { id: "free",  label: "مجاني",       price: 0,  days: 0,  min: 2,  voice: 2 },
-    { id: "p5",    label: "5 جنيه — 3 أيام",   price: 5,  days: 3,  min: 5,  voice: 5 },
-    { id: "p10",   label: "10 جنيه — 7 أيام",  price: 10, days: 7,  min: 8,  voice: 10 },
-    { id: "p15",   label: "15 جنيه — 14 يوم",  price: 15, days: 14, min: 10, voice: 15 },
-    { id: "p20",   label: "20 جنيه — 30 يوم",  price: 20, days: 30, min: 15, voice: 20 },
-    { id: "p30",   label: "30 جنيه — 60 يوم",  price: 30, days: 60, min: 20, voice: -1 }
+    { id: "free",  label: "مجاني",       price: 0,  days: 0,  min: 2,  voice: 2,  img: 1,  quiz: 1,  clips: 2 },
+    { id: "p5",    label: "5 جنيه — 3 أيام",   price: 5,  days: 3,  min: 5,  voice: 5,  img: 3,  quiz: 3,  clips: 4 },
+    { id: "p10",   label: "10 جنيه — 7 أيام",  price: 10, days: 7,  min: 8,  voice: 10, img: 5,  quiz: 5,  clips: 6 },
+    { id: "p15",   label: "15 جنيه — 14 يوم",  price: 15, days: 14, min: 10, voice: 15, img: 8,  quiz: 8,  clips: 10 },
+    { id: "p20",   label: "20 جنيه — 30 يوم",  price: 20, days: 30, min: 15, voice: 20, img: 12, quiz: 12, clips: 12 },
+    { id: "p30",   label: "30 جنيه — 60 يوم",  price: 30, days: 60, min: 20, voice: -1, img: -1, quiz: -1, clips: -1 }
   ];
   function coachPlans() {
     const p = (C.settings && Array.isArray(C.settings.plans) && C.settings.plans.length) ? C.settings.plans : COACH_PLANS_DEFAULT;
@@ -19460,6 +19472,130 @@ Object.assign(window, {
     if (Number(pl.endsAt) <= Date.now()) return null;
     return pl;
   }
+  /* ===== حدود الخطة: فويس / صور / اختبارات / كليبات — الصوت واحد مشترك بين اللاعب والمدرب ===== */
+  const TRIAL_PLAN = { id: "trial", label: "تجربة برو — يوم", price: 0, days: 1, min: 8, voice: 10, img: 5, quiz: 5, clips: 4, trial: true, pro: true };
+  function coachPlanOf(p) {
+    const act = coachActivePlan(p);
+    if (act) return act;
+    return coachPlans().find(x => String(x.id) === "free") || { voice: 2, img: 1, quiz: 1, clips: 1, min: 2 };
+  }
+  function coachIsPro(p) {
+    const act = coachActivePlan(p);
+    if (!act) return false;
+    return !!(act.pro || act.trial || Number(act.price) > 0);
+  }
+  /* علامة برو للجميع: إطار الاسم ولونه في كل القوايم — بيتحسب محليًا من غير أي قراءة */
+  function proSync() {
+    const set = { ids: {}, names: {} };
+    try {
+      (B.players || []).forEach(pl => {
+        if (!pl) return;
+        let pro = false;
+        try { pro = coachIsPro(pl); } catch (e) { pro = false; }
+        if (!pro) return;
+        try { set.ids[String(pl.id)] = 1; } catch (e) {}
+        try { if (pl.name) set.names[String(pl.name).trim()] = 1; } catch (e) {}
+      });
+    } catch (e) {}
+    try { window.__PLH_PRO = set; } catch (e) {}
+    return set;
+  }
+  window.plhProSync = proSync;
+  function usageWeekKey() {
+    const dk = dayKeyCairo();
+    const d = new Date(dk + "T00:00:00Z");
+    if (isNaN(d.getTime())) return dk;
+    const dow = (d.getUTCDay() + 6) % 7;
+    d.setUTCDate(d.getUTCDate() - dow + 3);
+    const firstThu = new Date(Date.UTC(d.getUTCFullYear(), 0, 4));
+    const fdow = (firstThu.getUTCDay() + 6) % 7;
+    firstThu.setUTCDate(firstThu.getUTCDate() - fdow + 3);
+    const wk = 1 + Math.round((d - firstThu) / (7 * 86400000));
+    return d.getUTCFullYear() + "-W" + String(wk).padStart(2, "0");
+  }
+  function usageOf(p) {
+    const u = ((p && p.coach) || {}).usage || {};
+    const day = dayKeyCairo(), week = usageWeekKey();
+    const sameDay = u.day === day, sameWeek = u.week === week;
+    return {
+      day, week,
+      voice: sameDay ? (Number(u.voice || 0) || 0) : 0,
+      img: sameDay ? (Number(u.img || 0) || 0) : 0,
+      quiz: sameDay ? (Number(u.quiz || 0) || 0) : 0,
+      clips: sameWeek ? (Number(u.clips || 0) || 0) : 0
+    };
+  }
+  function usageLimitOf(p, kind) {
+    const pl = coachPlanOf(p) || {};
+    const n = Number(pl[kind]);
+    return isNaN(n) ? -1 : n;                 /* -1 = بلا حد */
+  }
+  function usageLeftOf(p, kind) {
+    const lim = usageLimitOf(p, kind);
+    if (lim < 0) return Infinity;
+    return Math.max(0, lim - usageOf(p)[kind]);
+  }
+  function usageKindLabel(kind) {
+    return ({ voice: "الفويس", img: "الصور", quiz: "الاختبارات", clips: "الكليبات" })[kind] || kind;
+  }
+  function usageKindPeriod(kind) { return kind === "clips" ? "الأسبوع ده" : "النهاردة"; }
+  async function usageCharge(kind, n) {
+    const p = myPlayerDoc();
+    if (!p) return null;
+    const add = Math.max(1, Number(n) || 1);
+    const u = usageOf(p);
+    u[kind] = (Number(u[kind]) || 0) + add;
+    const patch = { day: u.day, week: u.week, voice: u.voice, img: u.img, quiz: u.quiz, clips: u.clips };
+    const pid = C.pid || p.id;
+    try { await updateDoc(doc(db, "players", pid), { "coach.usage": patch }); }
+    catch (e) { try { await saveCoachField(pid, { usage: patch }); } catch (x) { console.warn("usage save", x); } }
+    try { p.coach = Object.assign({}, p.coach || {}, { usage: patch }); } catch (e) {}
+    return patch;
+  }
+  window.coachUsageBlock = (kind) => {
+    const p = myPlayerDoc();
+    const lim = p ? usageLimitOf(p, kind) : 0;
+    const lab = usageKindLabel(kind), per = usageKindPeriod(kind);
+    try {
+      window.mkDialog(`<div class="mk-dlg-h">وقتك خلص</div>
+        <div class="mk-prev" style="font-size:13px;color:#e2e8f0;text-align:center;line-height:1.9">
+          وصلت حد ${esc(lab)} (${lim < 0 ? "بلا حد" : lim}) ${esc(per)} — اشترك في عروض برو أو كلم المدير عشان تزود الحد.<br>
+          <span style="font-size:11px;color:#94a3b8">الحد بيتجدد ${kind === "clips" ? "بداية الأسبوع" : "بكرة"} لوحده.</span>
+        </div>
+        <div class="mk-dlg-actions" style="display:flex;gap:8px">
+          <button class="mk-btn mk-btn-gold" type="button" onclick="mkDialogClose();coachPlansOpen()">عروض برو</button>
+          <button class="mk-btn mk-btn-ghost" type="button" onclick="mkDialogClose()">إغلاق</button>
+        </div>`);
+    } catch (e) { try { B.showToast("وقتك خلص — اشترك في عروض برو أو كلم المدير", true); } catch (x) {} }
+  };
+  window.plhUsageGate = usageGate;
+  window.plhUsageCharge = usageCharge;
+  async function usageGate(kind) {
+    if (isCoachAdmin()) return true;
+    const p = myPlayerDoc();
+    if (!p) return true;
+    if (usageLeftOf(p, kind) > 0) return true;
+    window.coachUsageBlock(kind);
+    return false;
+  }
+  window.coachTrialStart = async () => {
+    const p = myPlayerDoc();
+    if (!p) return;
+    const c = p.coach || {};
+    if (c.trialUsed) return B.showToast("جربت البرو قبل كده — التجربة مرة واحدة بس", true);
+    if (coachActivePlan(p)) return B.showToast("عندك خطة شغالة خلاص", true);
+    try {
+      await saveCoachField(C.pid || p.id, {
+        trialUsed: true, trialAt: Date.now(),
+        plan: { id: "trial", label: TRIAL_PLAN.label, price: 0, days: 1, min: TRIAL_PLAN.min, voice: TRIAL_PLAN.voice, img: TRIAL_PLAN.img, quiz: TRIAL_PLAN.quiz, clips: TRIAL_PLAN.clips, trial: true, pro: true, startedAt: Date.now(), endsAt: Date.now() + 86400000 }
+      });
+      try { window.mkDialogClose(); } catch (e) {}
+      try { proSync(); } catch (e) {}
+      B.showToast("اتفتحت تجربة برو لمدة يوم — استخدمها ✅");
+      const st = cState(myPlayerDoc()); C.liveLeft = st.left;
+      try { render(); } catch (e) {}
+    } catch (e) { B.showToast("التجربة مافتحتش — جرّب تاني", true); }
+  };
   async function loadCoachSettings() {
     try {
       const snap = await getDoc(doc(db, "app_settings", "coach"));
@@ -19701,7 +19837,10 @@ Object.assign(window, {
       "اتكلم مصري طبيعي ودود، واسأل سؤال متابعة واحد بس لما تحتاج معلومة ناقصة. " +
       "اشرح سبب نصيحتك في سطر، وبعدها خطوات محددة قابلة للتنفيذ (٢-٤ خطوات)، ومعاها مثال من ماتشات اللاعب أو من الكروت اللي عنده. " +
       "متجاوبش بجملة واحدة جافة على سؤال حقيقي، ومتطولش في كلام ملهوش لازمة. " +
-      "لو السؤال مش واضح اسأل سؤال توضيح واحد بدل ما تخمّن.\n\n[سياق اللاعب من التطبيق]\n" + proxyContext(C.ctx);
+      "لو السؤال مش واضح اسأل سؤال توضيح واحد بدل ما تخمّن.\n\n[سياق اللاعب من التطبيق]\n" + proxyContext(C.ctx) +
+      (coachIsPro(myPlayerDoc())
+        ? "\n\n[برو] اللاعب مشترك برو: لو فيه صورة تشكيلة، ادي تحليل كامل — الشكل والمراكز، نقاط القوة والضعف، وتعديلات مقترحة، وبعدها خطة مخصوصة للماتش الجاي في ٣-٥ نقاط."
+        : "\n\n[مجاني] ادي رد مختصر عن الصورة (٢-٣ سطور) وسطر واحد إن التحليل الكامل وخطة الماتش في عروض برو.");
     const data = await jsonpAsk(payload, imageDocs, imageUrls);
     if (!data || data.ok !== true || !data.answer) throw new Error((data && data.error) || "رد المدرب مش مفهوم — جرّب تاني.");
     return String(data.answer);
@@ -19718,6 +19857,7 @@ Object.assign(window, {
     if (_st0.left <= 0) return B.showToast("خلص وقتك النهاردة، هيتفتح بكرة", true);
     if (!C.thread || !C.thread.open) return B.showToast("ابدأ جلسة الأول", true);
     const img = C.img;
+    if (img && !(await usageGate("img"))) return;
     C.busy = true;
     let imageDoc = null;
     if (img) {
@@ -19861,12 +20001,9 @@ Object.assign(window, {
     return "data:" + mime + ";base64," + cand;
   }
   async function chargeVoiceUse() {
-    const p = myPlayerDoc(); if (!p) return;
-    const c = p.coach || {};
-    const today = dayKeyCairo();
-    if (c.voiceLimit === undefined || c.voiceLimit === null || c.voiceLimit === "" || Number(c.voiceLimit) < 0) return;
-    const used = (c.voiceDay === today ? (Number(c.voiceUsed || 0) || 0) : 0) + 1;
-    try { await saveCoachField(C.pid, { voiceUsed: used, voiceDay: today }); } catch (e) {}
+    /* عدّاد واحد للصوت: رسالة اللاعب الصوتية + رد المدرب الصوتي = استخدام واحد */
+    if (isCoachAdmin()) return;
+    try { await usageCharge("voice"); } catch (e) {}
   }
   function ttsWarnOnce() {
     if (TTS_WARNED) return;
@@ -20320,6 +20457,8 @@ Object.assign(window, {
     if (!C.thread || !C.thread.open) return B.showToast("ابدأ الجلسة الأول", true);
     const st0 = cState(myPlayerDoc());
     if (st0.left <= 0) return B.showToast("خلص وقتك النهاردة، هيتفتح بكرة", true);
+    if (!(await usageGate("voice"))) return;
+    await usageCharge("voice");
     C.busy = true; render();
     try {
       const b64 = await blobToBase64(blob);
@@ -20748,6 +20887,7 @@ Object.assign(window, {
     catch (e) { console.error("coach render", e); try { fallbackShell(); } catch (x) {} }
   }
   function renderInner() {
+    try { proSync(); } catch (e) {}
     const root = document.getElementById("coachRoot");
     if (!root) return;
     const _chat = document.getElementById("coChat");
@@ -20767,7 +20907,7 @@ Object.assign(window, {
         <div class="co-top-row1">
           <div class="co-ava-coach co-ava-big"><img src="coach_avatar.png" loading="lazy" alt="" onload="this.parentNode.classList.add('on')" onerror="this.parentNode.classList.add('noimg');this.remove()"><span>م</span></div>
           <div class="co-top-txt">
-            <b>مدربك</b>
+            <b>مدربك</b>${coachIsPro(p) ? ` <span style="display:inline-block;font-size:10px;font-weight:800;color:#111;background:linear-gradient(135deg,#f5c453,#e8a33d);border-radius:999px;padding:2px 8px;vertical-align:middle">رد أولوية</span>` : ""}
             <div class="co-top-sub">${esc(p.name || "")} • ${quotaLine}</div>
           </div>
           <div class="co-top-r">
@@ -20903,8 +21043,21 @@ Object.assign(window, {
         <div class="co-adm-note">الاشتراك بيتفعّل يدوي بعد ما تستلم المبلغ — مفيش دفع جوه التطبيق.</div>
         ${(C.subReqs && C.subReqs.length) ? C.subReqs.map(r => `<div class="co-adm-row">
             <div class="co-adm-name">${esc(r.playerName || r.playerId)}<small>طلب ${esc(r.planLabel || r.planId)} — ${Number(r.price) || 0} جنيه</small></div>
-            <button class="co-mini gold" type="button" onclick="coachSubActivate('${esc(r.playerId)}','${esc(r.planId)}','${esc(r.id)}')">فعّل</button>
+            <button class="co-mini gold" type="button" onclick="coachSubConfirm('${esc(r.playerId)}','${esc(r.planId)}','${esc(r.id)}')">فعّل</button>
           </div>`).join("") : `<div class="co-adm-note">مفيش طلبات اشتراك مستنية.</div>`}
+        <div class="co-adm-h">حدود الخطط</div>
+        <div class="co-adm-note">الصوت عدّاد واحد مشترك بين رسايل اللاعب الصوتية وردود المدرب. الصور والاختبارات يومية، والكليبات أسبوعية. -1 يعني بلا حد.</div>
+        ${coachPlans().map(pl => `<div class="co-adm-row co-adm-p">
+            <div class="co-adm-name">${esc(pl.label)}<small>${Number(pl.price) > 0 ? Number(pl.price) + " جنيه • " + Number(pl.days) + " يوم" : "مجاني"}${pl.trial ? " • تجربة" : ""}</small></div>
+            <div class="co-adm-fields" style="flex-wrap:wrap">
+              <label>دقايق<input type="number" min="1" max="120" value="${Number(pl.min) || 0}" data-plan="${esc(pl.id)}" data-pf="min"></label>
+              <label>فويس<input type="number" min="-1" max="99" value="${Number(pl.voice)}" data-plan="${esc(pl.id)}" data-pf="voice"></label>
+              <label>صور<input type="number" min="-1" max="99" value="${Number(pl.img)}" data-plan="${esc(pl.id)}" data-pf="img"></label>
+              <label>اختبارات<input type="number" min="-1" max="99" value="${Number(pl.quiz)}" data-plan="${esc(pl.id)}" data-pf="quiz"></label>
+              <label>كليبات/أسبوع<input type="number" min="-1" max="99" value="${Number(pl.clips)}" data-plan="${esc(pl.id)}" data-pf="clips"></label>
+            </div>
+          </div>`).join("")}
+        <button class="co-mini gold" type="button" style="margin:6px 0 14px" onclick="coachPlansSave()">حفظ حدود الخطط</button>
         <div class="co-adm-h">مدرب اللاعبين — الوقت</div>
         <div class="co-adm-note">كل لاعب عنده ميزانية وقت يومية للمدرب. الوقت بيعد بس وهو بيتكلم، وبيقف لوحده بعد دقيقة سكوت.</div>
         <div class="co-adm-set">
@@ -20922,11 +21075,11 @@ Object.assign(window, {
           return `<div class="co-adm-row co-adm-p">
             <div class="co-adm-name">${esc(p.name || p.id)}<small>${st.open ? "مفتوح دايماً" : `استخدم ${usedMin} د • فاضل ${leftMin} د • صوت ${st.voiceUsed}${st.voiceLimit >= 0 ? "/" + st.voiceLimit : ""} • ${st.daysUsed}/${st.days} يوم`}${(() => { const pl = coachActivePlan(p); return pl ? ` • خطة: ${esc(pl.label)} لحد ${new Date(Number(pl.endsAt)).toLocaleDateString("ar-EG")}` : " • مجاني"; })()}</small></div>
             <div class="co-adm-fields" style="flex-wrap:wrap">
-              <select class="co-adm-sel" onchange="if(this.value) coachSubActivate('${esc(p.id)}', this.value, '')">
+              ${(() => { const role = String(p.role || p.rank || p.type || "").toLowerCase(); if (role === "admin") return `<span class="co-adm-note" style="margin:0">مدير — مفتوح دايماً</span>`; return `<select class="co-adm-sel" onchange="if(this.value){coachSubConfirm('${esc(p.id)}', this.value, '');this.value='';}">
                 <option value="">فعّل خطة…</option>
                 ${coachPlans().filter(x => Number(x.price) > 0).map(x => `<option value="${esc(x.id)}">${esc(x.label)}</option>`).join("")}
-              </select>
-              ${coachActivePlan(p) ? `<button class="co-mini" type="button" onclick="coachSubCancel('${esc(p.id)}')">ألغي</button>` : ""}
+              </select>`; })()}
+              ${coachActivePlan(p) ? `<button class="co-mini" type="button" onclick="coachSubCancelConfirm('${esc(p.id)}')">رجّع حساب عادي</button>` : ""}
               <label>دقايق<input type="number" min="1" max="60" placeholder="${st.dailyMin}" value="${c.minMin || ""}" data-pid="${esc(p.id)}" data-f="minMin"></label>
               <label>أيام<input type="number" min="1" max="60" placeholder="${st.days}" value="${c.days || ""}" data-pid="${esc(p.id)}" data-f="days"></label>
               <label>حد الصوت<input type="number" min="0" max="99" placeholder="∞" value="${vLim}" data-pid="${esc(p.id)}" data-f="voiceLimit"></label>
@@ -20938,6 +21091,22 @@ Object.assign(window, {
         }).join("")}
       </div>`;
   }
+  window.coachPlansSave = async () => {
+    if (!B.isAdmin()) return;
+    const plans = coachPlans().map(pl => {
+      const g = (f) => { const el = document.querySelector('[data-plan="' + pl.id + '"][data-pf="' + f + '"]'); return el ? Number(el.value) : NaN; };
+      const out = Object.assign({}, pl);
+      ["min", "voice", "img", "quiz", "clips"].forEach(f => { const v = g(f); if (!isNaN(v)) out[f] = (f === "min" ? Math.max(1, Math.min(120, v)) : Math.max(-1, Math.min(99, v))); });
+      return out;
+    });
+    try {
+      await setDoc(doc(db, "app_settings", "coach"), { plans, plansAtMs: Date.now(), plansBy: (B.user && B.user.id) || "" }, { merge: true });
+      C.settings = Object.assign({}, C.settings || {}, { plans });
+      B.showToast("حدود الخطط اتحفظت ✅");
+      coachAdminRender();
+      try { const st = cState(myPlayerDoc()); C.liveLeft = st.left; render(); } catch (e) {}
+    } catch (e) { B.showToast("ما اتحفظتش — جرّب تاني", true); }
+  };
   window.coachAdminSavePlayer = async (pid) => {
     if (!B.isAdmin()) return;
     const q = (f) => document.querySelector('[data-pid="' + pid + '"][data-f="' + f + '"]');
@@ -20964,6 +21133,10 @@ Object.assign(window, {
   }
   window.coachSubActivate = async (pid, planId, reqId) => {
     if (!B.isAdmin()) return B.showToast("الأمر ده للمدير بس", true);
+    /* المدير مفتوح دايماً: ممنوع يتحط على خطة */
+    const _tp = (B.players || []).find(x => x && String(x.id) === String(pid)) || {};
+    const _trole = String(_tp.role || _tp.rank || _tp.type || "").toLowerCase();
+    if (_trole === "admin" || String(pid) === String((B.user && B.user.id) || "")) return B.showToast("المدير مفتوح دايماً — مينفعش يتحط على خطة", true);
     const plan = coachPlans().find(p => String(p.id) === String(planId));
     if (!plan) return B.showToast("الخطة مش موجودة", true);
     const p = (B.players || []).find(x => x && String(x.id) === String(pid));
@@ -20972,16 +21145,49 @@ Object.assign(window, {
     const now = Date.now();
     const base = cur && String(cur.id) === String(plan.id) ? Number(cur.endsAt) : now;
     const endsAt = base + (Number(plan.days) || 0) * 86400000;
-    await saveCoachField(pid, { plan: { id: plan.id, label: plan.label, min: Number(plan.min) || 0, voice: Number(plan.voice), startedAt: now, endsAt } });
+    await saveCoachField(pid, { plan: { id: plan.id, label: plan.label, min: Number(plan.min) || 0, voice: Number(plan.voice), img: Number(plan.img), quiz: Number(plan.quiz), clips: Number(plan.clips), price: Number(plan.price) || 0, pro: true, startedAt: now, endsAt } });
+    try { proSync(); } catch (e) {}
     if (reqId) { try { await B.updateDoc(B.doc(B.db, "coach_sub_requests", reqId), { status: "active", activatedAt: now }); } catch (e) {} }
     try { await B.pushNotification("coach", "✅ اشتراكك اتفعّل", `${plan.label} اتفعّل على حسابك لحد ${new Date(endsAt).toLocaleDateString("ar-EG")}.`, pid); } catch (e) {}
     B.showToast("الاشتراك اتفعّل");
     await coachSubsLoad();
     coachAdminRender();
   };
+  window.coachSubConfirm = (pid, planId, reqId) => {
+    if (!B.isAdmin()) return;
+    const plan = coachPlans().find(x => String(x.id) === String(planId));
+    if (!plan) return;
+    const p = (B.players || []).find(x => x && String(x.id) === String(pid)) || {};
+    const endsAt = Date.now() + (Number(plan.days) || 0) * 86400000;
+    const endTxt = new Date(endsAt).toLocaleDateString("ar-EG");
+    window.mkDialog(`<div class="mk-dlg-h">تأكيد تفعيل برو</div>
+      <div class="mk-prev" style="font-size:13px;color:#e2e8f0;text-align:center;line-height:2">
+        اللاعب: <b>${esc(p.name || pid)}</b><br>
+        الخطة: <b>${esc(plan.label)}</b><br>
+        السعر: <b>${Number(plan.price) || 0} جنيه</b><br>
+        لحد: <b>${endTxt}</b>
+      </div>
+      <div class="mk-dlg-actions" style="display:flex;gap:8px">
+        <button class="mk-btn mk-btn-gold" type="button" onclick="mkDialogClose();coachSubActivate('${escJs(pid)}','${escJs(plan.id)}','${escJs(reqId || "")}')">تأكيد</button>
+        <button class="mk-btn mk-btn-ghost" type="button" onclick="mkDialogClose()">إلغاء</button>
+      </div>`);
+  };
+  window.coachSubCancelConfirm = (pid) => {
+    if (!B.isAdmin()) return;
+    const p = (B.players || []).find(x => x && String(x.id) === String(pid)) || {};
+    window.mkDialog(`<div class="mk-dlg-h">رجّع حساب عادي</div>
+      <div class="mk-prev" style="font-size:13px;color:#e2e8f0;text-align:center;line-height:2">هتشيل خطة برو عن <b>${esc(p.name || pid)}</b> ويرجع للمجاني على طول.</div>
+      <div class="mk-dlg-actions" style="display:flex;gap:8px">
+        <button class="mk-btn mk-btn-gold" type="button" onclick="mkDialogClose();coachSubCancel('${escJs(pid)}')">تأكيد</button>
+        <button class="mk-btn mk-btn-ghost" type="button" onclick="mkDialogClose()">إلغاء</button>
+      </div>`);
+  };
   window.coachSubCancel = async (pid) => {
     if (!B.isAdmin()) return;
+    const p = (B.players || []).find(x => x && String(x.id) === String(pid)) || {};
     await saveCoachField(pid, { plan: null });
+    try { await B.pushNotification("coach", "↩️ رجع حسابك عادي", "خطة برو اتشالت من حسابك — بقيت على الحدود المجانية. تقدر تشترك تاني من عروض برو.", pid); } catch (e) {}
+    try { proSync(); } catch (e) {}
     B.showToast("الاشتراك اتلغى — رجع للمجاني");
     coachAdminRender();
   };
@@ -21098,11 +21304,19 @@ Object.assign(window, {
   /* ===== عروض برو: العرض والطلب — مفيش دفع جوه التطبيق ===== */
   window.coachPlansOpen = () => {
     const plans = coachPlans().filter(p => Number(p.price) > 0);
+    const _lim = (v, u) => Number(v) < 0 ? u + " بلا حد" : Number(v) + " " + u;
     const rows = plans.map(p => `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid rgba(148,163,184,.18)">
-        <div style="text-align:right"><b style="font-size:13px">${esc(p.label)}</b><div style="font-size:11px;color:#94a3b8">${Number(p.min)} دقيقة يوميًا • ${Number(p.voice) < 0 ? "صوت بلا حد" : Number(p.voice) + " فويس يوميًا"} • أولوية في الرد</div></div>
+        <div style="text-align:right"><b style="font-size:13px">${esc(p.label)}</b><div style="font-size:11px;color:#94a3b8">${Number(p.min)} دقيقة يوميًا • ${_lim(p.voice, "فويس")} • ${_lim(p.img, "صورة")} • ${_lim(p.quiz, "اختبار")} • ${_lim(p.clips, "كليب أسبوعيًا")}</div><div style="font-size:11px;color:#f5c453">رد أولوية • إطار برو • تحليل تشكيلة كامل وخطة ماتش</div></div>
         <button class="co-mini gold" type="button" onclick="coachPlanRequest('${esc(p.id)}')">اطلب</button>
       </div>`).join("");
+    const _p = myPlayerDoc();
+    const _canTrial = _p && !((_p.coach || {}).trialUsed) && !coachActivePlan(_p);
     window.mkDialog(`<div class="mk-dlg-h">عروض برو</div>
+      ${_canTrial ? `<div style="margin:4px 0 10px;padding:10px;border-radius:14px;background:linear-gradient(135deg,rgba(245,196,83,.18),rgba(139,92,246,.18));border:1px solid rgba(245,196,83,.45);text-align:center">
+        <div style="font-size:13px;font-weight:800;color:#f5c453">جرّب برو يوم كامل مجانًا</div>
+        <div style="font-size:11px;color:#cbd5e1;margin:4px 0 8px">إطار برو + رد أولوية + تحليل تشكيلة كامل — مرة واحدة لكل لاعب.</div>
+        <button class="co-mini gold" type="button" onclick="coachTrialStart()">ابدأ التجربة</button>
+      </div>` : ""}
       <div class="mk-prev" style="font-size:12px;color:#cbd5e1;text-align:center;margin-bottom:6px">الاشتراك بيتفعّل يدوي من المدير — مفيش دفع جوه التطبيق.</div>
       ${rows}
       <div class="mk-dlg-actions"><button class="mk-btn mk-btn-ghost" type="button" onclick="mkDialogClose()">إغلاق</button></div>`);

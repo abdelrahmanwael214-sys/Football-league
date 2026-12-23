@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.24.212">
+    <meta name="plh-build" content="2026.12.24.213">
     <meta name="mobile-web-app-capable" content="yes">
     <title>دوري المحترفين | Pro League Hub</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -2279,6 +2279,8 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
                 <i data-lucide="menu" style="width:22px;height:22px;"></i>
                 <span id="menuAlertDot" class="alert-dot hidden"></span>
             </button>
+            <!-- نسخة التطبيق مكتوبة حرفيًا هنا: بتبان مع أول رسم للصفحة قبل أي داتا أو سكربت -->
+            <span id="plhVerChipTop" title="نسخة التطبيق اللي شغالة دلوقتي" style="font-size:9.5px;color:#64748b;font-weight:800;direction:ltr;letter-spacing:.3px;margin-inline-start:6px;white-space:nowrap;">v2026.12.24.213</span>
 
             <div class="plh-head-grow"></div>
 
@@ -4349,7 +4351,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.24.212";
+        const PLH_APP_VERSION = "2026.12.24.213";
         try { window.PLH_APP_VERSION = PLH_APP_VERSION; } catch (e) {}
         function plhVerNum(v) { return String(v || "").split(/[^0-9]+/).filter(Boolean).map(Number); }
         function plhVerNewer(remote, local) {
@@ -15454,6 +15456,8 @@ window.plhPresenceRender = plhPresenceRender;
         d.className = "plh-verline";
         d.textContent = "إصدار التطبيق: " + PLH_APP_VERSION;
         try { const chip = document.getElementById("plhVerChip"); if (chip) chip.textContent = PLH_APP_VERSION; } catch (e) {}
+        /* شيب النسخة في الهيدر: بيفضل ظاهر مع أول رسم، والسكربت بيأكده بنفس رقم البيلد */
+        try { const top = document.getElementById("plhVerChipTop"); if (top) top.textContent = "v" + PLH_APP_VERSION; } catch (e) {}
         sec.appendChild(d);
         const w = document.createElement("div");
         w.id = "plhWhoLine";
@@ -20322,6 +20326,16 @@ Object.assign(window, {
 
   /* ---------- المحادثة ---------- */
   /* مفتاح ثابت لكل رسالة: بيمنع التكرار ويخلّي الحفظ بالرسالة مش بالصفيف كله */
+  /* ملخص الرسائل القديمة وقت الضغط — أسئلته نفسها باختصار، مش نص مخترع */
+  function plhThreadSummaryText(old) {
+    const n = (old || []).length;
+    const f = ms => { try { return ms ? new Date(Number(ms)).toLocaleDateString("ar-EG") : ""; } catch (e) { return ""; } };
+    const first = Number((old && old[0] || {}).at || 0), last = Number((old && old[old.length - 1] || {}).at || 0);
+    const qs = (old || []).filter(m => m && m.r === "u" && m.t)
+      .slice(-14).map(m => String(m.t).replace(/\s+/g, " ").trim().slice(0, 90));
+    return `[ملخص المحادثة الأقدم — ${n} رسالة${first ? " من " + f(first) : ""}${last ? " إلى " + f(last) : ""}]` +
+      (qs.length ? "\n" + qs.map(q => "• " + q).join("\n") : "");
+  }
   function msgKey(m, i) {
     if (!m) return "x";
     if (m.k) return String(m.k);
@@ -20387,6 +20401,17 @@ Object.assign(window, {
     const stamp = Date.now();
     /* بنكتب كل رسالة في خريطة M بمفتاحها: كتابتين ورا بعض بيتجمعوا، مش بيمسحوا بعض */
     const M = {};
+    /* الضغط التلقائي: فوق 80 رسالة بنسيب آخر 40 وبنحوّل الأقدم لرسالة ملخص واحدة،
+       فالخيط ما يكبرش بلا سقف والمحادثة الجديدة تفضل كاملة */
+    try {
+      const _all = (th.msgs || []).filter(Boolean);
+      if (_all.length > 80) {
+        const _keepN = 40;
+        const _old = _all.slice(0, _all.length - _keepN);
+        const _keep = _all.slice(-_keepN);
+        th.msgs = [{ r: "c", sys: true, at: Number((_keep[0] || {}).at || Date.now()), t: plhThreadSummaryText(_old) }].concat(_keep);
+      }
+    } catch (e) { console.warn("coach thread compact", e); }
     (th.msgs || []).forEach((m, i) => {
       if (!m) return;
       const k = msgKey(m, i);

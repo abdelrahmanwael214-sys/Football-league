@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.24.224">
+    <meta name="plh-build" content="2026.12.24.225">
     <meta name="mobile-web-app-capable" content="yes">
     <title>دوري المحترفين | Pro League Hub</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -687,6 +687,23 @@
         .pack-reveal-card { animation: cardPopIn 0.55s cubic-bezier(.18,1.25,.4,1) forwards; padding: 18px; border-radius: 18px; background: linear-gradient(145deg, rgba(245,158,11,0.22), rgba(16,185,129,0.2)); border: 2px solid #f59e0b; box-shadow: 0 0 36px rgba(245,158,11,0.4); }
         .pack-reveal-card.bad { background: linear-gradient(145deg, rgba(239,68,68,0.24), rgba(15,23,42,0.9)); border-color: #ef4444; box-shadow: 0 0 32px rgba(239,68,68,0.35); }
         @keyframes cardPopIn { from { opacity: 0; transform: scale(0.45) rotateY(70deg); } to { opacity: 1; transform: scale(1) rotateY(0); } }
+        /* ===== كارت نتيجة الباكدج: أيقونة SVG + نص مش متكرر ولا متداخل ===== */
+        .pk-rev { box-sizing: border-box; width: 100%; max-width: 330px; margin: 0 auto; padding: 20px 16px 18px; border-radius: 20px;
+            background: linear-gradient(160deg, rgba(245,158,11,0.26), rgba(6,78,59,0.5)), #0b1220;
+            border: 2px solid #f59e0b; box-shadow: 0 10px 30px rgba(0,0,0,0.45), 0 0 26px rgba(245,158,11,0.28);
+            display: flex; flex-direction: column; align-items: center; text-align: center;
+            animation: pkRevIn 0.42s cubic-bezier(.2,1.05,.4,1) both; }
+        .pk-rev.bad { background: linear-gradient(160deg, rgba(239,68,68,0.26), rgba(15,23,42,0.92)), #0b1220; border-color: #ef4444; box-shadow: 0 10px 30px rgba(0,0,0,0.45), 0 0 22px rgba(239,68,68,0.28); }
+        @keyframes pkRevIn { from { opacity: 0; transform: scale(0.88); } to { opacity: 1; transform: scale(1); } }
+        .pk-rev-icon { width: 74px; height: 74px; margin-bottom: 8px; display: flex; align-items: center; justify-content: center; }
+        .pk-rev-icon svg { width: 74px; height: 74px; display: block; }
+        .pk-rev-eyebrow { font-size: 12.5px; font-weight: 800; line-height: 1.9; color: #6ee7b7; margin: 0; }
+        .pk-rev.bad .pk-rev-eyebrow { color: #fca5a5; }
+        .pk-rev-num { display: block; font-size: 38px; font-weight: 900; line-height: 1.2; color: #fcd34d; margin: 4px 0 0; letter-spacing: 0.5px; direction: ltr; unicode-bidi: isolate; }
+        .pk-rev.bad .pk-rev-num { color: #f87171; }
+        .pk-rev-unit { display: block; font-size: 15px; font-weight: 800; line-height: 1.6; color: #fde68a; margin: 2px 0 0; }
+        .pk-rev.bad .pk-rev-unit { color: #fca5a5; }
+        .pk-rev-sub { font-size: 12.5px; font-weight: 700; line-height: 1.8; color: #e2e8f0; margin: 12px 0 0; max-width: 290px; }
 
         /* Daily Check-in & Squad Preview */
         .checkin-card { background: linear-gradient(135deg, rgba(16,185,129,0.16), rgba(6,182,212,0.12)); border: 1px solid rgba(16,185,129,0.42); border-radius: 18px; padding: 13px 15px; margin-bottom: 14px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 11px; }
@@ -2280,7 +2297,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
                 <span id="menuAlertDot" class="alert-dot hidden"></span>
             </button>
             <!-- نسخة التطبيق مكتوبة حرفيًا هنا: بتبان مع أول رسم للصفحة قبل أي داتا أو سكربت -->
-            <span id="plhVerChipTop" title="نسخة التطبيق اللي شغالة دلوقتي" style="font-size:9.5px;color:#64748b;font-weight:800;direction:ltr;letter-spacing:.3px;margin-inline-start:6px;white-space:nowrap;">v2026.12.24.224</span>
+            <span id="plhVerChipTop" title="نسخة التطبيق اللي شغالة دلوقتي" style="font-size:9.5px;color:#64748b;font-weight:800;direction:ltr;letter-spacing:.3px;margin-inline-start:6px;white-space:nowrap;">v2026.12.24.225</span>
 
             <div class="plh-head-grow"></div>
 
@@ -4351,7 +4368,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.24.224";
+        const PLH_APP_VERSION = "2026.12.24.225";
         try { window.PLH_APP_VERSION = PLH_APP_VERSION; } catch (e) {}
         function plhVerNum(v) { return String(v || "").split(/[^0-9]+/).filter(Boolean).map(Number); }
         function plhVerNewer(remote, local) {
@@ -8258,6 +8275,32 @@ window.renderRRAdmin = renderRRAdmin;
         };
         window.rejectFriendlyAsAdmin = async (reqId) => { if (!isAdminUser()) return; await deleteDoc(doc(db, "friendly_requests", reqId)); showToast("تم رفض الطلب."); };
 
+        /* ===== كارت نتيجة الباكدج: دالة واحدة بتبني الشكل — أيقونة SVG مضمونة، رقم معزول، نص واحد لكل سطر ===== */
+        const PK_EMOJI_RE = /[\u{1F000}-\u{1FAFF}\u{1F1E6}-\u{1F1FF}\u{2190}-\u{21FF}\u{2300}-\u{23FF}\u{2460}-\u{24FF}\u{25A0}-\u{27BF}\u{2B00}-\u{2BFF}\u{FE00}-\u{FE0F}\u{200D}\u{20E3}]/gu;
+        function plhStripEmoji(t) { return String(t == null ? "" : t).replace(PK_EMOJI_RE, "").replace(/\s{2,}/g, " ").trim(); }
+        function plhPackIconSVG(kind) {
+            if (kind === "bad") return `<svg viewBox="0 0 48 48" aria-hidden="true"><defs><linearGradient id="pkBad" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fca5a5"/><stop offset="1" stop-color="#dc2626"/></linearGradient></defs><circle cx="24" cy="24" r="22" fill="rgba(239,68,68,0.16)" stroke="rgba(252,165,165,0.5)" stroke-width="1.5"/><path d="M24 11l13 23H11z" fill="url(#pkBad)"/><rect x="22.4" y="19" width="3.2" height="9" rx="1.6" fill="#3b0a0a"/><circle cx="24" cy="31.2" r="1.9" fill="#3b0a0a"/></svg>`;
+            if (kind === "flat") return `<svg viewBox="0 0 48 48" aria-hidden="true"><defs><linearGradient id="pkFlat" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#cbd5e1"/><stop offset="1" stop-color="#64748b"/></linearGradient></defs><circle cx="24" cy="24" r="22" fill="rgba(148,163,184,0.16)" stroke="rgba(203,213,225,0.45)" stroke-width="1.5"/><circle cx="24" cy="24" r="12" fill="url(#pkFlat)"/><rect x="17" y="22.2" width="14" height="3.6" rx="1.8" fill="#0f172a"/></svg>`;
+            return `<svg viewBox="0 0 48 48" aria-hidden="true"><defs><linearGradient id="pkWin" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fef3c7"/><stop offset="1" stop-color="#f59e0b"/></linearGradient></defs><circle cx="24" cy="24" r="22" fill="rgba(245,158,11,0.16)" stroke="rgba(253,230,138,0.5)" stroke-width="1.5"/><path d="M24 9.5l4.5 9.6 10.5 1.3-7.7 7.2 2 10.4L24 33l-9.3 5 2-10.4-7.7-7.2 10.5-1.3z" fill="url(#pkWin)"/></svg>`;
+        }
+        /* الأرقام بالإشارة بتتعزل LTR جو نص عربي عشان "+4" ما تطلعش "4+" */
+        function plhBidiNums(escaped) { return String(escaped || "").replace(/([+-]?\d+(?:\.\d+)?)/g, '<bdi dir="ltr">$1</bdi>'); }
+        function plhPackRevealHTML(pkName, won, subDesc, isNegative) {
+            const label = plhStripEmoji(won && won.label);
+            const kind = isNegative ? "bad" : (won && won.type === "nothing" ? "flat" : "win");
+            const m = label.match(/^([+-]?\d+(?:\.\d+)?)\s*(.*)$/);
+            const amt = m
+                ? `<div class="pk-rev-num">${esc(m[1])}</div>${m[2] ? `<div class="pk-rev-unit">${esc(m[2])}</div>` : ""}`
+                : `<div class="pk-rev-unit" style="font-size:19px;color:${isNegative ? "#f87171" : "#fcd34d"};font-weight:900;margin-top:8px;">${esc(label || "جائزة")}</div>`;
+            return `<div class="pk-rev ${isNegative ? "bad" : "good"}">
+                <div class="pk-rev-icon">${plhPackIconSVG(kind)}</div>
+                <p class="pk-rev-eyebrow">نتيجة ${esc(pkName)}</p>
+                ${amt}
+                ${subDesc ? `<p class="pk-rev-sub">${plhBidiNums(esc(plhStripEmoji(subDesc)))}</p>` : ""}
+            </div>`;
+        }
+        try { window.plhPackRevealHTML = plhPackRevealHTML; window.plhStripEmoji = plhStripEmoji; } catch (e) {}
+
         // ===== 5. PACK OPENING ARENA =====
         function getAllPackableStoreRewards() {
             const builtIn = [
@@ -8545,13 +8588,7 @@ window.renderRRAdmin = renderRRAdmin;
                     $("packFlashEl").classList.add("boom");
                     $("packAnimState").classList.add("hidden");
                     const rev = $("packRevealState");
-                    rev.innerHTML = `
-                        <div class="pack-reveal-card ${isNegative ? "bad" : ""}">
-                            <div style="font-size:56px;margin-bottom:6px;">${won.type === "deduct_points" ? "💣" : won.type === "nothing" ? "😅" : "🌟"}</div>
-                            <div style="font-size:12.5px;color:${isNegative ? "#fca5a5" : "#6ee7b7"};font-weight:800;">نتيجة ${esc(pk.name)}</div>
-                            <h2 style="font-size:23px;font-weight:900;color:${isNegative ? "#f87171" : "#fcd34d"};margin:8px 0;">${esc(won.label)}</h2>
-                            <p style="font-size:13px;color:#f1f5f9;">${esc(subDesc)}</p>
-                        </div>`;
+                    rev.innerHTML = plhPackRevealHTML(pk.name, won, subDesc, isNegative);
                     rev.classList.remove("hidden");
                     $("closePackModalBtn").classList.remove("hidden");
                     isOpeningPack = false;

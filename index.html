@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.24.123">
+    <meta name="plh-build" content="2026.12.24.127">
     <meta name="mobile-web-app-capable" content="yes">
     <title>دوري المحترفين | Pro League Hub</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -4274,7 +4274,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.24.123";
+        const PLH_APP_VERSION = "2026.12.24.127";
         function plhVerNum(v) { return String(v || "").split(/[^0-9]+/).filter(Boolean).map(Number); }
         function plhVerNewer(remote, local) {
             const a = plhVerNum(remote), b = plhVerNum(local);
@@ -19881,6 +19881,14 @@ Object.assign(window, {
       throw e;
     }
   }
+  /* القوايم: كل بند مرقّم أو نقطة في سطر لوحده، حتى لو الموديل بعتهم ورا بعض */
+  function normalizeList(t) {
+    let s2 = String(t || "");
+    s2 = s2.replace(/[ \t]+(?=\d{1,2}[.)]\s)/g, "\n");
+    s2 = s2.replace(/[ \t]+(?=[-•*]\s)/g, "\n");
+    s2 = s2.replace(/\n{3,}/g, "\n\n");
+    return s2.trim();
+  }
   /* فلتر قبل العرض: أي جملة فيها نتيجة أو خسائر مش موجودة في البيانات اللي اتبعتت بتتشال */
   function guardReply(txt, ctx) {
     const ctxTxt = String(ctx || "");
@@ -19911,13 +19919,20 @@ Object.assign(window, {
       "[قواعد صارمة — ممنوع تكسرها]\n" +
       "١) ممنوع تخترع أي حقيقة. متقولش نتيجة، ولا خسارة، ولا هزيمة، ولا سلسلة نتائج، ولا عقد، ولا تاريخ لاعب إلا لو الرقم أو الجملة موجودة حرفيًا في بيانات التطبيق اللي تحت أو اللاعب قالها بنفسه. لو مش موجودة: قول في سطر واحد «معلومتيش دي مش في بيانات التطبيق» واسأل سؤال واحد يجيبها.\n" +
       "٢) نفّذ الطلب زي ما هو مكتوب. لو طلب قايمة أسماء بأرقام، اكتب القايمة نفسها — اسم في كل سطر مع الرقم — من غير ما تطلب صورة ومن غير عرض بيع.\n" +
-      "٣) إشارة برو سطر واحد قصير في الآخر بالكتير، وعمرها ما تيجي بدل الرد.\n\n[سياق اللاعب من التطبيق]\n" + proxyContext(C.ctx) +
+      "٣) إشارة برو سطر واحد قصير في الآخر بالكتير، وعمرها ما تيجي بدل الرد — وممنوعة خالص لو السؤال مش عن الاشتراكات.\n" +
+      "٤) لو السؤال محتاج بيانات التطبيق مش بيخزنها (تشكيلات اللاعبين، الكروت، فرق اللعبة): قول في سطر واحد إن البيانات دي مش في التطبيق، وبعدها فورًا ادي أقرب إجابة حقيقية من اللي عندك — مين متصدر الترتيب، أعلى سعر في السوق، أكثر فايز، آخر النتايج.\n" +
+      "٥) ممنوع تطلب صورة أو سكرين شوت بدل ما تجاوب. الصورة تتحلل بس لو هو بعتها.\n" +
+      "٦) ممنوع المجاملات والنفاق («نقاطك حلوة»، «شغلك ممتاز») — اللاعب بيشوفها كلام حشو. ادخل في الموضوع على طول.\n" +
+      "٧) اكتب مصري بسيط، جمل قصيرة، من غير مصطلحات. ممنوع كلمة «برو» أو «رد أولوية» جوه إجابة عن كورة — لو لازم تذكر الاشتراك قول «الاشتراك» بالعربي العادي.\n" +
+      "٨) رد واحد بس، مش كذا رسالة ورا بعض. لو الإجابة فيها أكتر من نقطة: سطر تمهيد واحد، وبعدها كل نقطة في سطر لوحدها بشكل قصير.\n" +
+      "٩) ممنوع افتتاحيات فاضية («أهلاً يا…»)، وممنوع سؤال في الآخر إلا لو محتاج إجابة فعلًا.\n" +
+      "١٠) أي قايمة (لاعبين، بطولات، نقاط) تتكتب مرقّمة ١. ٢. ٣. — كل عنصر في سطر لوحده بفاصل سطر حقيقي (\\n)، مش ورا بعض بفواصل.\n\n[سياق اللاعب من التطبيق]\n" + proxyContext(C.ctx) +
       (coachIsPro(myPlayerDoc())
         ? "\n\n[برو] اللاعب مشترك برو: لو فيه صورة تشكيلة، ادي تحليل كامل — الشكل والمراكز، نقاط القوة والضعف، وتعديلات مقترحة، وبعدها خطة مخصوصة للماتش الجاي في ٣-٥ نقاط."
         : "\n\n[مجاني] ادي رد مختصر عن الصورة (٢-٣ سطور) وسطر واحد إن التحليل الكامل وخطة الماتش في عروض برو.");
     const data = await jsonpAsk(payload, imageDocs, imageUrls);
     if (!data || data.ok !== true || !data.answer) throw new Error((data && data.error) || "رد المدرب مش مفهوم — جرّب تاني.");
-    return guardReply(String(data.answer), payload);
+    return normalizeList(guardReply(String(data.answer), payload));
   }
   async function sendMessage(txt) {
     const q = String(txt || "").trim();
@@ -20627,14 +20642,95 @@ Object.assign(window, {
     } catch (e) {}
     try { B.showToast(msg, true); } catch (e) {}
   }
+  /* شريط التسجيل: X | وقف | الموجة | الوقت | ابعت — بدل الكومبوزر وقت التسجيل */
+  function recBarHTML() {
+    const ready = !REC.on && REC.ready;
+    const secs = ready ? Math.round(REC.ready.dur || 0) : Math.max(0, Math.floor((Date.now() - (REC.t0 || Date.now())) / 1000));
+    const bars = Array.from({ length: 24 }).map((_, i) => `<i class="co-wf-b" data-i="${i}"></i>`).join("");
+    return `<div class="co-recbar" id="coRecBar" dir="ltr">
+      <button class="co-rb-x" type="button" onclick="coachRecCancel()" title="إلغاء">
+        <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12"/><path d="M18 6L6 18"/></svg>
+      </button>
+      <button class="co-rb-stop" type="button" onclick="coachRecStop()" title="${ready ? "استمع" : "وقف"}">${ready ? `<svg viewBox="0 0 24 24" width="15" height="15" fill="currentColor"><path d="M8 5l11 7-11 7z"/></svg>` : ""}</button>
+      <div class="co-rb-wave" id="coRecWave">${bars}</div>
+      <span class="co-rb-time" id="coRecTime">${mmss(secs)}</span>
+      <button class="co-rb-send" type="button" onclick="coachRecSend()" ${ready ? "" : "disabled"} title="ابعت">
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5"/><path d="M6 11l6-6 6 6"/></svg>
+      </button>
+    </div>`;
+  }
+  window.coachRecCancel = () => {
+    /* إلغاء = كأنه ما سجلش: مفيش إرسال ومفيش خصم من عدّاد الفويس */
+    REC.cancel = true;
+    REC.ready = null;
+    try { if (REC.rec && REC.on) REC.rec.stop(); else recStopAll(); } catch (e) { recStopAll(); }
+    REC.sending = false;
+    try { render(); } catch (e) {}
+  };
+  window.coachRecStop = () => {
+    if (REC.on) { REC.sending = false; try { REC.rec.stop(); } catch (e) { recStopAll(); } return; }
+    if (REC.ready) { /* معاينة سريعة قبل الإرسال */ try { const a = new Audio(URL.createObjectURL(REC.ready.blob)); a.play(); } catch (e) {} }
+  };
+  window.coachRecSend = async () => {
+    if (!REC.ready || REC.sending) return;
+    const r = REC.ready; REC.ready = null; REC.sending = true;
+    try { await sendVoiceBlob(r.blob, r.dur); } finally { REC.sending = false; try { render(); } catch (e) {} }
+  };
+  function recLevelStart() {
+    try {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC || !REC.stream) return;
+      REC.ac = new AC();
+      REC.an = REC.ac.createAnalyser();
+      REC.an.fftSize = 512;
+      const src = REC.ac.createMediaStreamSource(REC.stream);
+      src.connect(REC.an);
+      REC.buf = new Uint8Array(REC.an.frequencyBinCount);
+      REC.lv = 0;
+      const tickLv = () => {
+        if (!REC.on || !REC.an) return;
+        try {
+          REC.an.getByteTimeDomainData(REC.buf);
+          let sum = 0;
+          for (let i = 0; i < REC.buf.length; i++) { const v = (REC.buf[i] - 128) / 128; sum += v * v; }
+          const rms = Math.sqrt(sum / REC.buf.length);
+          REC.lv = Math.max(rms, REC.lv * 0.82);
+        } catch (e) {}
+        REC.raf = requestAnimationFrame(tickLv);
+      };
+      tickLv();
+    } catch (e) { console.warn("level meter", e); }
+  }
+  function recLevelStop() {
+    try { if (REC.raf) cancelAnimationFrame(REC.raf); } catch (e) {}
+    REC.raf = null;
+    try { if (REC.ac) REC.ac.close(); } catch (e) {}
+    REC.ac = null; REC.an = null; REC.lv = 0;
+  }
   function recPaint() {
     const b = document.getElementById("coMic");
     const sp = b ? b.querySelector("span") : null;
     if (sp) sp.textContent = REC.on ? "● " + Math.floor((Date.now() - REC.t0) / 1000) + "s" : "سجل";
     if (b) b.classList.toggle("on", REC.on);
+    const tm = document.getElementById("coRecTime");
+    if (tm) {
+      const secs = (!REC.on && REC.ready) ? Math.round(REC.ready.dur || 0) : Math.max(0, Math.floor((Date.now() - (REC.t0 || Date.now())) / 1000));
+      tm.textContent = mmss(secs);
+    }
+    const wave = document.getElementById("coRecWave");
+    if (wave && REC.on) {
+      const bars = wave.querySelectorAll(".co-wf-b");
+      const lv = Math.min(1, (REC.lv || 0) * 5.5);
+      bars.forEach((el, i) => {
+        const mid = 1 - Math.abs(i - (bars.length - 1) / 2) / ((bars.length - 1) / 2);
+        const h = 3 + Math.round((lv * 18 + 2) * (0.45 + 0.55 * mid) * (0.6 + 0.4 * Math.random()));
+        el.style.height = Math.max(3, Math.min(24, h)) + "px";
+      });
+    }
   }
   function recStopAll() {
     clearInterval(REC.iv); REC.iv = null;
+    try { recLevelStop(); } catch (e) {}
     try { if (REC.stream) REC.stream.getTracks().forEach(t => t.stop()); } catch (e) {}
     REC.stream = null; REC.on = false; recPaint();
   }
@@ -20693,7 +20789,7 @@ Object.assign(window, {
       try { localStorage.removeItem("plh_mic_resume_n"); localStorage.removeItem("plh_mic_retry"); } catch (e) {}
       rec.ondataavailable = (e) => { if (e.data && e.data.size) REC.chunks.push(e.data); };
       rec.onstop = async () => {
-        if (REC.cancel) { REC.cancel = false; REC.sending = false; recStopAll(); return; }
+        if (REC.cancel) { REC.cancel = false; REC.sending = false; REC.ready = null; recStopAll(); try { render(); } catch (e) {} return; }
         const chunks = REC.chunks.slice();
         const dur = Math.round((Date.now() - REC.t0) / 1000);
         recStopAll();
@@ -20711,11 +20807,16 @@ Object.assign(window, {
           REC.sending = false;
           return;
         }
-        try { await sendVoiceBlob(blob, dur); } finally { REC.sending = false; }
+        /* مش بيتبعت لوحده: بيتحفظ جاهز، والإرسال بزر السهم */
+        REC.ready = { blob: blob, dur: dur };
+        REC.sending = false;
+        try { render(); } catch (e) {}
       };
       rec.start();
-      REC.iv = setInterval(() => { recPaint(); if (Date.now() - REC.t0 >= 60000) { try { rec.stop(); } catch (e) {} } }, 500);
+      try { recLevelStart(); } catch (e) {}
+      REC.iv = setInterval(() => { recPaint(); if (Date.now() - REC.t0 >= 60000) { try { rec.stop(); } catch (e) {} } }, 400);
       recPaint();
+      try { render(); } catch (e) {}
       micLog("recording");
     } catch (e) {
       micLog("recorder-error:" + (e && e.name ? e.name : "err"));
@@ -21073,7 +21174,7 @@ Object.assign(window, {
         ${leftSec <= 0 ? `<div class="co-lockbar">وقتك خلص — اشترك في عروض برو أو كلم المدير عشان تقدر تتكلم أكتر<div class="co-lockbar-s">فاضل ${fmtToMidnight()}</div><button class="co-mini gold" type="button" style="margin-top:8px" onclick="coachPlansOpen()">عروض برو</button></div>` : pausedNow ? `<div class="co-compose co-compose-off" onclick="coachResumeFromComposer()">
           <div class="co-paused-hint">شغّل الوقت الأول عشان تقدر تكتب</div>
           <button class="co-resume-inline" type="button" onclick="event.stopPropagation();coachResumeFromComposer()">كمل الوقت</button>
-        </div>` : `<div class="co-compose">
+        </div>` : (REC.on || REC.ready) ? recBarHTML() : `<div class="co-compose">
           <button class="co-send-round" type="button" onclick="coachSend()" ${C.busy ? "disabled" : ""} title="ابعت">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5"/><path d="M6 11l6-6 6 6"/></svg>
           </button>
@@ -21605,7 +21706,7 @@ Object.assign(window, {
     .co-bcol{display:flex;flex-direction:column;max-width:calc(100% - 44px);min-width:0}
     .co-row.me .co-bcol{align-items:flex-start}
     .co-row.coach .co-bcol{align-items:flex-end}
-    .co-bub{font-size:13.5px;line-height:1.9;padding:12px 15px;border-radius:18px;white-space:normal;word-break:break-word;text-align:right;max-width:100%}
+    .co-bub{font-size:13.5px;line-height:1.9;padding:12px 15px;border-radius:18px;white-space:pre-wrap;word-break:break-word;text-align:right;max-width:100%}
     .co-bub.coach{background:#1a1d24;color:#e6e8ee !important;border:0;border-bottom-left-radius:6px}
     .co-bub.me{background:linear-gradient(135deg,#4a3324,#3a2a1e);color:#f7e9dc !important;border:0;border-bottom-right-radius:6px}
     .co-bub.err{background:rgba(127,29,29,.5);border-color:rgba(248,113,113,.4);color:#fecaca !important}
@@ -21638,6 +21739,15 @@ Object.assign(window, {
     .co-time{font-size:9.5px;color:#5c6a7d;margin-top:5px;padding:0 4px}
     .co-read{color:#7c8aa0;font-weight:800}
     .co-typing{color:#94a3b8 !important;font-style:italic}
+    .co-recbar{display:flex;gap:10px;align-items:center;background:#12151c;border:1px solid rgba(255,255,255,.08);border-radius:26px;padding:8px 10px;width:100%;box-sizing:border-box;min-height:52px}
+    .co-recbar button{border:0;background:transparent;color:#e5e7eb;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;padding:0}
+    .co-rb-x{width:30px;height:30px;border-radius:50%;background:rgba(148,163,184,.16) !important;color:#cbd5e1 !important}
+    .co-rb-stop{width:34px;height:34px;border-radius:50%;background:#ef4444 !important;color:#fff !important;box-shadow:0 0 0 4px rgba(239,68,68,.18)}
+    .co-rb-wave{flex:1 1 auto;display:flex;align-items:center;justify-content:center;gap:3px;height:26px;min-width:0;overflow:hidden}
+    .co-wf-b{display:block;width:3px;border-radius:2px;background:linear-gradient(180deg,#7dd3fc,#38bdf8);height:4px;transition:height .12s ease-out}
+    .co-rb-time{font-size:12px;font-weight:800;color:#cbd5e1;font-variant-numeric:tabular-nums;min-width:34px;text-align:center;direction:ltr}
+    .co-rb-send{width:36px;height:36px;border-radius:50%;background:#ffffff !important;color:#0f172a !important}
+    .co-rb-send[disabled]{opacity:.45}
     .co-compose{display:flex;gap:8px;align-items:center;background:#12151c;border:1px solid rgba(255,255,255,.06);border-radius:26px;padding:6px;width:100%;box-sizing:border-box}
     .co-compose .co-input{order:2;background:transparent !important;border:0 !important;padding:10px 6px;font-size:13.5px}
     .co-compose .co-send-round{order:1}

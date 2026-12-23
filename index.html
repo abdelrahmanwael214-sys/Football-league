@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.23.97">
+    <meta name="plh-build" content="2026.12.23.98">
     <meta name="mobile-web-app-capable" content="yes">
     <title>دوري المحترفين | Pro League Hub</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -4256,7 +4256,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.23.97";
+        const PLH_APP_VERSION = "2026.12.23.98";
         function plhVerNum(v) { return String(v || "").split(/[^0-9]+/).filter(Boolean).map(Number); }
         function plhVerNewer(remote, local) {
             const a = plhVerNum(remote), b = plhVerNum(local);
@@ -19493,6 +19493,7 @@ Object.assign(window, {
     const q = String(txt || "").trim();
     if ((!q && !C.img) || C.busy) return;
     stopSpeech();
+    if (!C.img && coachMicCommand(q)) return;
     if (C.adminMode && B.isAdmin()) { adminCommand(q || ""); return; }
     C.lastAct = Date.now();
     if (C.paused) { C.paused = false; timerStart(); try { saveCoachField(C.pid, { paused: false }); } catch (e) {} }
@@ -19895,12 +19896,7 @@ Object.assign(window, {
   function recCleanup() {}
   function recStop() {}
   function recFinish() {}
-  function recFallback(err) {
-    recCleanup();
-    try { B.showToast("المايك مش متاح هنا — اختار تسجيل من الموبايل", true); } catch (e) {}
-    const el = document.getElementById("coAudioFile");
-    if (el) el.click();
-  }
+  function recFallback(err) { recCleanup(); micFail("unsupported"); }
   function blobToBase64(blob) {
     return new Promise((resolve, reject) => {
       const r = new FileReader();
@@ -19920,6 +19916,7 @@ Object.assign(window, {
       const dataUrl = "data:" + mime + ";base64," + b64;
       const res = await voiceAsk(b64, mime, "");
       const transcript = (res && (res.transcript || res.text)) || "";
+      if (coachMicCommand(transcript)) { C.busy = false; render(); return; }
       C.thread.msgs.push({ r: "u", t: transcript || "🎙️ فويس", at: Date.now(), voice: { src: dataUrl, dur } });
       const ans = (res && (res.answer || (res.data && res.data.answer))) || "";
       if (ans) C.thread.msgs.push({ r: "c", t: String(ans), at: Date.now() });
@@ -19949,11 +19946,19 @@ Object.assign(window, {
   /* المايك: تسجيل جوه التطبيق لو الإذن اتقبل، وإلا بيكمّل باختيار تسجيل جاهز */
   const REC = { on: false, rec: null, chunks: [], t0: 0, iv: null, stream: null };
   function micLog(p) { try { window.__micPath = p; console.log("[coach mic] " + p); } catch (e) {} }
-  function openAudioPicker() { const el = document.getElementById("coAudioFile"); if (el) el.click(); }
+  /* مفيش رفع ملف خلاص — لو المايك مش شغال بنقول السبب بصراحة */
+  function micFail(why) {
+    const msg = why === "denied" ? "المايك مرفوض — افتح صلاحية المايك للتطبيق من إعدادات الموبايل وجرب تاني"
+      : why === "insecure" ? "التسجيل محتاج اتصال آمن (https) — التطبيق لازم يفتح من الرابط الرسمي"
+      : why === "unsupported" ? "الجهاز أو النسخة دي مش بتدعم التسجيل من جوه التطبيق"
+      : "التسجيل مش راضي يشتغل على الجهاز ده";
+    try { C.thread.msgs.push({ r: "c", t: msg, at: Date.now(), err: true }); render(); } catch (e) {}
+    try { B.showToast(msg, true); } catch (e) {}
+  }
   function recPaint() {
     const b = document.getElementById("coMic");
     const sp = b ? b.querySelector("span") : null;
-    if (sp) sp.textContent = REC.on ? "● " + Math.floor((Date.now() - REC.t0) / 1000) + "s" : "ارفع تسجيل";
+    if (sp) sp.textContent = REC.on ? "● " + Math.floor((Date.now() - REC.t0) / 1000) + "s" : "سجل";
     if (b) b.classList.toggle("on", REC.on);
   }
   function recStopAll() {
@@ -19966,8 +19971,9 @@ Object.assign(window, {
     try {
       stream = await navigator.mediaDevices.getUserMedia({ audio: true });   /* جوه اللمسة */
     } catch (e) {
-      micLog("denied:" + (e && e.name ? e.name : "err"));
-      openAudioPicker();
+      const nm = (e && e.name) || "";
+      micLog("denied:" + (nm || "err"));
+      micFail(nm === "NotAllowedError" || nm === "SecurityError" ? "denied" : nm === "NotFoundError" ? "unsupported" : "denied");
       return;
     }
     try {
@@ -19976,6 +19982,7 @@ Object.assign(window, {
       REC.stream = stream; REC.rec = rec; REC.chunks = []; REC.on = true; REC.t0 = Date.now();
       rec.ondataavailable = (e) => { if (e.data && e.data.size) REC.chunks.push(e.data); };
       rec.onstop = async () => {
+        if (REC.cancel) { REC.cancel = false; recStopAll(); return; }
         const chunks = REC.chunks.slice();
         const dur = Math.round((Date.now() - REC.t0) / 1000);
         recStopAll();
@@ -19991,15 +19998,33 @@ Object.assign(window, {
     } catch (e) {
       micLog("recorder-error:" + (e && e.name ? e.name : "err"));
       recStopAll();
-      try { B.showToast("التسجيل مش راضي يشتغل — اختار تسجيل جاهز", true); } catch (x) {}
-      openAudioPicker();
+      micFail("unsupported");
     }
+  }
+  /* المدرب نفسه بيسمع أمر التسجيل: «سجل» يبدأ، و«لا» تلغي وترمي */
+  function coachMicCommand(t) {
+    const x = String(t || "").trim().replace(/[.،,!؟?]/g, "");
+    if (!x) return false;
+    if (/^(سجل|سجّل|سجل يا مدرب|سجل لي|ابدأ التسجيل|ابدا التسجيل|start recording)$/i.test(x)) {
+      if (!REC.on) {
+        try { C.thread.msgs.push({ r: "c", t: "بدأت التسجيل — اتكلم", at: Date.now() }); render(); } catch (e) {}
+        startRecording();
+      }
+      return true;
+    }
+    if (REC.on && /^(لا|لأ|الغاء|إلغاء|بلاش|وقف|قف|cancel|stop)$/i.test(x)) {
+      REC.cancel = true;
+      try { REC.rec.stop(); } catch (e) { recStopAll(); }
+      try { C.thread.msgs.push({ r: "c", t: "لغيت التسجيل", at: Date.now() }); render(); } catch (e) {}
+      return true;
+    }
+    return false;
   }
   window.coachMic = () => {
     if (REC.on) { try { REC.rec.stop(); } catch (e) { recStopAll(); } return; }
     if (!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia && window.MediaRecorder)) {
       micLog("no-api");
-      openAudioPicker();
+      micFail(window.isSecureContext === false ? "insecure" : "unsupported");
       return;
     }
     startRecording();
@@ -20017,17 +20042,7 @@ Object.assign(window, {
       } catch (e) { resolve(0); }
     });
   }
-  window.coachAudioFile = async (input) => {
-    const f = input && input.files && input.files[0];
-    if (input) input.value = "";
-    if (!f) return;                        /* اتلغى — مفيش رسالة ولا خطأ */
-    const lab = document.getElementById("coRecLabel");
-    if (lab) lab.textContent = "بيتجهز…";
-    const dur = await audioDuration(f);
-    if (dur > 62) { if (lab) lab.textContent = ""; return B.showToast("التسجيل طويل، خليه أقصر من دقيقة", true); }
-    if (lab) lab.textContent = "";
-    await sendVoiceBlob(f, Math.round(dur));
-  };
+
 
   /* ---------- فويس نوت ---------- */
   const VB = {};
@@ -20250,7 +20265,7 @@ Object.assign(window, {
       <div class="co-chat" id="coChat">${rows}${typing}<div class="co-anchor" id="coAnchor"></div></div>
       ${C.newPill ? `<button class="co-newpill" type="button" onclick="coachJumpNew()">رسالة جديدة ↓</button>` : ""}
       <div class="co-bottom">
-        ${(function(){ try { return localStorage.getItem("plh_rec_hint") === "1"; } catch (e) { return true; } })() ? "" : `<div class="co-rechint" onclick="try{localStorage.setItem('plh_rec_hint','1')}catch(e){};this.remove()">سجل بصوت الموبايل الأول وارجع اختار التسجيل</div>`}
+
         ${C.img ? `<div class="co-prev"><img src="${C.img.dataUrl}" alt=""><div class="co-prev-x" onclick="coachClearImg()">✕</div></div>` : ""}
         ${C.imgBusy ? `<div class="co-prev-t" style="text-align:center;">بنجهّز الصورة…</div>` : ""}
         ${leftSec <= 0 ? `<div class="co-lockbar">خلص وقتك النهاردة، هيتفتح بكرة<div class="co-lockbar-s">فاضل ${fmtToMidnight()}</div></div>` : pausedNow ? `<div class="co-compose co-compose-off" onclick="coachResumeFromComposer()">
@@ -20262,13 +20277,12 @@ Object.assign(window, {
           </button>
           <input id="coInput" class="co-input" placeholder="اكتب رسالتك…" onkeydown="if(event.key==='Enter'){coachSend()}" oninput="try{saveCoachUI()}catch(e){}" onfocus="setTimeout(()=>coachScroll(),300)">
           <button class="co-plus" type="button" onclick="coachPickImage()" title="ارفع صورة">+</button>
-          <button class="co-mic" id="coMic" type="button" onclick="coachMic()" title="ارفع تسجيل">
-            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4"/><path d="M7 9l5-5 5 5"/><path d="M4 20h16"/></svg>
-            <span>ارفع تسجيل</span>
+          <button class="co-mic" id="coMic" type="button" onclick="coachMic()" title="سجل بصوتك">
+            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0"/><path d="M12 18v3"/></svg>
+            <span>سجل</span>
           </button>
           <span id="coRecLabel" class="co-rec-label"></span>
           <input type="file" id="coFile" accept="image/*" style="display:none" onchange="coachOnFile(this)">
-          <input type="file" id="coAudioFile" accept="audio/*" style="display:none" onchange="coachAudioFile(this)">
         </div>`}
       </div>
     </div>`;

@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.24.200">
+    <meta name="plh-build" content="2026.12.24.201">
     <meta name="mobile-web-app-capable" content="yes">
     <title>دوري المحترفين | Pro League Hub</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -4352,7 +4352,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.24.200";
+        const PLH_APP_VERSION = "2026.12.24.201";
         try { window.PLH_APP_VERSION = PLH_APP_VERSION; } catch (e) {}
         function plhVerNum(v) { return String(v || "").split(/[^0-9]+/).filter(Boolean).map(Number); }
         function plhVerNewer(remote, local) {
@@ -20634,7 +20634,7 @@ Object.assign(window, {
       let j = null;
       try { j = JSON.parse(txt); } catch (e) { j = null; }
       if (!j) { const e = new Error("bad body"); e.diag = "postbody"; throw e; }
-      if (j.ok === false) { const e = new Error(String(j.error || "proxy error")); e.diag = "proxy"; e.proxyError = true; throw e; }
+      if (j.ok === false) { const e = new Error(String(j.error || "proxy error")); e.diag = "proxy"; e.proxyError = true; e.serverCode = String(j.code || ""); throw e; }
       return j;
     } catch (e) {
       if (!e.diag) e.diag = e.name === "AbortError" ? "timeout" : ((e.name || "net") + ":" + String(e.message || "").slice(0, 60));
@@ -20852,6 +20852,20 @@ Object.assign(window, {
         console.warn("coach ask diag:", (e && e.diag) || (e && e.message) || e);
         if (e && e.noSession) {          /* مفيش جلسة دخول: سطر واضح بدل الفقاعة الحمرا */
           C.thread.msgs.push({ r: "c", t: "المدرب محتاج تسجيل دخول من جديد — اعمل خروج وادخل تاني.", at: Date.now(), sys: true });
+          try { await saveThread(); } catch (e2) {}
+          C.busy = false;
+          C.forceBottom = true;
+          render();
+          return;
+        }
+        /* حد يومي أو ليميت من السيرفر: السطر بتاعه زي ما هو، مش فقاعة حمرا، ومفيش إعادة محاولة */
+        const _sc = String((e && (e.serverCode || e.code)) || "");
+        const _txt = String((e && e.message) || "");
+        if (_sc === "DAILY_CAP" || _sc === "RATE_LIMIT" || /الحد اليومي|تجاوز عدد الطلبات/i.test(_txt)) {
+          const _line = /الحد اليومي|تجاوز عدد الطلبات/i.test(_txt) ? _txt
+            : (_sc === "DAILY_CAP" ? "وصلت للحد اليومي لأسئلة المدرب (40 سؤال). بيتجدد بعد منتصف الليل بتوقيت القاهرة."
+                                   : "استنى دقيقة وجرب تاني — السيرفر مشغول شوية.");
+          C.thread.msgs.push({ r: "c", t: _line, at: Date.now(), sys: true });
           try { await saveThread(); } catch (e2) {}
           C.busy = false;
           C.forceBottom = true;

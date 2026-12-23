@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.24.202">
+    <meta name="plh-build" content="2026.12.24.203">
     <meta name="mobile-web-app-capable" content="yes">
     <title>دوري المحترفين | Pro League Hub</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -4352,7 +4352,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.24.202";
+        const PLH_APP_VERSION = "2026.12.24.203";
         try { window.PLH_APP_VERSION = PLH_APP_VERSION; } catch (e) {}
         function plhVerNum(v) { return String(v || "").split(/[^0-9]+/).filter(Boolean).map(Number); }
         function plhVerNewer(remote, local) {
@@ -21064,9 +21064,18 @@ Object.assign(window, {
   }
 
   /* ---------- الرسم ---------- */
+  /* المدرب بيرجع ماركداون ساعات: بنشيل علاماته من غير ما نعرضها للاعب */
   function fmt(t) {
-    const s = esc(t || "");
-    return s.replace(/\*\*(.+?)\*\*/g, "<b>$1</b>").replace(/\n/g, "<br>");
+    let s = esc(t || "");
+    s = s.replace(/^[ \t]*#{1,6}[ \t]+(.+?)[ \t]*#*$/gm, "<b>$1</b>");   /* ### عنوان */
+    s = s.replace(/^[ \t]*([-*_]){3,}[ \t]*$/gm, "");                     /* --- خط فاصل */
+    s = s.replace(/^[ \t]*[*+\-][ \t]+/gm, "• ");                          /* نقاط */
+    s = s.replace(/\*\*(.+?)\*\*/g, "<b>$1</b>");
+    s = s.replace(/__(.+?)__/g, "<b>$1</b>");
+    s = s.replace(/^[ \t]*\*+[ \t]*/gm, "");                               /* نجوم في أول السطر */
+    s = s.replace(/`{1,3}/g, "");                                          /* باك تِك */
+    s = s.replace(/\n{3,}/g, "\n\n");
+    return s.replace(/\n/g, "<br>");
   }
   function formationCardHTML() {
     const f = C.formation;

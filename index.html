@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.24.211">
+    <meta name="plh-build" content="2026.12.24.212">
     <meta name="mobile-web-app-capable" content="yes">
     <title>دوري المحترفين | Pro League Hub</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -4349,7 +4349,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.24.211";
+        const PLH_APP_VERSION = "2026.12.24.212";
         try { window.PLH_APP_VERSION = PLH_APP_VERSION; } catch (e) {}
         function plhVerNum(v) { return String(v || "").split(/[^0-9]+/).filter(Boolean).map(Number); }
         function plhVerNewer(remote, local) {
@@ -13212,6 +13212,7 @@ async function clipUploadMedia(clipId, blob) {
     /* كليب كبير: بنقسّمه على مستندات clip_chunks — كل مستند تحت 1 ميجا */
     const bytes = new Uint8Array(await blob.arrayBuffer());
     const total = Math.max(1, Math.ceil(bytes.length / CLIP_CHUNK_BYTES));
+    window.__plhChunksWritten = 0;                 /* عشان لو الرفع فشل نعرف نمسح اللي اترفع */
     for (let i = 0; i < total; i++) {
         const slice = bytes.subarray(i * CLIP_CHUNK_BYTES, Math.min(bytes.length, (i + 1) * CLIP_CHUNK_BYTES));
         clipsSetProgress(62 + Math.round(((i + 1) / total) * 36), `بنرفع الكليب... ${i + 1} من ${total}`);
@@ -13219,6 +13220,7 @@ async function clipUploadMedia(clipId, blob) {
             clipId, i, total, data: plhBytesToB64(slice), bytes: slice.length, mime: cleanType,
             createdAt: serverTimestamp()
         });
+        window.__plhChunksWritten = i + 1;
     }
     return { mediaMode: "chunks", videoUrl: "", media: { kind: "chunks", chunks: total, bytes: bytes.length, mime: cleanType } };
 }
@@ -13231,10 +13233,9 @@ window.clipsPost = async () => {
     }
     if (!clipDraft) return showToast("اختار فيديو الأول", true);
     /* حد الكليبات الأسبوعي حسب الخطة — العدّاد في موديول المدرب */
-    try {
-        if (window.plhUsageGate && !(await window.plhUsageGate("clips"))) return;
-        if (window.plhUsageCharge) await window.plhUsageCharge("clips");
-    } catch (e) { console.warn("clips usage", e); }
+    /* البوابة بتتأكد إن معاه مقعد كليب، والخصم نفسه بعد ما الكليب يتكتب فعلاً —
+       عشان رفع فاشل ما يحرقش مقعد اللاعب الأسبوعي */
+    try { if (window.plhUsageGate && !(await window.plhUsageGate("clips"))) return; } catch (e) { console.warn("clips usage gate", e); }
     const btn = $("clPostBtn");
     const type = ($("clUploadModal").dataset.type === "save") ? "save" : "goal";
     const matchSel = $("clMatchSel");
@@ -13242,8 +13243,9 @@ window.clipsPost = async () => {
     const matchLabel = matchId && matchSel ? (matchSel.options[matchSel.selectedIndex] || {}).text || "" : "";
     const caption = ($("clCaption") && $("clCaption").value.trim()) || "";
     if (btn) { btn.disabled = true; btn.textContent = "بنرفع الكليب..."; }
+    let clipId = "";
     try {
-        const clipId = doc(collection(db, "clips")).id;
+        clipId = doc(collection(db, "clips")).id;
         const media = await clipUploadMedia(clipId, clipDraft.blob);
         await setDoc(doc(db, "clips", clipId), {
             roundId: round.id,
@@ -13265,6 +13267,8 @@ window.clipsPost = async () => {
             votes: 0,
             createdAt: serverTimestamp()
         });
+        /* الكليب اتكتب: دلوقتي بنخصم المقعد الأسبوعي */
+        try { if (window.plhUsageCharge) await window.plhUsageCharge("clips"); } catch (e) { console.warn("clips usage charge", e); }
         await pushNotification("clips", `كليب ${CLIP_TYPE_LABEL[type]} جديد`, `${currentUser.name} رفع كليب ${CLIP_TYPE_LABEL[type]}${matchLabel ? " من " + matchLabel : ""} — ادخل صوّت.`);
         /* رابط جديد للنسخة المحلية — clipsCloseUpload بيلغي رابط المعاينة، فمينفعش نستخدمه */
         if (clipDraft && clipDraft.blob) { try { clipLocalUrls[clipId] = URL.createObjectURL(clipDraft.blob); } catch (e) {} }
@@ -13274,6 +13278,15 @@ window.clipsPost = async () => {
         clipsRenderAll();
     } catch (e) {
         console.error(e);
+        /* الرفع فشل: بنمسح الأجزاء والوسائط اللي اترفعت للكليب ده — مفيش مستندات يتيمة ومفيش مقعد محروق */
+        try {
+            if (clipId) {
+                const nChunks = Number(window.__plhChunksWritten || 0);
+                for (let i = 0; i < nChunks; i++) { try { await deleteDoc(doc(db, "clip_chunks", clipChunkId(clipId, i))); } catch (_) {} }
+                try { await deleteDoc(doc(db, "clip_media", clipId)); } catch (_) {}
+            }
+        } catch (_) {}
+        window.__plhChunksWritten = 0;
         showToast(e.message || "فشل نشر الكليب", true);
         if (btn) { btn.disabled = false; btn.textContent = "انشر الكليب"; }
     }

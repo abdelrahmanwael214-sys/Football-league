@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.24.105">
+    <meta name="plh-build" content="2026.12.24.106">
     <meta name="mobile-web-app-capable" content="yes">
     <title>دوري المحترفين | Pro League Hub</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -2322,6 +2322,10 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
 
         <!-- ===== 1. HOME / DASHBOARD (v2) ===== -->
         <section id="homeSec" class="sec">
+            <div class="plh-refresh">
+                <span class="plh-refresh-v">الإصدار <b id="plhVerChip">—</b></span>
+                <button class="plh-refresh-b" type="button" onclick="try{plhForceRefresh()}catch(e){}">تحديث</button>
+            </div>
             <div id="homeFinalSpotlight" class="hidden"></div>
             <div class="home-comps-entry">
                 <div class="hce-main">
@@ -3951,6 +3955,11 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
     .co-mic.wait{opacity:.7}
     .co-top button, .co-plus, .co-mic, .co-send-round{touch-action:manipulation;-webkit-tap-highlight-color:transparent;transition:transform .07s ease, opacity .07s ease}
     .co-top button:active, .co-plus:active, .co-mic:active, .co-send-round:active{transform:scale(.93);opacity:.82}
+    .plh-refresh{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:6px 2px 8px;padding:7px 10px;border-radius:12px;background:rgba(15,23,42,.06);border:1px solid rgba(15,23,42,.10)}
+    .plh-refresh-v{font-size:11.5px;color:#475569;font-weight:800}
+    .plh-refresh-v b{color:#0f172a;font-variant-numeric:tabular-nums}
+    .plh-refresh-b{border:0;border-radius:10px;padding:7px 14px;background:#0f172a;color:#fff;font-size:12px;font-weight:900;font-family:'Cairo',sans-serif;cursor:pointer;touch-action:manipulation}
+    .plh-refresh-b:active{transform:scale(.95);opacity:.85}
 </style>
         </div><!-- /.plh-main -->
     </div>
@@ -4259,7 +4268,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.24.105";
+        const PLH_APP_VERSION = "2026.12.24.106";
         function plhVerNum(v) { return String(v || "").split(/[^0-9]+/).filter(Boolean).map(Number); }
         function plhVerNewer(remote, local) {
             const a = plhVerNum(remote), b = plhVerNum(local);
@@ -4343,6 +4352,22 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
             } catch (e) { /* أي فشل: التطبيق بيكمل زي ما هو */ }
         }
         window.plhCheckUpdate = plhCheckUpdate;
+        /* زرار التحديث في الرئيسية: بيمسح الكاش والسيرفس وركر ويفتح الصفحة من الشبكة */
+        window.plhForceRefresh = async () => {
+            try { showToast("بنحدّث…"); } catch (e) {}
+            try { if (window.caches && caches.keys) { const ks = await caches.keys(); await Promise.all(ks.map(k => caches.delete(k))); } } catch (e) {}
+            try {
+                if (navigator.serviceWorker && navigator.serviceWorker.getRegistrations) {
+                    const regs = await navigator.serviceWorker.getRegistrations();
+                    await Promise.all(regs.map(r => r.unregister()));
+                }
+            } catch (e) {}
+            try {
+                const u = new URL(location.href);
+                u.searchParams.set("r", String(Date.now()));
+                location.replace(u.toString());
+            } catch (e) { try { location.reload(); } catch (e2) {} }
+        };
         /* أول فتح */
         setTimeout(() => { try { plhCheckUpdate(true); } catch (e) {} }, 2500);
         /* ورجوع التطبيق للمقدمة: ده اللي بيصطاد اللاعب اللي سايب التطبيق مفتوح أيام */
@@ -14786,6 +14811,7 @@ window.plhPresenceRender = plhPresenceRender;
         d.id = "plhVersionLine";
         d.className = "plh-verline";
         d.textContent = "إصدار التطبيق: " + PLH_APP_VERSION;
+        try { const chip = document.getElementById("plhVerChip"); if (chip) chip.textContent = PLH_APP_VERSION; } catch (e) {}
         sec.appendChild(d);
         const w = document.createElement("div");
         w.id = "plhWhoLine";

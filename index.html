@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.24.205">
+    <meta name="plh-build" content="2026.12.24.206">
     <meta name="mobile-web-app-capable" content="yes">
     <title>دوري المحترفين | Pro League Hub</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -4352,7 +4352,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.24.205";
+        const PLH_APP_VERSION = "2026.12.24.206";
         try { window.PLH_APP_VERSION = PLH_APP_VERSION; } catch (e) {}
         function plhVerNum(v) { return String(v || "").split(/[^0-9]+/).filter(Boolean).map(Number); }
         function plhVerNewer(remote, local) {
@@ -5061,10 +5061,20 @@ window.plhDebugRole = () => {
                 try { plhPendingMark(pid); } catch (e) {}
                 try { plhWatchRefresh("players"); plhWatchRefresh("points_log"); plhWatchRefresh("notifications"); } catch (e) {}
             } catch (e) {
-                /* الكتابة نفسها فشلت أو القراءة مش متاحة: بنسيب الرقم الجديد معروض ومعلّم، مش بنرجّعه */
+                /* الكتابة فشلت: الرقم اللي على الشاشة مش حقيقي — بنرجّع آخر رقم مقروء
+                   وبنشيل القيد المعلّق، بدل ما يفضل معلّق للأبد ومفيش حاجة ترجّعه */
                 console.warn("adjustPoints", e);
                 if (plhIsQuotaErr(e)) plhQuotaBanner();
+                try {
+                    const pl = (playersCache || []).find(x => x && normId(x.id) === normId(pid));
+                    if (pl && startPts !== null && Number.isFinite(Number(startPts))) pl.points = Number(startPts);
+                    pointsLogCache = (pointsLogCache || []).filter(x => !(x && x.local && x.playerId === pid && Number(x.delta) === Number(delta)));
+                } catch (_) {}
+                delete plhPendingSync[pid];
                 try { plhPendingMark(pid); } catch (_) {}
+                try { showToast("النقاط ما اتسجلتش على السيرفر — الرصيد رجع لآخر رقم مؤكد", true); } catch (_) {}
+                try { updateMyWalletUI(); } catch (_) {}
+                try { scheduleFullRender(); } catch (_) {}
             }
         }
         window.plhAdjustPoints = adjustPoints;
@@ -6116,8 +6126,11 @@ window.plhDebugRole = () => {
                 .sort((a, b) => (b.points || 0) - (a.points || 0) || (b.trophies || 0) - (a.trophies || 0));
             /* اللي لسه بيتأكد على الشاشة مش بيترجع للقديم لو القراءة سبقت الكتابة */
             Object.keys(plhPendingSync).forEach(pid => {
+                const e0 = plhPendingSync[pid];
+                /* قيد قديم أو قيمته مش معروفة: بنسقطه — مفيش رقم مخترع ومفيش قيد بيفضل للأبد */
+                if (!e0 || !Number.isFinite(Number(e0.value)) || (Date.now() - Number(e0.at || 0)) > 60000) { delete plhPendingSync[pid]; return; }
                 const p = playersCache.find(x => x && normId(x.id) === normId(pid));
-                if (p) p.points = Number(plhPendingSync[pid].value || 0);
+                if (p) p.points = Number(e0.value);
             });
             playersLoadedOnce = true;
             try { plhScheduleHeal(); } catch (e) {}
@@ -10048,6 +10061,16 @@ window.renderRRAdmin = renderRRAdmin;
             showToast(next ? `تم كتم ${pl.name} 🔇` : `تم فك الكتم عن ${pl.name} 🔊`);
         };
         window.unmutePlayer = async (uid) => { if (!isAdminUser()) return; await updateDoc(doc(db, "players", uid), { muted: false }); showToast("تم فك الكتم 🔊"); };
+        /* كتم سريع من كلام الماتش — نفس حقل الكتم اللي بيستخدمه التطبيق كله */
+        window.quickMuteFromChat = async (uid) => {
+            if (!isAdminUser()) return;
+            if (!uid || uid === ADMIN_ID) return;
+            const pl = (playersCache || []).find(p => p && p.id === uid);
+            try {
+                await updateDoc(doc(db, "players", uid), { muted: true });
+                showToast(pl ? `تم كتم ${pl.name} 🔇` : "تم كتم اللاعب 🔇");
+            } catch (e) { showToast("مش قادرين نكتم اللاعب دلوقتي", true); }
+        };
 
         function renderMutedList() {
             const box = $("mutedPlayersList"); if (!box) return;
@@ -21475,9 +21498,11 @@ Object.assign(window, {
         if (!cands.length) return say("مفيش ماتش معتمد بين " + names.join(" و ") + ".", true);
         if (cands.length > 1) return say("فيه " + cands.length + " ماتشات بينهم — حدد التاريخ أو النتيجة.", true);
         const mm = cands[0];
-        const okDel = await confirmDlg("تأكيد حذف المباراة", `هيتم حذف المباراة المسجلة: <b>${esc(mm.homeName)} ${Number(mm.homeGoals)||0}-${Number(mm.awayGoals)||0} ${esc(mm.awayName)}</b>.`, "احذف المباراة");
-        if (!okDel) return say("تم إلغاء حذف المباراة.");
-        await B.deleteDoc(B.doc(B.db, "comp_matches", mm.id));
+        /* الحذف بيمشي من مسار التطبيق نفسه (window.delMatch) اللي بيرجّع رهان الطرفين
+           ويتعامل مع التوقعات والجداول. الحذف المباشر كان بيسيب نقاط الرهان ضايعة.
+           التأكيد جوه delMatch، فمفيش سؤال مرتين. */
+        if (typeof window.delMatch !== "function") return say("مسار حذف المباراة مش متاح دلوقتي — جرّب تاني.", true);
+        await window.delMatch(mm.id);
         return say("اتمسح: " + mm.homeName + " " + (Number(mm.homeGoals) || 0) + "-" + (Number(mm.awayGoals) || 0) + " " + mm.awayName + ".");
       }
       if (d.kind === "price") {
@@ -22221,6 +22246,7 @@ Object.assign(window, {
       sessionStorage.setItem("plh_coach_ui", JSON.stringify({ scroll: ch ? ch.scrollTop : 0, draft: inp ? inp.value : (C.draft || ""), left: (C.liveLeft == null ? null : C.liveLeft), paused: !!C.paused, at: Date.now(), day: dayKeyCairo() }));
     } catch (e) {}
   }
+  window.saveCoachUI = saveCoachUI;   /* inline handlers بتحتاجها على window */
   function readCoachUI() {
     try { return JSON.parse(sessionStorage.getItem("plh_coach_ui") || "{}") || {}; } catch (e) { return {}; }
   }
@@ -22409,6 +22435,7 @@ Object.assign(window, {
     const a = document.getElementById("coAnchor");
     if (a && a.scrollIntoView) { try { a.scrollIntoView({ block: "end" }); } catch (e) {} }
   }
+  window.coachScroll = coachScroll;   /* inline handlers بتحتاجها على window */
   function oldThreadHTML(th) {
     if (!th || !th.msgs || !th.msgs.length) return "";
     const last = th.msgs.slice(-6).map(m => `<div class="co-msg ${m.r === "u" ? "me" : "coach"}"><div class="co-bub">${fmt(m.t)}</div></div>`).join("");

@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.24.116">
+    <meta name="plh-build" content="2026.12.24.117">
     <meta name="mobile-web-app-capable" content="yes">
     <title>دوري المحترفين | Pro League Hub</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -3962,6 +3962,9 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
     .plh-refresh-b:active{transform:scale(.95);opacity:.85}
     .plh-reddot{position:absolute;top:6px;right:6px;width:9px;height:9px;border-radius:50%;background:#ef4444;box-shadow:0 0 0 2px rgba(255,255,255,.9)}
     .plh-reddot.hidden{display:none}
+    #plhDhikr{position:fixed;left:12px;right:12px;bottom:calc(84px + env(safe-area-inset-bottom,0px));z-index:900;background:#0f172a;color:#f8fafc;border:1px solid rgba(255,255,255,.16);border-radius:14px;padding:12px 14px;font-size:13.5px;font-weight:800;line-height:1.8;text-align:center;box-shadow:0 10px 30px rgba(0,0,0,.28);font-family:'Cairo',sans-serif;cursor:pointer;opacity:0;transform:translateY(10px);transition:opacity .3s ease,transform .3s ease}
+    #plhDhikr.show{opacity:1;transform:none}
+    @media (prefers-color-scheme: light){ #plhDhikr{background:#0f172a;color:#f8fafc} }
 </style>
         </div><!-- /.plh-main -->
     </div>
@@ -4270,7 +4273,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.24.116";
+        const PLH_APP_VERSION = "2026.12.24.117";
         function plhVerNum(v) { return String(v || "").split(/[^0-9]+/).filter(Boolean).map(Number); }
         function plhVerNewer(remote, local) {
             const a = plhVerNum(remote), b = plhVerNum(local);
@@ -4353,6 +4356,45 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
                 location.replace(u.toString());
             } catch (e) { /* أي فشل: التطبيق بيكمل زي ما هو */ }
         }
+        /* ===== تذكير ديني مرة واحدة كل فتحة للتطبيق، بعد 60 ثانية ===== */
+        (function plhDhikrOnce() {
+            const LINES = [
+                "صلّي على النبي ﷺ",
+                "سبحان الله وبحمده",
+                "استغفر الله العظيم",
+                "لا إله إلا الله وحده لا شريك له",
+                "اللهم صلِّ وسلِّم على نبينا محمد",
+                "«فَاذْكُرُونِي أَذْكُرْكُمْ»",
+                "قال ﷺ: الكلمة الطيبة صدقة",
+                "«وَذَكِّرْ فَإِنَّ الذِّكْرَىٰ تَنفَعُ الْمُؤْمِنِينَ»"
+            ];
+            let shown = false;
+            function busyNow() {
+                try {
+                    const i = document.getElementById("coInput");
+                    if (i && document.activeElement === i) return true;
+                    const sec = document.getElementById("coachSec");
+                    if (sec && !sec.classList.contains("hidden") && (window.__micOn || (document.getElementById("coMic") || {}).classList && document.getElementById("coMic").classList.contains("on"))) return true;
+                } catch (e) {}
+                return false;
+            }
+            function show() {
+                if (shown) return;
+                try {
+                    if (!currentUser || document.hidden) { setTimeout(show, 20000); return; }
+                    if (busyNow()) { setTimeout(show, 20000); return; }   /* بيكتب أو بيسجل: نأجلها */
+                    shown = true;
+                    const d = document.createElement("div");
+                    d.id = "plhDhikr";
+                    d.textContent = LINES[Math.floor(Math.random() * LINES.length)];
+                    d.onclick = () => { try { d.remove(); } catch (e) {} };
+                    document.body.appendChild(d);
+                    requestAnimationFrame(() => { try { d.classList.add("show"); } catch (e) {} });
+                    setTimeout(() => { try { d.classList.remove("show"); setTimeout(() => d.remove(), 400); } catch (e) {} }, 8000);
+                } catch (e) {}
+            }
+            setTimeout(show, 60000);
+        })();
         window.plhCheckUpdate = plhCheckUpdate;
         /* زرار التحديث في الرئيسية: بيمسح الكاش والسيرفس وركر ويفتح الصفحة من الشبكة */
         window.plhForceRefresh = async () => {

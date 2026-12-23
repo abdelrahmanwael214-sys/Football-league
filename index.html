@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.24.120">
+    <meta name="plh-build" content="2026.12.24.122">
     <meta name="mobile-web-app-capable" content="yes">
     <title>دوري المحترفين | Pro League Hub</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -4274,7 +4274,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.24.120";
+        const PLH_APP_VERSION = "2026.12.24.122";
         function plhVerNum(v) { return String(v || "").split(/[^0-9]+/).filter(Boolean).map(Number); }
         function plhVerNewer(remote, local) {
             const a = plhVerNum(remote), b = plhVerNum(local);
@@ -19725,8 +19725,31 @@ Object.assign(window, {
     if (!th) return;
     th.msgs = (th.msgs || []).slice(-40);
     try { localStorage.setItem("plh_coach_th_" + C.pid, JSON.stringify(th)); } catch (e) {}
-    try { await setDoc(doc(db, "coach_threads", C.pid), Object.assign({}, th, { updatedAt: serverTimestamp() }), { merge: true }); }
-    catch (e) { console.warn("coach save", e); B.showToast("الرسالة ما اتسجلتش — جرّب تاني", true); }
+    const stamp = Date.now();
+    try {
+      await setDoc(doc(db, "coach_threads", C.pid), Object.assign({}, th, { updatedAt: serverTimestamp(), localStamp: stamp }), { merge: true });
+      return;
+    } catch (e) {
+      /* ما نعلنش فشل غير لما نتأكد: قراءة واحدة للمستند ومقارنة */
+      let ok = false;
+      try {
+        const snap = await getDoc(doc(db, "coach_threads", C.pid));
+        if (snap && snap.exists()) {
+          const d = snap.data() || {};
+          const remoteN = (d.msgs || []).length;
+          if (Number(d.localStamp || 0) >= stamp || remoteN >= (th.msgs || []).length) ok = true;
+        }
+      } catch (x) {}
+      if (ok) { console.warn("coach save (اتأكد بعد الخطأ)", e); return; }
+      const code = String((e && e.code) || "").toLowerCase();
+      const msg = String((e && e.message) || "");
+      const why = code.includes("permission") ? "مفيش صلاحية"
+        : code.includes("unavailable") || code.includes("network") ? "النت واقع"
+        : code.includes("resource-exhausted") || /quota/i.test(msg) ? "الحد اليومي"
+        : "";
+      console.warn("coach save", e);
+      B.showToast(why ? `الرسالة ما اتسجلتش — ${why}` : "الرسالة ما اتسجلتش — جرّب تاني", true);
+    }
   }
   async function startSession() {
     const p = myPlayerDoc();
@@ -19832,18 +19855,43 @@ Object.assign(window, {
     await setDoc(doc(db, "coach_images", id), { playerId: C.pid, mime: img.mime, b64: img.b64, at: Date.now(), createdAt: serverTimestamp() });
     return id;
   }
+  /* فلتر قبل العرض: أي جملة فيها نتيجة أو خسائر مش موجودة في البيانات اللي اتبعتت بتتشال */
+  function guardReply(txt, ctx) {
+    const ctxTxt = String(ctx || "");
+    const parts = String(txt || "").split(/(?<=[.!؟\n])\s+/);
+    const kept = [];
+    for (const sent of parts) {
+      const s2 = String(sent || "");
+      if (!s2.trim()) continue;
+      const scores = s2.match(/\d+\s*[-–—:]\s*\d+/g) || [];
+      const badScore = scores.some(sc => {
+        const tight = sc.replace(/\s/g, "");
+        return !ctxTxt.includes(sc) && !ctxTxt.includes(tight);
+      });
+      const lossWord = /(خسار|خسر|هزايم|هزائم|سقوط|ستريك|سلسلة)/.test(s2);
+      const badLoss = lossWord && /\d/.test(s2) && !/(خسار|خسر|هزايم|هزائم)/.test(ctxTxt);
+      if (badScore || badLoss) continue;
+      kept.push(s2);
+    }
+    const out = kept.join(" ").trim();
+    return out || "معلومتيش دي مش في بيانات التطبيق — قولي إيه بالظبط اللي عايز أعرفه وأنا أجاوبك من اللي عندي.";
+  }
   async function askProxy(q, imageDocs, imageUrls) {
     const payload = q + "\n\n[أسلوب الرد المطلوب]\n" +
       "اتكلم مصري طبيعي ودود، واسأل سؤال متابعة واحد بس لما تحتاج معلومة ناقصة. " +
       "اشرح سبب نصيحتك في سطر، وبعدها خطوات محددة قابلة للتنفيذ (٢-٤ خطوات)، ومعاها مثال من ماتشات اللاعب أو من الكروت اللي عنده. " +
       "متجاوبش بجملة واحدة جافة على سؤال حقيقي، ومتطولش في كلام ملهوش لازمة. " +
-      "لو السؤال مش واضح اسأل سؤال توضيح واحد بدل ما تخمّن.\n\n[سياق اللاعب من التطبيق]\n" + proxyContext(C.ctx) +
+      "لو السؤال مش واضح اسأل سؤال توضيح واحد بدل ما تخمّن.\n" +
+      "[قواعد صارمة — ممنوع تكسرها]\n" +
+      "١) ممنوع تخترع أي حقيقة. متقولش نتيجة، ولا خسارة، ولا هزيمة، ولا سلسلة نتائج، ولا عقد، ولا تاريخ لاعب إلا لو الرقم أو الجملة موجودة حرفيًا في بيانات التطبيق اللي تحت أو اللاعب قالها بنفسه. لو مش موجودة: قول في سطر واحد «معلومتيش دي مش في بيانات التطبيق» واسأل سؤال واحد يجيبها.\n" +
+      "٢) نفّذ الطلب زي ما هو مكتوب. لو طلب قايمة أسماء بأرقام، اكتب القايمة نفسها — اسم في كل سطر مع الرقم — من غير ما تطلب صورة ومن غير عرض بيع.\n" +
+      "٣) إشارة برو سطر واحد قصير في الآخر بالكتير، وعمرها ما تيجي بدل الرد.\n\n[سياق اللاعب من التطبيق]\n" + proxyContext(C.ctx) +
       (coachIsPro(myPlayerDoc())
         ? "\n\n[برو] اللاعب مشترك برو: لو فيه صورة تشكيلة، ادي تحليل كامل — الشكل والمراكز، نقاط القوة والضعف، وتعديلات مقترحة، وبعدها خطة مخصوصة للماتش الجاي في ٣-٥ نقاط."
         : "\n\n[مجاني] ادي رد مختصر عن الصورة (٢-٣ سطور) وسطر واحد إن التحليل الكامل وخطة الماتش في عروض برو.");
     const data = await jsonpAsk(payload, imageDocs, imageUrls);
     if (!data || data.ok !== true || !data.answer) throw new Error((data && data.error) || "رد المدرب مش مفهوم — جرّب تاني.");
-    return String(data.answer);
+    return guardReply(String(data.answer), payload);
   }
   async function sendMessage(txt) {
     const q = String(txt || "").trim();
@@ -21306,8 +21354,8 @@ Object.assign(window, {
     const plans = coachPlans().filter(p => Number(p.price) > 0);
     const _lim = (v, u) => Number(v) < 0 ? u + " بلا حد" : Number(v) + " " + u;
     const rows = plans.map(p => `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid rgba(148,163,184,.18)">
-        <div style="text-align:right"><b style="font-size:13px">${esc(p.label)}</b><div style="font-size:11px;color:#94a3b8">${Number(p.min)} دقيقة يوميًا • ${_lim(p.voice, "فويس")} • ${_lim(p.img, "صورة")} • ${_lim(p.quiz, "اختبار")} • ${_lim(p.clips, "كليب أسبوعيًا")}</div><div style="font-size:11px;color:#f5c453">رد أولوية • إطار برو • تحليل تشكيلة كامل وخطة ماتش</div></div>
-        <button class="co-mini gold" type="button" onclick="coachPlanRequest('${esc(p.id)}')">اطلب</button>
+        <div style="text-align:right;flex:1 1 auto;min-width:0"><b style="font-size:13.5px;color:#ffffff">${esc(p.label)}</b><div style="font-size:11px;color:#cbd5e1;margin-top:2px">${Number(p.min)} دقيقة يوميًا • ${_lim(p.voice, "فويس")} • ${_lim(p.img, "صورة")} • ${_lim(p.quiz, "اختبار")} • ${_lim(p.clips, "كليب أسبوعيًا")}</div><div style="font-size:11px;color:#f5c453;margin-top:2px">رد أولوية • إطار برو • تحليل تشكيلة كامل وخطة ماتش</div></div>
+        <button class="co-mini gold" type="button" style="flex:0 0 auto;white-space:nowrap;padding:7px 14px;min-width:64px" onclick="coachPlanRequest('${esc(p.id)}')">اطلب</button>
       </div>`).join("");
     const _p = myPlayerDoc();
     const _canTrial = _p && !((_p.coach || {}).trialUsed) && !coachActivePlan(_p);

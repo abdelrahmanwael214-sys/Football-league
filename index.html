@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.24.168">
+    <meta name="plh-build" content="2026.12.24.169">
     <meta name="mobile-web-app-capable" content="yes">
     <title>دوري المحترفين | Pro League Hub</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -4348,7 +4348,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.24.168";
+        const PLH_APP_VERSION = "2026.12.24.169";
         try { window.PLH_APP_VERSION = PLH_APP_VERSION; } catch (e) {}
         function plhVerNum(v) { return String(v || "").split(/[^0-9]+/).filter(Boolean).map(Number); }
         function plhVerNewer(remote, local) {
@@ -17817,11 +17817,7 @@ async function mkAdminApprove(id) {
     const cur = S.listings[id] || {};
     await mkSetListing(id, { adminApproved: !cur.adminApproved });
 }
-async function mkAdminPause(id) {
-    if (!B.isAdmin()) return;
-    const cur = S.listings[id] || {};
-    await mkSetListing(id, { paused: !cur.paused });
-}
+/* (نسخة قديمة اتشالت — النسخة الحية تحت بتستخدم M.setListing وبتعيد رسم الإدارة) */
 async function mkToggleFreeze() { if (B.isAdmin()) await mkSetFrozen(!S.settings.frozen); }
 
 /* ---------- من غير ما نكتب في مشروع حقيقي: نسخة تجريبية للتجربة ---------- */
@@ -21411,10 +21407,7 @@ Object.assign(window, {
   };
 
   /* ---------- فويس من اللاعب ---------- */
-  function recPaint() {
-    const lab = document.getElementById("coRecLabel");
-    if (lab && !lab.textContent) lab.textContent = "";
-  }
+  /* (نسخة قديمة اتشالت — النسخة الحية تحت هي اللي بترسم زر المايك والوقت) */
   function recCleanup() {}
   function recStop() {}
   function recFinish() {}

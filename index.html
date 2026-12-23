@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.24.111">
+    <meta name="plh-build" content="2026.12.24.112">
     <meta name="mobile-web-app-capable" content="yes">
     <title>دوري المحترفين | Pro League Hub</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -4270,7 +4270,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.24.111";
+        const PLH_APP_VERSION = "2026.12.24.112";
         function plhVerNum(v) { return String(v || "").split(/[^0-9]+/).filter(Boolean).map(Number); }
         function plhVerNewer(remote, local) {
             const a = plhVerNum(remote), b = plhVerNum(local);
@@ -19936,12 +19936,32 @@ Object.assign(window, {
     const comps = (B.comps || []).filter(c => c && c.name);
     const eq = (x, n) => String(x || "").trim() === String(n || "").trim();
     /* مش بناخد أول تطابق لو فيه أكتر من واحد بنفس الاسم — بنسيب المستخدم يختار */
-    const pickP = (n) => { const m = players.filter(p => eq(p.name, n)); return m.length === 1 ? m[0] : null; };
-    const pickC = (n) => { const m = comps.filter(c => eq(c.name, n)); return m.length === 1 ? m[0] : null; };
+    const loose = (name, q) => {
+      const a = String(name || "").toLowerCase().replace(/\s+/g, " ").trim();
+      const b = String(q || "").toLowerCase().replace(/\s+/g, " ").trim();
+      if (!a || !b) return false;
+      if (a === b || a.includes(b) || b.includes(a)) return true;
+      return a.split(" ")[0] === b.split(" ")[0];
+    };
+    const pickP = (n) => {
+      const exact = players.filter(p => eq(p.name, n));
+      if (exact.length === 1) return exact[0];
+      if (exact.length > 1) return null;
+      const near = players.filter(p => loose(p.name, n));
+      return near.length === 1 ? near[0] : null;
+    };
+    const pickC = (n) => {
+      const exact = comps.filter(c => eq(c.name, n));
+      if (exact.length === 1) return exact[0];
+      if (exact.length > 1) return null;
+      const near = comps.filter(c => loose(c.name, n));
+      return near.length === 1 ? near[0] : null;
+    };
     const a = pickP(d.playerA), b = pickP(d.playerB), c = pickC(d.competition);
-    const aOpts = players.filter(p => eq(p.name, d.playerA)).length > 1 ? players.filter(p => eq(p.name, d.playerA)) : players;
-    const bOpts = players.filter(p => eq(p.name, d.playerB)).length > 1 ? players.filter(p => eq(p.name, d.playerB)) : players;
-    const cOpts = comps.filter(x => eq(x.name, d.competition)).length > 1 ? comps.filter(x => eq(x.name, d.competition)) : comps;
+    const narrow = (list, q) => { const n = list.filter(x => loose(x.name, q)); return n.length > 1 ? n : list; };
+    const aOpts = narrow(players, d.playerA);
+    const bOpts = narrow(players, d.playerB);
+    const cOpts = narrow(comps, d.competition);
     const sa = Number(d.scoreA) || 0, sb = Number(d.scoreB) || 0;
     let dup = null;
     if (a && b && c) {
@@ -20006,11 +20026,26 @@ Object.assign(window, {
   /* «ضيف ماتش بين فلان وفلان في البطولة كذا» — بنفهمها محلياً ونبني كارت */
   function parseAddMatch(txt) {
     const t = String(txt || "").replace(/\s+/g, " ").trim();
-    if (!/ضيف|ضيّف|اضف|أضف|اعمل ماتش|ماتش جديد|match/i.test(t)) return null;
-    const m = t.match(/بين\s+(.+?)\s+(?:و|ضد|مع)\s+(.+?)(?:\s+في\s+(.+?))?(?:\s+(?:يوم|ال[أا]حد|ال[إا]ثنين|الثلاثاء|ال[أا]ربع|الخميس|الجمعة|السبت).*)?$/i);
-    if (!m) return null;
-    const clean = (x) => String(x || "").replace(/[.،!؟?]+$/g, "").trim();
-    return { competition: clean(m[3] || ""), playerA: clean(m[1]), playerB: clean(m[2]) };
+    if (!/(ضيف|ضيّف|ضيفلي|اضف|أضف|اعمل|ماتش جديد|مباراة جديدة|add match)/i.test(t)) return null;
+    if (!/(مباراة|ماتش|match)/i.test(t)) return null;
+    const clean = (x) => String(x || "")
+      .replace(/^(اللاعب|لاعب|اللاعبين)\s+/g, "")
+      .replace(/[.،!؟?]+$/g, "")
+      .replace(/\s+(في|بين)$/g, "")
+      .trim();
+    let a = "", b = "", comp = "";
+    let m = t.match(/بين\s+(?:اللاعب\s+)?(.+?)\s+(?:و|ضد|مع)\s+(?:اللاعب\s+)?(.+?)\s+في\s+(?:بطولة\s+)?(.+)$/i);
+    if (m) { a = m[1]; b = m[2]; comp = m[3]; }
+    if (!a) {
+      m = t.match(/في\s+(?:بطولة\s+)?(.+?)\s+بين\s+(?:اللاعب\s+)?(.+?)\s+(?:و|ضد|مع)\s+(?:اللاعب\s+)?(.+)$/i);
+      if (m) { comp = m[1]; a = m[2]; b = m[3]; }
+    }
+    if (!a) {
+      m = t.match(/بين\s+(?:اللاعب\s+)?(.+?)\s+(?:و|ضد|مع)\s+(?:اللاعب\s+)?(.+)$/i);
+      if (m) { a = m[1]; b = m[2]; }
+    }
+    if (!a || !b) return null;
+    return { competition: clean(comp), playerA: clean(a), playerB: clean(b) };
   }
 
   async function adminCommand(cmd) {
@@ -20043,10 +20078,18 @@ Object.assign(window, {
     }
     if (d.action === "unknown" || d.action !== "match_result") {
       const q = String(d.question || "").trim();
-      const clean = (!q || replyIsEcho(q, cmd))
-        ? "مش فاهم الأمر كويس. اكتبه كده: نتيجتنا كذا كذا كذا — مثلًا: فوز فلان على فلان 3-1 في الدوري."
-        : q;
-      C.thread.msgs.push({ r: "c", t: clean, at: Date.now() });
+      const clean = (!q || replyIsEcho(q, cmd)) ? "" : q;
+      /* المدير مايتقالوش «روح اعملها من اللوحة» — بنعرضله كارت بالاختيارات بدل الكلام */
+      const WRITE_HINT = /(ضيف|أضف|اضف|امسح|احذف|اعتمد|سجّل|سجل|وقّف|جمّد|صفّر|امنح|خصم|عدّل)/;
+      const WALK = /(لوحة تحكم|لوحة المدير|ادخل على قسم|من قسم|لازم تكلم الأدمن|تواصل مع الأدمن|افتح قسم|غير مصرح)/;
+      if (WRITE_HINT.test(cmd) && (WALK.test(clean) || !clean)) {
+        const isResult = /(نتيجة|نتيجه|نتايج|سجل نتيجة|اعتمد نتيجة|فاز|كسب)/.test(cmd);
+        const d2 = { competition: "", playerA: "", playerB: "", scoreA: 0, scoreB: 0 };
+        C.pendingCmd = { d: d2, r: adminResolve(d2), kind: isResult ? "result" : "add", round: "", at: Date.now() };
+        C.thread.msgs.push({ r: "c", t: "محتاج منك الاختيارات دي الأول — اختار من الكارت وأنا أنفّذ:", at: Date.now(), card: true });
+        render(); return;
+      }
+      C.thread.msgs.push({ r: "c", t: clean || "مش فاهم الأمر كويس. قوله كده: ضيف مباراة بين فلان وفلان في البطولة كذا.", at: Date.now() });
       render(); return;
     }
     const r = adminResolve(d);
@@ -20287,6 +20330,12 @@ Object.assign(window, {
         if (!chunks.length) return;
         const blob = new Blob(chunks, { type: chunks[0].type || "audio/webm" });
         micLog("recorded:" + dur + "s");
+        const hasSound = await blobHasSound(blob);
+        if (!hasSound) {
+          micLog("silent-discarded");
+          try { C.thread.msgs.push({ r: "c", t: "التسجيل فاضي — مفيش صوت اتسجل. جرّب تاني واتكلم قريب من المايك.", at: Date.now(), err: true }); render(); } catch (e) {}
+          return;
+        }
         await sendVoiceBlob(blob, dur);
       };
       rec.start();
@@ -20349,6 +20398,25 @@ Object.assign(window, {
     }
     startRecording();
   };
+  /* التسجيل الفاضي مايتشحنش: بنقيس مستوى الصوت من البافر نفسه قبل الرفع */
+  async function blobHasSound(blob) {
+    try {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return true;                       /* مش قادرين نقيس — منرميش تسجيله */
+      const ab = await blob.arrayBuffer();
+      const ctx = new AC();
+      let buf = null;
+      try { buf = await ctx.decodeAudioData(ab.slice(0)); } catch (e) { try { ctx.close(); } catch (x) {} return true; }
+      const ch = buf.getChannelData(0);
+      let peak = 0, sum = 0, n = 0;
+      const step = Math.max(1, Math.floor(ch.length / 20000));
+      for (let i = 0; i < ch.length; i += step) { const v = Math.abs(ch[i]); if (v > peak) peak = v; sum += v * v; n++; }
+      try { ctx.close(); } catch (e) {}
+      const rms = Math.sqrt(sum / Math.max(1, n));
+      micLog("level:" + peak.toFixed(3) + "/" + rms.toFixed(4));
+      return peak > 0.02 && rms > 0.004;
+    } catch (e) { return true; }
+  }
   function blobDuration(blob) {
     return new Promise((resolve) => {
       try {

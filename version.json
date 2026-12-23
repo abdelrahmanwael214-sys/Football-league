@@ -1,1 +1,1 @@
-{"version":"2026.12.24.232","built":"2026-12-23T19:13:00Z","note":"wallet market earnings panel: total, split into sale cuts and periodic dividends, each row dated"}
+{"version":"2026.12.24.234","built":"2026-12-23T19:17:00Z","note":"admin market tab first in the strip so it is visible on a phone, and re-mounts if the strip rebuilds"}

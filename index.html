@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.24.232">
+    <meta name="plh-build" content="2026.12.24.234">
     <meta name="mobile-web-app-capable" content="yes">
     <title>دوري المحترفين | Pro League Hub</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -2294,7 +2294,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
                 <span id="menuAlertDot" class="alert-dot hidden"></span>
             </button>
             <!-- نسخة التطبيق مكتوبة حرفيًا هنا: بتبان مع أول رسم للصفحة قبل أي داتا أو سكربت -->
-            <span id="plhVerChipTop" title="نسخة التطبيق اللي شغالة دلوقتي" style="font-size:9.5px;color:#64748b;font-weight:800;direction:ltr;letter-spacing:.3px;margin-inline-start:6px;white-space:nowrap;">v2026.12.24.232</span>
+            <span id="plhVerChipTop" title="نسخة التطبيق اللي شغالة دلوقتي" style="font-size:9.5px;color:#64748b;font-weight:800;direction:ltr;letter-spacing:.3px;margin-inline-start:6px;white-space:nowrap;">v2026.12.24.234</span>
 
             <div class="plh-head-grow"></div>
 
@@ -4370,7 +4370,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.24.232";
+        const PLH_APP_VERSION = "2026.12.24.234";
         try { window.PLH_APP_VERSION = PLH_APP_VERSION; } catch (e) {}
         function plhVerNum(v) { return String(v || "").split(/[^0-9]+/).filter(Boolean).map(Number); }
         function plhVerNewer(remote, local) {
@@ -15562,12 +15562,29 @@ async function plhPresenceRender(force) {
 /* كل اللاعبين، وكل واحد جانب اسمه نسخته من مستند الظهور.
    اللاعب اللي مستنده مش موجود خالص = جهاز على نسخة قديمة مبتكتبش ظهور. */
 /* شارة النسخة جانب اسم اللاعب في المتواجدين — الدالة دي كانت بتتنادى ومش موجودة خالص */
+/* آخر مرة فتح التطبيق بلغة مفهومة — رقم النسخة بقى نص صغير تحت مش العنوان */
+function plhLastOpenText(ms) {
+    const t = Number(ms || 0);
+    if (!t) return "لسه مسجلش";
+    const now = new Date(), then = new Date(t);
+    const sameDay = now.toDateString() === then.toDateString();
+    const y = new Date(now.getTime() - 86400000);
+    const hh = then.getHours(), mm = String(then.getMinutes()).padStart(2, "0");
+    const clock = `${hh % 12 === 0 ? 12 : hh % 12}:${mm} ${hh < 12 ? "ص" : "م"}`;
+    if (sameDay) return `النهاردة الساعة ${clock}`;
+    if (y.toDateString() === then.toDateString()) return `امبارح الساعة ${clock}`;
+    const days = Math.floor((new Date(now.toDateString()).getTime() - new Date(then.toDateString()).getTime()) / 86400000);
+    if (days === 2) return "من يومين";
+    if (days > 2 && days <= 7) return `من ${days} أيام`;
+    return `${then.getDate()} ${PLH_MONTHS[then.getMonth()]}`;
+}
 function plhPresenceVerBadge(r) {
     if (!r || !r.hasPresence) return "";
+    const t = Number(r.lastLoginAt || 0) || Number(r.lastSeenAt || 0);
+    const txt = plhLastOpenText(t);
     const v = String(r.appVersion || "");
-    if (!v) return `<span class="badge badge-gold" title="الجهاز ما بعتش رقم النسخة">نسخة غير معروفة</span>`;
-    if (v === String(PLH_APP_VERSION)) return `<span class="badge badge-emerald" title="على آخر نسخة">آخر نسخة</span>`;
-    return `<span class="badge badge-gold" title="على نسخة أقدم">نسخة ${esc(v)}</span>`;
+    const ver = v ? `<span style="font-size:9px;color:#94a3b8;direction:ltr;margin-inline-start:4px;" title="نسخة التطبيق">v${esc(v)}</span>` : "";
+    return `<span class="badge ${txt === "النهاردة الساعة" || /النهاردة/.test(txt) ? "badge-emerald" : "badge-gold"}">آخر مرة فتح التطبيق: ${esc(txt)}</span>${ver}`;
 }
 function plhPresenceRows() {
     const byId = {};
@@ -19986,7 +20003,8 @@ function mkAdminMount() {
                 if (pane) pane.classList.remove("hidden");
                 mkAdminRefresh();
             };
-            tabs.appendChild(btn);
+            /* أول تاب في الشريط: بيبان على الموبايل من غير سحب — كان مضاف في الآخر فكان خارج الشاشة */
+            tabs.insertBefore(btn, tabs.firstChild);
         }
         const adminSec = document.getElementById("adminSec");
         if (adminSec && !document.getElementById("aTabMarket")) {
@@ -20044,6 +20062,14 @@ Object.assign(window, {
         let n = 0;
         const t = setInterval(() => { n++; if (tryMount() || n > 20) clearInterval(t); }, 500);
     }
+    /* أي فتح لقسم الإدارة بيعيد التركيب — لو الصفحة اتبنت تاني أو التابات اتعملها رندر من جديد */
+    try {
+        const adminSec = document.getElementById("adminSec");
+        if (adminSec && window.MutationObserver) {
+            new MutationObserver(() => { if (!document.querySelector('.admin-tab-btn[data-atab="aTabMarket"]')) mkAdminMount(); })
+                .observe(adminSec, { childList: true, subtree: false });
+        }
+    } catch (e) {}
     /* أول ما قسم الإدارة يتفتح، بنحدّث البيانات */
     document.addEventListener("click", (e) => {
         const b = e.target && e.target.closest && e.target.closest('.drawer-item[data-sec="adminSec"], .admin-tab-btn[data-atab="aTabMarket"]');

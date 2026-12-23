@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.24.139">
+    <meta name="plh-build" content="2026.12.24.140">
     <meta name="mobile-web-app-capable" content="yes">
     <title>دوري المحترفين | Pro League Hub</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -4005,6 +4005,19 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
     body[data-theme="light"] .plh-ps-free{background:linear-gradient(180deg,#f8fafc,#eef2f7);border-color:#94a3b8}
     body[data-theme="light"] .plh-ps-grid-free .plh-ps-num{color:#334155}
     body[data-theme="light"] .plh-ps-hint{color:#6d28d9}
+    body[data-theme="light"] .plh-ps-amt-free{color:#1f1235}
+    body[data-theme="light"] .plh-ps-free .plh-ps-dur{color:#334155}
+    body[data-theme="light"] .plh-ps-free .plh-ps-en{color:#0f172a;text-shadow:none}
+    body[data-theme="light"] .plh-ps-gift{background:linear-gradient(180deg,#e2e8f0,#cbd5e1);color:#0f172a}
+    body[data-theme="light"] .plh-ps-grid-free .plh-ps-lab{color:#475569 !important}
+    body[data-theme="light"] .plh-ps-col .plh-ps-ico{color:#4c1d95 !important}
+    body[data-theme="light"] .plh-ps-free .plh-ps-ico{color:#475569 !important}
+    body[data-theme="light"] .plh-ps-en{color:#fff}
+    body[data-theme="light"] .plh-ps-maxline{color:#7c3aed}
+    body[data-theme="light"] .plh-ps-inf{color:#7c3aed}
+    body[data-theme="light"] .plh-ps-pill b{color:#2a1c00}
+    body[data-theme="light"] .plh-ps-buy{color:#2a1c00}
+    body[data-theme="light"] .plh-ps-foot{color:#fff}
     .plh-dhikr{position:fixed;left:0;right:0;bottom:calc(64px + env(safe-area-inset-bottom,0px));z-index:60;display:flex;justify-content:center;pointer-events:none}
     .plh-dhikr .plh-dhikr-t{pointer-events:auto;cursor:pointer;display:inline-block;max-width:92%;padding:5px 14px;border-radius:999px;font-size:11.5px;font-weight:700;line-height:1.6;color:#0f172a;background:rgba(255,255,255,.86);border:1px solid rgba(15,23,42,.10);box-shadow:0 4px 14px rgba(15,23,42,.10);transition:opacity .22s ease;opacity:1;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
     body[data-theme="dark"] .plh-dhikr .plh-dhikr-t, .dark .plh-dhikr .plh-dhikr-t{color:#e2e8f0;background:rgba(30,41,59,.88);border-color:rgba(148,163,184,.25)}
@@ -4335,7 +4348,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.24.139";
+        const PLH_APP_VERSION = "2026.12.24.140";
         function plhVerNum(v) { return String(v || "").split(/[^0-9]+/).filter(Boolean).map(Number); }
         function plhVerNewer(remote, local) {
             const a = plhVerNum(remote), b = plhVerNum(local);
@@ -4813,7 +4826,7 @@ window.plhDebugRole = () => {
             const remTxt = getTitleRemainingLabel(pl);
             const titleChip = titleTxt ? `<span class="title-chip" ${remTxt ? `title="متبقي: ${remTxt}"` : ""}>${esc(titleTxt)}${remTxt ? ` <span style="opacity:.75;font-size:9px;">(${remTxt})</span>` : ""}</span>` : "";
             const bInfo = bountyMap[name];
-            const bountyChip = bInfo?.isWanted ? `<span class="bounty-chip" title="مطلوب للعدالة: اكسبه وخد +${bInfo.reward} نقاط!">🎯 مطلوب +${bInfo.reward}</span>` : "";
+            const bountyChip = bInfo?.isWanted ? `<span class="bounty-chip" title="مطلوب: اكسبه وخد +${bInfo.reward} نقاط!">مطلوب +${bInfo.reward}</span>` : "";
             const _nm = String(name || "").trim();
             const _isAdmin = (() => { try { const A = window.__PLH_ADMIN || {}; return !!((A.names || {})[_nm] || (pl && (A.ids || {})[String(pl.id)])); } catch (e) { return false; } })();
             const _pro = (() => { try { const P = window.__PLH_PRO || {}; return !!((P.names || {})[_nm] || (pl && (P.ids || {})[String(pl.id)])); } catch (e) { return false; } })();
@@ -19967,7 +19980,7 @@ Object.assign(window, {
     C.lastAct = Date.now();
     C.liveLeft = st.left;
     C.usedLocal = 0;
-    if (!C.thread.msgs.length) C.thread.msgs.push({ r: "c", t: "أهلاً يا " + (p.name || "") + " 👋\nأنا مدربك في Pro League Hub.\nبتكلم معاك بالطريقة اللي تريحك: أقدر أرد عليك بصوت مسموع، وأقدر أكتبلك الرد نص — والاتنين متساويين عندي، مش واحدة أهم من التانية، ومش بفرض رأيي: بقول اللي شايفه وسببه وأسمع رأيك.\nابعت سؤالك مكتوب أو بصوتك من زر «سجل»، واسألني عن تشكيلتك، مركز معيّن، كارت، أو إزاي تكسر أسلوب خصم.", at: Date.now() });
+    if (!C.thread.msgs.length) C.thread.msgs.push({ r: "c", t: "أهلاً يا " + (p.name || "") + " 👋\nأنا مدربك في Pro League Hub.\nبتكلم معاك بالطريقة اللي تريحك: أقدر أرد عليك بصوت مسموع، وأقدر أكتبلك الرد نص — والاتنين متساويين عندي، مش واحدة أهم من التانية، ومش بفرض رأيي: بقول اللي شايفه وسببه وأسمع رأيك.\nابعت سؤالك مكتوب أو بصوتك من زر «سجل»، واسألني عن تشكيلتك، مركز معيّن، كارت، أو إزاي تكسر أسلوب خصم.\n\n(رسايلك بتروح لخدمة Google عشان أقدر أرد — مش بتوصل لحد تاني.)", at: Date.now() });
     render();
     timerStart();
     saveThread().catch(() => {});
@@ -21505,6 +21518,7 @@ Object.assign(window, {
           <span id="coRecLabel" class="co-rec-label"></span>
           <input type="file" id="coFile" accept="image/*" style="display:none" onchange="coachOnFile(this)">
         </div>`}
+        <div class="co-discl">رسايلك بتروح لخدمة Google (Gemini) عشان المدرب يرد — مش بتوصل لحد تاني ولا بتتبعت لأي حد.</div>
       </div>
     </div>`;
     paintFormationCards();
@@ -22065,6 +22079,8 @@ Object.assign(window, {
     .co-top-row1{display:flex;align-items:center;gap:10px;min-width:0}
     .co-top-row2{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
     .co-pausebtn.on{color:#6ee7b7 !important;border-color:rgba(52,211,153,.5) !important;background:rgba(16,185,129,.14) !important}
+    .co-discl{font-size:9.5px;line-height:1.5;color:#94a3b8;text-align:center;padding:2px 10px 4px;opacity:.85}
+    body[data-theme="light"] .co-discl{color:#64748b}
     .co-compose-off{flex-direction:column;gap:8px;padding:12px;cursor:pointer}
     .co-paused-hint{font-size:11.5px;color:#94a3b8;text-align:center}
     .co-resume-inline{border:0;border-radius:999px;padding:9px 18px;font-size:12px;font-weight:900;background:#10b981;color:#04120c;cursor:pointer}

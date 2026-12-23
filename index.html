@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.24.150">
+    <meta name="plh-build" content="2026.12.24.151">
     <meta name="mobile-web-app-capable" content="yes">
     <title>دوري المحترفين | Pro League Hub</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -4348,7 +4348,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.24.150";
+        const PLH_APP_VERSION = "2026.12.24.151";
         function plhVerNum(v) { return String(v || "").split(/[^0-9]+/).filter(Boolean).map(Number); }
         function plhVerNewer(remote, local) {
             const a = plhVerNum(remote), b = plhVerNum(local);
@@ -21824,7 +21824,21 @@ Object.assign(window, {
           const leftMin = Math.round(st.left / 60 * 10) / 10;
           const vLim = (c.voiceLimit === undefined || c.voiceLimit === null || c.voiceLimit === "") ? "" : String(c.voiceLimit);
           return `<div class="co-adm-row co-adm-p">
-            <div class="co-adm-name">${esc(p.name || p.id)}<small>${st.open ? "مفتوح دايماً" : `استخدم ${usedMin} د • فاضل ${leftMin} د • صوت ${st.voiceUsed}${st.voiceLimit >= 0 ? "/" + st.voiceLimit : ""} • ${st.daysUsed}/${st.days} يوم`}${(() => { const pl = coachActivePlan(p); return pl ? ` • خطة: ${esc(pl.label)} لحد ${new Date(Number(pl.endsAt)).toLocaleDateString("ar-EG")}` : " • مجاني"; })()}</small></div>
+            <div class="co-adm-name">${esc(p.name || p.id)}<small>${st.open ? "مفتوح دايماً" : `استخدم ${usedMin} د • فاضل ${leftMin} د • ${st.daysUsed}/${st.days} يوم`}${(() => { const pl = coachActivePlan(p); return pl ? ` • خطة: ${esc(pl.name || pl.label)} لحد ${new Date(Number(pl.endsAt)).toLocaleDateString("ar-EG")}` : " • مجاني"; })()}</small>
+              <div class="co-use">${(() => {
+                const u = usageOf(p);
+                const row = (k, lab, unit) => {
+                  const lim = usageLimitOf(p, k);
+                  const used = Number(u[k]) || 0;
+                  const left = lim < 0 ? "∞" : Math.max(0, lim - used);
+                  return `<span class="co-use-i"><b>${lab}</b> ${used}${lim < 0 ? "" : "/" + lim} <i>فاضل ${left}</i></span>`;
+                };
+                const mins = Math.round((Number((p.coach || {}).secUsed || 0) || 0) / 60 * 10) / 10;
+                const minLim = Math.round(st.total / 60 * 10) / 10;
+                const minLeft = Math.round(st.left / 60 * 10) / 10;
+                return `<span class="co-use-i"><b>دقايق</b> ${mins}/${minLim} <i>فاضل ${minLeft}</i></span>`
+                  + row("voice", "فويس") + row("img", "صور") + row("quiz", "كويز") + row("clips", "كليبس");
+              })()}</div></div>
             <div class="co-adm-fields" style="flex-wrap:wrap">
               ${(() => { const role = String(p.role || p.rank || p.type || "").toLowerCase(); if (role === "admin") return `<span class="co-adm-note" style="margin:0">مدير — مفتوح دايماً</span>`; return `<select class="co-adm-sel" onchange="if(this.value){coachSubConfirm('${esc(p.id)}', this.value, '');this.value='';}">
                 <option value="">فعّل خطة…</option>
@@ -21898,6 +21912,7 @@ Object.assign(window, {
     const endsAt = base + (Number(plan.days) || 0) * 86400000;
     await saveCoachField(pid, { plan: { id: plan.id, name: plan.name || "", label: plan.label, min: Number(plan.min) || 0, voice: Number(plan.voice), img: Number(plan.img), quiz: Number(plan.quiz), clips: Number(plan.clips), price: Number(plan.price) || 0, pro: true, deep: !!plan.deep, startedAt: now, endsAt } });
     try { proSync(); } catch (e) {}
+    try { p.coach = Object.assign({}, p.coach || {}, { plan: { id: plan.id, name: plan.name || "", label: plan.label, min: Number(plan.min) || 0, voice: Number(plan.voice), img: Number(plan.img), quiz: Number(plan.quiz), clips: Number(plan.clips), price: Number(plan.price) || 0, pro: true, deep: !!plan.deep, startedAt: now, endsAt } }); } catch (e) {}
     if (reqId) { try { await B.updateDoc(B.doc(B.db, "coach_sub_requests", reqId), { status: "active", activatedAt: now }); } catch (e) {} }
     try { await B.pushNotification("coach", "✅ اشتراكك اتفعّل", `${plan.label} اتفعّل على حسابك لحد ${new Date(endsAt).toLocaleDateString("ar-EG")}.`, pid); } catch (e) {}
     B.showToast("الاشتراك اتفعّل");
@@ -21937,9 +21952,11 @@ Object.assign(window, {
     if (!B.isAdmin()) return;
     const p = (B.players || []).find(x => x && String(x.id) === String(pid)) || {};
     await saveCoachField(pid, { plan: null });
+    /* تحديث الحالة المحلية على طول — من غير ما نستنى الليسنر */
+    try { if (p.coach) p.coach.plan = null; } catch (e) {}
     try { await B.pushNotification("coach", "↩️ رجع حسابك عادي", "خطة برو اتشالت من حسابك — بقيت على الحدود المجانية. تقدر تشترك تاني من عروض برو.", pid); } catch (e) {}
     try { proSync(); } catch (e) {}
-    B.showToast("الاشتراك اتلغى — رجع للمجاني");
+    B.showToast("تم — " + (p.name || pid) + " رجع حساب عادي (مجاني)");
     coachAdminRender();
   };
   window.coachAdminSaveSettings = async () => {
@@ -21986,7 +22003,13 @@ Object.assign(window, {
     if (!ok) return;
     try {
       if (kind === "extra5") await saveCoachField(p.id, { extraSec: (Number((p.coach || {}).extraSec || 0) || 0) + 300 });
-      else if (kind === "reset") await saveCoachField(p.id, { day: dayKeyCairo(), secUsed: 0, paused: false, voiceUsed: 0, voiceDay: dayKeyCairo() });
+      else if (kind === "reset") {
+        await saveCoachField(p.id, {
+          day: dayKeyCairo(), secUsed: 0, paused: false, voiceUsed: 0, voiceDay: dayKeyCairo(),
+          usage: { day: dayKeyCairo(), week: usageWeekKey(), voice: 0, img: 0, quiz: 0, clips: 0 }
+        });
+        try { if (p.coach) p.coach.usage = { day: dayKeyCairo(), week: usageWeekKey(), voice: 0, img: 0, quiz: 0, clips: 0 }; } catch (e) {}
+      }
       else await saveCoachField(p.id, { open: !st.open });
       const msg = kind === "extra5" ? "المدير زادلك 5 دقايق مع المدرب." : kind === "reset" ? "وقتك مع المدرب اتصفّر النهاردة." : (st.open ? "الفتح الدائم للمدرب اتلغى." : "المدرب مفتوح لك دايماً 🎉");
       try { await B.pushNotification("coach", "🤖 المدرب", msg, p.id); } catch (e) {}
@@ -22310,6 +22333,10 @@ Object.assign(window, {
     .co-top-row1{display:flex;align-items:center;gap:10px;min-width:0}
     .co-top-row2{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
     .co-pausebtn.on{color:#6ee7b7 !important;border-color:rgba(52,211,153,.5) !important;background:rgba(16,185,129,.14) !important}
+    .co-use{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px}
+    .co-use-i{font-size:9.5px;font-weight:700;color:#cbd5e1;background:rgba(148,163,184,.14);border:1px solid rgba(148,163,184,.22);border-radius:999px;padding:1px 7px;line-height:1.7}
+    .co-use-i b{color:#93c5fd;font-weight:900}
+    .co-use-i i{font-style:normal;color:#86efac;font-weight:800}
     .co-discl{font-size:9.5px;line-height:1.5;color:#94a3b8;text-align:center;padding:2px 10px 4px;opacity:.85}
     body[data-theme="light"] .co-discl{color:#64748b}
     .co-compose-off{flex-direction:column;gap:8px;padding:12px;cursor:pointer}

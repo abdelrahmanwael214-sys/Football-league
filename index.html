@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.24.230">
+    <meta name="plh-build" content="2026.12.24.231">
     <meta name="mobile-web-app-capable" content="yes">
     <title>دوري المحترفين | Pro League Hub</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -2294,7 +2294,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
                 <span id="menuAlertDot" class="alert-dot hidden"></span>
             </button>
             <!-- نسخة التطبيق مكتوبة حرفيًا هنا: بتبان مع أول رسم للصفحة قبل أي داتا أو سكربت -->
-            <span id="plhVerChipTop" title="نسخة التطبيق اللي شغالة دلوقتي" style="font-size:9.5px;color:#64748b;font-weight:800;direction:ltr;letter-spacing:.3px;margin-inline-start:6px;white-space:nowrap;">v2026.12.24.230</span>
+            <span id="plhVerChipTop" title="نسخة التطبيق اللي شغالة دلوقتي" style="font-size:9.5px;color:#64748b;font-weight:800;direction:ltr;letter-spacing:.3px;margin-inline-start:6px;white-space:nowrap;">v2026.12.24.231</span>
 
             <div class="plh-head-grow"></div>
 
@@ -4365,7 +4365,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.24.230";
+        const PLH_APP_VERSION = "2026.12.24.231";
         try { window.PLH_APP_VERSION = PLH_APP_VERSION; } catch (e) {}
         function plhVerNum(v) { return String(v || "").split(/[^0-9]+/).filter(Boolean).map(Number); }
         function plhVerNewer(remote, local) {
@@ -16358,6 +16358,64 @@ function mkDividendRate() {
     const v = Number((S.settings || {}).dividendRate != null ? S.settings.dividendRate : 5);
     return Math.max(0, Math.min(50, isFinite(v) ? v : 5)) / 100;
 }
+/* ===== التوزيع الدوري: دورة ثابتة كل N يوم، من عمولة السوق اللي اتخصمت فعلاً =====
+   الدورة محسوبة من تاريخ ثابت (1 يناير 2026) فكل الأجهزة بتحسب نفس الرقم — ومفتاحها ثابت
+   (divcycle_<رقم الدورة>) يعني دورة واحدة ما تدفعش مرتين مهما اتعادت المحاولة. */
+const MK_DIV_EPOCH = Date.UTC(2026, 0, 1);
+function mkDivDays() {
+    const v = Number((S.settings || {}).dividendDays);
+    return v >= 1 && v <= 90 ? Math.round(v) : 7;
+}
+function mkDivCycle(now) {
+    const days = mkDivDays(), ms = days * 86400000, t = Number(now) || Date.now();
+    const idx = Math.floor((t - MK_DIV_EPOCH) / ms);
+    return { idx, days, start: MK_DIV_EPOCH + idx * ms, end: MK_DIV_EPOCH + (idx + 1) * ms };
+}
+function mkDivPool(cyc) {
+    const trades = (S.trades || []).filter(x => Number(x.at || 0) >= cyc.start && Number(x.at || 0) < cyc.end);
+    return { pool: r2(trades.reduce((a, x) => a + (Number(x.burned) || 0), 0)), trades: trades.length };
+}
+function mkDivNextText() {
+    const cyc = mkDivCycle();
+    const d = new Date(cyc.end);
+    return `${cyc.days} يوم • التوزيع الجاي ${d.toLocaleDateString("ar-EG", { day: "numeric", month: "long" })}`;
+}
+async function mkPayCycleDividend() {
+    const cyc = mkDivCycle();
+    const key = `divcycle_${cyc.idx}`;
+    /* مفيش دفع بأثر رجعي: أول دورة بتتحسب من لحظة تشغيل الميزة، والدورة اللي بدأت قبلها بتتخطى */
+    const startAt = Number((S.settings || {}).dividendStartAt) || 0;
+    if (!startAt) { S.settings = Object.assign({}, S.settings, { dividendStartAt: Date.now() }); return { paid: [], pool: 0, skipped: "not_started" }; }
+    if (cyc.start < startAt) return { paid: [], pool: 0, skipped: "before_start" };
+    const poolInfo = mkDivPool(cyc), pool = poolInfo.pool, trades = poolInfo.trades;
+    if (!(pool > 0)) return { paid: [], pool, skipped: "no_pool" };
+    const holders = (S.holdings || []).filter(h => Number(h.pct) > 0);
+    if (!holders.length) return { paid: [], pool, skipped: "no_holders" };
+    const totalPct = holders.reduce((a, h) => a + Number(h.pct || 0), 0);
+    if (!(totalPct > 0)) return { paid: [], pool, skipped: "no_holders" };
+    const claim = await mkClaim(key, { kind: "dividend_cycle", cycle: cyc.idx, pool, trades });
+    if (!claim) return { paid: [], pool, already: true };
+    const paid = [];
+    for (const h of holders) {
+        const amt = r2(pool * (Number(h.pct) / totalPct));
+        if (!(amt > 0.009)) continue;
+        const pl = (B.players || []).find(p => p && String(p.id) === String(h.playerId));
+        const nm = (pl && pl.name) || h.playerName || h.playerId;
+        try {
+            const ok = await B.adjustPoints(h.playerId, nm, amt, `توزيع دوري رقم ${cyc.idx} — ${new Date(cyc.start).toLocaleDateString("ar-EG", { day: "numeric", month: "long" })}`, false);
+            if (ok !== false) paid.push({ playerId: h.playerId, name: nm, pct: h.pct, amount: amt });
+        } catch (e) { console.warn("div pay", h.playerId, e); }
+    }
+    try {
+        await setDoc(doc(db, "market_dividends", key), {
+            cycle: cyc.idx, days: cyc.days, start: cyc.start, end: cyc.end,
+            pool, trades, paidCount: paid.length, paidTotal: r2(paid.reduce((a, x) => a + x.amount, 0)),
+            rows: paid, at: Date.now(), createdAt: serverTimestamp()
+        }, { merge: true });
+    } catch (e) { console.warn("div save", e); }
+    return { paid, pool, cycle: cyc.idx };
+}
+
 async function mkPayDividend(compId, compName, sinceMs) {
     if (!compId) return { paid: [] };
     if (!S.loaded) { try { await mkLoad(true); } catch (e) {} }
@@ -17981,6 +18039,10 @@ function mkMarketHTML() {
             </div>
             <div class="mk-pill ${S.settings.frozen ? "off" : "on"}">${S.settings.frozen ? "⏸️ السوق متجمّد" : "● السوق مفتوح"}</div>
         </div>
+        <div class="mk-card" style="padding:10px 12px;display:block;">
+            <div style="font-size:12.5px;font-weight:900;color:#0f172a;">🪙 أرباح دورية لأصحاب الحصص</div>
+            <div style="font-size:11.5px;color:#64748b;margin-top:3px;">${mkEsc(mkDivNextText())} • بتتدفع من عمولة السوق اللي اتخصمت في الدورة</div>
+        </div>
         ${mkEventsBarHTML()}
         <div class="mk-tabs">
             ${[["market", "السوق"], ["portfolio", "محفظتي"], ["log", "السجل"], ["leaders", "المتصدرين"]].map(([k, t]) =>
@@ -18224,6 +18286,7 @@ async function mkOpenMarket() {
         await mkLoad(true);
         await mkEnsureAll();
     }
+    try { await mkPayCycleDividend(); } catch (e) { console.warn("cycle dividend", e); }
     S.playerId = null;
     mkRender();
 }
@@ -18553,6 +18616,7 @@ window.MKT = {
     blockBuyback: mkBlockBuyback, setBuybacksFrozen: mkSetBuybacksFrozen, toggleBuybacksFrozen: mkToggleBuybacksFrozen,
     demandBonus: mkDemandBonus, flushInvestorNotifs: mkFlushAllInvestorNotifs,
     instantExit: mkInstantExit, payDividend: mkPayDividend,
+    divCycle: mkDivCycle, divPool: mkDivPool, divNextText: mkDivNextText, payCycleDividend: mkPayCycleDividend,
     createAuction: mkCreateAuction, placeBid: mkPlaceBid, settleAuction: mkSettleAuction, settleDueAuctions: mkSettleDueAuctions,
     withdrawBid: mkWithdrawBid, cancelAuction: mkCancelAuction
 };
@@ -19579,6 +19643,7 @@ function mkAdminRender() {
                 <label class="mk-lbl">سقف المستثمر %<input id="mkSetMax" class="mk-input" type="number" min="1" max="100" value="${maxInv}"></label>
                 <label class="mk-lbl">عمولة البيع %<input id="mkSetFee" class="mk-input" type="number" min="0" max="20" step="0.5" value="${fee}"></label>
                 <label class="mk-lbl">مدة العرض (ساعة)<input id="mkSetHours" class="mk-input" type="number" min="1" max="72" value="${hours}"></label>
+                <label class="mk-lbl">دورة التوزيع الدوري (أيام)<input id="mkSetDivDays" class="mk-input" type="number" min="1" max="90" step="1" value="${Number(settings.dividendDays || 7)}"></label>
                 <label class="mk-lbl">أعلى سعر للاعب (نقطة)<input id="mkSetMaxPrice" class="mk-input" type="number" min="40" max="700" step="5" value="${Number(settings.maxPrice || 230)}"></label>
                 <label class="mk-lbl">حصة اللاعب من ربح البيع %<input id="mkSetProfit" class="mk-input" type="number" min="0" max="50" step="1" value="${profitShare}"></label>
                 <label class="mk-lbl">مكافأة أكثر لاعب مطلوب فيه (نقاط)<input id="mkSetBonus" class="mk-input" type="number" min="0" max="500" step="5" value="${demandBonus}"></label>
@@ -19721,9 +19786,10 @@ async function mkAdminSaveSettings() {
     const dividendRate = Math.max(0, Math.min(50, Number((document.getElementById("mkSetDiv") || {}).value) || 0));
     const auctionHours = Math.max(1, Math.min(168, Number((document.getElementById("mkSetAuc") || {}).value) || 24));
     const maxPrice = Math.max(40, Math.min(700, Number((document.getElementById("mkSetMaxPrice") || {}).value) || 230));
-    S.settings = Object.assign({}, S.settings, { maxInvestor: maxInv, sellFee: fee, offerHours: hours, profitShare: profitShare, demandBonus: demandBonus, exitDiscount: exitDiscount, dividendRate: dividendRate, auctionHours: auctionHours, maxPrice: maxPrice });
+    const dividendDays = Math.max(1, Math.min(90, Number((document.getElementById("mkSetDivDays") || {}).value) || 7));
+    S.settings = Object.assign({}, S.settings, { maxInvestor: maxInv, sellFee: fee, offerHours: hours, profitShare: profitShare, demandBonus: demandBonus, exitDiscount: exitDiscount, dividendRate: dividendRate, auctionHours: auctionHours, maxPrice: maxPrice, dividendDays: dividendDays, dividendStartAt: Number((S.settings || {}).dividendStartAt) || Date.now() });
     try {
-        await AB.setDoc(AB.doc(AB.db, "market_settings", "global"), { maxInvestor: maxInv, sellFee: fee, offerHours: hours, profitShare: profitShare, demandBonus: demandBonus, exitDiscount: exitDiscount, dividendRate: dividendRate, auctionHours: auctionHours, maxPrice: maxPrice, updatedAt: AB.serverTimestamp() }, { merge: true });
+        await AB.setDoc(AB.doc(AB.db, "market_settings", "global"), { maxInvestor: maxInv, sellFee: fee, offerHours: hours, profitShare: profitShare, demandBonus: demandBonus, exitDiscount: exitDiscount, dividendRate: dividendRate, auctionHours: auctionHours, maxPrice: maxPrice, dividendDays: dividendDays, dividendStartAt: Number((S.settings || {}).dividendStartAt) || Date.now(), updatedAt: AB.serverTimestamp() }, { merge: true });
         /* السقف الجديد بيسري على الأسعار الحالية فوراً */
         try { await mkApplyAllValuations("تطبيق سقف السعر"); } catch (e) { console.warn("cap apply", e); }
         AB.showToast(`إعدادات السوق اتحفظت — أعلى سعر ${maxPrice}`);

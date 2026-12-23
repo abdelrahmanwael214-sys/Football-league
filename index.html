@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.23.93">
+    <meta name="plh-build" content="2026.12.23.94">
     <meta name="mobile-web-app-capable" content="yes">
     <title>دوري المحترفين | Pro League Hub</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -4254,7 +4254,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.23.93";
+        const PLH_APP_VERSION = "2026.12.23.94";
         function plhVerNum(v) { return String(v || "").split(/[^0-9]+/).filter(Boolean).map(Number); }
         function plhVerNewer(remote, local) {
             const a = plhVerNum(remote), b = plhVerNum(local);
@@ -8908,7 +8908,7 @@ window.renderRRAdmin = renderRRAdmin;
             });
             const p1Obj = findPlayerByName(p1Name);
             if (p1Obj) await updateDoc(doc(db, "players", p1Obj.id), { trophies: increment(1) });
-            try { if (window.MKT && window.MKT.applyProgress) window.MKT.applyProgress(p1Obj.id, 1, "trophy"); } catch (e) {}
+            try { if (window.MKT && window.MKT.applyProgress) window.MKT.applyProgress(p1Obj.id, 1, "leagueTitle"); } catch (e) {}
 
             await addDoc(collection(db, "champions_finals"), {
                 seasonId: s.id, title, prize, bonusPts, p1Name, p2Name,
@@ -8947,7 +8947,7 @@ window.renderRRAdmin = renderRRAdmin;
             const wPl = findPlayerByName(winnerName);
             if (wPl) {
                 await updateDoc(doc(db, "players", wPl.id), { trophies: increment(1) });
-                try { if (window.MKT && window.MKT.applyProgress) window.MKT.applyProgress(wPl.id, 1, "trophy"); } catch (e) {}
+                try { if (window.MKT && window.MKT.applyProgress) window.MKT.applyProgress(wPl.id, 1, "championsFinal"); } catch (e) {}
                 if (Number(fin.bonusPts || 0) > 0) {
                     await adjustPoints(wPl.id, wPl.name, Number(fin.bonusPts), `👑 التتويج بـ ${fin.title}`, true);
                 }
@@ -9889,7 +9889,7 @@ window.renderRRAdmin = renderRRAdmin;
             if (!await plhAsk(`اعتماد النتائج النهائية لـ "${comp.name}"؟\n🥇 ${p1.name} (+${r1})`)) return;
             await updateDoc(doc(db, "competitions", comp.id), { championName: p1.name, secondName: p2 ? p2.name : "", thirdName: p3 ? p3.name : "", status: "completed", completedAt: serverTimestamp() });
             await updateDoc(doc(db, "players", p1.id), { trophies: increment(1) });
-            try { if (window.MKT && window.MKT.applyProgress) window.MKT.applyProgress(p1.id, 1, "trophy"); } catch (e) {}
+            try { if (window.MKT && window.MKT.applyProgress) window.MKT.applyProgress(p1.id, 1, comp.type === "knockout" ? "knockoutCup" : "leagueTitle"); } catch (e) {}
             if (r1 > 0) await adjustPoints(p1.id, p1.name, r1, `جائزة المركز الأول في ${comp.name}`, true);
             if (p2 && r2 > 0) await adjustPoints(p2.id, p2.name, r2, `جائزة المركز الثاني في ${comp.name}`, true);
             if (p3 && r3 > 0) await adjustPoints(p3.id, p3.name, r3, `جائزة المركز الثالث في ${comp.name}`, true);
@@ -14894,6 +14894,27 @@ const S = {
     tab: "market", playerId: null, range: "day", busy: false, note: ""
 };
 
+/* ===== أوزان الإنجازات: كل إنجاز بيحرّك السعر بنسبته هو، والنسبة دي قابلة للتعديل من لوحة المدير ===== */
+const MK_W_DEFAULT = { matchWin: 0.5, matchDraw: 0.2, matchLoss: 0, clipWin: 0.3, leagueTitle: 8, knockoutCup: 6, championsFinal: 10, standingsTop: 5, trophy: 3 };
+const MK_W_LABEL = {
+    matchWin: "فوز ماتش", matchDraw: "تعادل", matchLoss: "خسارة", clipWin: "فوز كليب",
+    leagueTitle: "فوز بطولة دوري", knockoutCup: "كأس الإقصاء", championsFinal: "نهائي الأبطال",
+    standingsTop: "أول الترتيب", trophy: "كأس أو تاج"
+};
+const MK_W_ORDER = ["matchWin", "matchDraw", "matchLoss", "clipWin", "leagueTitle", "knockoutCup", "championsFinal", "standingsTop", "trophy"];
+function mkWeights() {
+    const w = (S.settings && S.settings.weights) || {};
+    const out = {};
+    Object.keys(MK_W_DEFAULT).forEach(k => {
+        const raw = w[k];
+        const v = Number(raw);
+        out[k] = (raw != null && raw !== "" && !isNaN(v)) ? Math.max(0, Math.min(50, v)) : MK_W_DEFAULT[k];
+    });
+    return out;
+}
+function mkW(key) { const w = mkWeights(); return r4(Number(w[key] != null ? w[key] : 0) / 100); }
+function mkWLabel(key) { return MK_W_LABEL[key] || ""; }
+
 /* ---------- يوم 10 بالليل ---------- */
 function mkDayKey(ms) { return B.dayNum(ms == null ? Date.now() : ms); }
 function mkDayBoundary(ms) {
@@ -14913,7 +14934,7 @@ function mkBasePrice(pl) {
 /* نتيجة + أهداف، والودية 20% بتضاؤل داخل اليوم: الأولى كاملة، التانية نص، التالتة ربع، بعد كده صفر */
 function mkMatchPct(o) {
     o = o || {};
-    let p = o.result === "win" ? 0.03 : o.result === "draw" ? 0.005 : -0.02;
+    let p = o.result === "win" ? mkW("matchWin") : o.result === "draw" ? mkW("matchDraw") : -mkW("matchLoss");
     p += (Number(o.gf) || 0) * 0.004 - (Number(o.ga) || 0) * 0.002;
     if (o.friendly) {
         const nth = Number(o.nth) || 1;
@@ -15518,12 +15539,13 @@ async function mkSavePrice(id) {
     try { await setDoc(doc(db, "market_prices", id), Object.assign({}, st, { updatedAt: serverTimestamp() }), { merge: true }); }
     catch (e) { console.warn("price save", e); }
 }
-async function mkHistoryPoint(playerId, price, ts) {
+async function mkHistoryPoint(playerId, price, ts, reason, delta) {
     const at = Number(ts) || Date.now();
     const id = playerId + "__" + at;
-    (S.history[playerId] = S.history[playerId] || []).push({ ts: at, price: r2(price) });
+    const row = { ts: at, price: r2(price), reason: String(reason || ""), delta: delta == null ? null : r4(delta) };
+    (S.history[playerId] = S.history[playerId] || []).push(row);
     S.history[playerId].sort((a, b) => a.ts - b.ts);
-    try { await setDoc(doc(db, "market_history", id), { playerId, ts: at, price: r2(price), createdAt: serverTimestamp() }, { merge: true }); }
+    try { await setDoc(doc(db, "market_history", id), { playerId, ts: at, price: r2(price), reason: row.reason, delta: row.delta, createdAt: serverTimestamp() }, { merge: true }); }
     catch (e) { console.warn("history save", e); }
 }
 async function mkLoadHistory(playerId) {
@@ -15531,7 +15553,10 @@ async function mkLoadHistory(playerId) {
         /* من غير orderBy: where + orderBy على حقلين مختلفين محتاج فهرس مركّب، ولو مش موجود القراءة بتفشل
            والرسم بيفضل فاضي. بنجيب بنفس الشرط وبنرتّب في الجهاز. */
         const snap = await getDocs(query(collection(db, "market_history"), where("playerId", "==", playerId), limit(MK.HISTORY_MAX)));
-        S.history[playerId] = snap.docs.map(d => ({ ts: Number((d.data() || {}).ts) || 0, price: Number((d.data() || {}).price) || 0 })).sort((a, b) => a.ts - b.ts);
+        S.history[playerId] = snap.docs.map(d => {
+            const x = d.data() || {};
+            return { ts: Number(x.ts) || 0, price: Number(x.price) || 0, reason: String(x.reason || ""), delta: x.delta == null ? null : Number(x.delta) };
+        }).sort((a, b) => a.ts - b.ts);
     } catch (e) { console.warn("history read", e); }
 }
 
@@ -15613,7 +15638,7 @@ async function mkSetPrice(playerId, newPrice, opts) {
         st.series = arr.slice(-MK.SERIES_MAX);
     }
     await mkSavePrice(playerId);
-    if (!opts || opts.history !== false) await mkHistoryPoint(playerId, st.price, Date.now());
+    if (!opts || opts.history !== false) await mkHistoryPoint(playerId, st.price, Date.now(), (opts && opts.reason) || "", opts && opts.delta);
 }
 /* ===== إشعارات حركة السوق ===== */
 /* للاعب: سعره طلع أو نزل. إشعار واحد في اليوم للتغيير العادي، والتغيير الكبير (4%+) بيفتح إشعار
@@ -15681,7 +15706,11 @@ async function mkApplyMatchResult(playerId, o) {
     const before = Number(st.price) || 0;
     const res = mkApplyPct(st, p, "match");
     S.prices[playerId] = res.state;
-    if (res.applied !== 0) { await mkSetPrice(playerId, res.state.price); try { await mkNotifyPriceMove(playerId, before, res.state.price); } catch (e) {} }
+    if (res.applied !== 0) {
+        const why = o && o._rawPct ? "تصحيح نتيجة قديمة" : mkWLabel(o && o.result === "win" ? "matchWin" : o && o.result === "draw" ? "matchDraw" : "matchLoss");
+        await mkSetPrice(playerId, res.state.price, { reason: why, delta: res.applied });
+        try { await mkNotifyPriceMove(playerId, before, res.state.price); } catch (e) {}
+    }
     return res;
 }
 async function mkApplyDemand(playerId, tradedPct, dir) {
@@ -15691,7 +15720,7 @@ async function mkApplyDemand(playerId, tradedPct, dir) {
     const before = Number(st.price) || 0;
     const res = mkApplyPct(st, d, "demand");
     S.prices[playerId] = res.state;
-    if (res.applied !== 0) { await mkSetPrice(playerId, res.state.price); try { await mkNotifyPriceMove(playerId, before, res.state.price); } catch (e) {} }
+    if (res.applied !== 0) { await mkSetPrice(playerId, res.state.price, { reason: "طلب على اللاعب في السوق", delta: res.applied }); try { await mkNotifyPriceMove(playerId, before, res.state.price); } catch (e) {} }
     return res;
 }
 
@@ -16398,6 +16427,29 @@ function mkSpark(playerId, w, h) {
     const d = pts.map((p, i) => `${i ? "L" : "M"}${sx(Number(p.ts)).toFixed(1)},${sy(Number(p.price)).toFixed(1)}`).join(" ");
     return `<svg class="mk-spark" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}"><path d="${d}" fill="none" stroke="${up ? "#34d399" : "#f87171"}" stroke-width="1.6" stroke-linejoin="round"/></svg>`;
 }
+/* ليه السعر اتحرك: كل إنجاز وسببه والنسبة اللي زادها والسعر بعده */
+function mkWhyMovedHTML(playerId) {
+    const all = S.history[playerId] || [];
+    const rows = all.filter(x => x && x.reason).slice(-8).reverse();
+    if (!rows.length) return "";
+    return `<div class="mk-mine" style="border-color:#38bdf8">
+        <div class="mk-mine-h">ليه السعر اتحرك</div>
+        ${rows.map(x => {
+            const d = x.delta == null || isNaN(Number(x.delta)) ? null : Number(x.delta);
+            const dTxt = d == null ? "" : (d > 0 ? "+" : "") + (Math.round(d * 10000) / 100) + "%";
+            const col = d == null || Math.abs(d) < 0.00005 ? "#94a3b8" : (d > 0 ? "#6ee7b7" : "#fca5a5");
+            const when = new Date(Number(x.ts) || 0).toLocaleString("ar-EG", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
+            return `<div class="mk-mine-row">
+                <div class="mk-card-mid" style="flex:1">
+                    <div class="mk-card-name">${mkEsc(x.reason)}${dTxt ? ` <span style="color:${col};font-weight:900">${dTxt}</span>` : ""}</div>
+                    <div class="mk-card-sub">السعر بقى ${mkMoney(x.price)} نقطة • ${when}</div>
+                </div>
+            </div>`;
+        }).join("")}
+        <div class="mk-card-sub">النسبة محسوبة من سعر اللاعب وقت الإنجاز، ومرة واحدة لكل إنجاز.</div>
+    </div>`;
+}
+
 function mkBigChart(playerId) {
     const r = S.range || "day";
     const ser = mkSeries(playerId, r);
@@ -17078,6 +17130,7 @@ function mkPlayerHTML() {
         </div>
         ${mkBigChart(pl.id)}
         ${mkRangeBar()}
+        ${mkWhyMovedHTML(pl.id)}
         <div class="mk-pos">
             <div class="mk-pos-h">موقفك</div>
             ${held > 0 ? `<div class="mk-pos-row"><span>حصتك</span><b>${held}%</b></div>
@@ -17303,14 +17356,14 @@ async function mkApplyProgress(playerId, deltaPoints, kind) {
     if (!d) return { applied: 0 };
     /* نقاط: 0.5% لكل نقطة. فوز كليبس: 2% مباشرة. الاتنين تحت سقف اليوم نفسه */
     /* الرصيد بيأثر بنسبة صغيرة جداً (10% من وزن التقدّم) وبرضه تحت سقف اليوم */
-    const pct = kind === "clip" ? 0.02
-        : kind === "trophy" ? 0.06
-        : r4(d * 0.005) + r4(d * MK.BALANCE_PER_POINT);
+    const wKey = kind === "clip" ? "clipWin" : (kind && MK_W_DEFAULT[kind] != null ? kind : "");
+    const pct = wKey ? mkW(wKey) : r4(d * 0.005) + r4(d * MK.BALANCE_PER_POINT);
+    const why = wKey ? mkWLabel(wKey) : "تغيّر نقاط";
     const before = Number(st.price) || 0;
     const res = mkApplyPct(st, pct, "match");
     S.prices[playerId] = res.state;
     if (res.applied !== 0) {
-        await mkSetPrice(playerId, res.state.price);
+        await mkSetPrice(playerId, res.state.price, { reason: why, delta: res.applied });
         try { await mkNotifyPriceMove(playerId, before, res.state.price); } catch (e) {}
     }
     return res;
@@ -17395,7 +17448,7 @@ async function mkRecalcFromResults(opts) {
         if (!rd || rd.status !== "settled" || !rd.winners) return;
         ["goal", "save"].forEach(k => {
             const w = rd.winners[k];
-            if (w && w.playerName) addPct(w.playerName, 0.02);
+            if (w && w.playerName) addPct(w.playerName, mkW("clipWin"));
         });
     });
     /* ملاحظة: الكؤوس مش بتتحسب تراكمي هنا — هي أصلاً داخل السعر الأساسي،
@@ -17433,6 +17486,7 @@ async function mkRecalcFromResults(opts) {
 
 window.MKT = {
     MK, S, r2,
+    weights: mkWeights, wLabel: mkWLabel, W_DEFAULT: MK_W_DEFAULT, W_ORDER: MK_W_ORDER, W_LABEL: MK_W_LABEL,
     applyMatchToMatch: mkApplyMatchToMatch, recalcFromResults: mkRecalcFromResults, applyProgress: mkApplyProgress,
     base: mkBasePrice, matchPct: mkMatchPct, applyPct: mkApplyPct,
     buyCost: mkBuyCost, sellQuote: mkSellQuote, distributePlan: mkDistributePlan,
@@ -18446,6 +18500,8 @@ const M = window.MKT;
 const S = M.S;
 const esc2 = (x) => AB.esc(String(x == null ? "" : x));
 const money2 = (n) => AB.money(n);
+const mkWeights = M.weights, mkWLabel = M.wLabel;
+const MK_W_DEFAULT = M.W_DEFAULT, MK_W_ORDER = M.W_ORDER, MK_W_LABEL = M.W_LABEL;
 
 function mkAdminBox() { return document.getElementById("mkAdminBox"); }
 
@@ -18464,6 +18520,7 @@ function mkAdminRender() {
     const exitDiscount = Number(settings.exitDiscount != null ? settings.exitDiscount : 5);
     const dividendRate = Number(settings.dividendRate != null ? settings.dividendRate : 5);
     const auctionHours = Number(settings.auctionHours != null ? settings.auctionHours : 24);
+    const wts = mkWeights();
     box.innerHTML = `<div class="mk-wrap">
         <div class="mk-head">
             <div>
@@ -18514,6 +18571,25 @@ function mkAdminRender() {
                 <label class="mk-lbl">خصم الخروج الفوري %<input id="mkSetExit" class="mk-input" type="number" min="0" max="50" step="1" value="${exitDiscount}"></label>
                 <label class="mk-lbl">نسبة توزيع الأرباح %<input id="mkSetDiv" class="mk-input" type="number" min="0" max="50" step="1" value="${dividendRate}"></label>
                 <label class="mk-lbl">مدة المزاد (ساعة)<input id="mkSetAuc" class="mk-input" type="number" min="1" max="168" step="1" value="${auctionHours}"></label>
+            </div>
+        </div>
+
+        <div class="mk-admin">
+            <div class="mk-admin-row"><span class="mk-admin-h">أوزان الإنجازات (٪ من سعر اللاعب)</span></div>
+            <div class="mk-admin-actions" style="margin-top:6px">
+                <button class="mk-mini" type="button" style="background:#065f46;border-color:#10b981;color:#d1fae5;padding:7px 14px;font-size:12px" onclick="mkAdminSaveWeights()">حفظ الأوزان</button>
+                <button class="mk-mini" type="button" style="padding:7px 14px;font-size:12px" onclick="mkAdminResetWeights()">رجّع الافتراضي</button>
+            </div>
+            <div class="mk-admin-holders" style="color:#94a3b8">كل إنجاز بيحرّك السعر بنسبته هو، على سعر اللاعب الحالي، ومرة واحدة لكل إنجاز، وتحت سقف الطلوع اليومي 20%.</div>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px;">
+                ${MK_W_ORDER.map(k => `<label class="mk-lbl">${mkWLabel(k)} %<input id="mkW_${k}" class="mk-input" type="number" min="0" max="50" step="0.1" value="${wts[k]}"></label>`).join("")}
+            </div>
+            <div class="mk-admin-holders" style="color:#94a3b8;line-height:1.9">
+                فوز ماتش / تعادل / خسارة: على نتيجة كل ماتش رسمي (الودية 20% زي ما هي).<br>
+                فوز كليب: لكل فوز بجولة كليبس معتمدة.<br>
+                فوز بطولة دوري: بطل مسابقة نوعها دوري. كأس الإقصاء: بطل مسابقة خروج مغلوب.<br>
+                نهائي الأبطال: بطل نهائي الأبطال. كأس أو تاج: أي كأس تاني.<br>
+                أول الترتيب: متسجّل هنا كنسبة، وبيتطبق لما يبقى فيه حدث ترتيب مربوط بيه.
             </div>
         </div>
 
@@ -18596,6 +18672,32 @@ async function mkAdminSaveSettings() {
     try {
         await AB.setDoc(AB.doc(AB.db, "market_settings", "global"), { maxInvestor: maxInv, sellFee: fee, offerHours: hours, profitShare: profitShare, demandBonus: demandBonus, exitDiscount: exitDiscount, dividendRate: dividendRate, auctionHours: auctionHours, updatedAt: AB.serverTimestamp() }, { merge: true });
         AB.showToast("إعدادات السوق اتحفظت");
+    } catch (e) { AB.showToast("ماحفظتش — جرّب تاني", true); }
+    mkAdminRender();
+}
+async function mkAdminSaveWeights() {
+    const w = {};
+    let bad = "";
+    Object.keys(MK_W_DEFAULT).forEach(k => {
+        const el = document.getElementById("mkW_" + k);
+        const v = Number((el || {}).value);
+        if (isNaN(v) || v < 0 || v > 50) { bad = MK_W_LABEL[k]; return; }
+        w[k] = Math.round(v * 100) / 100;
+    });
+    if (bad) return AB.showToast(`قيمة ${bad} لازم تكون من 0 لـ 50`, true);
+    S.settings = Object.assign({}, S.settings, { weights: w });
+    try {
+        await AB.setDoc(AB.doc(AB.db, "market_settings", "global"), { weights: w, updatedAt: AB.serverTimestamp() }, { merge: true });
+        AB.showToast("أوزان الإنجازات اتحفظت");
+    } catch (e) { AB.showToast("ماحفظتش — جرّب تاني", true); }
+    mkAdminRender();
+}
+async function mkAdminResetWeights() {
+    if (!await plhAsk("ترجّع أوزان الإنجازات للافتراضي؟")) return;
+    S.settings = Object.assign({}, S.settings, { weights: Object.assign({}, MK_W_DEFAULT) });
+    try {
+        await AB.setDoc(AB.doc(AB.db, "market_settings", "global"), { weights: Object.assign({}, MK_W_DEFAULT), updatedAt: AB.serverTimestamp() }, { merge: true });
+        AB.showToast("الأوزان رجعت للافتراضي");
     } catch (e) { AB.showToast("ماحفظتش — جرّب تاني", true); }
     mkAdminRender();
 }
@@ -18750,7 +18852,7 @@ async function mkAdminRejectReq(id) {
 
 Object.assign(window, {
     mkAdminReverse, mkAdminApproveReq, mkAdminRejectReq,
-    mkAdminRender, mkAdminRefresh, mkAdminFreeze, mkAdminSaveSettings, mkAdminSetPrice,
+    mkAdminRender, mkAdminRefresh, mkAdminFreeze, mkAdminSaveSettings, mkAdminSaveWeights, mkAdminResetWeights, mkAdminSetPrice,
     mkAdminResetPrice, mkAdminPause, mkAdminCancelOrder, mkAdminBuyBack, mkAdminBuyBackGo, mkAdminOpenSection
 });
 

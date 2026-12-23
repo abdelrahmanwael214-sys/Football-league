@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.24.197">
+    <meta name="plh-build" content="2026.12.24.198">
     <meta name="mobile-web-app-capable" content="yes">
     <title>دوري المحترفين | Pro League Hub</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -4352,7 +4352,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.24.197";
+        const PLH_APP_VERSION = "2026.12.24.198";
         try { window.PLH_APP_VERSION = PLH_APP_VERSION; } catch (e) {}
         function plhVerNum(v) { return String(v || "").split(/[^0-9]+/).filter(Boolean).map(Number); }
         function plhVerNewer(remote, local) {
@@ -6135,7 +6135,7 @@ window.plhDebugRole = () => {
 
         /* أول قراءة للمباريات بحد أقصى ٤٠ — اللي البيت بيتعرض فعلاً. باقي التاريخ بيتقري
            لما شاشة تحتاجه (ترتيب/إحصائيات/بطولات/حسابي/مدير) عن طريق plhMatchesFull. */
-        plhWatch("comp_matches", query(collection(db, "comp_matches"), orderBy("createdAt", "desc"), limit(40)), (snap) => {
+        plhWatch("comp_matches", collection(db, "comp_matches"), (snap) => {
             matchesCache = snap.docs.map(d => ({ id: d.id, ...d.data() }))
                 .sort((a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0));
             scheduleFullRender();

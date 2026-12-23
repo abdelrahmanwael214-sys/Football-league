@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.24.129">
+    <meta name="plh-build" content="2026.12.24.130">
     <meta name="mobile-web-app-capable" content="yes">
     <title>دوري المحترفين | Pro League Hub</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -4278,7 +4278,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.24.129";
+        const PLH_APP_VERSION = "2026.12.24.130";
         function plhVerNum(v) { return String(v || "").split(/[^0-9]+/).filter(Boolean).map(Number); }
         function plhVerNewer(remote, local) {
             const a = plhVerNum(remote), b = plhVerNum(local);
@@ -19714,32 +19714,60 @@ Object.assign(window, {
   };
 
   /* ---------- المحادثة ---------- */
+  /* مفتاح ثابت لكل رسالة: بيمنع التكرار ويخلّي الحفظ بالرسالة مش بالصفيف كله */
+  function msgKey(m, i) {
+    if (!m) return "x";
+    if (m.k) return String(m.k);
+    const base = String(Number(m.at) || Date.now());
+    m.k = base + "-" + String(m.r || "c") + "-" + String(i).padStart(3, "0") + "-" + Math.random().toString(36).slice(2, 6);
+    return m.k;
+  }
+  function mergeMsgs(a, b) {
+    const map = new Map();
+    (a || []).forEach((m, i) => { if (m) map.set(msgKey(m, i), m); });
+    (b || []).forEach((m, i) => { if (m) { const k = msgKey(m, i); if (!map.has(k)) map.set(k, m); } });
+    return Array.from(map.values()).sort((x, y) => Number(x.at || 0) - Number(y.at || 0));
+  }
   async function loadThread() {
     const pid = C.pid;
     let th = { msgs: [], open: false, startedAt: 0 };
+    let localMsgs = [];
     try {
       const cached = localStorage.getItem("plh_coach_th_" + pid);
       if (cached) {
         const p2 = JSON.parse(cached);
-        if (p2 && Array.isArray(p2.msgs)) { C.thread = p2; try { render(); } catch (e) {} }
+        if (p2 && Array.isArray(p2.msgs)) { localMsgs = p2.msgs; C.thread = p2; try { render(); } catch (e) {} }
       }
     } catch (e) {}
+    let serverMsgs = [];
     try {
       const snap = await getDoc(doc(db, "coach_threads", pid));
-      if (snap.exists()) th = Object.assign(th, snap.data() || {});
+      if (snap.exists()) {
+        const d = snap.data() || {};
+        th = Object.assign(th, d);
+        const M = d.M || {};
+        Object.keys(M).forEach(k => { const m = M[k]; if (m && typeof m === "object") { m.k = m.k || k; serverMsgs.push(m); } });
+        if (Array.isArray(d.msgs)) serverMsgs = mergeMsgs(serverMsgs, d.msgs);   /* توافق مع النسخة القديمة */
+      }
     } catch (e) { console.warn("coach thread", e); C.err = "مش قادرين نقرا المحادثة دلوقتي"; }
-    th.msgs = Array.isArray(th.msgs) ? th.msgs.slice(-40) : [];
+    /* دمج مش استبدال: أي رسالة عند اللاعب أو على السيرفر بتفضل موجودة */
+    th.msgs = mergeMsgs(localMsgs, serverMsgs).slice(-200);
+    delete th.M;
     C.thread = th;
     return th;
   }
   async function saveThread() {
     const th = C.thread;
     if (!th) return;
-    th.msgs = (th.msgs || []).slice(-40);
-    try { localStorage.setItem("plh_coach_th_" + C.pid, JSON.stringify(th)); } catch (e) {}
+    th.msgs = (th.msgs || []).slice(-200);
     const stamp = Date.now();
+    /* بنكتب كل رسالة في خريطة M بمفتاحها: كتابتين ورا بعض بيتجمعوا، مش بيمسحوا بعض */
+    const M = {};
+    (th.msgs || []).forEach((m, i) => { if (!m) return; const k = msgKey(m, i); M[k] = Object.assign({}, m, { k }); });
+    /* الكاش المحلي بعد ما المفاتيح تتثبت — عشان المراجعة ما تعملش نسخ مكررة */
+    try { localStorage.setItem("plh_coach_th_" + C.pid, JSON.stringify(th)); } catch (e) {}
     try {
-      await setDoc(doc(db, "coach_threads", C.pid), Object.assign({}, th, { updatedAt: serverTimestamp(), localStamp: stamp }), { merge: true });
+      await setDoc(doc(db, "coach_threads", C.pid), { M, open: !!th.open, startedAt: Number(th.startedAt || 0) || 0, updatedAt: serverTimestamp(), localStamp: stamp }, { merge: true });
       return;
     } catch (e) {
       /* ما نعلنش فشل غير لما نتأكد: قراءة واحدة للمستند ومقارنة */
@@ -19748,8 +19776,9 @@ Object.assign(window, {
         const snap = await getDoc(doc(db, "coach_threads", C.pid));
         if (snap && snap.exists()) {
           const d = snap.data() || {};
-          const remoteN = (d.msgs || []).length;
-          if (Number(d.localStamp || 0) >= stamp || remoteN >= (th.msgs || []).length) ok = true;
+          const remoteM = Object.keys(d.M || {}).length;
+          const want = Object.keys(M || {}).length;
+          if (Number(d.localStamp || 0) >= stamp || remoteM >= want) ok = true;
         }
       } catch (x) {}
       if (ok) { console.warn("coach save (اتأكد بعد الخطأ)", e); return; }
@@ -21553,6 +21582,7 @@ Object.assign(window, {
     render();
   }
   window.__coach = C;
+  try { window.__coachSaveThread = saveThread; window.__coachLoadThread = loadThread; } catch (e) {}
   window.coachOpen = coachOpen;
   try {
     const _cs = document.getElementById("coachSec");

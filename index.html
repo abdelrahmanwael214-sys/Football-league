@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.23.99">
+    <meta name="plh-build" content="2026.12.24.100">
     <meta name="mobile-web-app-capable" content="yes">
     <title>دوري المحترفين | Pro League Hub</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -4256,7 +4256,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.23.99";
+        const PLH_APP_VERSION = "2026.12.24.100";
         function plhVerNum(v) { return String(v || "").split(/[^0-9]+/).filter(Boolean).map(Number); }
         function plhVerNewer(remote, local) {
             const a = plhVerNum(remote), b = plhVerNum(local);
@@ -4969,7 +4969,10 @@ window.plhDebugRole = () => {
         });
         document.addEventListener("visibilitychange", () => {
             try { plhWatchSetPaused(document.hidden); } catch (e) {}   /* التطبيق في الخلفية = مفيش قراءات */
-            try { if (document.hidden) plhPresenceStop(); else plhPresenceStart(); } catch (e) {}
+            try {
+                if (document.hidden) { plhPresenceBeat(); plhPresenceStop(); }   /* نبضة وداع: آخر ظهور يبقى دقيق */
+                else plhPresenceStart();
+            } catch (e) {}
             if (document.hidden) {
                 try { plhStopGateVideo(); } catch (e) {}
                 try { if (typeof clpState !== "undefined" && clpState) clpStop(); } catch (e) {}
@@ -5084,7 +5087,8 @@ window.plhDebugRole = () => {
             /* بنأجلها لحظة عشان ثوابت الـ presence بتتعرّف بعد كده في الملف */
             setTimeout(function () {
                 try { plhPresenceStart(); } catch (e) {}
-                try { if (saveSession) plhPresenceBeat({ lastLoginAt: Date.now() }); } catch (e) {}
+                /* آخر دخول بيتكتب مع كل فتحة للتطبيق — مش أول مرة بس */
+                try { plhPresenceBeat({ lastLoginAt: Date.now() }); } catch (e) {}
             }, 0);
             if (saveSession) {
                 if (!saveSessionPersist(userObj)) {
@@ -14617,7 +14621,7 @@ window.plhGateSaveSettings = async () => {
    فالنبضة بتكلّف كتابة ومش بتعمل قراءات لباقي الأجهزة. القراءة مرة واحدة لما المدير يفتح القسم. */
 const PLH_PRESENCE_COL = "presence";
 const PLH_PRESENCE_TICK_MS = 3 * 60 * 1000;
-const PLH_PRESENCE_ONLINE_MS = 8 * 60 * 1000;   /* أوسع من نبضة الـ3 دقايق عشان اللاعب ما يبانش غايب وهو موجود */
+const PLH_PRESENCE_ONLINE_MS = 5 * 60 * 1000;   /* نبضة كل 3 دقايق + دقيقتين سماحية: مفيش «متواجد» وهو قافل من زمان */
 let plhPresenceTimer = null, plhPresenceLoadedAt = 0, plhPresenceCache = [];
 
 async function plhPresenceBeat(extra) {
@@ -14666,6 +14670,18 @@ function plhPresenceMount() {
         plhPresenceRender(false);   /* القراءة بتحصل لو الكاش عدّى دقيقة */
     } catch (e) { console.warn("presence mount", e); }
 }
+let plhPresenceTick = null;
+function plhPresenceWatch(on) {
+    if (plhPresenceTick) { clearInterval(plhPresenceTick); plhPresenceTick = null; }
+    if (!on) return;
+    /* الصندوق مفتوح قصاد المدير: نعيد الرسم كل 20 ثانية من الكاش، ونقرا من السيرفر كل دقيقة */
+    plhPresenceTick = setInterval(() => {
+        const box = document.getElementById("presenceBox");
+        if (!box || !box.isConnected || document.hidden) return;
+        if (Date.now() - plhPresenceLoadedAt > 60 * 1000) { plhPresenceRender(true); return; }
+        plhPresencePaint(box);
+    }, 20000);
+}
 async function plhPresenceRender(force) {
     const box = document.getElementById("presenceBox");
     if (!box) return;
@@ -14679,6 +14695,7 @@ async function plhPresenceRender(force) {
         plhPresenceCache = snap.docs.map(d => ({ id: d.id, ...d.data() }));
         plhPresenceLoadedAt = Date.now();
         plhPresencePaint(box);
+        plhPresenceWatch(true);
     } catch (e) {
         console.warn("presence read", e);
         box.innerHTML = `<div class="panel"><div class="sec-head"><div class="sec-title"><i data-lucide="users"></i><span>المتواجدون</span></div></div><div class="empty">مش قادرين نقرا المتواجدين دلوقتي — جرّب تحديث بعد شوية.</div></div>`;
@@ -14742,9 +14759,10 @@ function plhPresencePaint(box) {
         <div class="vg-adm-list">
             ${rows.length ? rows.map(r => {
                 const beat = r.hasPresence ? esc(plhAgoText(r.lastSeenAt)) : "";
+                const clock = r.hasPresence && r.lastSeenAt ? new Date(Number(r.lastSeenAt)).toLocaleTimeString("ar-EG", { hour: "2-digit", minute: "2-digit" }) : "";
                 const fresh = beat === "دلوقتي";                 /* النبضة لسه طازة — مفيش داعي نكررها */
                 const statusTxt = !r.hasPresence ? "مفيش نبضة"
-                    : (online(r) ? (fresh ? "دلوقتي" : `دلوقتي • نبضة ${beat}`) : `مش متواجد • آخر نبضة ${beat}`);
+                    : (online(r) ? (fresh ? "دلوقتي" : `دلوقتي • آخر نبضة ${clock}`) : `مش متواجد • آخر نبضة ${beat}${clock ? " (" + clock + ")" : ""}`);
                 return `<div class="plh-pres-row">
                 <div class="plh-pres-nm"><b>${esc(r.playerName || r.id)}</b><span>${r.hasPresence ? `آخر دخول: ${esc(plhAgoText(r.lastLoginAt))}` : "مفيش أي بيانات ظهور من الجهاز ده"}</span></div>
                 <div class="plh-pres-tags">${plhPresenceVerBadge(r)}<span class="badge ${online(r) ? "badge-emerald" : ""}">${statusTxt}</span></div>
@@ -19733,6 +19751,7 @@ Object.assign(window, {
       ${f ? `<img class="co-form-img" src="${f.dataUrl}" alt="">` : `<div class="co-form-empty">مفيش صورة تشكيلة مرفوعة. ارفع صورة من فريقك (أو سكرين شوت) وأنا هحلّلها مع أي سؤال عن التشكيل.</div>`}
       <div class="co-form-btns">
         <button class="co-mini" type="button" onclick="coachPickFormation()">${f ? "غيّر الصورة" : "ارفع صورة"}</button>
+        ${f ? `<button class="co-mini gold" type="button" onclick="coachSendFormation()">ابعت التشكيلة للمدرب</button>` : ""}
         ${f ? `<button class="co-mini" type="button" onclick="coachClearFormation()">امسح</button>` : ""}
       </div>
       <input type="file" id="coFormFile" accept="image/*" style="display:none" onchange="coachOnFormation(this)">
@@ -19914,8 +19933,10 @@ Object.assign(window, {
       const b64 = await blobToBase64(blob);
       const mime = blob.type || "audio/webm";
       const dataUrl = "data:" + mime + ";base64," + b64;
+      /* المدة الحقيقية من الملف نفسه — مش من عدّاد الشاشة */
+      try { const real = await blobDuration(blob); if (real > 0.3) dur = Math.round(real); } catch (e) {}
       const res = await voiceAsk(b64, mime, "");
-      const transcript = (res && (res.transcript || res.text)) || "";
+      const transcript = (res && (res.transcript || res.text || (res.data && (res.data.transcript || res.data.text)))) || "";
       /* قال «لا» في التسجيل نفسه؟ بنرميه في السكوت، مش بنبعته ولا بنرد عليه */
       if (/^(لا|لأ|لاء|بلاش|الغاء|إلغاء|وقف|قف|كنسل|cancel|stop)[.،,!؟?\s]*$/i.test(String(transcript).trim())) {
         micLog("cancelled-by-voice");
@@ -20034,6 +20055,20 @@ Object.assign(window, {
     }
     startRecording();
   };
+  function blobDuration(blob) {
+    return new Promise((resolve) => {
+      try {
+        const url = URL.createObjectURL(blob);
+        const a = new Audio();
+        a.preload = "metadata";
+        const done = (v) => { try { URL.revokeObjectURL(url); } catch (e) {} resolve(Number(v) || 0); };
+        a.onloadedmetadata = () => done(a.duration);
+        a.onerror = () => done(0);
+        a.src = url;
+        setTimeout(() => done(0), 3500);
+      } catch (e) { resolve(0); }
+    });
+  }
   function audioDuration(file) {
     return new Promise((resolve) => {
       try {
@@ -20068,7 +20103,7 @@ Object.assign(window, {
     const st = vbState(i);
     const playing = st.state === "play";
     const loading = st.state === "load";
-    const dur = st.dur ? fmtDur(playing || st.state === "pause" ? Math.max(0, st.dur - st.cur) : st.dur) : "--:--";
+    const dur = st.dur ? fmtDur(playing || st.state === "pause" ? Math.max(0, st.dur - st.cur) : st.dur) : "🔊";
     return `<div class="co-vb ${playing ? "play" : ""}" data-vb="${i}" onclick="coachVoiceTap(${i})">
         <div class="co-vb-btn">${loading ? '<span class="co-vb-spin"></span>' : playing ? '<svg viewBox="0 0 24 24" width="15" height="15" fill="currentColor"><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></svg>' : '<svg viewBox="0 0 24 24" width="15" height="15" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>'}</div>
         <div class="co-vb-wave">${waveBars(i)}</div>
@@ -20086,7 +20121,7 @@ Object.assign(window, {
       ? '<svg viewBox="0 0 24 24" width="15" height="15" fill="currentColor"><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></svg>'
       : '<svg viewBox="0 0 24 24" width="15" height="15" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>';
     const dur = el.querySelector(".co-vb-dur");
-    if (dur) dur.textContent = st.state === "load" ? "…" : (st.dur ? fmtDur(playing || st.state === "pause" ? Math.max(0, st.dur - st.cur) : st.dur) : "--:--");
+    if (dur) dur.textContent = st.state === "load" ? "…" : (st.dur ? fmtDur(playing || st.state === "pause" ? Math.max(0, st.dur - st.cur) : st.dur) : "🔊");
     const bars = el.querySelectorAll(".co-vb-wave i");
     const frac = st.dur ? Math.min(1, st.cur / st.dur) : 0;
     bars.forEach((b, k) => b.classList.toggle("on", k / bars.length < frac));
@@ -20486,6 +20521,24 @@ Object.assign(window, {
     if (d.classList.contains("hidden")) { d.innerHTML = formationCardHTML(); d.classList.remove("hidden"); }
     else { d.classList.add("hidden"); d.innerHTML = ""; }
   };
+  /* تخزين صورة التشكيلة: الدالتين دول كانوا بيتندهوا ومش موجودين خالص */
+  function formationId() { return "form_" + String(C.pid || "me"); }
+  async function coachFormationSet(img) {
+    const dataUrl = (img && (img.dataUrl || img.data)) || "";
+    if (!dataUrl) throw new Error("مفيش صورة");
+    await B.setDoc(B.doc(B.db, "coach_images", formationId()), {
+      playerId: C.pid || "", data: dataUrl, w: (img && img.w) || 0, h: (img && img.h) || 0,
+      at: Date.now(), createdAt: B.serverTimestamp()
+    }, { merge: true });
+    C.formation = img;
+    return true;
+  }
+  async function coachFormationGet() {
+    const snap = await B.getDoc(B.doc(B.db, "coach_images", formationId()));
+    if (!snap || !snap.exists()) return null;
+    const x = snap.data() || {};
+    return x.data ? { dataUrl: x.data, w: Number(x.w) || 0, h: Number(x.h) || 0 } : null;
+  }
   window.coachPickFormation = () => { const el = document.getElementById("coFormFile"); if (el) el.click(); };
   window.coachOnFormation = async (input) => {
     const f = input && input.files && input.files[0];
@@ -20503,8 +20556,16 @@ Object.assign(window, {
     } catch (e) { B.showToast(e && e.message ? e.message : "الصورة ما اتحفظتش — جرّب تاني", true); }
   };
   window.coachClearFormation = async () => {
-    try { await B.deleteDoc(doc(db, "coach_images", formationId())); C.formation = null; B.showToast("صورة التشكيلة اتمسحت"); render(); }
+    try { await B.deleteDoc(B.doc(B.db, "coach_images", formationId())); C.formation = null; B.showToast("صورة التشكيلة اتمسحت"); render(); }
     catch (e) { B.showToast("مش قادرين نمسحها دلوقتي", true); }
+  };
+  window.coachSendFormation = async () => {
+    if (!C.formation || !C.formation.dataUrl) return B.showToast("ارفع صورة التشكيلة الأول", true);
+    if (!C.thread || !C.thread.open) return B.showToast("ابدأ الجلسة الأول", true);
+    if (C.busy) return;
+    C.img = { dataUrl: C.formation.dataUrl };
+    render();
+    await sendMessage("دي صورة تشكيلتي — حلّلها واديني رأيك في مراكزي");
   };
   window.coachPickImage = () => { const el = document.getElementById("coFile"); if (el) el.click(); };
   window.coachClearImg = () => { C.img = null; render(); };

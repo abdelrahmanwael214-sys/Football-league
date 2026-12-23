@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.24.110">
+    <meta name="plh-build" content="2026.12.24.111">
     <meta name="mobile-web-app-capable" content="yes">
     <title>دوري المحترفين | Pro League Hub</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -4270,7 +4270,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.24.110";
+        const PLH_APP_VERSION = "2026.12.24.111";
         function plhVerNum(v) { return String(v || "").split(/[^0-9]+/).filter(Boolean).map(Number); }
         function plhVerNewer(remote, local) {
             const a = plhVerNum(remote), b = plhVerNum(local);
@@ -7727,6 +7727,27 @@ window.renderRRAdmin = renderRRAdmin;
             }
             showToast(isEdit ? "تم تعديل النتيجة وإعادة حساب الجداول في ثانية!" : "تم اعتماد النتيجة وتحديث الجداول وقاعة الأساطير!");
             return { ok: true, matchId, hg, ag, penHome, penAway, winner: winnerName };
+        };
+
+        /* ===== إضافة مباراة من غير شاشة (لأوامر المدرب) ===== */
+        window.plhAddMatch = async (compId, homeName, awayName, opts) => {
+            if (!isAdminUser()) return showToast("الأمر ده للمدير بس", true);
+            opts = opts || {};
+            const c = (compsCache || []).find(x => x && x.id === compId);
+            if (!c) return showToast("البطولة مش موجودة", true);
+            const home = (playersCache || []).find(p => p && String(p.name).trim() === String(homeName || "").trim());
+            const away = (playersCache || []).find(p => p && String(p.name).trim() === String(awayName || "").trim());
+            if (!home || !away) return showToast("اللاعبين مش مطابقين", true);
+            if (home.id === away.id) return showToast("نفس اللاعب مرتين", true);
+            const stage = opts.stage || (c.type === "knockout" ? "knockout" : "league");
+            const roundName = opts.roundName || (stage === "knockout" ? "خروج مغلوب" : "الدوري");
+            await addDoc(collection(db, "comp_matches"), {
+                compId: c.id, stage, groupName: "", roundName, leg: 0,
+                homeName: home.name, awayName: away.name, status: "scheduled", createdAt: serverTimestamp()
+            });
+            try { await pushNotification("match", `📅 مباراة جديدة (${c.name})`, `${home.name} ضد ${away.name} — ${roundName}`); } catch (e) {}
+            showToast(`اتضافت: ${home.name} ضد ${away.name} في ${c.name}`);
+            return { ok: true, compId: c.id, home: home.name, away: away.name, roundName };
         };
 
         window.saveMatchScore = async (matchId, isEdit) => {
@@ -19929,10 +19950,33 @@ Object.assign(window, {
     }
     return { a, b, c, sa, sb, dup, aOpts, bOpts, cOpts, winner: sa > sb ? (a && a.name) : sb > sa ? (b && b.name) : "تعادل" };
   }
+  function adminAddCardHTML(pc) {
+    const d = pc.d || {}, r = pc.r || {};
+    const ok = r.a && r.b && r.c;
+    const optsHTML = (list, sel, kind, ph) => `<select class="co-admcard-sel" onchange="coachAdminPick('${kind}', this.value)">
+        <option value="">${esc(ph)}</option>
+        ${list.map(x => `<option value="${esc(x.name)}" ${sel && String(sel.name || "").trim() === String(x.name).trim() ? "selected" : ""}>${esc(x.name)}</option>`).join("")}
+      </select>`;
+    return `<div class="co-admcard">
+      <div class="co-admcard-h">إضافة مباراة</div>
+      <div class="co-admcard-row"><span>البطولة</span><b>${r.c ? esc(r.c.name) : esc(d.competition || "مش واضحة")}</b></div>
+      ${r.c ? "" : `<div class="co-admcard-row"><span>اختار البطولة</span>${optsHTML(r.cOpts || [], r.c, "comp", "اختار من البطولات")}</div>`}
+      <div class="co-admcard-row"><span>المباراة</span><b>${r.a ? esc(r.a.name) : esc(d.playerA || "؟")} ضد ${r.b ? esc(r.b.name) : esc(d.playerB || "؟")}</b></div>
+      ${r.a ? "" : `<div class="co-admcard-row"><span>اللاعب الأول</span>${optsHTML(r.aOpts || [], r.a, "a", "اختار اللاعب الأول")}</div>`}
+      ${r.b ? "" : `<div class="co-admcard-row"><span>اللاعب التاني</span>${optsHTML(r.bOpts || [], r.b, "b", "اختار اللاعب التاني")}</div>`}
+      <div class="co-admcard-row"><span>الدور / الجولة</span><input id="coAddRound" class="co-admcard-sel" type="text" placeholder="مثال: الجولة 3 أو نصف النهائي" value="${esc(pc.round || "")}"></div>
+      ${ok ? "" : `<div class="co-admcard-warn">${r.c ? "" : "اختار البطولة. "}${(r.a && r.b) ? "" : "واختار اللاعبين من القايمة."}</div>`}
+      <div class="co-admcard-btns">
+        <button class="co-mini gold" type="button" onclick="coachAdminApply()" ${ok ? "" : "disabled"}>أضف المباراة</button>
+        <button class="co-mini" type="button" onclick="coachAdminCancel()">إلغاء</button>
+      </div>
+    </div>`;
+  }
   function adminCardHTML() {
     if (!B.isAdmin()) return "";                 /* الكارت نفسه مايتعرضش لغير المدير */
     const pc = C.pendingCmd;
     if (!pc) return "";
+    if (pc.kind === "add") return adminAddCardHTML(pc);
     const { d, r } = pc;
     const nm = (x, fallback) => x ? esc(x.name) : `<span style="color:#fca5a5">${esc(fallback || "مش مطابق")}</span>`;
     const ok = r.a && r.b && r.c;
@@ -19959,6 +20003,16 @@ Object.assign(window, {
       </div>
     </div>`;
   }
+  /* «ضيف ماتش بين فلان وفلان في البطولة كذا» — بنفهمها محلياً ونبني كارت */
+  function parseAddMatch(txt) {
+    const t = String(txt || "").replace(/\s+/g, " ").trim();
+    if (!/ضيف|ضيّف|اضف|أضف|اعمل ماتش|ماتش جديد|match/i.test(t)) return null;
+    const m = t.match(/بين\s+(.+?)\s+(?:و|ضد|مع)\s+(.+?)(?:\s+في\s+(.+?))?(?:\s+(?:يوم|ال[أا]حد|ال[إا]ثنين|الثلاثاء|ال[أا]ربع|الخميس|الجمعة|السبت).*)?$/i);
+    if (!m) return null;
+    const clean = (x) => String(x || "").replace(/[.،!؟?]+$/g, "").trim();
+    return { competition: clean(m[3] || ""), playerA: clean(m[1]), playerB: clean(m[2]) };
+  }
+
   async function adminCommand(cmd) {
     if (!B.isAdmin()) {
       /* الحارس في الكود مش في الموديل: أي حد غير المدير بيترفض هنا */
@@ -19969,6 +20023,14 @@ Object.assign(window, {
     }
     C.thread.msgs.push({ r: "u", t: cmd, at: Date.now() });
     render();
+    /* إضافة مباراة: بنفهمها من غير ما نسأل الموديل */
+    const addD = parseAddMatch(cmd);
+    if (addD) {
+      C.pendingCmd = { d: addD, r: adminResolve(addD), kind: "add", round: "", at: Date.now() };
+      C.thread.msgs.push({ r: "c", t: "راجع المباراة دي قبل ما أضيفها:", at: Date.now(), card: true });
+      render();
+      return;
+    }
     let d = null;
     try { d = await adminAsk(cmd); }
     catch (e) {
@@ -19988,7 +20050,7 @@ Object.assign(window, {
       render(); return;
     }
     const r = adminResolve(d);
-    C.pendingCmd = { d, r, at: Date.now() };
+    C.pendingCmd = { d, r, kind: "result", at: Date.now() };
     C.thread.msgs.push({ r: "c", t: "تمام، راجع قبل ما أكتب:", at: Date.now(), card: true });
     await saveThread();
     render();
@@ -19998,6 +20060,18 @@ Object.assign(window, {
     const pc = C.pendingCmd;
     if (!pc) return;
     const { r } = pc;
+    if (pc.kind === "add") {
+      if (!(r.a && r.b && r.c)) return B.showToast("كمّل الاختيارات الأول", true);
+      const roundEl = document.getElementById("coAddRound");
+      const round = roundEl ? String(roundEl.value || "").trim() : (pc.round || "");
+      const res = await window.plhAddMatch(r.c.id, r.a.name, r.b.name, { roundName: round || undefined });
+      if (res && res.ok) {
+        C.pendingCmd = null;
+        C.thread.msgs.push({ r: "c", t: `اتضافت: ${res.home} ضد ${res.away} في ${r.c.name}${res.roundName ? " — " + res.roundName : ""}`, at: Date.now() });
+        render();
+      }
+      return;
+    }
     if (!r.a || !r.b || !r.c) return B.showToast("فيه اسم مش مطابق — صحّحه من لوحة المدير", true);
     const m = (B.matches || []).find(x => x && x.compId === r.c.id && x.status !== "completed" &&
       ((x.homeName === r.a.name && x.awayName === r.b.name) || (x.homeName === r.b.name && x.awayName === r.a.name)));

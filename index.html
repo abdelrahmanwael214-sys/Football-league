@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.24.204">
+    <meta name="plh-build" content="2026.12.24.205">
     <meta name="mobile-web-app-capable" content="yes">
     <title>دوري المحترفين | Pro League Hub</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -4352,7 +4352,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.24.204";
+        const PLH_APP_VERSION = "2026.12.24.205";
         try { window.PLH_APP_VERSION = PLH_APP_VERSION; } catch (e) {}
         function plhVerNum(v) { return String(v || "").split(/[^0-9]+/).filter(Boolean).map(Number); }
         function plhVerNewer(remote, local) {
@@ -11957,8 +11957,8 @@ function clipsVoteCount(clip) {
         if (plhGateReady && plhGateHasRound(clip.roundId)) {
             return (plhGateVotes || []).filter(v => v && v.roundId === clip.roundId && v[kind] === clip.id).length;
         }
-        const stored = Number(clip.votes);
-        return isFinite(stored) && stored > 0 ? stored : 0;
+        /* مفيش رقم مخزّن بيتعرض كعدد أصوات — العدد بيتحسب من مستندات clip_votes بس */
+        return 0;
     }
     const list = (typeof clipVotesCache !== "undefined" ? clipVotesCache : []) || [];
     return list.filter(v => v && v.roundId === clip.roundId && v[kind] === clip.id).length;
@@ -12106,7 +12106,8 @@ function clipsRenderTabs() {
 }
 
 function clipsCard(c, round, myVote) {
-    const votesReady = clipVotesReady;
+    /* الرقم بيتعرض بس لما الأصوات تكون متحمّلة فعلاً — قبل كده "…" مش صفر */
+    const votesReady = plhVotesFull || (plhGateReady && plhGateHasRound(c.roundId));
     const mine = currentUser && c.playerId === currentUser.id;
     const votedId = myVote ? myVote[c.type] : null;
     const votedThis = votedId === c.id;
@@ -12143,7 +12144,7 @@ function clipsCard(c, round, myVote) {
                 ${votesReady
                     ? `<span class="cl-votecount" style="cursor:pointer;" onclick="event.stopPropagation();plhShowVoters('${escJs(c.id)}')">▲ ${clipsVoteCount(c)} صوت</span>
                        <button class="${btnCls}" type="button" ${disabled ? "disabled" : ""} onclick="clipsVote('${escJs(c.type)}','${escJs(c.id)}')">${btnLabel}</button>`
-                    : `<span class="cl-votecount cl-votecount-loading">بنحمّل صوتك…</span>
+                    : `<span class="cl-votecount cl-votecount-loading">بنحمّل الأصوات…</span>
                        <button class="cl-vote" type="button" disabled>...</button>`}
             </div>
         </div>
@@ -13380,8 +13381,12 @@ window.clipsVote = async (type, clipId) => {
             const kindCount = plhVotesFull
                 ? (cid) => clipVotesCache.filter(v => v && v[kind] === cid).length
                 : (cid) => roundVotes.filter(v => v && v[kind] === cid).length;
-            if (prev) await updateDoc(doc(db, "clips", prev), { votes: kindCount(prev) });
-            await updateDoc(doc(db, "clips", clipId), { votes: kindCount(clipId) });
+            /* الرقم على الكليب مش مصدر الحقيقة، وبنكتبه بس لما كل الأصوات متحمّلة —
+               كاش ناقص كان بيكتب رقم أقل من الحقيقة ويفضل غلط */
+            if (plhVotesFull) {
+                if (prev) { try { await updateDoc(doc(db, "clips", prev), { votes: kindCount(prev) }); } catch (e) { console.warn("clip votes field", e); } }
+                try { await updateDoc(doc(db, "clips", clipId), { votes: kindCount(clipId) }); } catch (e) { console.warn("clip votes field", e); }
+            }
         } catch (e) { console.warn("vote count sync", e); }
         showToast(prev ? "صوتك اتغيّر" : "صوتك اتسجل");
         clipsRenderFeed();
@@ -13515,7 +13520,13 @@ window.plhShowVoters = async (clipId) => {
     const c = (clipsCache || []).find(x => x.id === clipId);
     if (!c) return;
     if (!plhVotesFull) { const ok = await plhReadVotesFull(); if (!ok) return showToast("مش قادرين نجيب الأصوات دلوقتي — جرّب تاني", true); }
-    const voters = plhVotersOf(c);
+    let voters = plhVotersOf(c);
+    if (!voters.length) {
+        /* القايمة فاضية والكاش ممكن يكون ناقص: بنقرا كل الأصوات مرة كمان قبل ما نقول مفيش أصوات */
+        const ok2 = await plhReadVotesFull(true);
+        if (!ok2) return showToast("مش قادرين نجيب الأصوات دلوقتي — جرّب تاني", true);
+        voters = plhVotersOf(c);
+    }
     if (!voters.length) return showToast("مفيش أصوات على الكليب ده لسه", true);
     const bg = document.createElement("div");
     bg.className = "plh-sheet-bg";
@@ -13674,7 +13685,12 @@ function clipsBoot(force) {
         clipsUnsubs.push(plhWatch("clip_votes", collection(db, "clip_votes"), (snap) => {
             clipVotesCache = snap.docs.map(d => ({ id: d.id, ...d.data() }));
             clipVotesReady = true;
-            plhVotesFull = !(PLH_WATCH_BY_NAME["clip_votes"] || {}).partial;
+            /* المستمع ده على المجموعة كلها مش استعلام بحد، يعني اللي وصل هو كل الأصوات —
+               وده بيمشي للمدير زي اللاعب. قبل كده علم "ناقص" كان بيفضل من لقطة قديمة،
+               فشاشة المدير كانت بتقع على الرقم المخزّن على الكليب. */
+            plhVotesFull = true;
+            const _ve = PLH_WATCH_BY_NAME["clip_votes"];
+            if (_ve) { _ve.partial = false; _ve.readAt = Date.now(); }
             clipsScheduleRender();
         }, (err) => console.warn("clip_votes", err)));
         clipsUnsubs.push(plhWatch("clip_reactions", collection(db, "clip_reactions"), (snap) => {
@@ -14171,8 +14187,8 @@ var plhVotesBusy = null;
 var plhGateClips = [], plhGateVotes = [], plhGateReady = false, plhGateBusy = false, plhGateRoundKey = "";
 
 /* قراءة الأصوات كلها — بتتنادى عند الطلب بس (قسم الكليبس، لوحة المدير، اعتماد النتيجة) */
-function plhReadVotesFull() {
-    if (plhVotesFull) return Promise.resolve(true);
+function plhReadVotesFull(force) {
+    if (plhVotesFull && !force) return Promise.resolve(true);
     if (plhVotesBusy) return plhVotesBusy;
     plhVotesBusy = (async () => {
         try {

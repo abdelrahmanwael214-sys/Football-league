@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.24.109">
+    <meta name="plh-build" content="2026.12.24.110">
     <meta name="mobile-web-app-capable" content="yes">
     <title>دوري المحترفين | Pro League Hub</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -4270,7 +4270,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.24.109";
+        const PLH_APP_VERSION = "2026.12.24.110";
         function plhVerNum(v) { return String(v || "").split(/[^0-9]+/).filter(Boolean).map(Number); }
         function plhVerNewer(remote, local) {
             const a = plhVerNum(remote), b = plhVerNum(local);
@@ -19930,6 +19930,7 @@ Object.assign(window, {
     return { a, b, c, sa, sb, dup, aOpts, bOpts, cOpts, winner: sa > sb ? (a && a.name) : sb > sa ? (b && b.name) : "تعادل" };
   }
   function adminCardHTML() {
+    if (!B.isAdmin()) return "";                 /* الكارت نفسه مايتعرضش لغير المدير */
     const pc = C.pendingCmd;
     if (!pc) return "";
     const { d, r } = pc;
@@ -19959,6 +19960,13 @@ Object.assign(window, {
     </div>`;
   }
   async function adminCommand(cmd) {
+    if (!B.isAdmin()) {
+      /* الحارس في الكود مش في الموديل: أي حد غير المدير بيترفض هنا */
+      try { C.thread.msgs.push({ r: "u", t: cmd, at: Date.now() }); } catch (e) {}
+      try { C.thread.msgs.push({ r: "c", t: "الأوامر دي للمدير بس — حسابك مش مدير.", at: Date.now(), err: true }); } catch (e) {}
+      render();
+      return;
+    }
     C.thread.msgs.push({ r: "u", t: cmd, at: Date.now() });
     render();
     let d = null;
@@ -19986,6 +19994,7 @@ Object.assign(window, {
     render();
   }
   async function adminApply() {
+    if (!B.isAdmin()) { try { B.showToast("الأمر ده للمدير بس", true); } catch (e) {} return; }
     const pc = C.pendingCmd;
     if (!pc) return;
     const { r } = pc;
@@ -20029,7 +20038,10 @@ Object.assign(window, {
   };
   window.coachAdminApply = () => adminApply();
   window.coachAdminCancel = () => { C.pendingCmd = null; render(); };
-  window.coachAdminToggle = () => { C.adminMode = !C.adminMode; render(); };
+  window.coachAdminToggle = () => {
+    if (!B.isAdmin()) { try { B.showToast("وضع الأوامر للمدير بس", true); } catch (e) {} return; }
+    C.adminMode = !C.adminMode; render();
+  };
 
   /* ---------- فويس من اللاعب ---------- */
   function recPaint() {
@@ -20341,6 +20353,7 @@ Object.assign(window, {
     if (st.state === "play" && st.el) { try { st.el.pause(); } catch (e) {} st.state = "pause"; paintVB(i); return; }
     if (st.state === "pause" && st.el) { try { st.el.play(); st.state = "play"; paintVB(i); } catch (e) {} return; }
     if (st.el) { try { st.el.pause(); } catch (e) {} }
+    coachAudioStop(i, "tts");
     st.state = "load"; paintVB(i);
     const txt = speakable(m.t);
     const src = st.src || await ttsFetch(txt);
@@ -20350,9 +20363,10 @@ Object.assign(window, {
       const a = new Audio(src);
       try { a.volume = 0.8; } catch (e) {}
       st.el = a; st.cur = 0; st.dur = 0;
+      COACH_AUDIO = { kind: "tts", i, el: a };
       a.onloadedmetadata = () => { st.dur = Number(a.duration) || 0; paintVB(i); };
       a.ontimeupdate = () => { st.cur = Number(a.currentTime) || 0; paintVB(i); };
-      a.onended = () => { st.state = "idle"; st.cur = 0; paintVB(i); };
+      a.onended = () => { if (COACH_AUDIO && COACH_AUDIO.el === a) COACH_AUDIO = null; st.state = "idle"; st.cur = 0; paintVB(i); };
       a.onerror = () => { st.state = "fail"; paintVB(i); render(); };
       const pr = a.play();
       if (pr && pr.then) pr.then(() => { st.state = "play"; paintVB(i); }).catch(() => { st.state = "fail"; paintVB(i); render(); });
@@ -20362,16 +20376,36 @@ Object.assign(window, {
   function stopVoiceBubbles() {
     Object.keys(VB).forEach(k => { const st = VB[k]; try { if (st.el) st.el.pause(); } catch (e) {} if (st.state === "play") st.state = "pause"; });
   }
+  /* مشغل واحد للثريد كله: أي تشغيل جديد بيوقف ويرجّع اللي شغال */
+  let COACH_AUDIO = null;          /* { kind: "mine"|"tts", i, el } */
+  function coachAudioStop(exceptIndex, exceptKind) {
+    try {
+      if (!COACH_AUDIO) return;
+      if (exceptKind && COACH_AUDIO.kind === exceptKind && Number(COACH_AUDIO.i) === Number(exceptIndex)) return;
+      const prev = COACH_AUDIO;
+      COACH_AUDIO = null;
+      try { prev.el.pause(); } catch (e) {}
+      try { prev.el.currentTime = 0; } catch (e) {}
+      if (prev.kind === "mine") {
+        if (window.__minePlaying === prev.i) { window.__minePlaying = null; window.__mineAudio = null; }
+        try { render(); } catch (e) {}
+      } else {
+        try { const st = vbState(prev.i); st.state = "idle"; st.cur = 0; paintVB(prev.i); } catch (e) {}
+      }
+    } catch (e) {}
+  }
   window.coachPlayMine = (i) => {
     const m = (C.thread && C.thread.msgs || [])[i];
     if (!m || !m.voice || !m.voice.src) return;
     try {
-      if (window.__mineAudio) { window.__mineAudio.pause(); window.__mineAudio = null; }
-      if (window.__minePlaying === i) { window.__minePlaying = null; render(); return; }
+      /* نفس البابل: دوسة تانية = وقف */
+      if (window.__minePlaying === i && window.__mineAudio) { coachAudioStop(); return; }
+      coachAudioStop(i, "mine");
       const a = new Audio(m.voice.src);
       try { a.volume = 0.8; } catch (e) {}
+      COACH_AUDIO = { kind: "mine", i, el: a };
       window.__mineAudio = a; window.__minePlaying = i; render();
-      a.onended = () => { window.__minePlaying = null; window.__mineAudio = null; render(); };
+      a.onended = () => { if (COACH_AUDIO && COACH_AUDIO.el === a) COACH_AUDIO = null; window.__minePlaying = null; window.__mineAudio = null; render(); };
       a.play().catch(() => {});
     } catch (e) {}
   };

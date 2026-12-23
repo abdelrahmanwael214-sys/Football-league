@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.24.115">
+    <meta name="plh-build" content="2026.12.24.116">
     <meta name="mobile-web-app-capable" content="yes">
     <title>دوري المحترفين | Pro League Hub</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -4270,7 +4270,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.24.115";
+        const PLH_APP_VERSION = "2026.12.24.116";
         function plhVerNum(v) { return String(v || "").split(/[^0-9]+/).filter(Boolean).map(Number); }
         function plhVerNewer(remote, local) {
             const a = plhVerNum(remote), b = plhVerNum(local);
@@ -19361,12 +19361,15 @@ Object.assign(window, {
     const minMin = Number(c.minMin || 0) || 0;
     const daysOv = Number(c.days || 0) || 0;
     const voiceOff = !!c.voiceOff;
+    const planNow = coachActivePlan(p);
+    const planV = planNow ? Number(planNow.voice) : null;
     const voiceLimit = (c.voiceLimit === undefined || c.voiceLimit === null || c.voiceLimit === "")
-      ? (Number(S.voiceLimit) >= 0 ? Number(S.voiceLimit) : 2)
+      ? (planV !== null && !isNaN(planV) ? planV : (Number(S.voiceLimit) >= 0 ? Number(S.voiceLimit) : 2))
       : (Number(c.voiceLimit) || 0);
     const voiceDay = c.voiceDay === today ? today : today;
     const voiceUsed = c.voiceDay === today ? (Number(c.voiceUsed || 0) || 0) : 0;
-    const total = Math.round((minMin || Number(S.dailyMin || 7)) * 60) + extraSec;
+    const planMin = planNow ? Number(planNow.min || 0) : 0;
+    const total = Math.round((minMin || (planMin > 0 ? planMin : Number(S.dailyMin || 2))) * 60) + extraSec;
     const left = Math.max(0, total - secUsed);
     const open = !!c.open;
     const dayCounted = sameDay && secUsed > 0;
@@ -19395,6 +19398,26 @@ Object.assign(window, {
     await updateDoc(ref, { coach: next });
     return next;
   }
+  const COACH_PLANS_DEFAULT = [
+    { id: "free",  label: "مجاني",       price: 0,  days: 0,  min: 2,  voice: 2 },
+    { id: "p5",    label: "5 جنيه — 3 أيام",   price: 5,  days: 3,  min: 5,  voice: 5 },
+    { id: "p10",   label: "10 جنيه — 7 أيام",  price: 10, days: 7,  min: 8,  voice: 10 },
+    { id: "p15",   label: "15 جنيه — 14 يوم",  price: 15, days: 14, min: 10, voice: 15 },
+    { id: "p20",   label: "20 جنيه — 30 يوم",  price: 20, days: 30, min: 15, voice: 20 },
+    { id: "p30",   label: "30 جنيه — 60 يوم",  price: 30, days: 60, min: 20, voice: -1 }
+  ];
+  function coachPlans() {
+    const p = (C.settings && Array.isArray(C.settings.plans) && C.settings.plans.length) ? C.settings.plans : COACH_PLANS_DEFAULT;
+    return p;
+  }
+  /* الخطة السارية للاعب: لو انتهت بيرجع للمجاني لوحده */
+  function coachActivePlan(p) {
+    const c = (p && p.coach) || {};
+    const pl = c.plan;
+    if (!pl || !pl.endsAt) return null;
+    if (Number(pl.endsAt) <= Date.now()) return null;
+    return pl;
+  }
   async function loadCoachSettings() {
     try {
       const snap = await getDoc(doc(db, "app_settings", "coach"));
@@ -19402,7 +19425,8 @@ Object.assign(window, {
       const dailyMin = Number(d.dailyMin || 0) || 2;
       const days = Number(d.days || 0) || 5;
       const voiceLimit = (d.voiceLimit === undefined || d.voiceLimit === null || d.voiceLimit === "") ? 2 : Math.max(0, Math.min(20, Number(d.voiceLimit) || 0));
-      C.settings = { dailyMin: Math.max(1, Math.min(60, dailyMin)), days: Math.max(1, Math.min(60, days)), voiceLimit };
+      const plans = Array.isArray(d.plans) && d.plans.length ? d.plans : null;
+      C.settings = { dailyMin: Math.max(1, Math.min(60, dailyMin)), days: Math.max(1, Math.min(60, days)), voiceLimit, plans };
     } catch (e) { C.settings = C.settings || { dailyMin: 2, days: 5, voiceLimit: 2 }; }
     return C.settings;
   }
@@ -20732,7 +20756,7 @@ Object.assign(window, {
 
         ${C.img ? `<div class="co-prev"><img src="${C.img.dataUrl}" alt=""><div class="co-prev-x" onclick="coachClearImg()">✕</div></div>` : ""}
         ${C.imgBusy ? `<div class="co-prev-t" style="text-align:center;">بنجهّز الصورة…</div>` : ""}
-        ${leftSec <= 0 ? `<div class="co-lockbar">خلص وقتك النهاردة، هيتفتح بكرة<div class="co-lockbar-s">فاضل ${fmtToMidnight()}</div></div>` : pausedNow ? `<div class="co-compose co-compose-off" onclick="coachResumeFromComposer()">
+        ${leftSec <= 0 ? `<div class="co-lockbar">وقتك خلص — اشترك في عروض برو أو كلم المدير عشان تقدر تتكلم أكتر<div class="co-lockbar-s">فاضل ${fmtToMidnight()}</div><button class="co-mini gold" type="button" style="margin-top:8px" onclick="coachPlansOpen()">عروض برو</button></div>` : pausedNow ? `<div class="co-compose co-compose-off" onclick="coachResumeFromComposer()">
           <div class="co-paused-hint">شغّل الوقت الأول عشان تقدر تكتب</div>
           <button class="co-resume-inline" type="button" onclick="event.stopPropagation();coachResumeFromComposer()">كمل الوقت</button>
         </div>` : `<div class="co-compose">
@@ -20784,9 +20808,16 @@ Object.assign(window, {
     const box = document.getElementById("coachAdminBox");
     if (!box) return;
     if (!B.isAdmin()) { box.innerHTML = `<div class="mk-empty">غير مصرح</div>`; return; }
-    const S = C.settings || { dailyMin: 7, days: 5 };
+    const S = C.settings || { dailyMin: 2, days: 5, voiceLimit: 2 };
+    if (!C.subReqsLoaded) { C.subReqsLoaded = true; coachSubsLoad().then(() => { try { coachAdminRender(); } catch (e) {} }).catch(() => {}); }
     const rows = (B.players || []).slice().sort((a, b) => String(a.name || "").localeCompare(String(b.name || ""), "ar"));
     box.innerHTML = `<div class="co-adm">
+        <div class="co-adm-h">الاشتراكات (برو)</div>
+        <div class="co-adm-note">الاشتراك بيتفعّل يدوي بعد ما تستلم المبلغ — مفيش دفع جوه التطبيق.</div>
+        ${(C.subReqs && C.subReqs.length) ? C.subReqs.map(r => `<div class="co-adm-row">
+            <div class="co-adm-name">${esc(r.playerName || r.playerId)}<small>طلب ${esc(r.planLabel || r.planId)} — ${Number(r.price) || 0} جنيه</small></div>
+            <button class="co-mini gold" type="button" onclick="coachSubActivate('${esc(r.playerId)}','${esc(r.planId)}','${esc(r.id)}')">فعّل</button>
+          </div>`).join("") : `<div class="co-adm-note">مفيش طلبات اشتراك مستنية.</div>`}
         <div class="co-adm-h">مدرب اللاعبين — الوقت</div>
         <div class="co-adm-note">كل لاعب عنده ميزانية وقت يومية للمدرب. الوقت بيعد بس وهو بيتكلم، وبيقف لوحده بعد دقيقة سكوت.</div>
         <div class="co-adm-set">
@@ -20802,8 +20833,13 @@ Object.assign(window, {
           const leftMin = Math.round(st.left / 60 * 10) / 10;
           const vLim = (c.voiceLimit === undefined || c.voiceLimit === null || c.voiceLimit === "") ? "" : String(c.voiceLimit);
           return `<div class="co-adm-row co-adm-p">
-            <div class="co-adm-name">${esc(p.name || p.id)}<small>${st.open ? "مفتوح دايماً" : `استخدم ${usedMin} د • فاضل ${leftMin} د • صوت ${st.voiceUsed}${st.voiceLimit >= 0 ? "/" + st.voiceLimit : ""} • ${st.daysUsed}/${st.days} يوم`}</small></div>
-            <div class="co-adm-fields">
+            <div class="co-adm-name">${esc(p.name || p.id)}<small>${st.open ? "مفتوح دايماً" : `استخدم ${usedMin} د • فاضل ${leftMin} د • صوت ${st.voiceUsed}${st.voiceLimit >= 0 ? "/" + st.voiceLimit : ""} • ${st.daysUsed}/${st.days} يوم`}${(() => { const pl = coachActivePlan(p); return pl ? ` • خطة: ${esc(pl.label)} لحد ${new Date(Number(pl.endsAt)).toLocaleDateString("ar-EG")}` : " • مجاني"; })()}</small></div>
+            <div class="co-adm-fields" style="flex-wrap:wrap">
+              <select class="co-adm-sel" onchange="if(this.value) coachSubActivate('${esc(p.id)}', this.value, '')">
+                <option value="">فعّل خطة…</option>
+                ${coachPlans().filter(x => Number(x.price) > 0).map(x => `<option value="${esc(x.id)}">${esc(x.label)}</option>`).join("")}
+              </select>
+              ${coachActivePlan(p) ? `<button class="co-mini" type="button" onclick="coachSubCancel('${esc(p.id)}')">ألغي</button>` : ""}
               <label>دقايق<input type="number" min="1" max="60" placeholder="${st.dailyMin}" value="${c.minMin || ""}" data-pid="${esc(p.id)}" data-f="minMin"></label>
               <label>أيام<input type="number" min="1" max="60" placeholder="${st.days}" value="${c.days || ""}" data-pid="${esc(p.id)}" data-f="days"></label>
               <label>حد الصوت<input type="number" min="0" max="99" placeholder="∞" value="${vLim}" data-pid="${esc(p.id)}" data-f="voiceLimit"></label>
@@ -20831,6 +20867,36 @@ Object.assign(window, {
       coachAdminRender();
       if (pid === C.pid) { const st = cState(myPlayerDoc()); C.liveLeft = st.left; render(); }
     } catch (e) { B.showToast("ما اتحفظش — جرّب تاني", true); }
+  };
+  async function coachSubsLoad() {
+    try {
+      const snap = await B.getDocs(B.query(B.collection(B.db, "coach_sub_requests"), B.where("status", "==", "pending")));
+      C.subReqs = snap.docs.map(d => Object.assign({ id: d.id }, d.data() || {}));
+    } catch (e) { C.subReqs = C.subReqs || []; }
+    return C.subReqs;
+  }
+  window.coachSubActivate = async (pid, planId, reqId) => {
+    if (!B.isAdmin()) return B.showToast("الأمر ده للمدير بس", true);
+    const plan = coachPlans().find(p => String(p.id) === String(planId));
+    if (!plan) return B.showToast("الخطة مش موجودة", true);
+    const p = (B.players || []).find(x => x && String(x.id) === String(pid));
+    if (!p) return B.showToast("اللاعب مش موجود", true);
+    const cur = coachActivePlan(p);
+    const now = Date.now();
+    const base = cur && String(cur.id) === String(plan.id) ? Number(cur.endsAt) : now;
+    const endsAt = base + (Number(plan.days) || 0) * 86400000;
+    await saveCoachField(pid, { plan: { id: plan.id, label: plan.label, min: Number(plan.min) || 0, voice: Number(plan.voice), startedAt: now, endsAt } });
+    if (reqId) { try { await B.updateDoc(B.doc(B.db, "coach_sub_requests", reqId), { status: "active", activatedAt: now }); } catch (e) {} }
+    try { await B.pushNotification("coach", "✅ اشتراكك اتفعّل", `${plan.label} اتفعّل على حسابك لحد ${new Date(endsAt).toLocaleDateString("ar-EG")}.`, pid); } catch (e) {}
+    B.showToast("الاشتراك اتفعّل");
+    await coachSubsLoad();
+    coachAdminRender();
+  };
+  window.coachSubCancel = async (pid) => {
+    if (!B.isAdmin()) return;
+    await saveCoachField(pid, { plan: null });
+    B.showToast("الاشتراك اتلغى — رجع للمجاني");
+    coachAdminRender();
   };
   window.coachAdminSaveSettings = async () => {
     if (!B.isAdmin()) return;
@@ -20942,6 +21008,35 @@ Object.assign(window, {
   window.coachSpeak = (i) => speakIndex(Number(i));
   window.coachStopVoice = () => stopSpeech();
   window.toggleVoice = () => toggleVoice();      /* الزر بينده من الـ HTML — لازم يكون على window */
+  /* ===== عروض برو: العرض والطلب — مفيش دفع جوه التطبيق ===== */
+  window.coachPlansOpen = () => {
+    const plans = coachPlans().filter(p => Number(p.price) > 0);
+    const rows = plans.map(p => `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid rgba(148,163,184,.18)">
+        <div style="text-align:right"><b style="font-size:13px">${esc(p.label)}</b><div style="font-size:11px;color:#94a3b8">${Number(p.min)} دقيقة يوميًا • ${Number(p.voice) < 0 ? "صوت بلا حد" : Number(p.voice) + " فويس يوميًا"} • أولوية في الرد</div></div>
+        <button class="co-mini gold" type="button" onclick="coachPlanRequest('${esc(p.id)}')">اطلب</button>
+      </div>`).join("");
+    window.mkDialog(`<div class="mk-dlg-h">عروض برو</div>
+      <div class="mk-prev" style="font-size:12px;color:#cbd5e1;text-align:center;margin-bottom:6px">الاشتراك بيتفعّل يدوي من المدير — مفيش دفع جوه التطبيق.</div>
+      ${rows}
+      <div class="mk-dlg-actions"><button class="mk-btn mk-btn-ghost" type="button" onclick="mkDialogClose()">إغلاق</button></div>`);
+  };
+  window.coachPlanRequest = async (planId) => {
+    try {
+      const plan = coachPlans().find(p => String(p.id) === String(planId));
+      if (!plan) return;
+      try { window.mkDialogClose(); } catch (e) {}
+      const ref = B.doc(B.collection(B.db, "coach_sub_requests"));
+      await B.setDoc(ref, {
+        id: ref.id, playerId: C.pid || "", playerName: (B.user && B.user.name) || "",
+        planId: plan.id, planLabel: plan.label, price: Number(plan.price) || 0,
+        status: "pending", at: Date.now(), createdAt: B.serverTimestamp()
+      });
+      try { await B.pushNotification("coach", "💳 طلب اشتراك برو", `${(B.user && B.user.name) || "لاعب"} طلب ${plan.label} — ${plan.price} جنيه. فعّله من لوحة المدير.`); } catch (e) {}
+      try { B.showToast("طلبك راح للمدير — هيتفعّل لما يستلم المبلغ"); } catch (e) {}
+      C.thread.msgs.push({ r: "c", t: `طلبك لـ ${plan.label} وصل للمدير. أول ما يفعّله، حدودك بتزيد على طول.`, at: Date.now() });
+      render();
+    } catch (e) { try { B.showToast("الطلب ماحصلش — جرّب تاني", true); } catch (x) {} }
+  };
   window.coachToggleVoice = () => toggleVoice();
   window.coachToggleForm = () => {
     const d = document.getElementById("coFormDrawer");

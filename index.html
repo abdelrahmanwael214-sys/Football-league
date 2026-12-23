@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.24.207">
+    <meta name="plh-build" content="2026.12.24.208">
     <meta name="mobile-web-app-capable" content="yes">
     <title>دوري المحترفين | Pro League Hub</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -4352,7 +4352,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.24.207";
+        const PLH_APP_VERSION = "2026.12.24.208";
         try { window.PLH_APP_VERSION = PLH_APP_VERSION; } catch (e) {}
         function plhVerNum(v) { return String(v || "").split(/[^0-9]+/).filter(Boolean).map(Number); }
         function plhVerNewer(remote, local) {
@@ -5013,7 +5013,9 @@ window.plhDebugRole = () => {
         window.plhApplyPointsLocal = plhApplyPointsLocal;
 
         async function adjustPoints(pid, playerName, delta, reason, notify = true) {
-            if (!pid || !delta) return;
+            /* بيرجّع true لو السيرفر قبل الكتابة، وfalse لو حصل أي فشل —
+               أي عملية بتاخد نقاط لازم تتأكد من الرد قبل ما تكمّل (فتح باكدج مثلاً) */
+            if (!pid || !delta) return false;
             /* ٠) مفيش كتابة على مستند مش موجود: بنتأكد الأول. لو القراءة فشلت أو الحساب مش موجود
                مفيش كتابة ومفيش سطر في دفتر النقاط — العملية بتقف بصوت عالي. */
             let startPts = null;
@@ -5022,14 +5024,14 @@ window.plhDebugRole = () => {
                 if (!snap || !snap.exists()) {
                     try { showToast("مش لاقيين حساب اللاعب — العملية اتقفلت", true); } catch (_) {}
                     console.warn("adjustPoints: no player doc", pid);
-                    return;
+                    return false;
                 }
                 startPts = Number(snap.data().points || 0);
             } catch (e) {
                 console.warn("adjustPoints read", e);
                 if (plhIsQuotaErr(e)) plhQuotaBanner();
                 try { showToast("مش قادرين نتأكد من الحساب دلوقتي — العملية اتقفلت", true); } catch (_) {}
-                return;
+                return false;
             }
             /* ١) الرقم بيتغير على الشاشة فورًا من الكتابة نفسها */
             plhApplyPointsLocal(pid, delta, reason || (delta > 0 ? "إضافة نقاط" : "خصم نقاط"));
@@ -5060,6 +5062,7 @@ window.plhDebugRole = () => {
                 }
                 try { plhPendingMark(pid); } catch (e) {}
                 try { plhWatchRefresh("players"); plhWatchRefresh("points_log"); plhWatchRefresh("notifications"); } catch (e) {}
+                return true;
             } catch (e) {
                 /* الكتابة فشلت: الرقم اللي على الشاشة مش حقيقي — بنرجّع آخر رقم مقروء
                    وبنشيل القيد المعلّق، بدل ما يفضل معلّق للأبد ومفيش حاجة ترجّعه */
@@ -5075,6 +5078,7 @@ window.plhDebugRole = () => {
                 try { showToast("النقاط ما اتسجلتش على السيرفر — الرصيد رجع لآخر رقم مؤكد", true); } catch (_) {}
                 try { updateMyWalletUI(); } catch (_) {}
                 try { scheduleFullRender(); } catch (_) {}
+                return false;
             }
         }
         window.plhAdjustPoints = adjustPoints;
@@ -8482,7 +8486,16 @@ window.renderRRAdmin = renderRRAdmin;
                     } catch (e) {}
                 }
                 await updateDoc(doc(db, "packs", pk.id), { [`openedCounts.${meDocId}`]: increment(1) });
-                if (!useFree && price > 0) await adjustPoints(meDocId, me.name, -price, `فتح باكدج: ${pk.name}`, false);
+                if (!useFree && price > 0) {
+                    /* مفيش فتح باكدج من غير خصم مؤكد: لو الكتابة فشلت بنرجّع العدّاد والتذكرة والمطالبة */
+                    const paid = await adjustPoints(meDocId, me.name, -price, `فتح باكدج: ${pk.name}`, false);
+                    if (paid === false) {
+                        try { await updateDoc(doc(db, "packs", pk.id), { [`openedCounts.${meDocId}`]: increment(-1) }); } catch (e) { console.warn("pack open revert", e); }
+                        try { await deleteDoc(claimRef); } catch (e) { console.warn("pack claim revert", e); }
+                        isOpeningPack = false; plhPackBusy(packId, false);
+                        return showToast("مقدرناش نخصم سعر الباكدج — الباكدج ما اتفتحش، جرّب تاني", true);
+                    }
+                }
 
                 const totalW = items.reduce((s, x) => s + Math.max(1, Number(x.weight || 1)), 0);
                 let roll = Math.random() * totalW, won = items[items.length - 1];
@@ -9019,6 +9032,15 @@ window.renderRRAdmin = renderRRAdmin;
         window.approveStoreOrder = async (orderId) => {
             if (!isAdminUser()) return;
             const o = storeOrdersCache.find(x => x.id === orderId); if (!o || o.status !== "pending") return;
+            /* الطلب الواحد بيتنفذ مرة واحدة: الضغطتين ورا بعض كانوا بيخصموا مرتين
+               (الكاش بيتحدث من الـ snapshot بعد لحظة، مش في نفس اللحظة) */
+            if (!window.__plhOrderBusy) window.__plhOrderBusy = new Set();
+            if (window.__plhOrderBusy.has(orderId)) return showToast("الطلب ده بيتنفذ دلوقتي — استنى ثانية.", true);
+            window.__plhOrderBusy.add(orderId);
+            try { return await plhApproveStoreOrderInner(orderId, o); }
+            finally { window.__plhOrderBusy.delete(orderId); }
+        };
+        async function plhApproveStoreOrderInner(orderId, o) {
             const pl = playersCache.find(p => p.id === o.playerId); if (!pl) return showToast("العضو غير موجود!", true);
             const cost = Number(o.cost || 0);
             if ((pl.points || 0) < cost) return showToast(`رصيد ${pl.name} لم يعد كافياً (${pl.points} نقطة)!`, true);
@@ -9047,7 +9069,7 @@ window.renderRRAdmin = renderRRAdmin;
             await updateDoc(doc(db, "store_orders", orderId), { status: "approved" });
             await pushNotification("points", `✨ تفعيل طلب لـ ${pl.name}`, `وافق المدير على (${o.itemName}) لـ ${pl.name}${o.detail ? ` • ${o.detail}` : ""}`);
             showToast(`تمت الموافقة والخصم (${cost} نقطة) بنجاح!`);
-        };
+        }
         window.rejectStoreOrder = async (id) => { if (!isAdminUser()) return; await updateDoc(doc(db, "store_orders", id), { status: "rejected" }); showToast("تم الرفض دون خصم نقاط."); };
         window.delStoreOrder = async (id) => { if (!isAdminUser()) return; await deleteDoc(doc(db, "store_orders", id)); };
 
@@ -20667,16 +20689,19 @@ Object.assign(window, {
         comps.forEach(c => {
           const nm = c.name || c.title || "بدون اسم";
           const typ = ({ league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب", cup: "كأس" })[String(c.type || "")] || (c.type || "نوع مش محدد");
-          const st = c.status === "closed" || c.archived ? "خلصت" : (c.registrationOpen || c.open ? "التسجيل مفتوح" : "شغالة");
-          const dt = (c.startDate || c.start) ? (" • البداية " + String(c.startDate || c.start)) : "";
-          const de = (c.endDate || c.end) ? (" • النهاية " + String(c.endDate || c.end)) : "";
+          /* الحقول اللي بتتكتب فعلاً في قاعدة البيانات: status (active/completed/cancelled) و registrationPaused.
+             registrationOpen / open / startDate / endDate مش بيتكتبوا خالص، فكانت كل بطولة بتوصف للمدرب إنها "شغالة" بلا تواريخ. */
+          const stStatus = String(c.status || "");
+          const stDone = stStatus === "completed" || stStatus === "cancelled" || !!c.archived;
+          const st = stDone ? (stStatus === "cancelled" ? "اتلغت" : "خلصت")
+                            : (c.registrationPaused ? "شغالة والتسجيل متوقف" : "شغالة والتسجيل مفتوح");
           const cm = (B.matches || []).filter(m => m && m.compId === c.id);
           const done = cm.filter(m => m.status === "completed");
           const playersIn = new Set();
           done.forEach(m => { if (m.homeName) playersIn.add(String(m.homeName).trim()); if (m.awayName) playersIn.add(String(m.awayName).trim()); });
           const lastRes = done.slice().sort((a, b) => Number((b.createdAt && b.createdAt.seconds) || 0) - Number((a.createdAt && a.createdAt.seconds) || 0))[0];
           const lastTxt = lastRes ? ` • آخر نتيجة ${lastRes.homeName} ${Number(lastRes.homeGoals) || 0}-${Number(lastRes.awayGoals) || 0} ${lastRes.awayName}` : "";
-          L.push(`- ${nm}: ${typ} • ${st} • ${playersIn.size} لاعب • ${done.length} ماتش معتمد${dt}${de}${lastTxt}`);
+          L.push(`- ${nm}: ${typ} • ${st} • ${playersIn.size} لاعب • ${done.length} ماتش معتمد${lastTxt}`);
         });
       } else {
         L.push("[البطولات والمسابقات] مفيش أي بطولة متسجلة في التطبيق دلوقتي.");
@@ -20723,7 +20748,9 @@ Object.assign(window, {
   }
   async function coachPostAsk(question, imageDoc, mode, requestId, context) {
     const ctl = (typeof AbortController !== "undefined") ? new AbortController() : null;
-    const timer = ctl ? setTimeout(() => { try { ctl.abort(); } catch (e) {} }, 45000) : null;
+    /* الخدمة بتاخد وقت معقول (سلسلة موديلات، محاولتين لكل واحد) — 90 ثانية بدل 45
+       عشان إجابة وصلت ما تترميش، والحساب ما يتحملش محاولة تانية */
+    const timer = ctl ? setTimeout(() => { try { ctl.abort(); } catch (e) {} }, 90000) : null;
     try {
       const user = auth.currentUser;
       await authReady();

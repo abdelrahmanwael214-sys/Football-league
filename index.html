@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.24.245">
+    <meta name="plh-build" content="2026.12.24.246">
     <meta name="mobile-web-app-capable" content="yes">
     <title>دوري المحترفين | Pro League Hub</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -2315,7 +2315,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
                 <span id="menuAlertDot" class="alert-dot hidden"></span>
             </button>
             <!-- نسخة التطبيق مكتوبة حرفيًا هنا: بتبان مع أول رسم للصفحة قبل أي داتا أو سكربت -->
-            <span id="plhVerChipTop" title="نسخة التطبيق اللي شغالة دلوقتي" style="font-size:9.5px;color:#64748b;font-weight:800;direction:ltr;letter-spacing:.3px;margin-inline-start:6px;white-space:nowrap;">v2026.12.24.245</span>
+            <span id="plhVerChipTop" title="نسخة التطبيق اللي شغالة دلوقتي" style="font-size:9.5px;color:#64748b;font-weight:800;direction:ltr;letter-spacing:.3px;margin-inline-start:6px;white-space:nowrap;">v2026.12.24.246</span>
 
             <div class="plh-head-grow"></div>
 
@@ -4391,7 +4391,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.24.245";
+        const PLH_APP_VERSION = "2026.12.24.246";
         try { window.PLH_APP_VERSION = PLH_APP_VERSION; } catch (e) {}
         function plhVerNum(v) { return String(v || "").split(/[^0-9]+/).filter(Boolean).map(Number); }
         function plhVerNewer(remote, local) {
@@ -19746,7 +19746,16 @@ const MK_W_DEFAULT = M.W_DEFAULT, MK_W_ORDER = M.W_ORDER, MK_W_LABEL = M.W_LABEL
 
 function mkAdminBox() { return document.getElementById("mkAdminBox"); }
 
+/* لوحة السوق لازم ترسم حاجة دايمًا: لو أي جزء رمى استثناء، بنرسم نسخة مبسطة بدل شاشة فاضية */
 function mkAdminRender() {
+    try { mkAdminRenderInner(); }
+    catch (e) {
+        console.warn("admin market render", e);
+        const box = mkAdminBox();
+        if (box) box.innerHTML = `<div class="mk-wrap"><div class="mk-admin"><div class="mk-admin-row"><span class="mk-admin-h">تحكم السوق</span></div><div class="mk-admin-holders">اللوحة اتعرضت في نسخة مبسطة — جزء من بيانات السوق مش موجود دلوقتي. الإعدادات والتحكم زي ما هم.</div><div class="mk-admin-actions"><button class="mk-btn mk-btn-gold" type="button" onclick="mkAdminRefresh()">حاول تاني</button></div></div></div>`;
+    }
+}
+function mkAdminRenderInner() {
     let box = mkAdminBox();
     if (!box) { try { mkAdminMount(); } catch (e) {} box = mkAdminBox(); }
     if (!box) return;

@@ -1,1 +1,1 @@
-{"version":"2026.12.24.245","built":"2026-12-23T21:13:00Z","note":"names pass: the signed-in user name and match team names wrap instead of clipping"}
+{"version":"2026.12.24.246","built":"2026-12-23T21:14:00Z","note":"admin market pane can never render blank: a failed section falls back to a simplified panel with a retry"}

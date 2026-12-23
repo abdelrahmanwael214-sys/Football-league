@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.24.122">
+    <meta name="plh-build" content="2026.12.24.123">
     <meta name="mobile-web-app-capable" content="yes">
     <title>دوري المحترفين | Pro League Hub</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -4274,7 +4274,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.24.122";
+        const PLH_APP_VERSION = "2026.12.24.123";
         function plhVerNum(v) { return String(v || "").split(/[^0-9]+/).filter(Boolean).map(Number); }
         function plhVerNewer(remote, local) {
             const a = plhVerNum(remote), b = plhVerNum(local);
@@ -19825,25 +19825,37 @@ Object.assign(window, {
     });
   }
   /* ---------- الصور: ضغط في المتصفح، تخزين على فايرستور، والوسيط بيقراها ---------- */
-  function compressImage(file) {
+  /* ضغط الصورة: بيصغّر المقاس وبيقلل الجودة لحد ما تدخل في حد الحجم المطلوب.
+     Firestore مستند واحد أقصى 1MB، والصورة بتتخزن inline، فالسقف الحقيقي هو طول الـ dataUrl. */
+  function compressImage(file, opts) {
+    const o = opts || {};
+    const maxStart = Number(o.max || 1100);
+    const target = Number(o.target || 520000);       /* طول dataUrl المستهدف */
+    const hardCap = Number(o.hardCap || 640000);
     return new Promise((resolve, reject) => {
       const url = URL.createObjectURL(file);
       const img = new Image();
       img.onload = () => {
         try {
-          const max = 1100;
-          let w = img.naturalWidth || img.width, h = img.naturalHeight || img.height;
-          if (Math.max(w, h) > max) { const k = max / Math.max(w, h); w = Math.round(w * k); h = Math.round(h * k); }
-          const cv = document.createElement("canvas");
-          cv.width = w; cv.height = h;
-          const ctx2 = cv.getContext("2d");
-          ctx2.fillStyle = "#ffffff"; ctx2.fillRect(0, 0, w, h);
-          ctx2.drawImage(img, 0, 0, w, h);
-          let q = 0.82, dataUrl = cv.toDataURL("image/jpeg", q);
-          while (dataUrl.length > 520000 && q > 0.4) { q -= 0.1; dataUrl = cv.toDataURL("image/jpeg", q); }
+          let max = maxStart;
+          let dataUrl = "";
+          for (let attempt = 0; attempt < 6; attempt++) {
+            let w = img.naturalWidth || img.width, h = img.naturalHeight || img.height;
+            if (Math.max(w, h) > max) { const k = max / Math.max(w, h); w = Math.round(w * k); h = Math.round(h * k); }
+            const cv = document.createElement("canvas");
+            cv.width = w; cv.height = h;
+            const ctx2 = cv.getContext("2d");
+            ctx2.fillStyle = "#ffffff"; ctx2.fillRect(0, 0, w, h);
+            ctx2.drawImage(img, 0, 0, w, h);
+            let q = 0.82;
+            dataUrl = cv.toDataURL("image/jpeg", q);
+            while (dataUrl.length > target && q > 0.4) { q -= 0.1; dataUrl = cv.toDataURL("image/jpeg", q); }
+            if (dataUrl.length <= hardCap) break;
+            max = Math.round(max * 0.72);                /* لسه كبير: نصغّر المقاس ونعيد */
+          }
           URL.revokeObjectURL(url);
-          if (dataUrl.length > 640000) return reject(new Error("الصورة كبيرة أوي — جرّب صورة أصغر."));
-          resolve({ dataUrl, mime: "image/jpeg", b64: dataUrl.split(",")[1] || "" });
+          if (dataUrl.length > hardCap) return reject(new Error("الصورة كبيرة أوي — جرّب صورة أصغر."));
+          resolve({ dataUrl, mime: "image/jpeg", b64: dataUrl.split(",")[1] || "", size: dataUrl.length });
         } catch (e) { URL.revokeObjectURL(url); reject(e); }
       };
       img.onerror = () => { URL.revokeObjectURL(url); reject(new Error("الصورة مش مقروءة — جرّب صورة تانية.")); };
@@ -19852,8 +19864,22 @@ Object.assign(window, {
   }
   async function uploadImage(img) {
     const id = "ci_" + String(C.pid || "x") + "_" + Date.now();
-    await setDoc(doc(db, "coach_images", id), { playerId: C.pid, mime: img.mime, b64: img.b64, at: Date.now(), createdAt: serverTimestamp() });
-    return id;
+    const row = { playerId: C.pid, mime: img.mime, b64: img.b64, bytes: (img.b64 || "").length, at: Date.now(), createdAt: serverTimestamp() };
+    try {
+      await setDoc(doc(db, "coach_images", id), row);
+      return id;
+    } catch (e) {
+      /* فشل أول مرة: بنصغّر أكتر ونحاول تاني — سكرين شوت الموبايل ممكن يعدي الحد */
+      console.warn("coach image upload attempt 1", e && e.code, e && e.message);
+      const small = img.smallB64 ? img.smallB64 : null;
+      if (small) {
+        try {
+          await setDoc(doc(db, "coach_images", id), Object.assign({}, row, { b64: small, bytes: small.length }), { merge: true });
+          return id;
+        } catch (e2) { console.warn("coach image upload attempt 2", e2 && e2.code, e2 && e2.message); throw e2; }
+      }
+      throw e;
+    }
   }
   /* فلتر قبل العرض: أي جملة فيها نتيجة أو خسائر مش موجودة في البيانات اللي اتبعتت بتتشال */
   function guardReply(txt, ctx) {
@@ -19908,6 +19934,13 @@ Object.assign(window, {
     if (img && !(await usageGate("img"))) return;
     C.busy = true;
     let imageDoc = null;
+    /* تشكيلة محفوظة: المدرب بيشوفها من نفسه لو السؤال عنها، من غير ما اللاعب يبعتها تاني */
+    if (!img && C.formation && C.formation.dataUrl && /(تشكيل|تشكيله|تشكيلة|خطة|خطط|مركز|مراكز|فريقي)/.test(String(q || ""))) {
+      try {
+        const small = C.formation.smallDataUrl || C.formation.dataUrl;
+        imageDoc = await uploadImage({ dataUrl: small, mime: "image/jpeg", b64: small.split(",")[1] || "" });
+      } catch (e) { console.warn("auto formation upload", e); }
+    }
     if (img) {
       C.imgBusy = true;
       render();
@@ -19915,7 +19948,13 @@ Object.assign(window, {
       catch (e) {
         console.warn("coach image upload", e);
         C.busy = false; C.imgBusy = false;
-        B.showToast("الصورة ما اترفعتش — جرّب تاني أو صورة أصغر", true);
+        const code = String((e && e.code) || "").toLowerCase();
+        const why = code.includes("permission") ? "مفيش صلاحية"
+          : code.includes("unavailable") || code.includes("network") ? "النت واقع"
+          : code.includes("resource-exhausted") || /quota/i.test(String(e && e.message)) ? "الحد اليومي"
+          : code.includes("invalid-argument") ? "الصورة أكبر من حد المستند"
+          : "";
+        B.showToast(why ? `الصورة ما اترفعتش — ${why}` : "الصورة ما اترفعتش — جرّب تاني أو صورة أصغر", true);
         render();
         return;
       }
@@ -21398,14 +21437,28 @@ Object.assign(window, {
   async function coachFormationSet(img) {
     const dataUrl = (img && (img.dataUrl || img.data)) || "";
     if (!dataUrl) throw new Error("مفيش صورة");
-    await B.setDoc(B.doc(B.db, "coach_images", formationId()), {
-      playerId: C.pid || "", data: dataUrl, w: (img && img.w) || 0, h: (img && img.h) || 0,
-      at: Date.now(), createdAt: B.serverTimestamp()
-    }, { merge: true });
-    C.formation = img;
+    /* نسخة صغيرة على مستند اللاعب نفسه: المدرب بيلاقيها في كل جلسة من غير أي قراءة زيادة،
+       ومحدش بيحتاج يبعتها تاني. الصورة الكبيرة بتتحفظ في coach_images للعرض. */
+    const small = (img && img.smallDataUrl) || dataUrl;
+    const patch = { form: { data: small, w: (img && img.w) || 0, h: (img && img.h) || 0, at: Date.now() } };
+    let savedOnPlayer = false;
+    try { await saveCoachField(C.pid, patch); savedOnPlayer = true; } catch (e) { console.warn("formation on player", e); }
+    try {
+      await B.setDoc(B.doc(B.db, "coach_images", formationId()), {
+        playerId: C.pid || "", data: dataUrl, w: (img && img.w) || 0, h: (img && img.h) || 0,
+        at: Date.now(), createdAt: B.serverTimestamp()
+      }, { merge: true });
+    } catch (e) { if (!savedOnPlayer) throw e; console.warn("formation big copy", e); }
+    C.formation = Object.assign({}, img, { dataUrl: dataUrl, smallDataUrl: small });
     return true;
   }
   async function coachFormationGet() {
+    /* الأول من مستند اللاعب (موجود في الذاكرة أصلًا) — من غير قراءة */
+    try {
+      const p = myPlayerDoc();
+      const f = p && p.coach && p.coach.form;
+      if (f && f.data) return { dataUrl: f.data, smallDataUrl: f.data, w: Number(f.w) || 0, h: Number(f.h) || 0, saved: true };
+    } catch (e) {}
     const snap = await B.getDoc(B.doc(B.db, "coach_images", formationId()));
     if (!snap || !snap.exists()) return null;
     const x = snap.data() || {};
@@ -21421,6 +21474,10 @@ Object.assign(window, {
     try {
       B.showToast("بنضغط الصورة…");
       const img = await compressImage(f);
+      try {
+        const small = await compressImage(f, { max: 720, target: 150000, hardCap: 200000 });
+        img.smallDataUrl = small.dataUrl;
+      } catch (e) { img.smallDataUrl = img.dataUrl; }
       await coachFormationSet(img);
       C.formation = img;
       B.showToast("صورة التشكيلة اتحفظت ✅");
@@ -21450,6 +21507,7 @@ Object.assign(window, {
     try {
       B.showToast("بنضغط الصورة…");
       C.img = await compressImage(f);
+      try { const sm = await compressImage(f, { max: 720, target: 150000, hardCap: 200000 }); C.img.smallB64 = sm.b64; } catch (e) {}
       render();
     } catch (e) { B.showToast(e && e.message ? e.message : "الصورة مش مقروءة", true); }
   };

@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.24.101">
+    <meta name="plh-build" content="2026.12.24.102">
     <meta name="mobile-web-app-capable" content="yes">
     <title>دوري المحترفين | Pro League Hub</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -4257,7 +4257,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.24.101";
+        const PLH_APP_VERSION = "2026.12.24.102";
         function plhVerNum(v) { return String(v || "").split(/[^0-9]+/).filter(Boolean).map(Number); }
         function plhVerNewer(remote, local) {
             const a = plhVerNum(remote), b = plhVerNum(local);
@@ -19976,6 +19976,7 @@ Object.assign(window, {
   /* مفيش رفع ملف خلاص — لو المايك مش شغال بنقول السبب بصراحة */
   function micFail(why) {
     const msg = why === "timeout" ? "المايك مش بيرد — التطبيق محتاج صلاحية الميكروفون من إعدادات الموبايل (صلاحيات التطبيق ← الميكروفون)، وبعدها جرّب تاني"
+      : why === "denied-final" ? "التسجيل محتاج صلاحية الميكروفون، وأول مرة ممكن يطلب صلاحية الكاميرا كمان (التطبيق بيستخدمها بس عشان يفتح المايك) — اقبل الاتنين وجرّب تاني"
       : why === "denied" ? "المايك مرفوض — افتح صلاحية المايك للتطبيق من إعدادات الموبايل وجرب تاني"
       : why === "insecure" ? "التسجيل محتاج اتصال آمن (https) — التطبيق لازم يفتح من الرابط الرسمي"
       : why === "unsupported" ? "الجهاز أو النسخة دي مش بتدعم التسجيل من جوه التطبيق"
@@ -19998,21 +19999,35 @@ Object.assign(window, {
     /* رد فوري على اللمسة الأول — قبل أي انتظار */
     const btn0 = document.getElementById("coMic");
     if (btn0) { btn0.classList.add("wait"); const sp0 = btn0.querySelector("span"); if (sp0) sp0.textContent = "…"; }
-    let stream;
+    let stream = null;
+    const withTimeout = (pr, ms) => Promise.race([pr, new Promise((_, rej) => setTimeout(() => { const er = new Error("mic timeout"); er.name = "TimeoutError"; rej(er); }, ms))]);
+    /* المحاولة الأولى: صوت بس، وبسرعة — لو الرد مش جاي بنكمّل على طول */
     try {
-      /* لو الـ WebView مش بيرد خالص على طلب المايك، بنقطع بعد 6 ثواني وبنقول السبب */
-      stream = await Promise.race([
-        navigator.mediaDevices.getUserMedia({ audio: true }),
-        new Promise((_, rej) => setTimeout(() => { const er = new Error("mic timeout"); er.name = "TimeoutError"; rej(er); }, 6000))
-      ]);
-    } catch (e) {
-      const nm = (e && e.name) || "";
-      if (btn0) btn0.classList.remove("wait");
-      micLog("denied:" + (nm || "err"));
-      micFail(nm === "TimeoutError" ? "timeout" : nm === "NotAllowedError" || nm === "SecurityError" ? "denied" : nm === "NotFoundError" ? "unsupported" : "denied");
-      return;
+      stream = await withTimeout(navigator.mediaDevices.getUserMedia({ audio: true }), 2000);
+      micLog("audio-only-ok");
+    } catch (e1) {
+      micLog("audio-only-failed:" + ((e1 && e1.name) || "err"));
+      /* غلاف الـ APK بيرد بس لما الطلب فيه كاميرا: بنطلب صوت+كاميرا، وبعدها نقفل الكاميرا فوراً */
+      try {
+        try { localStorage.setItem("plh_mic_retry", "1"); } catch (e) {}
+        if (btn0) { const sp1 = btn0.querySelector("span"); if (sp1) sp1.textContent = "…"; }
+        stream = await withTimeout(navigator.mediaDevices.getUserMedia({ audio: true, video: true }), 12000);
+        micLog("av-ok");
+      } catch (e2) {
+        const nm = (e2 && e2.name) || "";
+        if (btn0) btn0.classList.remove("wait");
+        micLog("av-failed:" + (nm || "err"));
+        micFail(nm === "NotFoundError" ? "unsupported" : "denied-final");
+        return;
+      }
+      /* الكاميرا تتقفل قبل التسجيل خالص — مفيش صورة ولا لمبة كاميرا */
+      try {
+        stream.getVideoTracks().forEach(t => { try { t.stop(); } catch (e) {} try { stream.removeTrack(t); } catch (e) {} });
+      } catch (e) {}
+      micLog("video-released");
     }
     if (btn0) btn0.classList.remove("wait");
+    try { localStorage.removeItem("plh_mic_retry"); } catch (e) {}
     try {
       const mime = (window.MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported("audio/webm")) ? "audio/webm" : "";
       const rec = mime ? new MediaRecorder(stream, { mimeType: mime }) : new MediaRecorder(stream);
@@ -20057,6 +20072,19 @@ Object.assign(window, {
     }
     return false;
   }
+  /* الغلاف بيعمل reload وقت ما بياخد صلاحيات من أندرويد — بنكمل المحاولة لوحدنا بعد الرجوع */
+  function coachMicResume() {
+    let flag = null;
+    try { flag = localStorage.getItem("plh_mic_retry"); } catch (e) {}
+    if (!flag) return;
+    const sec = document.getElementById("coachSec");
+    if (!sec || sec.classList.contains("hidden")) return;      /* مش في المدرب — نسيبها لما يفتحه */
+    try { localStorage.removeItem("plh_mic_retry"); } catch (e) {}
+    try { C.thread.msgs.push({ r: "c", t: "بكمل محاولة تشغيل المايك…", at: Date.now() }); render(); } catch (e) {}
+    startRecording();
+  }
+  setTimeout(() => { try { coachMicResume(); } catch (e) {} }, 3000);
+  setTimeout(() => { try { coachMicResume(); } catch (e) {} }, 9000);
   window.coachMic = () => {
     if (REC.on) { try { REC.rec.stop(); } catch (e) { recStopAll(); } return; }
     if (!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia && window.MediaRecorder)) {

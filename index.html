@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.24.218">
+    <meta name="plh-build" content="2026.12.24.219">
     <meta name="mobile-web-app-capable" content="yes">
     <title>دوري المحترفين | Pro League Hub</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -2280,7 +2280,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
                 <span id="menuAlertDot" class="alert-dot hidden"></span>
             </button>
             <!-- نسخة التطبيق مكتوبة حرفيًا هنا: بتبان مع أول رسم للصفحة قبل أي داتا أو سكربت -->
-            <span id="plhVerChipTop" title="نسخة التطبيق اللي شغالة دلوقتي" style="font-size:9.5px;color:#64748b;font-weight:800;direction:ltr;letter-spacing:.3px;margin-inline-start:6px;white-space:nowrap;">v2026.12.24.218</span>
+            <span id="plhVerChipTop" title="نسخة التطبيق اللي شغالة دلوقتي" style="font-size:9.5px;color:#64748b;font-weight:800;direction:ltr;letter-spacing:.3px;margin-inline-start:6px;white-space:nowrap;">v2026.12.24.219</span>
 
             <div class="plh-head-grow"></div>
 
@@ -4351,7 +4351,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.24.218";
+        const PLH_APP_VERSION = "2026.12.24.219";
         try { window.PLH_APP_VERSION = PLH_APP_VERSION; } catch (e) {}
         function plhVerNum(v) { return String(v || "").split(/[^0-9]+/).filter(Boolean).map(Number); }
         function plhVerNewer(remote, local) {
@@ -9592,6 +9592,17 @@ window.renderRRAdmin = renderRRAdmin;
 
         function renderAdminPackEditor() {
             const sel = $("pkEditSel"), prev = sel.value;
+            /* الباكدجات بتتقرا لما قسمها يفتح — لو الشاشة دي اتفتحت الأول، بنشغّل قراءتها
+               ونعيد الرسم بدل ما نقول "أنشئ باكدج أولاً" وفيه باكدج موجود فعلاً */
+            if (!packsCache.length) {
+                try { watchPacks(); } catch (e) { console.warn("packs lazy", e); }
+                if (!renderAdminPackEditor._wait) {
+                    renderAdminPackEditor._wait = setTimeout(() => {
+                        renderAdminPackEditor._wait = null;
+                        try { renderAdminPackEditor(); } catch (e) {}
+                    }, 1200);
+                }
+            }
             sel.innerHTML = packsCache.length ? packsCache.map(p => `<option value="${p.id}">${esc(p.icon || "🎁")} ${esc(p.name)} (${p.price}ن • حد ${p.maxOpens ?? 1})</option>`).join("") : `<option value="">أنشئ باكدج أولاً...</option>`;
             if (prev && packsCache.some(p => p.id === prev)) sel.value = prev;
 
@@ -13775,7 +13786,7 @@ function clipsOnAuthChange() {
     clipVotesReady = false;
     plhVotesFull = false; plhGateVotes = []; plhGateClips = []; plhGateReady = false; plhGateRoundKey = "";
     clipPlayBusy = false;
-    try { if (clpState) clpClose(true); } catch (e) {}
+    try { if (clpState) clpStop(); } catch (e) {}   /* clpClose مكانش موجود — clpStop هي اللي بتقفل المشغل */
     if (uid) { try { if (plhNavCur() === "clipsSec") clipsBoot(true); } catch (e) {} clipsScheduleRender(); }
     else { clipsScheduleRender(); }
     try { plhVoteGateRefresh(); } catch (e) {}
@@ -15372,6 +15383,14 @@ async function plhPresenceRender(force) {
 }
 /* كل اللاعبين، وكل واحد جانب اسمه نسخته من مستند الظهور.
    اللاعب اللي مستنده مش موجود خالص = جهاز على نسخة قديمة مبتكتبش ظهور. */
+/* شارة النسخة جانب اسم اللاعب في المتواجدين — الدالة دي كانت بتتنادى ومش موجودة خالص */
+function plhPresenceVerBadge(r) {
+    if (!r || !r.hasPresence) return "";
+    const v = String(r.appVersion || "");
+    if (!v) return `<span class="badge badge-gold" title="الجهاز ما بعتش رقم النسخة">نسخة غير معروفة</span>`;
+    if (v === String(PLH_APP_VERSION)) return `<span class="badge badge-emerald" title="على آخر نسخة">آخر نسخة</span>`;
+    return `<span class="badge badge-gold" title="على نسخة أقدم">نسخة ${esc(v)}</span>`;
+}
 function plhPresenceRows() {
     const byId = {};
     (plhPresenceCache || []).forEach(r => { const k = normId(r.id); if (k) byId[k] = r; });

@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.24.221">
+    <meta name="plh-build" content="2026.12.24.222">
     <meta name="mobile-web-app-capable" content="yes">
     <title>دوري المحترفين | Pro League Hub</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -2280,7 +2280,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
                 <span id="menuAlertDot" class="alert-dot hidden"></span>
             </button>
             <!-- نسخة التطبيق مكتوبة حرفيًا هنا: بتبان مع أول رسم للصفحة قبل أي داتا أو سكربت -->
-            <span id="plhVerChipTop" title="نسخة التطبيق اللي شغالة دلوقتي" style="font-size:9.5px;color:#64748b;font-weight:800;direction:ltr;letter-spacing:.3px;margin-inline-start:6px;white-space:nowrap;">v2026.12.24.221</span>
+            <span id="plhVerChipTop" title="نسخة التطبيق اللي شغالة دلوقتي" style="font-size:9.5px;color:#64748b;font-weight:800;direction:ltr;letter-spacing:.3px;margin-inline-start:6px;white-space:nowrap;">v2026.12.24.222</span>
 
             <div class="plh-head-grow"></div>
 
@@ -4351,7 +4351,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.24.221";
+        const PLH_APP_VERSION = "2026.12.24.222";
         try { window.PLH_APP_VERSION = PLH_APP_VERSION; } catch (e) {}
         function plhVerNum(v) { return String(v || "").split(/[^0-9]+/).filter(Boolean).map(Number); }
         function plhVerNewer(remote, local) {
@@ -20672,8 +20672,10 @@ Object.assign(window, {
      (وسقف ٧٥٠ كيلو لأن الصورة بتركب جوه مستند ١ ميجا). الجودة بتنزل خطوة خطوة لو لسه كبيرة. */
   const COACH_IMG_MAX_EDGE = 1440;
   const COACH_IMG_QUALITY = 0.90;
-  const COACH_IMG_TARGET_BYTES = 600000;
-  const COACH_IMG_HARD_BYTES = 750000;
+  /* الهدف لازم يفضل تحت حد المستند (1MB) بعد الـ base64 اللي بيزيد 33%:
+     ٤٥٠ كيلو بايت = حوالي ٦٠٠ كيلو في المستند، فسكرين شوت الموبايل بيدخل من غير رفض */
+  const COACH_IMG_TARGET_BYTES = 450000;
+  const COACH_IMG_HARD_BYTES = 560000;
   function dataUrlBytes(u) { const b = String(u || "").split(",")[1] || ""; return Math.floor(b.length * 3 / 4); }
   function compressImage(file, opts) {
     const o = opts || {};
@@ -20698,7 +20700,15 @@ Object.assign(window, {
             let q = Number(o.q || COACH_IMG_QUALITY);
             dataUrl = cv.toDataURL("image/jpeg", q);
             /* الجودة بتنزل ٠.٠٥ كل خطوة، والمقاس بيفضل ١٤٤٠ — الوضوح أهم من الحجم */
-            while (dataUrlBytes(dataUrl) > target && q > 0.6) { q -= 0.05; dataUrl = cv.toDataURL("image/jpeg", q); }
+            while (dataUrlBytes(dataUrl) > target && q > 0.55) { q -= 0.05; dataUrl = cv.toDataURL("image/jpeg", q); }
+            /* لسه فوق السقف؟ بنصغّر المقاس كمان بدل ما نرفض الصورة */
+            while (dataUrlBytes(dataUrl) > hardCap && Math.max(w, h) > 720) {
+              w = Math.round(w * 0.85); h = Math.round(h * 0.85);
+              cv.width = w; cv.height = h;
+              ctx2.fillStyle = "#ffffff"; ctx2.fillRect(0, 0, w, h);
+              ctx2.drawImage(img, 0, 0, w, h);
+              dataUrl = cv.toDataURL("image/jpeg", Math.max(0.6, q));
+            }
             if (dataUrlBytes(dataUrl) <= hardCap) break;
             max = Math.round(max * 0.9);                 /* لسه فوق السقف: نصغّر شوية ونعيد */
           }
@@ -22284,7 +22294,12 @@ Object.assign(window, {
         ? `<div class="co-ava-me">${esc(String((p.name || "?").trim().charAt(0)))}</div>`
         : `<div class="co-ava-coach"><img src="coach_avatar_small.png" alt="" onload="this.parentNode.classList.add('on')" onerror="this.parentNode.classList.add('noimg');this.remove()"><span>م</span></div>`;
       const avaCell = lastOfGroup ? ava : `<div class="co-ava-ghost"></div>`;
-      const body = `${m.img ? `<img class="co-img" src="${m.img}" alt="">` : (m.imgDoc ? `<div class="co-img-ph" onclick="coachLoadImg('${esc(m.imgDoc)}')">📷 صورة — اضغط لعرضها</div>` : "")}${m.voice ? `<div class="co-myvoice"><button class="co-myvoice-btn" type="button" onclick="coachPlayMine(${i})">${(window.__minePlaying === i) ? "■" : "▶"}</button><span class="co-myvoice-dur">${m.sending ? "بيتبعت…" : (m.voice.dur ? m.voice.dur + "″" : "🎙️")}</span>${m.failed ? `<span class="co-myvoice-dur" style="color:#fca5a5">ما اتبعتش</span>` : ""}</div>${m.t ? `<div class="co-myvoice-txt">${fmt(m.t)}</div>` : ""}` : fmt(m.t)}`;
+      /* الصور في بلوك لوحدها فوق النص: مفيش تراكب مع كلام الرد، وأكتر من صورة بتترتب تحت بعض */
+      const imgList = (Array.isArray(m.imgs) && m.imgs.length) ? m.imgs.filter(Boolean) : (m.img ? [m.img] : []);
+      const imgBlock = imgList.length
+        ? `<div class="co-imgs">${imgList.map(src => `<img class="co-img" src="${src}" alt="" loading="lazy">`).join("")}</div>`
+        : (m.imgDoc ? `<div class="co-img-ph" onclick="coachLoadImg('${esc(m.imgDoc)}')">📷 صورة — اضغط لعرضها</div>` : "");
+      const body = `${imgBlock}${m.t ? `<div class="co-txt">${fmt(m.t)}</div>` : ""}${m.voice ? `<div class="co-myvoice"><button class="co-myvoice-btn" type="button" onclick="coachPlayMine(${i})">${(window.__minePlaying === i) ? "■" : "▶"}</button><span class="co-myvoice-dur">${m.sending ? "بيتبعت…" : (m.voice.dur ? m.voice.dur + "″" : "🎙️")}</span>${m.failed ? `<span class="co-myvoice-dur" style="color:#fca5a5">ما اتبعتش</span>` : ""}</div>${m.t ? `<div class="co-myvoice-txt">${fmt(m.t)}</div>` : ""}` : ""}`;
       const txtLen = mine ? 0 : speakable(m.t).length;
       const vbOn = !mine && !m.err && TTS_OK && C.voiceOn && st.voiceLeft > 0 && txtLen > 0 && txtLen <= TTS_MAX_CHARS && vbState(i).state !== "fail";
       const cardHTML = (m.card && C.pendingCmd) ? adminCardHTML() : "";
@@ -22825,7 +22840,7 @@ Object.assign(window, {
     if (input) input.value = "";
     if (!f) return;
     if (!/^image\//.test(f.type || "")) return B.showToast("ده مش ملف صورة", true);
-    if (f.size > 12 * 1024 * 1024) return B.showToast("الصورة كبيرة أوي — الحد 12 ميجا", true);
+    if (f.size > 30 * 1024 * 1024) return B.showToast("الصورة كبيرة أوي — الحد 30 ميجا", true);
     try {
       B.showToast("بنضغط الصورة…");
       const img = await compressImage(f);
@@ -22870,7 +22885,7 @@ Object.assign(window, {
     if (input) input.value = "";
     if (!f) return;
     if (!/^image\//.test(f.type || "")) return B.showToast("ده مش ملف صورة", true);
-    if (f.size > 12 * 1024 * 1024) return B.showToast("الصورة كبيرة أوي — الحد 12 ميجا", true);
+    if (f.size > 30 * 1024 * 1024) return B.showToast("الصورة كبيرة أوي — الحد 30 ميجا", true);
     try {
       B.showToast("بنضغط الصورة…");
       C.img = await compressImage(f);
@@ -23045,7 +23060,11 @@ Object.assign(window, {
     .co-prev img{max-width:100%;max-height:180px;border-radius:10px;object-fit:contain}
     .co-prev-x{position:absolute;top:6px;left:6px;width:24px;height:24px;border-radius:50%;background:rgba(15,23,42,.85);color:#fca5a5;display:flex;align-items:center;justify-content:center;font-weight:900;font-size:12px;cursor:pointer;border:1px solid #475569}
     .co-prev-t{font-size:10px;color:#94a3b8;font-weight:800}
-    .co-img{display:block;max-width:100%;max-height:240px;border-radius:10px;margin-bottom:6px;object-fit:contain}
+    .co-imgs{display:flex;flex-direction:column;gap:6px;width:100%;max-width:100%;position:relative;z-index:0}
+    .co-img{display:block;position:static !important;float:none !important;max-width:100%;width:auto;height:auto;max-height:240px;border-radius:10px;object-fit:contain;background:#0b1220}
+    .co-txt{display:block;white-space:pre-wrap;word-break:break-word}
+    .co-bub{display:flex;flex-direction:column;align-items:stretch;gap:4px;overflow:visible}
+    .co-bub .co-txt:last-child,.co-bub .co-myvoice:last-child{margin-bottom:0}
     .co-form{background:linear-gradient(160deg,#0e1929,#0b1524 70%);border:1px solid #22304a;border-radius:16px;padding:12px;display:flex;flex-direction:column;gap:8px}
     .co-form-h{font-size:12.5px;font-weight:900;color:#fcd34d}
     .co-form-img{width:100%;max-height:190px;object-fit:contain;border-radius:10px;background:#0a1220}

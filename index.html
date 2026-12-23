@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.24.217">
+    <meta name="plh-build" content="2026.12.24.218">
     <meta name="mobile-web-app-capable" content="yes">
     <title>دوري المحترفين | Pro League Hub</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -2280,7 +2280,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
                 <span id="menuAlertDot" class="alert-dot hidden"></span>
             </button>
             <!-- نسخة التطبيق مكتوبة حرفيًا هنا: بتبان مع أول رسم للصفحة قبل أي داتا أو سكربت -->
-            <span id="plhVerChipTop" title="نسخة التطبيق اللي شغالة دلوقتي" style="font-size:9.5px;color:#64748b;font-weight:800;direction:ltr;letter-spacing:.3px;margin-inline-start:6px;white-space:nowrap;">v2026.12.24.217</span>
+            <span id="plhVerChipTop" title="نسخة التطبيق اللي شغالة دلوقتي" style="font-size:9.5px;color:#64748b;font-weight:800;direction:ltr;letter-spacing:.3px;margin-inline-start:6px;white-space:nowrap;">v2026.12.24.218</span>
 
             <div class="plh-head-grow"></div>
 
@@ -4351,7 +4351,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.24.217";
+        const PLH_APP_VERSION = "2026.12.24.218";
         try { window.PLH_APP_VERSION = PLH_APP_VERSION; } catch (e) {}
         function plhVerNum(v) { return String(v || "").split(/[^0-9]+/).filter(Boolean).map(Number); }
         function plhVerNewer(remote, local) {
@@ -13385,7 +13385,27 @@ window.clipsVote = async (type, clipId) => {
                 try { await updateDoc(doc(db, "clips", clipId), { votes: kindCount(clipId) }); } catch (e) { console.warn("clip votes field", e); }
             }
         } catch (e) { console.warn("vote count sync", e); }
-        showToast(prev ? "صوتك اتغيّر" : "صوتك اتسجل");
+        /* نقطة لكل صوت: القفل مفتاحه (الجولة + اللاعب + القسم) فمستحيل يتدفع مرتين،
+           وتغيير الصوت بيحتفظ بالنقطة الأصلية لأنه بيستخدم نفس القفل. */
+        let voteAwardLine = "";
+        try {
+            const lockRef = doc(db, "clip_vote_awards", `${round.id}__${currentUser.id}__${kind}`);
+            let locked = false;
+            try { const ls = await getDoc(lockRef); locked = !!(ls && ls.exists()); } catch (e) { console.warn("vote award check", e); }
+            if (locked) {
+                voteAwardLine = " • النقطة محفوظة من صوتك الأول";
+            } else {
+                const paidVote = await adjustPoints(currentUser.id, currentUser.name || currentUser.id, 1,
+                    `نقطة تصويت — ${CLIP_TYPE_LABEL[kind]}${round.title ? " في " + round.title : ""}`, false);
+                if (paidVote !== false) {
+                    try {
+                        await setDoc(lockRef, { roundId: round.id, playerId: currentUser.id, kind, clipId, points: 1, paid: true, at: Date.now() }, { merge: true });
+                        voteAwardLine = " • +1 نقطة";
+                    } catch (e) { console.warn("vote award lock", e); }
+                }
+            }
+        } catch (e) { console.warn("vote award", e); }
+        showToast((prev ? "صوتك اتغيّر" : "صوتك اتسجل") + voteAwardLine);
         clipsRenderFeed();
     } catch (e) {
         console.error(e);

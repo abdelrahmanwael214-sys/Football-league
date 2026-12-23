@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.24.164">
+    <meta name="plh-build" content="2026.12.24.165">
     <meta name="mobile-web-app-capable" content="yes">
     <title>دوري المحترفين | Pro League Hub</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -4348,7 +4348,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.24.164";
+        const PLH_APP_VERSION = "2026.12.24.165";
         try { window.PLH_APP_VERSION = PLH_APP_VERSION; } catch (e) {}
         function plhVerNum(v) { return String(v || "").split(/[^0-9]+/).filter(Boolean).map(Number); }
         function plhVerNewer(remote, local) {
@@ -4932,6 +4932,7 @@ window.plhDebugRole = () => {
             return code === "resource-exhausted" || /quota/i.test(msg) || /RESOURCE_EXHAUSTED/i.test(msg);
         }
         function plhQuotaBanner() {
+            try { window.__plhQuotaDown = true; } catch (e) {}
             if (plhQuotaShown) return;
             plhQuotaShown = true;
             try {
@@ -4947,6 +4948,7 @@ window.plhDebugRole = () => {
         let plhQuotaStop = false;
         function plhQuotaStopAll() {
             plhQuotaStop = true;
+            try { window.__plhQuotaDown = true; } catch (e) {}
             try {
                 (PLH_WATCH || []).forEach(e => {
                     if (e.unsub) { try { e.unsub(); } catch (x) {} e.unsub = null; }
@@ -19452,7 +19454,8 @@ Object.assign(window, {
     const trophies=Number(mine.trophies||0)||0;
     const comps=(B.comps||[]).filter(x=>x&&(x.name||x.title)).map(x=>({name:x.name||x.title,type:x.type||"",status:x.status||"",start:x.startDate||x.start||"",end:x.endDate||x.end||""}));
     const ranking=sorted.slice(0,10).map((x,i)=>({rank:i+1,name:x.name||"",points:Number(x.points||0),trophies:Number(x.trophies||0)}));
-    return {id:mine.id,name,points:Number(mine.points||0)||0,rank:rank||0,total:players.length,trophies,clipWins,last,all,last10,last20,periods,opponents,monthly:Object.values(monthly).sort((a,b)=>a.month.localeCompare(b.month)).slice(-12),holdings,price,value,joined:mine.createdAt?fmtDay((mine.createdAt.seconds||0)*1000):"",formation:mine.formation||mine.formationName||coach.formation||"",coachName:mine.coachName||mine.managerName||"",squad:mine.squad||mine.players||null,formationImageSaved:!!form.data,coachMemory:Array.isArray(coach.aiMemory)?coach.aiMemory.slice(-12):[],coachReports:Array.isArray(coach.reports)?coach.reports.slice(-8):[],comps,ranking};
+    const _l5=last||[]; const _aggs={wins:_l5.filter(x=>x.res==="فوز").length,draws:_l5.filter(x=>x.res==="تعادل").length,losses:_l5.filter(x=>x.res==="خسارة").length,gf:_l5.reduce((s,x)=>s+x.gf,0),ga:_l5.reduce((s,x)=>s+x.ga,0)};
+    return {id:mine.id,name,points:Number(mine.points||0)||0,rank:rank||0,total:players.length,trophies,clipWins,last,all,last10,last20,periods,opponents,wins:_aggs.wins,draws:_aggs.draws,losses:_aggs.losses,gf:_aggs.gf,ga:_aggs.ga,monthly:Object.values(monthly).sort((a,b)=>a.month.localeCompare(b.month)).slice(-12),holdings,price,value,joined:mine.createdAt?fmtDay((mine.createdAt.seconds||0)*1000):"",formation:mine.formation||mine.formationName||coach.formation||"",coachName:mine.coachName||mine.managerName||"",squad:mine.squad||mine.players||null,formationImageSaved:!!form.data,coachMemory:Array.isArray(coach.aiMemory)?coach.aiMemory.slice(-12):[],coachReports:Array.isArray(coach.reports)?coach.reports.slice(-8):[],comps,ranking};
   }
 
   function ctxLine(c) {
@@ -20124,6 +20127,11 @@ Object.assign(window, {
     }
     try {
       await setDoc(doc(db, "coach_threads", C.pid), { M: _patchM, open: !!th.open, startedAt: Number(th.startedAt || 0) || 0, updatedAt: serverTimestamp(), localStamp: stamp }, { merge: !_tooBig });
+      th.savedAt = stamp;
+      window.__plhThreadDirty = false;
+      let _hadUnsent = false;
+      (th.msgs || []).forEach(m => { if (m && m.unsent) { m.unsent = false; _hadUnsent = true; } });
+      if (_hadUnsent) { try { localStorage.setItem("plh_coach_th_" + C.pid, JSON.stringify(th)); render(); } catch (e) {} }
       return;
     } catch (e) {
       /* ما نعلنش فشل غير لما نتأكد: قراءة واحدة للمستند ومقارنة */
@@ -20145,6 +20153,18 @@ Object.assign(window, {
         : code.includes("resource-exhausted") || /quota/i.test(msg) ? "الحد اليومي"
         : "";
       console.warn("coach save", e);
+      /* الداتابيز واقعة (حد يومي): مفيش توست لكل رسالة — البانر ظاهر أصلاً،
+         والرسايل بتتعلّم «مش متسجلة» وبتفضل محفوظة على الجهاز لحد ما الكتابة ترجع. */
+      if (window.__plhQuotaDown || why === "الحد اليومي" || code.includes("resource-exhausted")) {
+        try {
+          const _savedAt = Number(th.savedAt || 0);
+          (th.msgs || []).forEach(m => { if (m && Number(m.at || 0) > _savedAt) m.unsent = true; });
+          window.__plhThreadDirty = true;
+          localStorage.setItem("plh_coach_th_" + C.pid, JSON.stringify(th));
+          try { render(); } catch (x) {}
+        } catch (x) {}
+        return;
+      }
       const _now2 = Date.now();
       if (!window.__plhSaveToastAt || _now2 - window.__plhSaveToastAt > 5000) {
         window.__plhSaveToastAt = _now2;
@@ -20152,6 +20172,16 @@ Object.assign(window, {
       }
     }
   }
+  /* لما التطبيق يرجع للمقدمة: لو فيه رسايل ما اتسجلتش، بنحاول تاني مرة واحدة */
+  try {
+    document.addEventListener("visibilitychange", () => {
+      if (document.hidden) return;
+      if (!window.__plhThreadDirty) return;
+      if (window.__plhQuotaDown) return;
+      try { saveThread().catch(() => {}); } catch (e) {}
+    });
+  } catch (e) {}
+
   async function startSession() {
     const p = myPlayerDoc();
     const st = cState(p);
@@ -21992,7 +22022,8 @@ Object.assign(window, {
         : `<div class="co-bub ${mine ? "me" : "coach"} ${m.err ? "err" : ""}">${body}</div>`;
       const time = new Date(Number(m.at) || Date.now()).toLocaleTimeString("ar-EG", { hour: "2-digit", minute: "2-digit" });
       const spk = (!mine && !m.err && TTS_OK && st.voiceLeft > 0 && !vbOn && txtLen > 0 && txtLen <= TTS_MAX_CHARS) ? `<button class="co-spk${C.speaking === i ? " on" : ""}" type="button" onclick="coachSpeak(${i})" title="اسمع الرد"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${C.speaking === i ? '<rect x="7" y="7" width="10" height="10" rx="2" fill="currentColor" stroke="none"/>' : '<path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M18.5 5.5a9 9 0 0 1 0 13"/>'}</svg></button>` : "";
-      const meta = (lastOfGroup || spk) ? `<div class="co-time">${spk}${lastOfGroup ? time + (mine && answered ? ` <span class="co-read">مقروء</span>` : "") : ""}</div>` : "";
+      const saveMark = mine ? (m.unsent ? ` <span class="co-read" style="color:#fca5a5">مش متسجلة</span>` : (answered ? ` <span class="co-read">مقروء</span>` : "")) : "";
+      const meta = (lastOfGroup || spk) ? `<div class="co-time">${spk}${lastOfGroup ? time + saveMark : ""}</div>` : "";
       return `<div class="co-row ${mine ? "me" : "coach"}${firstOfGroup ? " first" : ""}${lastOfGroup ? " last" : ""}">
           ${avaCell}
           <div class="co-bcol">

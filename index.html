@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.24.112">
+    <meta name="plh-build" content="2026.12.24.113">
     <meta name="mobile-web-app-capable" content="yes">
     <title>دوري المحترفين | Pro League Hub</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -4270,7 +4270,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.24.112";
+        const PLH_APP_VERSION = "2026.12.24.113";
         function plhVerNum(v) { return String(v || "").split(/[^0-9]+/).filter(Boolean).map(Number); }
         function plhVerNewer(remote, local) {
             const a = plhVerNum(remote), b = plhVerNum(local);
@@ -5425,6 +5425,7 @@ window.plhDebugRole = () => {
                 if (entry.unsub || !entry.canLive || !entry.wantLive || plhWatchPaused) return;
                 entry.unsub = onSnapshot(ref, (snap) => {
                     const docs = snap.docs.map(d => ({ id: d.id, data: d.data() }));
+                    try { window.__PLH_READS = (window.__PLH_READS || 0) + docs.length; } catch (e) {}
                     entry.readAt = Date.now();
                     entry.partial = false;
                     plhCacheSet(name, docs);
@@ -10118,9 +10119,10 @@ window.renderRRAdmin = renderRRAdmin;
         };
 
         // Periodic refresh for expiring timed titles
+        /* إعادة رسم محلية بس، وكل 5 دقايق، ومش في الخلفية — مفيش أي قراءة هنا */
         setInterval(() => {
-            if (currentUser) { renderHome(); renderStandings(); renderMatches(); renderWallet(); }
-        }, 60000);
+            if (currentUser && !document.hidden) { renderHome(); renderStandings(); renderMatches(); renderWallet(); }
+        }, 5 * 60 * 1000);
 
         // ===== قاعة الجوائز (TROPHY HALL) — كل كأس محسوب من بيانات التطبيق نفسها =====
         const TRH_LEVEL_STEP = 2; // كل كأسين = مستوى واحد
@@ -14769,25 +14771,26 @@ function plhPresenceMount() {
         plhPresenceRender(false);   /* القراءة بتحصل لو الكاش عدّى دقيقة */
     } catch (e) { console.warn("presence mount", e); }
 }
-let plhPresenceTick = null;
+/* المتواجدون: مستمع واحد بس، ومفيش أي قراءة دورية. القائمة بتتحدّث لما مستند ظهور يتغيّر. */
+let plhPresenceUnsub = null;
 function plhPresenceWatch(on) {
-    if (plhPresenceTick) { clearInterval(plhPresenceTick); plhPresenceTick = null; }
+    if (plhPresenceUnsub) { try { plhPresenceUnsub(); } catch (e) {} plhPresenceUnsub = null; }
     if (!on) return;
-    /* الصندوق مفتوح قصاد المدير: نعيد الرسم كل 20 ثانية من الكاش، ونقرا من السيرفر كل دقيقة */
-    plhPresenceTick = setInterval(() => {
-        const box = document.getElementById("presenceBox");
-        if (!box || !box.isConnected || document.hidden) return;
-        if (Date.now() - plhPresenceLoadedAt > 60 * 1000) { plhPresenceRender(true); return; }
-        plhPresencePaint(box);
-    }, 20000);
+    try {
+        plhPresenceUnsub = onSnapshot(collection(db, PLH_PRESENCE_COL), (snap) => {
+            plhPresenceCache = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+            plhPresenceLoadedAt = Date.now();
+            const box = document.getElementById("presenceBox");
+            if (box && box.isConnected) plhPresencePaint(box);
+        }, (e) => { console.warn("presence watch", e); });
+    } catch (e) { console.warn("presence watch start", e); }
 }
 async function plhPresenceRender(force) {
     const box = document.getElementById("presenceBox");
     if (!box) return;
     if (!isAdminUser()) { try { box.remove(); } catch (e) {} return; }   /* مش مدير = نشيل الصندوق خالص، مش نسيب مكانه فاضي */
-    /* كاش دقيقة: فتح الصندوق أكتر من مرة مش بيقرا presence كل مرة */
-    const fresh = force === true || !plhPresenceCache.length || (Date.now() - plhPresenceLoadedAt > 60 * 1000);
-    if (!fresh) { plhPresencePaint(box); return; }
+    /* المستمع هو اللي بيجيب البيانات — مفيش قراءة هنا غير أول مرة لو مفيش كاش */
+    if (plhPresenceUnsub || plhPresenceCache.length) { plhPresencePaint(box); return; }
     box.innerHTML = `<div class="panel"><div class="sec-head"><div class="sec-title"><i data-lucide="users"></i><span>المتواجدون</span></div></div><div class="empty">بنقرا آخر ظهور…</div></div>`;
     try {
         const snap = await getDocs(collection(db, PLH_PRESENCE_COL));
@@ -14854,7 +14857,8 @@ function plhPresencePaint(box) {
             <span class="badge badge-emerald">${onN} دلوقتي من ${rows.length}</span>
             ${unregN ? `<span class="badge badge-red">${unregN} مش مسجل</span>` : ""}
             ${oldN ? `<span class="badge badge-gold">${oldN} على نسخة قديمة</span>` : ""}
-            <button class="btn btn-ghost btn-sm" type="button" onclick="plhPresenceRender(true)">تحديث</button></div>
+            <span class="badge" title="عدد المستندات اللي اتقرأت من أول ما فتحت التطبيق">قراءات الجلسة ${Number(window.__PLH_READS || 0)}</span>
+            </div>
         <div class="vg-adm-list">
             ${rows.length ? rows.map(r => {
                 const beat = r.hasPresence ? esc(plhAgoText(r.lastSeenAt)) : "";
@@ -14921,6 +14925,8 @@ window.PLH_BRIDGE = {
     go: (s) => switchSec(s),
     dayNum: (ms) => plhLocalDayNum(ms == null ? Date.now() : ms),
     money: (n) => (Math.round((Number(n) || 0) * 100) / 100).toLocaleString("en-US"),
+    /* عدّاد قراءات للتشخيص بس — بيعد مستندات القراءات اللي بتعدي من الجسر */
+    reads: () => Number(window.__PLH_READS || 0),
     refresh: () => { try { scheduleFullRender(); } catch (e) {} },
     settlePredictions: (m, hg, ag) => { try { return settleMatchPredictions(m, hg, ag); } catch (e) { return null; } },
     settleWager: (m, w, l) => { try { return settleBountyAndWager(m, w, l); } catch (e) { return null; } },

@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.24.136">
+    <meta name="plh-build" content="2026.12.24.139">
     <meta name="mobile-web-app-capable" content="yes">
     <title>دوري المحترفين | Pro League Hub</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -2894,10 +2894,11 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
 /* اللقب بيظهر في جداول الترتيب — بيتخفي بس في جدول المحفظة المضغوط */
         .plh-wallet-table .plh-nm-top .title-chip, .plh-wallet-table .plh-nm-top .bounty-chip { display: none; }
         /* ===== الاسم واللقب على سطر واحد — اللقب جانب الاسم مش تحته ===== */
-        .plh-nm-line { display: flex; align-items: center; gap: 5px; min-width: 0; max-width: 100%; flex-wrap: nowrap; justify-content: flex-start; }
-        .plh-nm-line .plh-nm-name { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-        .plh-nm-line > .clickable-name { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-        .plh-nm-line > .title-chip, .plh-nm-line > .bounty-chip { flex: 0 0 auto; white-space: nowrap; margin: 0; align-self: center; max-width: calc(100% - 26px); overflow: hidden; text-overflow: ellipsis; }
+        .plh-nm-line { display: flex; align-items: center; gap: 4px; min-width: 0; max-width: 100%; flex-wrap: wrap; justify-content: flex-start; row-gap: 2px; }
+        .plh-nm-line .plh-nm-name { flex: 1 1 60px; min-width: 0; overflow: visible; text-overflow: clip; white-space: normal; overflow-wrap: anywhere; line-height: 1.35; }
+        .plh-nm-line > .clickable-name { flex: 1 1 60px; min-width: 0; overflow: visible; text-overflow: clip; white-space: normal; overflow-wrap: anywhere; }
+        .plh-nm-line > .title-chip, .plh-nm-line > .bounty-chip { flex: 0 1 auto; white-space: nowrap; margin: 0; align-self: center; max-width: 100%; overflow: hidden; text-overflow: ellipsis; font-size: 9px; }
+        .plh-nm-line > .role-chip { flex: 0 0 auto; margin: 0 2px 0 0; font-size: 8.5px; padding: 1px 5px; }
         .plh-nm-line .plh-nm-name { min-width: 22px; }
         .table-wrap .plh-nm-line .plh-nm-name, .table-wrap .plh-nm-line > .clickable-name { max-width: 88px; }
         .plh-nm-top .plh-nm-line { max-width: 100%; }
@@ -3953,6 +3954,57 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
   .co-admcard-sel{width:100%;margin-top:5px;padding:8px 10px;border-radius:10px;border:1px solid rgba(148,163,184,.45);background:#0f172a;color:#e2e8f0;font-size:12.5px;font-weight:800}
   .co-admcard-sel:focus{outline:none;border-color:#f59e0b}
     .co-mic.wait{opacity:.7}
+    /* ===== شيت عروض برو (تصميمه) ===== */
+    .plh-prosheet{background:radial-gradient(120% 90% at 80% 0%,#2a0b45 0%,#150722 45%,#0b0414 100%);border-radius:16px;padding:10px 8px 12px;border:1px solid rgba(168,85,247,.35);box-shadow:inset 0 0 40px rgba(124,58,237,.18)}
+    .plh-ps-head{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:8px}
+    .plh-ps-crownbig{color:#f5c453;filter:drop-shadow(0 0 6px rgba(245,196,83,.55))}
+    .plh-ps-crownbig svg{width:22px;height:22px}
+    .plh-ps-pill{flex:1 1 auto;display:flex;flex-direction:column;align-items:center;gap:1px;padding:4px 10px;border-radius:999px;background:linear-gradient(180deg,#f5c453,#c98a1d);border:1px solid #ffe9a8;box-shadow:0 0 12px rgba(245,196,83,.35)}
+    .plh-ps-pill b{font-size:11px;color:#2a1c00;font-weight:900;line-height:1.2}
+    .plh-ps-pill span{font-size:8px;color:#4a3300;font-weight:700}
+    .plh-ps-logo{display:flex;flex-direction:column;align-items:center;gap:1px;min-width:62px}
+    .plh-ps-logo b{font-size:11px;color:#e9d5ff;font-weight:900}
+    .plh-ps-logo span{font-size:7px;color:#a78bfa}
+    .plh-ps-title{margin:2px auto 10px;padding:5px 18px;border-radius:10px;border:1.5px solid #a855f7;background:linear-gradient(180deg,rgba(88,28,135,.85),rgba(59,7,100,.9));color:#f3e8ff;font-size:13px;font-weight:900;text-align:center;box-shadow:0 0 14px rgba(168,85,247,.45),inset 0 0 12px rgba(168,85,247,.25)}
+    .plh-ps-row{position:relative;display:flex;align-items:center;gap:6px;padding:8px 7px 9px;margin-bottom:9px;border-radius:13px;background:linear-gradient(180deg,#1c0b31,#12061f);border:1.5px solid var(--pb,#a855f7);box-shadow:0 0 10px rgba(168,85,247,.28),inset 0 0 18px rgba(88,28,135,.35)}
+    .plh-ps-badge{position:relative;flex:0 0 auto;width:54px;height:60px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;background:linear-gradient(180deg,var(--pa,#6d28d9),var(--pb,#a855f7));clip-path:polygon(50% 0%,100% 12%,100% 74%,50% 100%,0% 74%,0% 12%);filter:drop-shadow(0 2px 6px rgba(0,0,0,.5))}
+    .plh-ps-badge .plh-ps-crown{position:absolute;top:1px;color:#ffe9a8;line-height:0}
+    .plh-ps-badge .plh-ps-crown svg{width:11px;height:11px}
+    .plh-ps-en{margin-top:7px;font-size:9.5px;font-weight:900;color:#fff;text-align:center;line-height:1.15;letter-spacing:.2px;text-shadow:0 1px 3px rgba(0,0,0,.6)}
+    .plh-ps-price{flex:0 0 auto;width:66px;display:flex;flex-direction:column;align-items:center;gap:1px}
+    .plh-ps-amt{font-size:15.5px;font-weight:900;color:#f5c453;line-height:1.15;text-shadow:0 0 8px rgba(245,196,83,.4);white-space:nowrap}
+    .plh-ps-amt-free{color:#fff}
+    .plh-ps-dur{display:inline-flex;align-items:center;gap:3px;font-size:9.5px;font-weight:800;color:#dbeafe}
+    .plh-ps-buy{margin-top:4px;padding:3px 9px;border-radius:999px;border:1px solid #ffe9a8;background:linear-gradient(180deg,#f5c453,#d99a24);color:#2a1c00;font-size:9.5px;font-weight:900;cursor:pointer;white-space:nowrap;line-height:1.5}
+    .plh-ps-buy[disabled]{opacity:.5}
+    .plh-ps-trial{background:linear-gradient(180deg,#c084fc,#7c3aed);color:#fff;border-color:#e9d5ff}
+    .plh-ps-grid{flex:1 1 auto;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:1px;min-width:0}
+    .plh-ps-col{display:flex;flex-direction:column;align-items:center;gap:1px;min-width:0}
+    .plh-ps-ico{line-height:0;opacity:.95}
+    .plh-ps-num{font-size:11px;font-weight:900;color:#fff;line-height:1.1}
+    .plh-ps-lab{font-size:6.6px;font-weight:800;text-align:center;line-height:1.1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+    .plh-ps-maxline{flex:1 1 auto;display:flex;align-items:center;gap:6px;font-size:9.5px;font-weight:800;color:#e879f9;line-height:1.4;min-width:0}
+    .plh-ps-inf{font-size:22px;font-weight:900;color:#c084fc;line-height:1}
+    .plh-ps-ribbon{position:absolute;left:8%;right:8%;bottom:-7px;padding:2px 6px;border-radius:8px;background:linear-gradient(90deg,#c98a1d,#f5c453,#c98a1d);color:#2a1c00;font-size:8px;font-weight:900;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;box-shadow:0 2px 8px rgba(0,0,0,.4)}
+    .plh-ps-free{background:linear-gradient(180deg,#1f2937,#111827);border-color:#64748b;box-shadow:0 0 8px rgba(100,116,139,.25)}
+    .plh-ps-gift{background:linear-gradient(180deg,#334155,#1e293b);gap:2px;color:#e2e8f0;clip-path:none;border-radius:12px;width:46px;height:54px}
+    .plh-ps-gift .plh-ps-en{margin-top:0;font-size:9px}
+    .plh-ps-grid-free .plh-ps-num{color:#cbd5e1}
+    .plh-ps-grid-free .plh-ps-lab{font-size:6.2px}
+    .plh-ps-note{flex:0 0 auto;width:46px;padding:5px 3px;border-radius:9px;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.14);font-size:7.5px;font-weight:800;color:#cbd5e1;text-align:center;line-height:1.35}
+    .plh-ps-foot{margin-top:6px;padding:5px 10px;border-radius:9px;background:linear-gradient(90deg,#7c3aed,#a855f7,#7c3aed);color:#fff;font-size:10px;font-weight:900;text-align:center;box-shadow:0 0 12px rgba(168,85,247,.4)}
+    .plh-ps-hint{margin-top:6px;font-size:8.5px;color:#a78bfa;text-align:center}
+    body[data-theme="light"] .plh-prosheet{background:radial-gradient(120% 90% at 80% 0%,#f3e8ff 0%,#faf5ff 50%,#ffffff 100%);border-color:rgba(124,58,237,.25);box-shadow:inset 0 0 30px rgba(124,58,237,.10)}
+    body[data-theme="light"] .plh-ps-row{background:linear-gradient(180deg,#ffffff,#f7f3ff);border-color:var(--pa,#7c3aed)}
+    body[data-theme="light"] .plh-ps-num{color:#1f1235}
+    body[data-theme="light"] .plh-ps-dur{color:#4c1d95}
+    body[data-theme="light"] .plh-ps-title{color:#3b0764;background:linear-gradient(180deg,#f3e8ff,#e9d5ff)}
+    body[data-theme="light"] .plh-ps-logo b{color:#4c1d95}
+    body[data-theme="light"] .plh-ps-logo span{color:#7c3aed}
+    body[data-theme="light"] .plh-ps-note{background:rgba(76,29,149,.07);border-color:rgba(76,29,149,.18);color:#4c1d95}
+    body[data-theme="light"] .plh-ps-free{background:linear-gradient(180deg,#f8fafc,#eef2f7);border-color:#94a3b8}
+    body[data-theme="light"] .plh-ps-grid-free .plh-ps-num{color:#334155}
+    body[data-theme="light"] .plh-ps-hint{color:#6d28d9}
     .plh-dhikr{position:fixed;left:0;right:0;bottom:calc(64px + env(safe-area-inset-bottom,0px));z-index:60;display:flex;justify-content:center;pointer-events:none}
     .plh-dhikr .plh-dhikr-t{pointer-events:auto;cursor:pointer;display:inline-block;max-width:92%;padding:5px 14px;border-radius:999px;font-size:11.5px;font-weight:700;line-height:1.6;color:#0f172a;background:rgba(255,255,255,.86);border:1px solid rgba(15,23,42,.10);box-shadow:0 4px 14px rgba(15,23,42,.10);transition:opacity .22s ease;opacity:1;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
     body[data-theme="dark"] .plh-dhikr .plh-dhikr-t, .dark .plh-dhikr .plh-dhikr-t{color:#e2e8f0;background:rgba(30,41,59,.88);border-color:rgba(148,163,184,.25)}
@@ -4283,7 +4335,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.24.136";
+        const PLH_APP_VERSION = "2026.12.24.139";
         function plhVerNum(v) { return String(v || "").split(/[^0-9]+/).filter(Boolean).map(Number); }
         function plhVerNewer(remote, local) {
             const a = plhVerNum(remote), b = plhVerNum(local);
@@ -4749,6 +4801,11 @@ window.plhDebugRole = () => {
         }
 
         function styledNameHTML(name, clickable = true) {
+            /* الشارات بتتحسب أول ما الأسماء ترسم — من غير أي قراءة، والمدير بيتعرف من حسابه */
+            try {
+                const A = window.__PLH_ADMIN;
+                if (!A || !Object.keys(A.ids || {}).length) { if (window.plhProSync) window.plhProSync(); }
+            } catch (e) {}
             const pl = findPlayerByName(name);
             const activeFr = getPlayerActiveFrame(pl);
             const nameStyle = activeFr?.nameColor ? `style="color:${esc(activeFr.nameColor)};text-shadow:0 0 9px ${esc(activeFr.c1 || "#f59e0b")}55;"` : "";
@@ -4766,6 +4823,8 @@ window.plhDebugRole = () => {
             const proChip = _isAdmin ? `<span class="role-chip admin" title="مدير">مدير</span>`
               : _pro ? `<span class="role-chip pro" title="اشتراك">${esc(_plabel)}</span>`
               : `<span class="role-chip free" title="حساب مجاني">مجاني</span>`;
+            /* المدير مبياخدش أي شارة تانية */
+            const _chipFinal = _isAdmin ? proChip : proChip;
             const base = clickable
                 ? `<span class="plh-nm-name clickable-name" ${_style} onclick="openMemberRecord('${escJs(name)}')">${esc(name)}</span>`
                 : `<span class="plh-nm-name" ${_style}>${esc(name)}</span>`;
@@ -19589,13 +19648,24 @@ Object.assign(window, {
       (B.players || []).forEach(pl => {
         if (!pl) return;
         const role = String(pl.role || pl.rank || pl.type || "").toLowerCase();
-        if (role === "admin") { try { adm.ids[String(pl.id)] = 1; } catch (e) {} try { if (pl.name) adm.names[String(pl.name).trim()] = 1; } catch (e) {} }
+        const isAdm = role === "admin" || pl.isAdmin === true || pl.admin === true;
+        if (isAdm) { try { adm.ids[String(pl.id)] = 1; } catch (e) {} try { if (pl.name) adm.names[String(pl.name).trim()] = 1; } catch (e) {} }
         let pro = false;
         try { pro = coachIsPro(pl); } catch (e) { pro = false; }
         if (!pro) return;
         try { set.ids[String(pl.id)] = 1; } catch (e) {}
         try { if (pl.name) { set.names[String(pl.name).trim()] = 1; set.labels[String(pl.name).trim()] = coachPlanName(pl); set.ids[String(pl.id)] = 1; set.labels["#"+String(pl.id)] = coachPlanName(pl); } } catch (e) {}
       });
+    } catch (e) {}
+    try {
+      /* حساب المدير الحالي: بنعتمد على دور الحساب نفسه مش على مستند اللاعب */
+      const me = (typeof B !== "undefined" && B.user) ? B.user : null;
+      let meIsAdmin = false;
+      try { meIsAdmin = !!(B.isAdmin && B.isAdmin()); } catch (e) { meIsAdmin = false; }
+      if (me && meIsAdmin) {
+        adm.ids[String(me.id)] = 1;
+        if (me.name) adm.names[String(me.name).trim()] = 1;
+      }
     } catch (e) {}
     try { window.__PLH_PRO = set; } catch (e) {}
     try { window.__PLH_ADMIN = adm; } catch (e) {}
@@ -19878,7 +19948,11 @@ Object.assign(window, {
         : code.includes("resource-exhausted") || /quota/i.test(msg) ? "الحد اليومي"
         : "";
       console.warn("coach save", e);
-      B.showToast(why ? `الرسالة ما اتسجلتش — ${why}` : "الرسالة ما اتسجلتش — جرّب تاني", true);
+      const _now2 = Date.now();
+      if (!window.__plhSaveToastAt || _now2 - window.__plhSaveToastAt > 5000) {
+        window.__plhSaveToastAt = _now2;
+        B.showToast(why ? `الرسالة ما اتسجلتش — ${why}` : "الرسالة ما اتسجلتش — جرّب تاني", true);
+      }
     }
   }
   async function startSession() {
@@ -20153,6 +20227,11 @@ Object.assign(window, {
   async function sendMessage(txt) {
     const q = String(txt || "").trim();
     if ((!q && !C.img) || C.busy) return;
+    /* قفل ضد الإرسال المزدوج: نفس النص في أقل من ٢.٥ ثانية = ضغطة زيادة، مش رسالة جديدة */
+    const _sig = q + "|" + (C.img ? "img" : "");
+    const _now = Date.now();
+    if (window.__plhLastSend && window.__plhLastSend.sig === _sig && (_now - window.__plhLastSend.at) < 2500) return;
+    window.__plhLastSend = { sig: _sig, at: _now };
     stopSpeech();
     if (!C.img && coachMicCommand(q)) return;
     if (C.adminMode && B.isAdmin()) { adminCommand(q || ""); return; }
@@ -21361,7 +21440,15 @@ Object.assign(window, {
       paintFormationCards();
       return;
     }
-    const list = th.msgs || [];
+    /* لو حصلت نسخة مكررة بنفس النص في نفس اللحظة، بنعرضها مرة واحدة */
+    const _seenDup = new Set();
+    const list = (th.msgs || []).filter(m => {
+      if (!m) return false;
+      const key = (m.r || "c") + "|" + String(m.t || "").slice(0, 80) + "|" + Math.round(Number(m.at || 0) / 3000);
+      if (_seenDup.has(key)) return false;
+      _seenDup.add(key);
+      return true;
+    });
     const rows = list.map((m, i) => {
       const mine = m.r === "u";
       const prev = list[i - 1];
@@ -21722,23 +21809,94 @@ Object.assign(window, {
   window.coachStopVoice = () => stopSpeech();
   window.toggleVoice = () => toggleVoice();      /* الزر بينده من الـ HTML — لازم يكون على window */
   /* ===== عروض برو: العرض والطلب — مفيش دفع جوه التطبيق ===== */
-  window.coachPlansOpen = () => {
-    const plans = coachPlans().filter(p => Number(p.price) > 0);
-    const _lim = (v, u) => Number(v) < 0 ? u + " بلا حد" : Number(v) + " " + u;
-    const rows = plans.map(p => `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid rgba(148,163,184,.18)">
-        <div style="text-align:right;flex:1 1 auto;min-width:0"><b style="font-size:14px;color:#f5c453">${esc(p.name || String(p.label || "").split("—")[0].trim())}</b><div style="font-size:11.5px;color:#e2e8f0;margin-top:1px">${esc(String(p.label || "").replace(String(p.name || ""), "").replace(/^\s*—\s*/, ""))}</div><div style="font-size:11px;color:#cbd5e1;margin-top:2px">${Number(p.min)} دقيقة يوميًا • ${_lim(p.voice, "فويس")} • ${_lim(p.img, "صورة")} • ${_lim(p.quiz, "اختبار")} • ${_lim(p.clips, "كليب أسبوعيًا")}</div><div style="font-size:11px;color:#f5c453;margin-top:2px">رد أولوية • إطار برو • تحليل تشكيلة كامل وخطة ماتش</div></div>
-        <button class="co-mini gold" type="button" style="flex:0 0 auto;white-space:nowrap;padding:7px 14px;min-width:64px" onclick="coachPlanRequest('${esc(p.id)}')">اطلب</button>
-      </div>`).join("");
-    const _p = myPlayerDoc();
-    const _canTrial = _p && !((_p.coach || {}).trialUsed) && !coachActivePlan(_p);
-    window.mkDialog(`<div class="mk-dlg-h">عروض برو</div>
-      ${_canTrial ? `<div style="margin:4px 0 10px;padding:10px;border-radius:14px;background:linear-gradient(135deg,rgba(245,196,83,.18),rgba(139,92,246,.18));border:1px solid rgba(245,196,83,.45);text-align:center">
-        <div style="font-size:13px;font-weight:800;color:#f5c453">جرّب برو يوم كامل مجانًا</div>
-        <div style="font-size:11px;color:#cbd5e1;margin:4px 0 8px">إطار برو + رد أولوية + تحليل تشكيلة كامل — مرة واحدة لكل لاعب.</div>
-        <button class="co-mini gold" type="button" onclick="coachTrialStart()">ابدأ التجربة</button>
-      </div>` : ""}
-      <div class="mk-prev" style="font-size:12px;color:#cbd5e1;text-align:center;margin-bottom:6px">الاشتراك بيتفعّل يدوي من المدير — مفيش دفع جوه التطبيق.</div>
+  /* ===== شيت عروض برو — تصميمه هو: كروت بنفسجية، شيلد لكل خطة، 5 أعمدة إحصائيات ===== */
+  function proIco(kind) {
+    const c = 'width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"';
+    if (kind === "min") return `<svg ${c}><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>`;
+    if (kind === "voice") return `<svg ${c}><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0"/><path d="M12 18v3"/></svg>`;
+    if (kind === "img") return `<svg ${c}><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8.5" cy="9.5" r="1.5"/><path d="M21 16l-5-5-6 6"/></svg>`;
+    if (kind === "quiz") return `<svg ${c}><path d="M9 4h6v3H9z"/><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 12h6M9 16h4"/></svg>`;
+    if (kind === "clips") return `<svg ${c}><rect x="3" y="6" width="18" height="14" rx="2"/><path d="M3 10h18"/><path d="M8 6l2-2M16 6l-2-2"/></svg>`;
+    if (kind === "cal") return `<svg ${c}><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M8 3v4M16 3v4M3 11h18"/></svg>`;
+    if (kind === "crown") return `<svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M3 8l4 3 5-6 5 6 4-3-2 11H5L3 8z"/></svg>`;
+    if (kind === "gift") return `<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="9" width="18" height="12" rx="2"/><path d="M3 13h18M12 9v12"/><path d="M12 9C10 4 5 4 5 7s4 2 7 2 7 1 7-2-5-3-7 2z"/></svg>`;
+    return "";
+  }
+  const PRO_META = {
+    p5:  { en: "Pro Lite",    a: "#7c3aed", b: "#a855f7", dur: "3 أيام" },
+    p10: { en: "Pro",         a: "#6d28d9", b: "#c084fc", dur: "أسبوع" },
+    p15: { en: "Pro Plus",    a: "#9333ea", b: "#e879f9", dur: "أسبوعين" },
+    p20: { en: "Pro Premium", a: "#b45309", b: "#f5c453", dur: "شهر" },
+    p30: { en: "Pro Max",     a: "#6d28d9", b: "#c026d3", dur: "شهرين" }
+  };
+  function proStatCol(kind, val, label, color) {
+    const v = Number(val);
+    return `<div class="plh-ps-col"><span class="plh-ps-ico" style="color:${color}">${proIco(kind)}</span><b class="plh-ps-num">${v < 0 ? "∞" : v}</b><span class="plh-ps-lab" style="color:${color}">${esc(label)}</span></div>`;
+  }
+  function proSheetHTML() {
+    const plans = coachPlans();
+    const paid = plans.filter(p => Number(p.price) > 0);
+    const free = plans.find(p => String(p.id) === "free") || { min: 2, voice: 2, img: 1, quiz: 1, clips: 2 };
+    const me = myPlayerDoc();
+    const trialUsed = !!(me && (me.coach || {}).trialUsed);
+    const rows = paid.map(pl => {
+      const m = PRO_META[pl.id] || { en: pl.name || "Pro", a: "#6d28d9", b: "#a855f7", dur: (Number(pl.days) || 0) + " يوم" };
+      const deep = ["p15", "p20"].indexOf(String(pl.id)) >= 0;
+      const isMax = Number(pl.min) < 0 || Number(pl.voice) < 0 || String(pl.id) === "p30";
+      const stats = isMax
+        ? `<div class="plh-ps-maxline"><span class="plh-ps-inf">∞</span><span>${Number(pl.min)} دقيقة، وفويس وصور وكويز وكليبس بلا حد!</span></div>`
+        : `<div class="plh-ps-grid">
+             ${proStatCol("min", pl.min, "دقايق", "#c4b5fd")}
+             ${proStatCol("voice", pl.voice, "فويس", "#c4b5fd")}
+             ${proStatCol("img", pl.img, "صور", "#c4b5fd")}
+             ${proStatCol("quiz", pl.quiz, "كويز", "#c4b5fd")}
+             ${proStatCol("clips", pl.clips, "كليبس", "#c4b5fd")}
+           </div>`;
+      return `<div class="plh-ps-row" style="--pa:${m.a};--pb:${m.b}">
+        <div class="plh-ps-badge">
+          <span class="plh-ps-crown">${proIco("crown")}</span>
+          <span class="plh-ps-en">${esc(m.en)}</span>
+        </div>
+        <div class="plh-ps-price">
+          <b class="plh-ps-amt">${Number(pl.price) || 0} جنيه</b>
+          <span class="plh-ps-dur">${proIco("cal")}${esc(m.dur)}</span>
+          <button class="plh-ps-buy" type="button" onclick="coachPlanRequest('${esc(pl.id)}')">اطلب</button>
+        </div>
+        ${stats}
+        ${deep ? `<div class="plh-ps-ribbon">★ تحليل تشكيلة كامل مع خطة ماتش لكل منافس ★</div>` : ""}
+      </div>`;
+    }).join("");
+    const freeRow = `<div class="plh-ps-row plh-ps-free">
+      <div class="plh-ps-note">تحليل قصير<br>والرد بعد برو</div>
+      <div class="plh-ps-badge plh-ps-gift">${proIco("gift")}<span class="plh-ps-en">مجاني</span></div>
+      <div class="plh-ps-price">
+        <b class="plh-ps-amt plh-ps-amt-free">مجاني</b>
+        <span class="plh-ps-dur">دايم</span>
+        <button class="plh-ps-buy plh-ps-trial" type="button" onclick="coachTrialStart()" ${trialUsed ? "disabled" : ""}>${trialUsed ? "اتجربت" : "جرّب برو يوم"}</button>
+      </div>
+      <div class="plh-ps-grid plh-ps-grid-free">
+        ${proStatCol("min", free.min, "دقايق", "#94a3b8")}
+        ${proStatCol("voice", free.voice, "فويس", "#94a3b8")}
+        ${proStatCol("img", free.img, "صور", "#94a3b8")}
+        ${proStatCol("quiz", free.quiz, "كويز", "#94a3b8")}
+        ${proStatCol("clips", free.clips, "كليبس", "#94a3b8")}
+      </div>
+    </div>`;
+    return `<div class="plh-prosheet">
+      <div class="plh-ps-head">
+        <div class="plh-ps-crownbig">${proIco("crown")}</div>
+        <div class="plh-ps-pill"><b>مدير التطبيق</b><span>إدارة التطبيق وتطويره</span></div>
+        <div class="plh-ps-logo"><b>كورة عربي</b><span>أكثر من مجرد لعبة</span></div>
+      </div>
+      <div class="plh-ps-title">خطط الاشتراك</div>
+      ${freeRow}
       ${rows}
+      <div class="plh-ps-foot">★ اختر خطتك الآن واستمتع بتجربة استثنائية ★</div>
+      <div class="plh-ps-hint">الاشتراك بيتفعّل يدوي من المدير — مفيش دفع جوه التطبيق.</div>
+    </div>`;
+  }
+  window.coachPlansOpen = () => {
+    window.mkDialog(`<div class="mk-dlg-h" style="margin-bottom:4px">عروض برو</div>${proSheetHTML()}
       <div class="mk-dlg-actions"><button class="mk-btn mk-btn-ghost" type="button" onclick="mkDialogClose()">إغلاق</button></div>`);
   };
   window.coachPlanRequest = async (planId) => {

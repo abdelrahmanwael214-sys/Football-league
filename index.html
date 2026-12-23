@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.23.95">
+    <meta name="plh-build" content="2026.12.23.96">
     <meta name="mobile-web-app-capable" content="yes">
     <title>دوري المحترفين | Pro League Hub</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -3946,6 +3946,8 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         .mk-tag-sell{background:rgba(245,158,11,.18);color:#fcd34d}
         .mk-admin-name.mk-say{display:block;line-height:1.8;text-align:right;white-space:normal;word-break:normal}
         .mk-admin-name.mk-say b{font-weight:900}
+  .co-admcard-sel{width:100%;margin-top:5px;padding:8px 10px;border-radius:10px;border:1px solid rgba(148,163,184,.45);background:#0f172a;color:#e2e8f0;font-size:12.5px;font-weight:800}
+  .co-admcard-sel:focus{outline:none;border-color:#f59e0b}
 </style>
         </div><!-- /.plh-main -->
     </div>
@@ -4254,7 +4256,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.23.95";
+        const PLH_APP_VERSION = "2026.12.23.96";
         function plhVerNum(v) { return String(v || "").split(/[^0-9]+/).filter(Boolean).map(Number); }
         function plhVerNewer(remote, local) {
             const a = plhVerNum(remote), b = plhVerNum(local);
@@ -14908,13 +14910,13 @@ const S = {
 };
 
 /* ===== أوزان الإنجازات: كل إنجاز بيحرّك السعر بنسبته هو، والنسبة دي قابلة للتعديل من لوحة المدير ===== */
-const MK_W_DEFAULT = { matchWin: 0.5, matchDraw: 0.2, matchLoss: 0, clipWin: 0.3, leagueTitle: 8, knockoutCup: 6, championsFinal: 10, standingsTop: 5, trophy: 3 };
+const MK_W_DEFAULT = { matchWin: 0.5, matchDraw: 0.2, matchLoss: 0.5, clipWin: 0.3, leagueTitle: 8, knockoutCup: 6, championsFinal: 10, standingsTop: 5, trophy: 3, points: 0.05 };
 const MK_W_LABEL = {
     matchWin: "فوز ماتش", matchDraw: "تعادل", matchLoss: "خسارة", clipWin: "فوز كليب",
     leagueTitle: "فوز بطولة دوري", knockoutCup: "كأس الإقصاء", championsFinal: "نهائي الأبطال",
-    standingsTop: "أول الترتيب", trophy: "كأس أو تاج"
+    standingsTop: "أول الترتيب", trophy: "كأس أو تاج", points: "لكل نقطة"
 };
-const MK_W_ORDER = ["matchWin", "matchDraw", "matchLoss", "clipWin", "leagueTitle", "knockoutCup", "championsFinal", "standingsTop", "trophy"];
+const MK_W_ORDER = ["matchWin", "matchDraw", "matchLoss", "clipWin", "leagueTitle", "knockoutCup", "championsFinal", "standingsTop", "trophy", "points"];
 function mkWeights() {
     const w = (S.settings && S.settings.weights) || {};
     const out = {};
@@ -14948,8 +14950,7 @@ function mkBasePrice(pl) {
 function mkMatchPct(o) {
     o = o || {};
     let p = o.result === "win" ? mkW("matchWin") : o.result === "draw" ? mkW("matchDraw") : -mkW("matchLoss");
-    /* الخسارة مش بتنزّل السعر أبداً: وزن الخسارة صفر، والأهداف المستقبلة مش بتتخصم كمان */
-    if (o.result !== "loss") p += (Number(o.gf) || 0) * 0.004 - (Number(o.ga) || 0) * 0.002;
+    p += (Number(o.gf) || 0) * 0.004 - (Number(o.ga) || 0) * 0.002;
     if (o.friendly) {
         const nth = Number(o.nth) || 1;
         const dim = nth <= 1 ? 1 : nth === 2 ? 0.5 : nth === 3 ? 0.25 : 0;
@@ -14963,15 +14964,24 @@ function mkApplyPct(state, deltaPct, kind) {
     let d = Number(deltaPct) || 0;
     if (!d) return { state: st, applied: 0 };
     /* السقف بيحد الطلوع بس، ومقاس من سعر افتتاح اليوم. النزول مش بيتقصّ أبداً. */
-    if (d > 0) {
+    {
         let open = Number(st.dayOpen || 0);
         const cur = Number(st.price || 0);
         if (!(open > 0)) { open = cur; st.dayOpen = cur; }
         if (open > 0 && cur > 0) {
+            /* السقف بقى في الاتجاهين: 20% طلوع و20% نزول من افتتاح اليوم */
             const ceiling = open * (1 + MK.MATCH_DAY_CAP);
-            if (cur >= ceiling - 0.005) return { state: st, applied: 0, capped: true };
-            const maxD = (ceiling - cur) / cur;
-            if (d > maxD) d = maxD;
+            const floorDay = open * (1 - MK.MATCH_DAY_CAP);
+            if (d > 0) {
+                if (cur >= ceiling - 0.005) return { state: st, applied: 0, capped: true };
+                const maxD = (ceiling - cur) / cur;
+                if (d > maxD) d = maxD;
+            } else {
+                const minP = Math.max(MK.FLOOR, floorDay);
+                if (cur <= minP + 0.005) return { state: st, applied: 0, capped: true };
+                const maxDn = (minP - cur) / cur;
+                if (d < maxDn) d = maxDn;
+            }
         }
     }
     if (kind === "demand") st.dayDemandPct = r4(Number(st.dayDemandPct || 0) + d);
@@ -16315,21 +16325,23 @@ async function mkSetFrozen(on) {
 
 /* ---------- تغيّر نقاط اللاعب بيوزّع على المستثمرين ---------- */
 /* اللي مش بيتوزّع: حركة السوق نفسها، النقاط اليدوية من المدير، ونقاط الكويز */
-const MK_NO_FLOW = /شراء .*%|بيع حصة|عرض |عمولة|توزيع|حصة المستثمرين|رجوع حصتك|حصة من ربح بيع|إضافة يدوية|خصم يدوي|تعديل يدوي|تراجع عن خصم|كويز|كويز يومي/;
+/* حركة السوق نفسها مش بتحرّك السعر تاني (هي أصلاً بتتحرك بالطلب)، وكل نقطة تانية بتحرّكه */
+const MK_MARKET_FLOW = /شراء .*%|بيع حصة|عرض |عمولة|توزيع|حصة المستثمرين|رجوع حصتك|حصة من ربح بيع|عكس صفقة/;
 window.mkOnPointsChange = async (pid, delta, reason) => {
     try {
         if (!S.loaded || mkDistributing) return;
-        if (!Number(delta)) return;
-        if (MK_NO_FLOW.test(String(reason || ""))) return;
-        await mkDistribute(pid, Number(delta), reason);
-        /* أي نقاط كسبها اللاعب بترفع سعره — تحت سقف اليوم */
-        try {
-            const realId = mkRealPlayerId(pid) || pid;
-            mkProgressBusy = true;
-            await mkApplyProgress(realId, Number(delta), "points");
-        } catch (e) { console.warn("price progress", e); }
-        finally { mkProgressBusy = false; }
-        mkRender();
+        const d = Number(delta) || 0;
+        if (!d) return;
+        const isMarketMove = MK_MARKET_FLOW.test(String(reason || ""));
+        if (!isMarketMove) { try { await mkDistribute(pid, d, reason); } catch (e) { console.warn("distribute", e); } }
+        /* أي نقطة بتدخل أو بتطلع بتحرّك السعر فورًا وفي الاتجاهين — تحت سقف 20% في اليوم */
+        if (!isMarketMove) {
+            try {
+                const realId = mkRealPlayerId(pid) || pid;
+                await mkApplyProgress(realId, d, "points");
+            } catch (e) { console.warn("price progress", e); }
+            try { mkRender(); } catch (e) {}
+        }
     } catch (e) { console.warn("points flow", e); }
 };
 
@@ -17371,8 +17383,9 @@ async function mkApplyProgress(playerId, deltaPoints, kind) {
     /* نقاط: 0.5% لكل نقطة. فوز كليبس: 2% مباشرة. الاتنين تحت سقف اليوم نفسه */
     /* الرصيد بيأثر بنسبة صغيرة جداً (10% من وزن التقدّم) وبرضه تحت سقف اليوم */
     const wKey = kind === "clip" ? "clipWin" : (kind && MK_W_DEFAULT[kind] != null ? kind : "");
-    const pct = wKey ? mkW(wKey) : r4(d * 0.005) + r4(d * MK.BALANCE_PER_POINT);
-    const why = wKey ? mkWLabel(wKey) : "تغيّر نقاط";
+    /* النقاط بتتحرك بالاتجاهين: 0.05% لكل نقطة، زيادة أو نقصان */
+    const pct = wKey === "points" ? r4(d * mkW("points")) : (wKey ? mkW(wKey) : r4(d * 0.005) + r4(d * MK.BALANCE_PER_POINT));
+    const why = wKey === "points" ? `${d > 0 ? "+" : ""}${d} نقطة` : (wKey ? mkWLabel(wKey) : "تغيّر نقاط");
     const before = Number(st.price) || 0;
     const res = mkApplyPct(st, pct, "match");
     S.prices[playerId] = res.state;
@@ -19762,32 +19775,47 @@ Object.assign(window, {
     });
   }
   function adminResolve(d) {
-    const players = B.players || [];
-    const comps = B.comps || [];
-    const findP = (n) => players.find(p => p && String(p.name || "").trim() === String(n || "").trim());
-    const findC = (n) => comps.find(c => c && String(c.name || "").trim() === String(n || "").trim());
-    const a = findP(d.playerA), b = findP(d.playerB), c = findC(d.competition);
+    const players = (B.players || []).filter(p => p && p.name);
+    const comps = (B.comps || []).filter(c => c && c.name);
+    const eq = (x, n) => String(x || "").trim() === String(n || "").trim();
+    /* مش بناخد أول تطابق لو فيه أكتر من واحد بنفس الاسم — بنسيب المستخدم يختار */
+    const pickP = (n) => { const m = players.filter(p => eq(p.name, n)); return m.length === 1 ? m[0] : null; };
+    const pickC = (n) => { const m = comps.filter(c => eq(c.name, n)); return m.length === 1 ? m[0] : null; };
+    const a = pickP(d.playerA), b = pickP(d.playerB), c = pickC(d.competition);
+    const aOpts = players.filter(p => eq(p.name, d.playerA)).length > 1 ? players.filter(p => eq(p.name, d.playerA)) : players;
+    const bOpts = players.filter(p => eq(p.name, d.playerB)).length > 1 ? players.filter(p => eq(p.name, d.playerB)) : players;
+    const cOpts = comps.filter(x => eq(x.name, d.competition)).length > 1 ? comps.filter(x => eq(x.name, d.competition)) : comps;
     const sa = Number(d.scoreA) || 0, sb = Number(d.scoreB) || 0;
     let dup = null;
     if (a && b && c) {
       dup = (B.matches || []).find(m => m && m.compId === c.id && m.status === "completed" &&
         ((m.homeName === a.name && m.awayName === b.name) || (m.homeName === b.name && m.awayName === a.name)));
     }
-    return { a, b, c, sa, sb, dup, winner: sa > sb ? (a && a.name) : sb > sa ? (b && b.name) : "تعادل" };
+    return { a, b, c, sa, sb, dup, aOpts, bOpts, cOpts, winner: sa > sb ? (a && a.name) : sb > sa ? (b && b.name) : "تعادل" };
   }
   function adminCardHTML() {
     const pc = C.pendingCmd;
     if (!pc) return "";
     const { d, r } = pc;
-    const nm = (x) => x ? esc(x.name) : `<span style="color:#fca5a5">${esc("مش مطابق")}</span>`;
+    const nm = (x, fallback) => x ? esc(x.name) : `<span style="color:#fca5a5">${esc(fallback || "مش مطابق")}</span>`;
     const ok = r.a && r.b && r.c;
+    const optsHTML = (list, sel, kind, ph) => `<select class="co-admcard-sel" onchange="coachAdminPick('${kind}', this.value)">
+        <option value="">${esc(ph)}</option>
+        ${list.map(x => `<option value="${esc(x.name)}" ${sel && String(sel.name || "").trim() === String(x.name).trim() ? "selected" : ""}>${esc(x.name)}</option>`).join("")}
+      </select>`;
+    const compRow = r.c
+      ? `<div class="co-admcard-row"><span>البطولة</span><b>${esc(r.c.name)}</b></div>`
+      : `<div class="co-admcard-row"><span>البطولة</span><b>${esc(d.competition || "مش واضحة")}</b></div>
+         <div class="co-admcard-row"><span>اختار البطولة</span>${optsHTML(r.cOpts || [], r.c, "comp", "اختار من البطولات")}</div>`;
+    const aCell = r.a ? nm(r.a) : `${nm(null, d.playerA || "مش مطابق")} ${optsHTML(r.aOpts || [], r.a, "a", "اختار اللاعب الأول")}`;
+    const bCell = r.b ? nm(r.b) : `${nm(null, d.playerB || "مش مطابق")} ${optsHTML(r.bOpts || [], r.b, "b", "اختار اللاعب التاني")}`;
     return `<div class="co-admcard">
       <div class="co-admcard-h">تأكيد النتيجة</div>
-      <div class="co-admcard-row"><span>البطولة</span><b>${r.c ? esc(r.c.name) : `<span style="color:#fca5a5">${esc(d.competition || "مش واضحة")}</span>`}</b></div>
-      <div class="co-admcard-row"><span>المباراة</span><b>${nm(r.a)} ${r.sa} - ${r.sb} ${nm(r.b)}</b></div>
+      ${compRow}
+      <div class="co-admcard-row"><span>المباراة</span><b>${aCell} ${r.sa} - ${r.sb} ${bCell}</b></div>
       <div class="co-admcard-row"><span>الفائز</span><b>${esc(r.winner || "—")}</b></div>
       ${r.dup ? `<div class="co-admcard-warn">فيه مباراة مسجلة بينهم في البطولة دي بالفعل (${esc(r.dup.homeName)} ${Number(r.dup.homeGoals || 0)}-${Number(r.dup.awayGoals || 0)} ${esc(r.dup.awayName)}) — التأكيد هيعدّل النتيجة مش هيكررها.</div>` : ""}
-      ${ok ? "" : `<div class="co-admcard-warn">فيه اسم مش مطابق للاعب أو البطولة مش واضحة. عدّله من لوحة المدير أو اكتب الأمر تاني بالأسماء بالظبط.</div>`}
+      ${ok ? "" : `<div class="co-admcard-warn">${r.c ? "" : "اختار البطولة الأول. "}${(r.a && r.b) ? "" : "واختار اللاعبين اللي مش مطابقين من القايمة."}</div>`}
       <div class="co-admcard-btns">
         <button class="co-mini gold" type="button" onclick="coachAdminApply()" ${ok ? "" : "disabled"}>تأكيد</button>
         <button class="co-mini" type="button" onclick="coachAdminCancel()">إلغاء</button>
@@ -19836,6 +19864,23 @@ Object.assign(window, {
     C.thread.msgs.push({ r: "c", t: "اتسجلت النتيجة ✅", at: Date.now() });
     render();
   }
+  /* خطاف للمعاينة بس: بيفتح كارت التأكيد بأمر جاهز من غير ما ننده البروكسي */
+  window.coachAdminPreview = (d) => {
+    if (!B.isAdmin || !B.isAdmin()) return false;
+    C.pendingCmd = { d: d || {}, r: adminResolve(d || {}), at: Date.now() };
+    C.thread.msgs.push({ r: "c", t: "تمام، راجع قبل ما أكتب:", at: Date.now(), card: true });
+    render();
+    return true;
+  };
+  window.coachAdminPick = (kind, val) => {
+    const pc = C.pendingCmd;
+    if (!pc || !val) return;
+    if (kind === "comp") pc.d.competition = val;
+    if (kind === "a") pc.d.playerA = val;
+    if (kind === "b") pc.d.playerB = val;
+    pc.r = adminResolve(pc.d);
+    render();
+  };
   window.coachAdminApply = () => adminApply();
   window.coachAdminCancel = () => { C.pendingCmd = null; render(); };
   window.coachAdminToggle = () => { C.adminMode = !C.adminMode; render(); };

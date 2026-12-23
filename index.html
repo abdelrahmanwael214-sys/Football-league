@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.24.167">
+    <meta name="plh-build" content="2026.12.24.168">
     <meta name="mobile-web-app-capable" content="yes">
     <title>دوري المحترفين | Pro League Hub</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -4348,7 +4348,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.24.167";
+        const PLH_APP_VERSION = "2026.12.24.168";
         try { window.PLH_APP_VERSION = PLH_APP_VERSION; } catch (e) {}
         function plhVerNum(v) { return String(v || "").split(/[^0-9]+/).filter(Boolean).map(Number); }
         function plhVerNewer(remote, local) {
@@ -20402,7 +20402,8 @@ Object.assign(window, {
       sc.src = COACH_PROXY_URL + "?q=" + encodeURIComponent(question) + "&callback=" + cb +
         "&mode=" + (deep ? "deep" : "fast") +
         "&playerId=" + encodeURIComponent(C.pid || "") +
-        (imageDoc ? "&imageDoc=" + encodeURIComponent(imageDoc) : "") + "&_=" + Date.now();
+        (imageDoc ? "&imageDoc=" + encodeURIComponent(imageDoc) : "") +
+        "&key=" + encodeURIComponent(COACH_PROXY_KEY) + "&_=" + Date.now();
       document.body.appendChild(sc);
     });
   }
@@ -20508,9 +20509,10 @@ Object.assign(window, {
     const out = kept.join(" ").trim();
     return out || "معلومتيش دي مش في بيانات التطبيق — قولي إيه بالظبط اللي عايز أعرفه وأنا أجاوبك من اللي عندي.";
   }
+  const IMG_ASKS = /ارفع|ارسل|ابعت|سكرين ?شوت|من شاشة المدرب|شاشة المدرب|وصف لي الصورة|قولي الصورة فيها إيه|بيانات تشكيلتك مش في التطبيق|التشكيل(ة|ه) مش في التطبيق/;
   async function askProxy(q, imageDoc) {
     const _mode = /(تشكيل|تشكيلة|خطة|خطط|تكتيك|اشتري|أشتري|بيع|أبيع|مقارنة|قارن|تحليل|خطة ماتش)/.test(String(q || "")) ? "deep" : "fast";
-    let payload = q + "\n\n[أسلوب الرد المطلوب]\n" +
+    let payload = q + "\n\n" + (imageDoc ? "[صورة] اللاعب بعت صورة مع الرسالة دي. لو الصورة وصلتلك وظهرتلك فعلاً: اقرأها بالتفصيل وسمّي اللي تشوفه. لو مش ظاهرة عندك: قول في سطر واحد «الصورة مش وصلتني» واسأله يبعتها تاني. ممنوع تماماً تخمّن أو تتخيل محتوى الصورة لو مش شايفها — التخمين في الصور غلط كبير، وممنوع تطلب منه يوصف الصورة بكلامه.\n" : "") + "[أسلوب الرد المطلوب]\n" +
       "اتكلم مصري طبيعي ودود، واسأل سؤال متابعة واحد بس لما تحتاج معلومة ناقصة. " +
       "اشرح سبب نصيحتك في سطر، وبعدها خطوات محددة قابلة للتنفيذ (٢-٤ خطوات)، ومعاها مثال من ماتشات اللاعب أو من الكروت اللي عنده. " +
       "متجاوبش بجملة واحدة جافة على سؤال حقيقي، ومتطولش في كلام ملهوش لازمة. " +
@@ -20561,6 +20563,9 @@ Object.assign(window, {
     "- لو طلب مقارنة بين لاعبين، اعمل مقارنة بنداً بنداً، ولا تحسم الأفضل إلا حسب المركز وأسلوب اللعب والبيانات الظاهرة.\n" +
     "- خليك عملي ومحدد: ابدأ بالخلاصة، ثم 2 إلى 5 نقاط، واختم بأهم تعديل واحد ينفذه اللاعب في المباراة القادمة. لو الطلب بسيط، جاوب ببساطة من غير قالب طويل.\n" +
     "[قواعد صارمة — ما تتكسرش]\n" +
+    "- أي رقم (انتصارات، خسائر، أهداف، مواجهات مباشرة، ترتيب) لازم يكون حرفياً في بلوك بيانات التطبيق تحت. لو الرقم مش موجود بالحرف، ممنوع تقوله وممنوع تقرّبه أو تحسبه من دماغك. ولو موجود، قوله بنفس صياغة البيانات.\n" +
+    "- لو الصورة فيها تشكيلة: امشي مركز مركز. لكل مركز: الاسم زي ما هو مكتوب على الكارت، التقييم لو ظاهر، يناسبه المركز والدور ده ولا لأ، وإيه اللي يتغير لو مش مناسب. وبعد المراكز: حكم على الشكل ككل، وبعدها التغييرات. الأسماء اللي مش مقروءة تتكتب «غير مقروء» — ممنوع تخمينها.\n" +
+    "- لو فيه صورة مرفقة: افصل في نفس الرد بين «من الصورة» (اللي شفته بعينك: التشكيل، المراكز، الأسماء المقروءة) و«من بيانات التطبيق» (الأرقام والنتائج). وممنوع تقول إن التشكيلة مش في التطبيق أو تطلب منه يرفعها تاني — الصورة وصلت وانت بتقراها.\n" +
     "- ممنوع تقول «معنديش معلومات» أو «مش عندي بيانات» على العموم. لو حاجة مش مسجلة، سمّيها بالاسم: «مباراة X ضد Y في [اسم البطولة] مش مسجلة».\n" +
     "- ممنوع تطلب من اللاعب يعمل حاجة التطبيق أو أنت تقدروا تعملوها. ممنوع «ضيف المباراة» أو «ارفعها بنفسك» أو «ادخل النتيجة». لو مباراة ناقصة: قول إنها مش مسجلة، واعرض إنك تضيفها، ولو اللاعب أدمن ابدأ الإضافة من مسار إضافة المباراة اللي في التطبيق.\n" +
     "- ممنوع تسأل مين اللي بيدير البطولة أو مين بيدخل النتائج أو مين الأدمن. صاحب الحساب هو الأدمن، والتطبيق جاوب على ده خلاص.\n" +
@@ -20607,8 +20612,12 @@ Object.assign(window, {
       err.diag = diag.join("|");
       throw err;
     }
+    if (data && data.ok === false && /مرفوض/.test(String(data.error || ""))) {
+      const _rej = new Error("الرابط محمي — التطبيق محتاج تحديث");
+      _rej.diag = "proxy"; _rej.proxyError = true; throw _rej;
+    }
     if (!data || data.ok !== true || !data.answer) throw new Error((data && data.error) || "رد المدرب مش مفهوم — جرّب تاني.");
-    return normalizeList(ensureMissingOffer(guardReply(String(data.answer), payload)));
+    return normalizeList(ensureMissingOffer(guardReply(String(data.answer || ""), payload)));
   }
   async function sendMessage(txt) {
     const q = String(txt || "").trim();

@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.24.241">
+    <meta name="plh-build" content="2026.12.24.242">
     <meta name="mobile-web-app-capable" content="yes">
     <title>دوري المحترفين | Pro League Hub</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -2294,7 +2294,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
                 <span id="menuAlertDot" class="alert-dot hidden"></span>
             </button>
             <!-- نسخة التطبيق مكتوبة حرفيًا هنا: بتبان مع أول رسم للصفحة قبل أي داتا أو سكربت -->
-            <span id="plhVerChipTop" title="نسخة التطبيق اللي شغالة دلوقتي" style="font-size:9.5px;color:#64748b;font-weight:800;direction:ltr;letter-spacing:.3px;margin-inline-start:6px;white-space:nowrap;">v2026.12.24.241</span>
+            <span id="plhVerChipTop" title="نسخة التطبيق اللي شغالة دلوقتي" style="font-size:9.5px;color:#64748b;font-weight:800;direction:ltr;letter-spacing:.3px;margin-inline-start:6px;white-space:nowrap;">v2026.12.24.242</span>
 
             <div class="plh-head-grow"></div>
 
@@ -4370,7 +4370,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.24.241";
+        const PLH_APP_VERSION = "2026.12.24.242";
         try { window.PLH_APP_VERSION = PLH_APP_VERSION; } catch (e) {}
         function plhVerNum(v) { return String(v || "").split(/[^0-9]+/).filter(Boolean).map(Number); }
         function plhVerNewer(remote, local) {
@@ -19726,7 +19726,8 @@ const MK_W_DEFAULT = M.W_DEFAULT, MK_W_ORDER = M.W_ORDER, MK_W_LABEL = M.W_LABEL
 function mkAdminBox() { return document.getElementById("mkAdminBox"); }
 
 function mkAdminRender() {
-    const box = mkAdminBox();
+    let box = mkAdminBox();
+    if (!box) { try { mkAdminMount(); } catch (e) {} box = mkAdminBox(); }
     if (!box) return;
     if (!AB.isAdmin()) { box.innerHTML = `<div class="mk-empty">للمدير بس</div>`; return; }
     const players = (AB.players || []).slice().sort((a, b) => Number((S.prices[b.id] || {}).price || 0) - Number((S.prices[a.id] || {}).price || 0));
@@ -19742,6 +19743,7 @@ function mkAdminRender() {
     const auctionHours = Number(settings.auctionHours != null ? settings.auctionHours : 24);
     const wts = mkWeights();
     box.innerHTML = `<div class="mk-wrap">
+        ${S.loaded ? "" : `<div class="mk-admin" style="border-color:rgba(245,158,11,.45);"><div class="mk-admin-holders" style="color:#fcd34d;font-weight:800;">السوق مقروشش دلوقتي — اللوحة شغالة بالإعدادات وآخر نسخة محفوظة على جهازك. أي حفظ هيتأكد على السيرفر أول ما القراءة ترجع.</div></div>`}
         <div class="mk-head">
             <div>
                 <div class="mk-title">💹 تحكم السوق</div>
@@ -20087,8 +20089,10 @@ function mkAdminMount() {
 }
 
 async function mkAdminRefresh() {
-    if (!S.loaded) { await M.load(true); await M.ensureAll(); }
-    mkAdminRender();
+    /* أي فشل في القراءة ما يمنعش الرسم: اللوحة بترسم من الإعدادات والنسخة المحفوظة مهما حصل */
+    try { if (!S.loaded) { await M.load(true); await M.ensureAll(); } }
+    catch (e) { console.warn("market admin load", e); }
+    finally { try { mkAdminRender(); } catch (e) { console.warn("market admin render", e); } }
 }
 function mkAdminOpenSection() {
     try { AB.go("adminSec"); } catch (e) {}

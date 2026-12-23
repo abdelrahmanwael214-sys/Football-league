@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.24.180">
+    <meta name="plh-build" content="2026.12.24.181">
     <meta name="mobile-web-app-capable" content="yes">
     <title>دوري المحترفين | Pro League Hub</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -4352,7 +4352,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.24.180";
+        const PLH_APP_VERSION = "2026.12.24.181";
         try { window.PLH_APP_VERSION = PLH_APP_VERSION; } catch (e) {}
         function plhVerNum(v) { return String(v || "").split(/[^0-9]+/).filter(Boolean).map(Number); }
         function plhVerNewer(remote, local) {
@@ -20427,7 +20427,7 @@ Object.assign(window, {
     const timer = ctl ? setTimeout(() => { try { ctl.abort(); } catch (e) {} }, 45000) : null;
     try {
       const user = auth.currentUser;
-      if (!user) throw new Error("سجّل الدخول الأول.");
+      if (!user) { const _e = new Error("سجّل الدخول الأول."); _e.noSession = true; throw _e; }
       const idToken = await user.getIdToken();
       const r = await fetch(COACH_PROXY_URL, {
         method: "POST",
@@ -20576,6 +20576,7 @@ Object.assign(window, {
       console.warn("coach authenticated POST", e);
       const err = new Error("تعذر الاتصال الآمن بالمدرب. تأكد من تسجيل الدخول وحاول مرة أخرى.");
       err.diag = e && (e.diag || e.message) || "auth-post";
+      if (e && e.noSession) err.noSession = true;   /* مفيش جلسة: السطر الواضح، مش الفقاعة الحمرا */
       throw err;
     }
     if (!data || data.ok !== true || !data.answer) throw new Error((data && data.error) || "رد المدرب مش مفهوم — جرّب تاني.");
@@ -20648,6 +20649,14 @@ Object.assign(window, {
       catch (e) {
         console.warn("coach proxy", e);
         console.warn("coach ask diag:", (e && e.diag) || (e && e.message) || e);
+        if (e && e.noSession) {          /* مفيش جلسة دخول: سطر واضح بدل الفقاعة الحمرا */
+          C.thread.msgs.push({ r: "c", t: "المدرب محتاج تسجيل دخول من جديد — اعمل خروج وادخل تاني.", at: Date.now(), sys: true });
+          try { await saveThread(); } catch (e2) {}
+          C.busy = false;
+          C.forceBottom = true;
+          render();
+          return;
+        }
         const code = e && e.diag ? String(e.diag).split("|").map(x => x.split(":")[0]).join("+") : "";
         const m = e && e.proxyError ? String(e.message || "المدرب مش قادر يرد دلوقتي")
           : e && e.message === "timeout" ? "المدرب اتأخر في الرد — ابعت السؤال تاني."
@@ -20736,7 +20745,7 @@ Object.assign(window, {
     if (hit) return hit;
     try {
       const user = auth.currentUser;
-      if (!user) throw new Error("سجّل الدخول الأول.");
+      if (!user) { const _e = new Error("سجّل الدخول الأول."); _e.noSession = true; throw _e; }
       const idToken = await user.getIdToken();
       const r = await fetch(COACH_PROXY_URL, { method:"POST", headers:{"Content-Type":"text/plain;charset=utf-8"},
         body:JSON.stringify({action:"tts", playerId:C.pid||"", idToken, text:String(txt||""), voice:"Charon"}),
@@ -20880,7 +20889,7 @@ Object.assign(window, {
   }
   async function adminAsk(cmd) {
     const user=auth.currentUser;
-    if (!user) throw new Error("سجّل الدخول الأول.");
+    if (!user) { const _e = new Error("سجّل الدخول الأول."); _e.noSession = true; throw _e; }
     const idToken=await user.getIdToken();
     const r=await fetch(COACH_PROXY_URL,{method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},
       body:JSON.stringify({action:"admin",playerId:C.pid||"",idToken,cmd:String(cmd||""),ctx:adminCtx()}),cache:"no-store",credentials:"omit"});
@@ -21465,7 +21474,7 @@ Object.assign(window, {
   }
   async function voiceAsk(audioBase64, mime, text) {
     const user=auth.currentUser;
-    if (!user) throw new Error("سجّل الدخول الأول.");
+    if (!user) { const _e = new Error("سجّل الدخول الأول."); _e.noSession = true; throw _e; }
     const idToken=await user.getIdToken();
     const body = JSON.stringify({
       action: "voiceask", playerId: C.pid || "", idToken, audioBase64, mime, text: text || "",
@@ -21961,8 +21970,9 @@ Object.assign(window, {
     const _chat = document.getElementById("coChat");
     const _prevTop = _chat ? _chat.scrollTop : 0;
     /* إرسال أو رد جديد = ننزل لآخر رسالة مهما كان المستخدم طالع فوق */
-    const _forceBottom = !!C.forceBottom;
+    const _forceBottom = !!C.forceBottom || !!C.pinBottom;
     C.forceBottom = false;
+    if (C.pinBottom) C.pinBottom = false;
     if (_forceBottom) C.holdScroll = 0;
     const _atBottom = _forceBottom || (_chat ? (_chat.scrollHeight - _chat.scrollTop - _chat.clientHeight < 48) : true);
     if (!B.user) { root.innerHTML = `<div class="co-wrap"><div class="co-card"><div class="co-h">🤖 مدربك</div><div class="co-sub">سجّل دخول الأول عشان المدرب يعرفك.</div></div></div>`; return; }
@@ -22367,6 +22377,7 @@ Object.assign(window, {
     const root = document.getElementById("coachRoot");
     if (root) root.innerHTML = `<div class="co-wrap"><div class="co-card"><div class="co-sub">بنحمّل المدرب…</div></div></div>`;
     C.pid = (B.user && B.user.id) || "";
+    C.pinBottom = true;          /* أول رسم للشاشة ينزل على آخر رسالة */
     try { voiceLoad(); } catch (e) {}
     if (!C.pid) { render(); return; }
     try { await loadPlaybook(); } catch (e) {}
@@ -22388,6 +22399,7 @@ Object.assign(window, {
     try { restoreCoachUI(true); } catch (e) {}
     C.ctx = buildContext();
     try { C.formation = await coachFormationGet(); } catch (e) { C.formation = null; }
+    C.pinBottom = true;          /* أول رسم كامل للشاشة — آخر رسالة تحت */
     render();
   }
   window.__coach = C;

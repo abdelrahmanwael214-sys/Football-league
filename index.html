@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.22.92">
+    <meta name="plh-build" content="2026.12.23.93">
     <meta name="mobile-web-app-capable" content="yes">
     <title>دوري المحترفين | Pro League Hub</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -3938,6 +3938,14 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
 @keyframes plhFade{from{opacity:0}to{opacity:1}}
 @keyframes plhUp{from{transform:translateY(18px);opacity:.6}to{transform:none;opacity:1}}
 @keyframes clSpin{to{transform:rotate(360deg)}}
+
+        .mk-who-buy{color:#6ee7b7;font-weight:900}
+        .mk-who-sell{color:#fcd34d;font-weight:900}
+        .mk-tag{display:inline-block;font-size:9.5px;font-weight:900;padding:1px 6px;border-radius:999px;margin:0 2px}
+        .mk-tag-buy{background:rgba(16,185,129,.18);color:#6ee7b7}
+        .mk-tag-sell{background:rgba(245,158,11,.18);color:#fcd34d}
+        .mk-admin-name.mk-say{display:block;line-height:1.8;text-align:right;white-space:normal;word-break:normal}
+        .mk-admin-name.mk-say b{font-weight:900}
 </style>
         </div><!-- /.plh-main -->
     </div>
@@ -4246,7 +4254,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.22.92";
+        const PLH_APP_VERSION = "2026.12.23.93";
         function plhVerNum(v) { return String(v || "").split(/[^0-9]+/).filter(Boolean).map(Number); }
         function plhVerNewer(remote, local) {
             const a = plhVerNum(remote), b = plhVerNum(local);
@@ -16470,8 +16478,8 @@ function mkMyRequestsHTML() {
             return `<div class="mk-mine-row" style="flex-wrap:wrap">
                 <div class="mk-ava">${mkEsc(String(r.investorName || "?").charAt(0))}</div>
                 <div class="mk-card-mid">
-                    <div class="mk-card-name">${mkEsc(r.investorName || "مستثمر")}</div>
-                    <div class="mk-card-sub">عايز ${r.pct}% بسعر ${mkMoney(r.price)} للنسبة = ${mkMoney(r.cost)} نقطة</div>
+                    <div class="mk-card-name"><span class="mk-who-buy">${mkEsc(r.investorName || "مستثمر")}</span> عايز يشتري <b>${r.pct}%</b> من أسهمك</div>
+                    <div class="mk-card-sub">بـ <b>${mkMoney(r.price)}</b> للنسبة = <b>${mkMoney(r.cost)}</b> نقطة • لو وافقت، هيتخصم منه ويزيد عندك</div>
                     <div class="mk-card-sub" style="margin-top:3px">${decided}</div>
                 </div>
                 ${r.playerDecision === "pending" || !r.playerDecision ? `<div style="display:flex;gap:6px;width:100%;margin-top:7px">
@@ -16733,26 +16741,26 @@ function mkPendingHTML() {
     /* 1) طلبات استثمار بعتها ومستنية المدير */
     (S.requests || []).filter(r => r && r.status === "pending" && r.type !== "buyback" && mine(r.investorId)).forEach(r => {
         const pd = r.playerDecision === "approved" ? " • اللاعب وافق" : r.playerDecision === "refused" ? " • اللاعب رفض (قرار المدير هو النافذ)" : "";
-        rows.push({ k: "req", id: r.id, title: `طلب شراء ${r.pct}% في ${r.playerName || r.playerId}`, sub: `بسعر ${mkMoney(r.price)} للنسبة = ${mkMoney(r.cost)} نقطة`, state: `مستني موافقة المدير${pd}` });
+        rows.push({ k: "req", id: r.id, title: `أنت عايز تشتري ${r.pct}% من أسهم ${r.playerName || r.playerId}`, sub: `بـ ${mkMoney(r.price)} نقطة للنسبة = ${mkMoney(r.cost)} نقطة • لو المدير وافق، هيتخصم منك ويزيد عندك`, state: `مستني موافقة المدير${pd}` });
     });
     /* 2) عروض البيع المفتوحة بتاعته */
     (S.orders || []).filter(o => o && o.status === "open" && mine(o.investorId)).forEach(o => {
         rows.push({
-            k: "offer", id: o.id, title: `عرض بيع ${o.pct}% من ${o.playerName || o.playerId}`,
-            sub: `بسعر ${mkMoney(o.price)} للنسبة — تاخد ${mkMoney(o.net)} بعد العمولة`,
+            k: "offer", id: o.id, title: `أنت باعت ${o.pct}% من أسهم ${o.playerName || o.playerId} في السوق`,
+            sub: `بـ ${mkMoney(o.price)} نقطة للنسبة — تاخد ${mkMoney(o.net)} نقطة صافي بعد العمولة`,
             state: `في السوق — باقي ${mkTimeLeft(o.expiresAt)}`,
             action: `<button class="mk-mini" type="button" onclick="mkCancelMyOffer('${mkEsc(o.id)}')">إلغاء العرض</button>`
         });
     });
     /* 3) طلبات شراء حصته اللي هو بعتها لمستثمر */
     (S.requests || []).filter(r => r && r.type === "buyback" && r.status === "pending" && mine(r.playerId)).forEach(r => {
-        rows.push({ k: "bb-out", id: r.id, title: `شراء حصتك ${r.pct}% من ${r.investorName || r.investorId}`, sub: `بسعر ${mkMoney(r.price)} للنسبة = ${mkMoney(r.gross)} نقطة`, state: "مستني رد المستثمر" });
+        rows.push({ k: "bb-out", id: r.id, title: `أنت عايز تشتري رجوع ${r.pct}% من أسهمك من ${r.investorName || r.investorId}`, sub: `بـ ${mkMoney(r.price)} نقطة للنسبة = هتدفع ${mkMoney(r.gross)} نقطة`, state: "مستني رد المستثمر" });
     });
     /* 4) طلبات شراء حصة جاية عليه كمستثمر */
     (S.requests || []).filter(r => r && r.type === "buyback" && r.status === "pending" && mine(r.investorId)).forEach(r => {
         rows.push({
-            k: "bb-in", id: r.id, title: `${r.playerName || r.playerId} عايز يشتري ${r.pct}% منك`,
-            sub: `بسعر ${mkMoney(r.price)} للنسبة = ${mkMoney(r.gross)} نقطة — انت تاخد ${mkMoney(r.net)}`,
+            k: "bb-in", id: r.id, title: `${r.playerName || r.playerId} عايز يشتري ${r.pct}% من أسهمك بـ ${mkMoney(r.gross)} نقطة`,
+            sub: `لو وافقت، هيتخصم منه ${mkMoney(r.gross)} نقطة وانت تاخد ${mkMoney(r.net)} نقطة صافي`,
             state: "مستني ردك",
             action: `<div style="display:flex;gap:6px">
                 <button class="mk-mini" type="button" style="background:#065f46;border-color:#10b981;color:#d1fae5;" onclick="mkBuybackAns('${mkEsc(r.id)}','approved')">موافقة</button>
@@ -16763,7 +16771,7 @@ function mkPendingHTML() {
     /* 5) طلبات استثمار جاية عليه ومستنية قرار المدير */
     (S.requests || []).filter(r => r && r.status === "pending" && r.type !== "buyback" && mine(r.playerId)).forEach(r => {
         const pd = r.playerDecision === "approved" ? " • ✅ وافقت" : r.playerDecision === "refused" ? " • 🚫 رفضت" : " • مستني ردك";
-        rows.push({ k: "req-in", id: r.id, title: `${r.investorName || r.investorId} عايز ${r.pct}% منك`, sub: `بسعر ${mkMoney(r.price)} للنسبة = ${mkMoney(r.cost)} نقطة`, state: `قرار المدير${pd}` });
+        rows.push({ k: "req-in", id: r.id, title: `${r.investorName || r.investorId} عايز يشتري ${r.pct}% من أسهمك`, sub: `بـ ${mkMoney(r.price)} نقطة للنسبة = ${mkMoney(r.cost)} نقطة • لو وافقت، هيتخصم منه ويزيد عندك`, state: `قرار المدير${pd}` });
     });
     if (!rows.length) return "";
     return `<div class="mk-mine" style="border-color:#38bdf8">
@@ -16990,15 +16998,33 @@ function mkPortfolioHTML() {
 
 function mkLogHTML() {
     if (!S.trades.length) return `<div class="mk-empty">مفيش عمليات لسه</div>`;
+    /* كل صف بيقول مين اشترى ومين باع بالاسم — مفيش سطر بيعتمد على اللي جنبه */
+    const meId = B.user ? B.normId(B.user.id) : "";
+    const same = (a, b) => !!a && !!b && B.normId(a) === B.normId(b);
     return `<div class="mk-list">${S.trades.map(t => {
-        const isBuy = t.type === "buy" || t.type === "sell";
-        const label = t.type === "buy" ? "شراء" : t.type === "sell" ? "بيع" : "توزيع";
-        const col = t.type === "buy" ? "up" : t.type === "sell" ? "down" : "";
         const when = new Date(Number(t.at) || Date.now()).toLocaleString("ar-EG", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
+        const player = t.playerName || t.playerId || "";
+        const buyer = t.investorName || t.investorId || "";
+        if (t.type === "distribute") {
+            return `<div class="mk-log">
+                <div class="mk-log-h">توزيع أرباح على <span class="mk-who-sell">${mkEsc(player)}</span> <b>${mkMoney(t.delta)}</b> نقطة</div>
+                <div class="mk-log-s">${when}</div>
+            </div>`;
+        }
+        const seller = (t.sellerName || t.sellerId) ? (t.sellerName || t.sellerId) : player;
+        const sellerIsPlayer = same(seller, player);
+        const iAmSeller = meId && same(seller, meId);
+        const pct = t.pct ? `${t.pct}%` : "";
+        const price = mkMoney(t.gross);
+        const head = iAmSeller
+            ? `<span class="mk-who-sell">${mkEsc(seller)}</span> باعلك <b>${pct}</b> من أسهمه بـ <b>${price}</b> نقطة`
+            : sellerIsPlayer
+                ? `<span class="mk-who-buy">${mkEsc(buyer)}</span> اشترى <b>${pct}</b> من أسهم <span class="mk-who-sell">${mkEsc(seller)}</span>`
+                : `<span class="mk-who-buy">${mkEsc(buyer)}</span> اشترى <b>${pct}</b> من حصة <span class="mk-who-sell">${mkEsc(seller)}</span> في أسهم ${mkEsc(player)}`;
+        const line2 = iAmSeller ? when : `${price} نقطة • ${when}`;
         return `<div class="mk-log">
-            <div class="mk-log-h"><span class="${col}">${label}</span> ${mkEsc(t.playerName || t.playerId || "")}</div>
-            <div class="mk-log-s">${t.pct ? t.pct + "% • " : ""}${t.gross != null ? mkMoney(t.gross) + " نقطة" : (t.delta != null ? mkMoney(t.delta) + " تغيّر" : "")} ${t.fee ? "• عمولة " + mkMoney(t.fee) : ""}</div>
-            <div class="mk-log-t">${mkEsc(t.investorName || t.sellerName || "")} • ${when}</div>
+            <div class="mk-log-h">${head}</div>
+            <div class="mk-log-s">${line2}</div>
         </div>`;
     }).join("")}</div>`;
 }
@@ -18466,8 +18492,8 @@ function mkAdminRender() {
             return `<div class="mk-admin">
                 <div class="mk-admin-row"><span class="mk-admin-h">طلبات شراء رجوع (${bb.length})</span></div>
                 ${bb.map(r => `<div class="mk-admin-item">
-                    <div class="mk-admin-name">${esc2(r.playerName || r.playerId)} ← ${esc2(r.investorName || r.investorId)}</div>
-                    <div class="mk-admin-holders">${r.pct}% بسعر ${money2(r.price)} = ${money2(r.gross)} نقطة • المستثمر ياخد ${money2(r.net)} • المستثمر: ${r.investorDecision === "approved" ? "✅ وافق" : r.investorDecision === "refused" ? "🚫 رفض" : "⏳ لسه ما ردش"}</div>
+                    <div class="mk-admin-name mk-say"><span class="mk-who-buy">${esc2(r.playerName || r.playerId)}</span> عايز يشتري رجوع <b>${r.pct}%</b> من أسهمه من <span class="mk-who-sell">${esc2(r.investorName || r.investorId)}</span> بـ <b>${money2(r.price)}</b> نقطة</div>
+                    <div class="mk-admin-holders">لو وافقت: ${esc2(r.playerName || r.playerId)} هيدفع <b>${money2(r.gross)}</b> نقطة، و${esc2(r.investorName || r.investorId)} هياخد <b>${money2(r.net)}</b> نقطة صافي • المستثمر: ${r.investorDecision === "approved" ? "✅ وافق" : r.investorDecision === "refused" ? "🚫 رفض" : "⏳ لسه ما ردش"}</div>
                     <div class="mk-admin-actions">
                         <button class="mk-mini" type="button" style="background:#7f1d1d;border-color:#ef4444;color:#fee2e2;" onclick="mkAdminBlockBuyback('${esc2(r.id)}')">وقّف الطلب</button>
                     </div>
@@ -18501,8 +18527,8 @@ function mkAdminRender() {
             return `<div class="mk-admin">
                 <div class="mk-admin-row"><span class="mk-admin-h">طلبات استثمار مستنية موافقتك (${pend.length})</span></div>
                 ${pend.length ? pend.map(r => `<div class="mk-admin-item">
-                    <div class="mk-admin-name">${esc2(r.investorName || r.investorId)} ← ${esc2(r.playerName || r.playerId)}</div>
-                    <div class="mk-admin-holders">${r.pct}% بسعر ${money2(r.price)} = ${money2(r.cost)} نقطة • اللاعب: ${r.playerDecision === "approved" ? "✅ وافق" : r.playerDecision === "refused" ? "🚫 رفض (قرارك هو النافذ)" : "⏳ لسه ما ردش"} • موافقتك بتنفذ</div>
+                    <div class="mk-admin-name mk-say"><span class="mk-who-buy">${esc2(r.investorName || r.investorId)}</span> عايز يشتري <b>${r.pct}%</b> من أسهم <span class="mk-who-sell">${esc2(r.playerName || r.playerId)}</span> بـ <b>${money2(r.price)}</b> نقطة</div>
+                    <div class="mk-admin-holders">لو وافقت: هيتخصم من ${esc2(r.investorName || r.investorId)} <b>${money2(r.cost)}</b> نقطة، وتبقى معاه ${r.pct}% من أسهم ${esc2(r.playerName || r.playerId)} • اللاعب: ${r.playerDecision === "approved" ? "✅ وافق" : r.playerDecision === "refused" ? "🚫 رفض (قرارك هو النافذ)" : "⏳ لسه ما ردش"} • موافقتك بتنفذ</div>
                     <div class="mk-admin-actions">
                         <button class="mk-mini" type="button" style="background:#065f46;border-color:#10b981;color:#d1fae5;" onclick="mkAdminApproveReq('${esc2(r.id)}')">موافقة</button>
                         <button class="mk-mini" type="button" style="background:#7f1d1d;border-color:#ef4444;color:#fee2e2;" onclick="mkAdminRejectReq('${esc2(r.id)}')">رفض</button>
@@ -18514,8 +18540,10 @@ function mkAdminRender() {
         <div class="mk-admin">
             <div class="mk-admin-row"><span class="mk-admin-h">آخر الصفقات</span></div>
             ${(S.trades || []).filter(t => t.type === "buy" || t.type === "sell").slice(0, 12).map(t => `<div class="mk-admin-item">
-                <div class="mk-admin-name">${t.type === "buy" ? "شراء" : "بيع"} ${t.pct}% ${esc2(t.playerName || t.playerId)}</div>
-                <div class="mk-admin-holders">${esc2(t.investorName || t.investorId)} • ${money2(t.gross)} نقطة • ${new Date(Number(t.at) || 0).toLocaleString("ar-EG", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })}</div>
+                <div class="mk-admin-name mk-say">${t.type === "buy"
+                    ? `<span class="mk-who-buy">${esc2(t.investorName || t.investorId)}</span> <span class="mk-tag mk-tag-buy">اشترى</span> <b>${t.pct}%</b> من أسهم <span class="mk-who-sell">${esc2(t.playerName || t.playerId)}</span> بـ <b>${money2(t.gross)}</b> نقطة`
+                    : `<span class="mk-who-sell">${esc2(t.investorName || t.investorId)}</span> <span class="mk-tag mk-tag-sell">باع</span> <b>${t.pct}%</b> من أسهم <span class="mk-who-buy">${esc2(t.playerName || t.playerId)}</span> بـ <b>${money2(t.gross)}</b> نقطة`}</div>
+                <div class="mk-admin-holders">${new Date(Number(t.at) || 0).toLocaleString("ar-EG", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })}</div>
                 <div class="mk-admin-actions">
                     ${t.reversed
                         ? `<span class="mk-admin-state">اتعكست ${t.reversedByName ? "بواسطة " + esc2(t.reversedByName) : ""}</span>`

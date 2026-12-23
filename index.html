@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.24.152">
+    <meta name="plh-build" content="2026.12.24.153">
     <meta name="mobile-web-app-capable" content="yes">
     <title>دوري المحترفين | Pro League Hub</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -4348,7 +4348,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.24.152";
+        const PLH_APP_VERSION = "2026.12.24.153";
         function plhVerNum(v) { return String(v || "").split(/[^0-9]+/).filter(Boolean).map(Number); }
         function plhVerNewer(remote, local) {
             const a = plhVerNum(remote), b = plhVerNum(local);
@@ -17304,6 +17304,72 @@ function mkAdminBar() {
     </div>`;
 }
 
+/* ===== أحداث السوق: مشتقة من البيانات الموجودة، من غير أي قراءة زيادة ===== */
+function mkSeenStore() {
+    try { return JSON.parse(localStorage.getItem("plh_mkt_seen") || "{}") || {}; } catch (e) { return {}; }
+}
+function mkSeenSave(m) {
+    try {
+        const keys = Object.keys(m);
+        if (keys.length > 250) { keys.sort((a, b) => Number(m[a] || 0) - Number(m[b] || 0)).slice(0, keys.length - 250).forEach(k => delete m[k]); }
+        localStorage.setItem("plh_mkt_seen", JSON.stringify(m));
+    } catch (e) {}
+}
+function mkEvents() {
+    const day = mkDayKey();
+    const out = [];
+    const players = mkParticipants();
+    players.forEach(pl => {
+        const st = S.prices[pl.id] || {};
+        const open = Number(st.dayOpen || 0), cur = Number(st.price || 0);
+        if (!(open > 0) || !(cur > 0)) return;
+        const pct = r2(((cur - open) / open) * 100);
+        if (Math.abs(pct) < 1) return;
+        const holds = (S.holdings || []).filter(h => h && B.normId(h.playerId) === B.normId(pl.id) && Number(h.pct) > 0);
+        const top = holds.slice().sort((a, b) => Number(b.pct) - Number(a.pct))[0];
+        const topName = top ? ((B.players || []).find(p2 => p2 && B.normId(p2.id) === B.normId(top.investorId)) || {}).name || "لاعب" : "";
+        out.push({
+            id: "mkt:" + pl.id + ":" + day,
+            playerId: pl.id,
+            name: pl.name || pl.id,
+            pct, price: cur, diff: r2(cur - open),
+            holders: holds.length,
+            topName, topPct: top ? Number(top.pct) || 0 : 0,
+            at: Number(st.updatedAt || st.at || 0)
+        });
+    });
+    if (S.settings && S.settings.frozen) out.unshift({ id: "mkt:freeze:" + day, name: "السوق", freeze: true, at: Date.now() });
+    return out.sort((a, b) => Math.abs(b.pct || 99) - Math.abs(a.pct || 99));
+}
+function mkEventsBarHTML() {
+    const evs = mkEvents();
+    if (!evs.length) return "";
+    const seen = mkSeenStore();
+    const fresh = evs.filter(e => !seen[e.id]);
+    const n = fresh.length;
+    return `<div class="mk-evbar" onclick="mkEventsOpen()">
+        <span class="mk-evic">📣</span>
+        <span class="mk-evtxt"><b>أحداث السوق</b><small>${n ? n + " حدث جديد" : "مفيش جديد — " + evs.length + " حدث النهاردة"}</small></span>
+        ${n ? `<span class="mk-evdot">${n}</span>` : ""}
+    </div>`;
+}
+window.mkEventsOpen = () => {
+    const evs = mkEvents();
+    const seen = mkSeenStore();
+    const rows = evs.map(e => {
+        if (e.freeze) return `<div class="mk-evrow"><b>⏸️ السوق اتجمّد</b><small>مفيش تداول لحد ما المدير يفتحه</small></div>`;
+        const up = e.pct > 0;
+        return `<div class="mk-evrow">
+            <b>${mkEsc(e.name)} ${up ? "▲" : "▼"} ${Math.abs(e.pct)}%</b>
+            <small>السعر ${mkMoney(e.price)} (${e.diff > 0 ? "+" : "−"}${mkMoney(Math.abs(e.diff))} عن أول اليوم) • ${e.holders} حصة${e.topPct ? " • أكبر حصة " + e.topPct + "% لـ " + mkEsc(e.topName) : ""}</small>
+        </div>`;
+    }).join("");
+    evs.forEach(e => { seen[e.id] = Date.now(); });
+    mkSeenSave(seen);
+    mkDialog(`<div class="mk-dlg-h">أحداث السوق النهاردة</div>
+      <div class="mk-evlist">${rows || '<div class="mk-empty">مفيش أحداث</div>'}</div>
+      <div class="mk-dlg-actions"><button class="mk-btn mk-btn-ghost" type="button" onclick="mkDialogClose();mkRender()">تمام</button></div>`);
+};
 function mkMarketHTML() {
     const list = mkParticipants().slice().sort((a, b) => Number((S.prices[b.id] || {}).price || 0) - Number((S.prices[a.id] || {}).price || 0));
     return `<div class="mk-wrap">
@@ -17314,6 +17380,7 @@ function mkMarketHTML() {
             </div>
             <div class="mk-pill ${S.settings.frozen ? "off" : "on"}">${S.settings.frozen ? "⏸️ السوق متجمّد" : "● السوق مفتوح"}</div>
         </div>
+        ${mkEventsBarHTML()}
         <div class="mk-tabs">
             ${[["market", "السوق"], ["portfolio", "محفظتي"], ["log", "السجل"], ["leaders", "المتصدرين"]].map(([k, t]) =>
                 `<button class="mk-tab ${S.tab === k ? "on" : ""}" type="button" onclick="mkSetTab('${k}')">${t}</button>`).join("")}
@@ -17898,6 +17965,16 @@ window.MKT = {
     .mk-pill { font-size:11px; font-weight:800; padding:4px 9px; border-radius:999px; white-space:nowrap; }
     .mk-pill.on { background:rgba(52,211,153,.14); color:#34d399; border:1px solid rgba(52,211,153,.3); }
     .mk-pill.off { background:rgba(248,113,113,.12); color:#f87171; border:1px solid rgba(248,113,113,.3); }
+    .mk-evbar{display:flex;align-items:center;gap:9px;margin:2px 0 8px;padding:9px 12px;border-radius:14px;background:linear-gradient(135deg,#fff7ed,#ffedd5);border:1px solid #fdba74;cursor:pointer;position:relative}
+    .mk-evic{font-size:16px;line-height:1}
+    .mk-evtxt{display:flex;flex-direction:column;min-width:0}
+    .mk-evtxt b{font-size:12.5px;color:#7c2d12}
+    .mk-evtxt small{font-size:10.5px;color:#9a3412}
+    .mk-evdot{margin-inline-start:auto;min-width:20px;height:20px;border-radius:999px;background:#dc2626;color:#fff;font-size:11px;font-weight:900;display:inline-flex;align-items:center;justify-content:center;padding:0 6px;box-shadow:0 0 0 3px rgba(220,38,38,.18)}
+    .mk-evlist{display:flex;flex-direction:column;gap:7px;max-height:52vh;overflow:auto}
+    .mk-evrow{display:flex;flex-direction:column;gap:2px;padding:8px 10px;border-radius:12px;background:#f8fafc;border:1px solid #e2e8f0}
+    .mk-evrow b{font-size:12.5px;color:#0f172a}
+    .mk-evrow small{font-size:10.5px;color:#475569}
     .mk-tabs { display:flex; gap:6px; overflow-x:auto; padding:2px 2px 4px; scroll-padding:0 12px; -webkit-overflow-scrolling:touch; }
     .mk-tabs::-webkit-scrollbar { height:0; }
     .mk-tab { background:#ffffff; color:#475569; border:1px solid #cbd5e1; border-radius:999px; padding:7px 13px; font-size:12px; font-weight:800; white-space:nowrap; }

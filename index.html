@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.24.106">
+    <meta name="plh-build" content="2026.12.24.107">
     <meta name="mobile-web-app-capable" content="yes">
     <title>دوري المحترفين | Pro League Hub</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -2218,7 +2218,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
             <button class="drawer-item" data-sec="statsSec" type="button"><span class="drawer-item-left"><i data-lucide="activity" style="width:18px;height:18px;"></i><span>الإحصائيات والمقارنة</span></span></button>
             <button class="drawer-item" data-sec="profileSec" type="button"><span class="drawer-item-left"><i data-lucide="user-circle" style="width:18px;height:18px;"></i><span>حسابي والتشكيلات</span></span></button>
             <button class="drawer-item" data-sec="storeSec" type="button"><span class="drawer-item-left"><i data-lucide="shopping-bag" style="width:18px;height:18px;"></i><span>سوق العملات والإطارات</span></span></button>
-            <button class="drawer-item" data-sec="notifsSec" type="button"><span class="drawer-item-left"><i data-lucide="bell" style="width:18px;height:18px;"></i><span>الإشعارات والتحديات</span></span><span id="mobNotifBadge" class="notif-count hidden">0</span></button>
+            <button class="drawer-item" data-sec="notifsSec" type="button"><span class="drawer-item-left"><i data-lucide="bell" style="width:18px;height:18px;"></i><span>الإشعارات والتحديات</span></span><span id="mobNotifBadge" class="notif-count hidden">0</span><span id="notifBellDotMob" class="plh-reddot hidden"></span></button>
             <button id="mobAdminBtn" class="drawer-item hidden" data-sec="adminSec" type="button"><span class="drawer-item-left"><i data-lucide="sliders-horizontal" style="width:18px;height:18px;"></i><span>لوحة المدير</span></span><span id="mobAdminBadge" class="notif-count hidden">0</span></button>
         </nav>
         <div class="drawer-foot">
@@ -2283,7 +2283,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
 
             <div class="plh-top-actions">
                 <button class="plh-iconbtn" type="button" title="الإشعارات والتحديات" onclick="plhGo('notifsSec')">
-                    <i data-lucide="bell"></i><span id="deskNotifBadge" class="notif-count hidden">0</span>
+                    <i data-lucide="bell"></i><span id="deskNotifBadge" class="notif-count hidden">0</span><span id="notifBellDot" class="plh-reddot hidden"></span>
                 </button>
                 <button class="plh-iconbtn gold plh-hide-sm" type="button" title="قاعة الجوائز" onclick="plhGo('trophySec')">
                     <i data-lucide="trophy"></i>
@@ -3960,6 +3960,8 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
     .plh-refresh-v b{color:#0f172a;font-variant-numeric:tabular-nums}
     .plh-refresh-b{border:0;border-radius:10px;padding:7px 14px;background:#0f172a;color:#fff;font-size:12px;font-weight:900;font-family:'Cairo',sans-serif;cursor:pointer;touch-action:manipulation}
     .plh-refresh-b:active{transform:scale(.95);opacity:.85}
+    .plh-reddot{position:absolute;top:6px;right:6px;width:9px;height:9px;border-radius:50%;background:#ef4444;box-shadow:0 0 0 2px rgba(255,255,255,.9)}
+    .plh-reddot.hidden{display:none}
 </style>
         </div><!-- /.plh-main -->
     </div>
@@ -4268,7 +4270,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.24.106";
+        const PLH_APP_VERSION = "2026.12.24.107";
         function plhVerNum(v) { return String(v || "").split(/[^0-9]+/).filter(Boolean).map(Number); }
         function plhVerNewer(remote, local) {
             const a = plhVerNum(remote), b = plhVerNum(local);
@@ -5109,6 +5111,7 @@ window.plhDebugRole = () => {
         function completeLogin(userObj, saveSession = false, isRestored = false) {
             currentUser = { id: userObj.id, name: userObj.name, role: userObj.role };
             try { plhSeenRehydrate(); } catch (e) {}          /* مخازن الفرجة بتاعت اللاعب ده */
+            try { plhNotifSeenLoad(); } catch (e) {}
             try { clipsOnAuthChange(); } catch (e) { console.warn("clips auth", e); }
             try { plhHealScheduled = false; setTimeout(function () { plhScheduleHeal(0); }, 800); } catch (e) {}
             currentSessionPin = String(userObj.k || "");
@@ -5867,6 +5870,7 @@ window.plhDebugRole = () => {
             /* القسم اللي بيفتح بيترسم كامل مرة واحدة — الباقي مستني دوره */
             try { renderAll(true); } catch (e) { console.warn(e); }
             if (secId === "adminSec") { try { plhGateMountAdmin(); plhGateRenderAdmin(); } catch (e) {} try { plhPresenceMount(); } catch (e) {} }
+            if (secId === "notifsSec") { try { plhNotifSeenMark(); } catch (e) {} }
         }
 
 
@@ -8827,10 +8831,45 @@ window.renderRRAdmin = renderRRAdmin;
             updateTopAlertDot();
         }
 
+        /* ===== إشعارات مقروءة/غير مقروءة: علامة محفوظة في فايرستور لكل لاعب ===== */
+        let plhNotifSeenAt = 0, plhNotifSeenLoaded = false;
+        async function plhNotifSeenLoad() {
+            if (!currentUser || plhNotifSeenLoaded) return;
+            plhNotifSeenLoaded = true;
+            try {
+                const snap = await getDoc(doc(db, "notif_seen", String(currentUser.id)));
+                plhNotifSeenAt = snap && snap.exists() ? Number((snap.data() || {}).at || 0) : 0;
+            } catch (e) { plhNotifSeenAt = 0; }
+            try { renderNotifications(); } catch (e) {}
+        }
+        async function plhNotifSeenMark() {
+            if (!currentUser) return;
+            plhNotifSeenAt = Date.now();
+            try { await setDoc(doc(db, "notif_seen", String(currentUser.id)), { at: plhNotifSeenAt, playerId: String(currentUser.id) }, { merge: true }); } catch (e) {}
+            try { updateTopAlertDot(); } catch (e) {}
+        }
+        window.plhNotifSeenMark = plhNotifSeenMark;
+        function plhNotifMs(n) { try { return Number(n && n.createdAt && n.createdAt.seconds ? n.createdAt.seconds * 1000 : 0) || 0; } catch (e) { return 0; } }
+        function plhMyNotifs() {
+            return (notifsCache || []).filter(n => n && (!n.toId || !currentUser || normId(n.toId) === normId(currentUser.id)));
+        }
+        function plhUnreadNotifs() {
+            const list = plhMyNotifs();
+            if (!plhNotifSeenAt) return list.length;
+            return list.filter(n => plhNotifMs(n) > plhNotifSeenAt).length;
+        }
         function updateTopAlertDot() {
             const myF = currentUser ? friendlyReqsCache.filter(r => r.toId === currentUser.id && r.status === "awaiting_opponent").length : 0;
             const adminP = isAdminUser() ? (requestsCache.filter(r => r.status === "pending").length + storeOrdersCache.filter(o => o.status === "pending").length + friendlyReqsCache.filter(f => f.status === "awaiting_admin").length) : 0;
-            $("menuAlertDot").classList.toggle("hidden", (myF + adminP) === 0);
+            const unread = plhUnreadNotifs();
+            $("menuAlertDot").classList.toggle("hidden", (myF + adminP + unread) === 0);
+            /* نقطة حمرا على جرس الإشعارات نفسها */
+            try {
+                const bell = document.getElementById("notifBellDot");
+                if (bell) bell.classList.toggle("hidden", unread === 0);
+                const bellM = document.getElementById("notifBellDotMob");
+                if (bellM) bellM.classList.toggle("hidden", unread === 0);
+            } catch (e) {}
         }
 
         window.approveJoinRequest = async (reqId) => {
@@ -15868,6 +15907,18 @@ async function mkRequestBuy(playerId, pctWanted) {
         try { await B.pushNotification("market", `📥 طلب استثمار في ${pl.name}`, `${me.name} عايز ${pct}% بـ ${money(cost)} نقطة — مستني موافقة المدير`); } catch (e) {}
         /* إشعار موجّه للاعب نفسه: مين عايز يشتري، كام في المية، وبكام */
         try { await B.pushNotification("market", `📥 حد عايز يشتري منك ${pct}%`, `${me.name} عايز ${pct}% منك بسعر ${money(st.price)} للنسبة = ${money(cost)} نقطة. موافقتك أو رفضك بيتسجل، والقرار النهائي للمدير.`, playerId); } catch (e) {}
+        /* كل واحد عنده حصة في اللاعب ده بياخد التفاصيل كاملة — مش نقطة حمرا وبس */
+        try {
+            const when = new Date().toLocaleString("ar-EG", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
+            const holders = (S.holdings || []).filter(h => h && B.normId(h.playerId) === B.normId(playerId) && Number(h.pct) > 0 && B.normId(h.investorId) !== B.normId(me.id));
+            for (const h of holders) {
+                try {
+                    await B.pushNotification("market", `📥 طلب شراء على ${pl.name}`,
+                        `${me.name} عايز يشتري ${pct}% من أسهم ${pl.name} بسعر ${money(st.price)} للنسبة = ${money(cost)} نقطة (${when}). انت معاك ${h.pct}% من أسهمه، والقرار للمدير بعد رد اللاعب.`,
+                        h.investorId);
+                } catch (e) {}
+            }
+        } catch (e) {}
         B.showToast(`طلبك راح للمدير: ${pct}% من ${pl.name} بـ ${money(cost)}`);
     } catch (e) { console.warn("request buy", e); B.showToast("الطلب ماحصلش — جرّب تاني", true); }
     finally { mkRender(); }

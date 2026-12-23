@@ -1,1 +1,1 @@
-{"version":"2026.12.24.244","built":"2026-12-23T21:11:00Z","note":"player names wrap instead of being clipped with an ellipsis in presence, market, hall and admin lists"}
+{"version":"2026.12.24.245","built":"2026-12-23T21:13:00Z","note":"names pass: the signed-in user name and match team names wrap instead of clipping"}

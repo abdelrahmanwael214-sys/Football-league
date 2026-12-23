@@ -1,1 +1,1 @@
-{"version":"2026.12.24.238","built":"2026-12-23T19:23:00Z","note":"remove the dead chatLocked flag: no UI, never written, never enforced"}
+{"version":"2026.12.24.239","built":"2026-12-23T19:24:00Z","note":"season close: single-tap guard on top of the existing award keys so a double tap cannot pay a second trophy or open a second final"}

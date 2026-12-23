@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.24.238">
+    <meta name="plh-build" content="2026.12.24.239">
     <meta name="mobile-web-app-capable" content="yes">
     <title>دوري المحترفين | Pro League Hub</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -2294,7 +2294,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
                 <span id="menuAlertDot" class="alert-dot hidden"></span>
             </button>
             <!-- نسخة التطبيق مكتوبة حرفيًا هنا: بتبان مع أول رسم للصفحة قبل أي داتا أو سكربت -->
-            <span id="plhVerChipTop" title="نسخة التطبيق اللي شغالة دلوقتي" style="font-size:9.5px;color:#64748b;font-weight:800;direction:ltr;letter-spacing:.3px;margin-inline-start:6px;white-space:nowrap;">v2026.12.24.238</span>
+            <span id="plhVerChipTop" title="نسخة التطبيق اللي شغالة دلوقتي" style="font-size:9.5px;color:#64748b;font-weight:800;direction:ltr;letter-spacing:.3px;margin-inline-start:6px;white-space:nowrap;">v2026.12.24.239</span>
 
             <div class="plh-head-grow"></div>
 
@@ -4370,7 +4370,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.24.238";
+        const PLH_APP_VERSION = "2026.12.24.239";
         try { window.PLH_APP_VERSION = PLH_APP_VERSION; } catch (e) {}
         function plhVerNum(v) { return String(v || "").split(/[^0-9]+/).filter(Boolean).map(Number); }
         function plhVerNewer(remote, local) {
@@ -9617,6 +9617,11 @@ window.renderRRAdmin = renderRRAdmin;
 
         $("confirmCloseSeasonBtn").onclick = async () => {
             if (!isAdminUser()) return;
+            /* ضغطة واحدة بس: الضغط التاني بيلاقي القفل مقفول فما بيكررش الكأس ولا النهائي.
+               القفل بيتفك لوحده بعد 15 ثانية لو حصل أي خطأ، فمستحيل يعلّق الزر. */
+            if (window.__plhClosingSeason) return showToast("الموسم بيتقفل دلوقتي… استنى لحظة.", true);
+            window.__plhClosingSeason = true;
+            setTimeout(() => { window.__plhClosingSeason = false; }, 15000);
             const sid = $("closeSeasonModal").dataset.seasonId;
             const s = seasonsCache.find(x => x.id === sid); if (!s) return;
             const p1Name = $("finalP1Sel").value, p2Name = $("finalP2Sel").value;

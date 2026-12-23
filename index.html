@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.24.108">
+    <meta name="plh-build" content="2026.12.24.109">
     <meta name="mobile-web-app-capable" content="yes">
     <title>دوري المحترفين | Pro League Hub</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -4270,7 +4270,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.24.108";
+        const PLH_APP_VERSION = "2026.12.24.109";
         function plhVerNum(v) { return String(v || "").split(/[^0-9]+/).filter(Boolean).map(Number); }
         function plhVerNewer(remote, local) {
             const a = plhVerNum(remote), b = plhVerNum(local);
@@ -7676,28 +7676,21 @@ window.renderRRAdmin = renderRRAdmin;
             }
         }
 
-        window.saveMatchScore = async (matchId, isEdit) => {
+        /* ===== كتابة نتيجة مباراة من غير شاشة: نفس المسار بالحرف للوحة المدير وللكارت ===== */
+        window.plhRecordMatchResult = async (matchId, hg, ag, opts) => {
+            opts = opts || {};
             if (!isAdminUser()) return showToast("غير مصرح لك بتعديل النتائج!", true);
-            const hg = parseInt($(isEdit ? `eh_${matchId}` : `h_${matchId}`).value, 10);
-            const ag = parseInt($(isEdit ? `ea_${matchId}` : `a_${matchId}`).value, 10);
+            hg = parseInt(hg, 10); ag = parseInt(ag, 10);
             if (isNaN(hg) || isNaN(ag) || hg < 0 || ag < 0) return showToast("أدخل أرقام أهداف صحيحة!", true);
-
-            const hthRaw = $(isEdit ? `ehth_${matchId}` : `hth_${matchId}`).value;
-            const htaRaw = $(isEdit ? `ehta_${matchId}` : `hta_${matchId}`).value;
-            const htHome = hthRaw === "" ? "" : Math.max(0, parseInt(hthRaw, 10) || 0);
-            const htAway = htaRaw === "" ? "" : Math.max(0, parseInt(htaRaw, 10) || 0);
-
-            const usePen = $(isEdit ? `epenChk_${matchId}` : `penChk_${matchId}`)?.checked;
+            const isEdit = !!opts.isEdit;
+            const htHome = opts.htHome === undefined || opts.htHome === null || opts.htHome === "" ? "" : Math.max(0, parseInt(opts.htHome, 10) || 0);
+            const htAway = opts.htAway === undefined || opts.htAway === null || opts.htAway === "" ? "" : Math.max(0, parseInt(opts.htAway, 10) || 0);
             let penHome = "", penAway = "";
-            if (usePen) {
-                const phRaw = $(isEdit ? `eph_${matchId}` : `ph_${matchId}`).value.trim();
-                const paRaw = $(isEdit ? `epa_${matchId}` : `pa_${matchId}`).value.trim();
-                if (phRaw !== "" || paRaw !== "") {
-                    const ph = parseInt(phRaw, 10), pa = parseInt(paRaw, 10);
-                    if (isNaN(ph) || isNaN(pa) || ph < 0 || pa < 0) return showToast("أدخل ركلات الترجيح بشكل صحيح!", true);
-                    if (ph === pa) return showToast("ركلات الترجيح لا تنتهي بالتعادل!", true);
-                    penHome = ph; penAway = pa;
-                }
+            if (opts.penHome !== undefined && opts.penHome !== null && opts.penHome !== "" || opts.penAway !== undefined && opts.penAway !== null && opts.penAway !== "") {
+                const ph = parseInt(opts.penHome, 10), pa = parseInt(opts.penAway, 10);
+                if (isNaN(ph) || isNaN(pa) || ph < 0 || pa < 0) return showToast("أدخل ركلات الترجيح بشكل صحيح!", true);
+                if (ph === pa) return showToast("ركلات الترجيح لا تنتهي بالتعادل!", true);
+                penHome = ph; penAway = pa;
             }
 
             const matchObj = matchesCache.find(m => m.id === matchId);
@@ -7733,6 +7726,24 @@ window.renderRRAdmin = renderRRAdmin;
                 if (winnerName) await checkAndGrantWinBonus(winnerName);
             }
             showToast(isEdit ? "تم تعديل النتيجة وإعادة حساب الجداول في ثانية!" : "تم اعتماد النتيجة وتحديث الجداول وقاعة الأساطير!");
+            return { ok: true, matchId, hg, ag, penHome, penAway, winner: winnerName };
+        };
+
+        window.saveMatchScore = async (matchId, isEdit) => {
+            if (!isAdminUser()) return showToast("غير مصرح لك بتعديل النتائج!", true);
+            const hg = parseInt($(isEdit ? `eh_${matchId}` : `h_${matchId}`).value, 10);
+            const ag = parseInt($(isEdit ? `ea_${matchId}` : `a_${matchId}`).value, 10);
+            if (isNaN(hg) || isNaN(ag) || hg < 0 || ag < 0) return showToast("أدخل أرقام أهداف صحيحة!", true);
+            const hthRaw = $(isEdit ? `ehth_${matchId}` : `hth_${matchId}`).value;
+            const htaRaw = $(isEdit ? `ehta_${matchId}` : `hta_${matchId}`).value;
+            const usePen = $(isEdit ? `epenChk_${matchId}` : `penChk_${matchId}`)?.checked;
+            let penHome = "", penAway = "";
+            if (usePen) {
+                const phRaw = $(isEdit ? `eph_${matchId}` : `ph_${matchId}`).value.trim();
+                const paRaw = $(isEdit ? `epa_${matchId}` : `pa_${matchId}`).value.trim();
+                penHome = phRaw; penAway = paRaw;
+            }
+            return window.plhRecordMatchResult(matchId, hg, ag, { isEdit: !!isEdit, htHome: hthRaw, htAway: htaRaw, penHome, penAway });
         };
 
         window.saveWalkover = async (matchId, side) => {
@@ -19983,12 +19994,18 @@ Object.assign(window, {
       ((x.homeName === r.a.name && x.awayName === r.b.name) || (x.homeName === r.b.name && x.awayName === r.a.name)));
     const targetId = m ? m.id : null;
     if (!targetId) return B.showToast("مفيش مباراة مفتوحة بينهم في البطولة دي", true);
-    const eh = document.getElementById("eh_" + targetId), ea = document.getElementById("ea_" + targetId);
-    if (!eh || !ea) return B.showToast("افتح شاشة المباريات في لوحة المدير الأول، وبعدها أكّد", true);
-    const homeIsA = (B.matches || []).find(x => x.id === targetId).homeName === r.a.name;
-    eh.value = homeIsA ? r.sa : r.sb;
-    ea.value = homeIsA ? r.sb : r.sa;
-    if (typeof window.saveMatchScore === "function") window.saveMatchScore(targetId, false);
+    const mHome = (B.matches || []).find(x => x.id === targetId);
+    const homeIsA = mHome && mHome.homeName === r.a.name;
+    const hg = homeIsA ? r.sa : r.sb, ag = homeIsA ? r.sb : r.sa;
+    /* بنكتب النتيجة من غير ما نفتح شاشة المباريات — نفس دالة لوحة المدير */
+    if (typeof window.plhRecordMatchResult === "function") {
+      await window.plhRecordMatchResult(targetId, hg, ag, { isEdit: false });
+    } else {
+      const eh = document.getElementById("eh_" + targetId), ea = document.getElementById("ea_" + targetId);
+      if (!eh || !ea) return B.showToast("افتح شاشة المباريات في لوحة المدير الأول، وبعدها أكّد", true);
+      eh.value = hg; ea.value = ag;
+      if (typeof window.saveMatchScore === "function") window.saveMatchScore(targetId, false);
+    }
     C.pendingCmd = null;
     C.thread.msgs.push({ r: "c", t: "اتسجلت النتيجة ✅", at: Date.now() });
     render();

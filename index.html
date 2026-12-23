@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.24.185">
+    <meta name="plh-build" content="2026.12.24.186">
     <meta name="mobile-web-app-capable" content="yes">
     <title>دوري المحترفين | Pro League Hub</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -4352,7 +4352,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.24.185";
+        const PLH_APP_VERSION = "2026.12.24.186";
         try { window.PLH_APP_VERSION = PLH_APP_VERSION; } catch (e) {}
         function plhVerNum(v) { return String(v || "").split(/[^0-9]+/).filter(Boolean).map(Number); }
         function plhVerNewer(remote, local) {
@@ -5265,7 +5265,12 @@ window.plhDebugRole = () => {
         window.goToLegends = () => switchSec("legendsSec");
         window.plhGo = (secId) => switchSec(secId);
         document.querySelectorAll(".nav-tab, .drawer-item").forEach(b => {
-            b.onclick = () => switchSec(b.dataset.sec);
+            /* كل زرار ليه onclinck خاص بيه (زي فتح السوق اللي بيرسم) — منمسحهوش، بننادي الاتنين */
+            const own = b.onclick;
+            b.onclick = (ev) => {
+                try { switchSec(b.dataset.sec); } catch (e) {}
+                if (own) { try { own.call(b, ev); } catch (e) { console.warn("drawer own handler", b.dataset.sec, e); } }
+            };
         });
 
         document.querySelectorAll(".admin-tab-btn").forEach(btn => {

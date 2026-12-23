@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.24.102">
+    <meta name="plh-build" content="2026.12.24.103">
     <meta name="mobile-web-app-capable" content="yes">
     <title>دوري المحترفين | Pro League Hub</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -3949,6 +3949,8 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
   .co-admcard-sel{width:100%;margin-top:5px;padding:8px 10px;border-radius:10px;border:1px solid rgba(148,163,184,.45);background:#0f172a;color:#e2e8f0;font-size:12.5px;font-weight:800}
   .co-admcard-sel:focus{outline:none;border-color:#f59e0b}
     .co-mic.wait{opacity:.7}
+    .co-top button, .co-plus, .co-mic, .co-send-round{touch-action:manipulation;-webkit-tap-highlight-color:transparent;transition:transform .07s ease, opacity .07s ease}
+    .co-top button:active, .co-plus:active, .co-mic:active, .co-send-round:active{transform:scale(.93);opacity:.82}
 </style>
         </div><!-- /.plh-main -->
     </div>
@@ -4257,7 +4259,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.24.102";
+        const PLH_APP_VERSION = "2026.12.24.103";
         function plhVerNum(v) { return String(v || "").split(/[^0-9]+/).filter(Boolean).map(Number); }
         function plhVerNewer(remote, local) {
             const a = plhVerNum(remote), b = plhVerNum(local);
@@ -19223,7 +19225,15 @@ Object.assign(window, {
     const x = Math.max(0, Math.round(Number(sec) || 0));
     return Math.floor(x / 60) + ":" + String(x % 60).padStart(2, "0");
   }
+  function isCoachAdmin() { try { return !!(B.isAdmin && B.isAdmin()); } catch (e) { return false; } }
   function cState(p) {
+    /* المدير مفتوح دايماً: مفيش وقت، مفيش سقف رسايل، مفيش عدّاد صوت، ومفيش انتهاء جلسة */
+    if (isCoachAdmin()) {
+      return { today: dayKeyCairo(), secUsed: 0, daysUsed: 0, extraSec: 0, total: Infinity, left: Infinity,
+        open: true, daysOut: false, paused: false, dailyMin: 0, days: 0,
+        voiceOff: false, voiceLimit: -1, voiceUsed: 0, voiceLeft: Infinity,
+        canStart: true, mode: "open", unlimited: true };
+    }
     const c = (p && p.coach) || {};
     const S = C.settings || { dailyMin: 7, days: 5 };
     const today = dayKeyCairo();
@@ -19310,6 +19320,7 @@ Object.assign(window, {
     try { await chargeCoachSec(used); } catch (e) { console.warn("coach timer save", e); }
   }
   function tick() {
+    if (isCoachAdmin()) { timerStop(); C.liveLeft = null; C.paused = false; return; }
     const th = C.thread;
     if (!th || !th.open) { timerStop(); return; }
     const sec = document.getElementById("coachSec");
@@ -19326,6 +19337,7 @@ Object.assign(window, {
     if (C.liveLeft <= 0) lockCoach();
   }
   async function lockCoach() {
+    if (isCoachAdmin()) { C.paused = false; C.liveLeft = null; timerStop(); return; }
     timerStop();
     C.liveLeft = 0;
     await persistTimer();
@@ -19406,7 +19418,7 @@ Object.assign(window, {
     C.lastAct = Date.now();
     C.liveLeft = st.left;
     C.usedLocal = 0;
-    if (!C.thread.msgs.length) C.thread.msgs.push({ r: "c", t: "أهلاً يا " + (p.name || "") + " 👋\nأنا مدربك. اسألني عن تشكيلتك، مركز معيّن، كارت، أو إزاي تكسر أسلوب خصم. الوقت بيبدأ من أول سؤالك.", at: Date.now() });
+    if (!C.thread.msgs.length) C.thread.msgs.push({ r: "c", t: "أهلاً يا " + (p.name || "") + " 👋\nأنا مدربك في Pro League Hub.\nبتكلم معاك بالطريقة اللي تريحك: أقدر أرد عليك بصوت مسموع، وأقدر أكتبلك الرد نص — والاتنين متساويين عندي، مش واحدة أهم من التانية، ومش بفرض رأيي: بقول اللي شايفه وسببه وأسمع رأيك.\nابعت سؤالك مكتوب أو بصوتك من زر «سجل»، واسألني عن تشكيلتك، مركز معيّن، كارت، أو إزاي تكسر أسلوب خصم.", at: Date.now() });
     render();
     timerStart();
     saveThread().catch(() => {});

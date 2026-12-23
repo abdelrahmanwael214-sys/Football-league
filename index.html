@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.24.210">
+    <meta name="plh-build" content="2026.12.24.211">
     <meta name="mobile-web-app-capable" content="yes">
     <title>دوري المحترفين | Pro League Hub</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -4349,7 +4349,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.24.210";
+        const PLH_APP_VERSION = "2026.12.24.211";
         try { window.PLH_APP_VERSION = PLH_APP_VERSION; } catch (e) {}
         function plhVerNum(v) { return String(v || "").split(/[^0-9]+/).filter(Boolean).map(Number); }
         function plhVerNewer(remote, local) {
@@ -4616,7 +4616,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
             if (!pl) return [];
             const set = new Set(Array.isArray(pl.ownedFrames) ? pl.ownedFrames : []);
             if (pl.goldFrame) set.add("gold_imperial");
-            if (pl.activeFrameId) set.add(pl.activeFrameId);
+            /* activeFrameId مش دليل ملكية — كان بيدخل نفسه في المالك فيبقى الشرط دائري */
             return Array.from(set).filter(id => Boolean(getFrameById(id)));
         }
 
@@ -12061,7 +12061,7 @@ function clipsRenderWinnerBox() {
             <span class="cl-wico"><i data-lucide="trophy" style="width:18px;height:18px;color:#b45309;"></i></span>
             <div style="flex:1;min-width:0;">
                 <div class="cl-wname">${esc(w.playerName || "")}</div>
-                <div class="cl-wsub">أحسن ${CLIP_TYPE_LABEL[k]} • ${Number(w.votes || 0)} صوت • +${Number(w.points || 0)} نقطة${Number(w.cups || 0) ? ` + ${Number(w.cups)} كأس` : ""}</div>
+                <div class="cl-wsub">أحسن ${CLIP_TYPE_LABEL[k]} • ${Number(w.votes || 0)} صوت • +${Number(w.points || 0)} نقطة</div>
             </div>
         </div>`;
     }).join("");
@@ -12093,7 +12093,7 @@ function clipsCard(c, round, myVote) {
     const mine = currentUser && c.playerId === currentUser.id;
     const votedId = myVote ? myVote[c.type] : null;
     const votedThis = votedId === c.id;
-    const isOpen = round && round.status === "open" && Date.now() < Number(round.closesAt || 0);
+    const isOpen = round && round.status === "open" && (!plhRoundDeadline(round) || Date.now() < plhRoundDeadline(round));
     let btnLabel = "صوّت";
     let btnCls = "cl-vote";
     if (mine) { btnLabel = "كليبك"; btnCls += " mine"; }
@@ -12271,7 +12271,7 @@ window.clipsOpenUpload = () => {
     if (!currentUser) return showToast("سجّل دخول الأول", true);
     const round = clipsCurrentRound();
     if (!round || round.status !== "open") return showToast("مفيش جولة مفتوحة — استنى المدير يفتح جولة", true);
-    if (Date.now() >= Number(round.closesAt || 0)) return showToast("التصويت في الجولة دي قفل خلاص", true);
+    if (plhRoundDeadline(round) && Date.now() >= plhRoundDeadline(round)) return showToast("التصويت في الجولة دي قفل خلاص", true);
     clipDraft = null;
     clipsMatchOptions();
     clipsSetType(clipFeedTab);
@@ -13226,7 +13226,7 @@ async function clipUploadMedia(clipId, blob) {
 window.clipsPost = async () => {
     if (!currentUser) return showToast("سجّل دخول الأول", true);
     const round = clipsCurrentRound();
-    if (!round || round.status !== "open" || Date.now() >= Number(round.closesAt || 0)) {
+    if (!round || round.status !== "open" || (plhRoundDeadline(round) && Date.now() >= plhRoundDeadline(round))) {
         return showToast("الجولة مش مفتوحة للتصويت دلوقتي", true);
     }
     if (!clipDraft) return showToast("اختار فيديو الأول", true);
@@ -13440,15 +13440,32 @@ window.clipsAdminSettle = async (roundId) => {
     if (!goalId && !saveId) return showToast("اختار فايز على الأقل في قسم واحد", true);
     if (!await plhAsk("تعتمد النتيجة وتوزّع النقاط والكؤوس؟ الخطوة دي مش بترجع.")) return;
     const kinds = [["goal", goalId], ["save", saveId]].filter(k => k[1]);
-    /* قفل الاعتماد: مستند جايزة باسم ثابت لكل قسم. لو موجود يبقى النتيجة اتوزعت قبل كده */
+    /* قفل الاعتماد: مستند جايزة باسم ثابت لكل قسم.
+       paid:true معناها الفلوس اتحركت خلاص — القسم ده بيتخطى وما بيتدفعش تاني.
+       مستند موجود من غير paid = محاولة فشلت قبل الدفع، فبنكمّلها بدل ما نبلوكها. */
+    const alreadyPaid = {};
     for (const [kind] of kinds) {
         try {
             const snap = await getDoc(doc(db, "clip_awards", `${roundId}__${kind}`));
-            if (snap.exists()) return showToast(`جايزة ${CLIP_TYPE_LABEL[kind]} معتمدة بالفعل — مش هتتوزع تاني`, true);
+            if (snap.exists() && (snap.data() || {}).paid) alreadyPaid[kind] = true;
         } catch (e) {
             console.warn("award check", e);
             return showToast("مش قادرين نتأكد إن النتيجة ما اتوزعتش — جرّب تاني", true);
         }
+    }
+    if (kinds.length && kinds.every(k => alreadyPaid[k[0]])) {
+        /* كل الأقسام مدفوعة: بنقفل الجولة بس، من غير أي دفع جديد */
+        try {
+            const out2 = { goal: null, save: null };
+            for (const [kind, clipId] of kinds) {
+                const c = clipsCache.find(x => x.id === clipId);
+                const snap = await getDoc(doc(db, "clip_awards", `${roundId}__${kind}`));
+                const d = (snap && snap.data()) || {};
+                out2[kind] = { clipId: clipId, playerId: d.playerId || (c && c.playerId) || "", playerName: d.playerName || (c && c.playerName) || "", votes: d.votes || (c ? clipsVoteCount(c) : 0), points: d.points || 0 };
+            }
+            await updateDoc(doc(db, "clip_rounds", roundId), { status: "settled", winners: out2, settledAt: Date.now(), settledBy: currentUser ? currentUser.name : "admin" });
+        } catch (e) { console.warn("settle finalize", e); }
+        return showToast("النتيجة كانت معتمدة والجوائز مدفوعة — قفلنا الجولة من غير أي دفع جديد", true);
     }
     const out = { goal: null, save: null };
     const written = [];
@@ -13457,14 +13474,22 @@ window.clipsAdminSettle = async (roundId) => {
             const c = clipsCache.find(x => x.id === clipId);
             if (!c) continue;
             const pts = Number(kind === "goal" ? round.pointsGoal : round.pointsSave) || 0;
-            /* بنكتب القفل الأول، وبعدين النقاط — لو النقاط فشلت بنشيل القفل عشان المحاولة الجاية تشتغل */
-            await setDoc(doc(db, "clip_awards", `${roundId}__${kind}`), {
-                roundId, kind, clipId, playerId: c.playerId, playerName: c.playerName || "",
-                votes: clipsVoteCount(c), points: pts, createdAt: serverTimestamp()
-            });
-            written.push(`${roundId}__${kind}`);
-            if (pts > 0) {
-                await adjustPoints(c.playerId, c.playerName, pts, `فايز أحسن ${CLIP_TYPE_LABEL[kind]} — ${round.title || "جولة كليبس"}`, true);
+            const awardId = `${roundId}__${kind}`;
+            if (!alreadyPaid[kind]) {
+                /* بنكتب القفل الأول (paid:false)، وبعدين النقاط، وبعد نجاحها بنعلّمه paid:true.
+                   لو الدفع فشل بنشيل القفل (مفيش فلوس اتحركت)، ولو نجح وخطوة بعدها فشلت القفل بيفضل مدفوع. */
+                await setDoc(doc(db, "clip_awards", awardId), {
+                    roundId, kind, clipId, playerId: c.playerId, playerName: c.playerName || "",
+                    votes: clipsVoteCount(c), points: pts, paid: false, createdAt: serverTimestamp()
+                }, { merge: true });
+                written.push({ id: awardId, paid: false });
+                if (pts > 0) {
+                    const paidOk = await adjustPoints(c.playerId, c.playerName, pts, `فايز أحسن ${CLIP_TYPE_LABEL[kind]} — ${round.title || "جولة كليبس"}`, true);
+                    if (paidOk === false) throw new Error("award pay failed");
+                }
+                await setDoc(doc(db, "clip_awards", awardId), { paid: true, paidAt: Date.now() }, { merge: true });
+                const w = written.find(x => x.id === awardId);
+                if (w) w.paid = true;
             }
             out[kind] = { clipId: c.id, playerId: c.playerId, playerName: c.playerName, votes: clipsVoteCount(c), points: pts };
         }
@@ -13476,8 +13501,8 @@ window.clipsAdminSettle = async (roundId) => {
         showToast("النتيجة اتعتمدت والنقاط اتوزعت 🏆");
     } catch (e) {
         console.error(e);
-        /* بنفك القفل اللي اتكتب عشان المحاولة الجاية تقدر تكمّل */
-        for (const id of written) { try { await deleteDoc(doc(db, "clip_awards", id)); } catch (_) {} }
+        /* بنفك القفل اللي اتكتب ولسه ما ادفعش — القفل المدفوع بيفضل مكانه فالمحاولة الجاية ما تدفعش تاني */
+        for (const w of written) { if (!w.paid) { try { await deleteDoc(doc(db, "clip_awards", w.id)); } catch (_) {} } }
         showToast("حصلت مشكلة في اعتماد النتيجة — مفيش حاجة اتوزعت، جرّب تاني", true);
     }
 };

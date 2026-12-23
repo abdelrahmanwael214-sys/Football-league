@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.24.187">
+    <meta name="plh-build" content="2026.12.24.188">
     <meta name="mobile-web-app-capable" content="yes">
     <title>دوري المحترفين | Pro League Hub</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -4352,7 +4352,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.24.187";
+        const PLH_APP_VERSION = "2026.12.24.188";
         try { window.PLH_APP_VERSION = PLH_APP_VERSION; } catch (e) {}
         function plhVerNum(v) { return String(v || "").split(/[^0-9]+/).filter(Boolean).map(Number); }
         function plhVerNewer(remote, local) {
@@ -15143,47 +15143,52 @@ const PLH_PRESENCE_COL = "presence";
 const PLH_PRESENCE_TICK_MS = 3 * 60 * 1000;
 const PLH_PRESENCE_ONLINE_MS = 5 * 60 * 1000;   /* نبضة كل 3 دقايق + دقيقتين سماحية: مفيش «متواجد» وهو قافل من زمان */
 let plhPresenceTimer = null, plhPresenceLoadedAt = 0, plhPresenceCache = [];
+let plhPresenceUnsub = null;
 
 /* تم إيقاف نظام presence بالكامل في هذا الإصدار لتجنب كتابات النبض وقراءات مجموعة الحضور.
    بيانات آخر دخول القديمة لا تُحذف من Firestore؛ لكنها لا تُحدّث ولا تُقرأ من الواجهة. */
-async function plhPresenceBeat(extra) { return; }
-function plhPresenceStart() { plhPresenceStop(); }
-function plhPresenceStop() { if (plhPresenceTimer) { clearInterval(plhPresenceTimer); plhPresenceTimer = null; } }
-
-
-const PLH_MONTHS = ["يناير","فبراير","مارس","أبريل","مايو","يونيو","يوليو","أغسطس","سبتمبر","أكتوبر","نوفمبر","ديسمبر"];
-function plhAgoText(ms) {
-    const t = Number(ms || 0);
-    if (!t) return "لسه مسجلش";
-    const d = Date.now() - t;
-    if (d < 3 * 60 * 1000) return "دلوقتي";
-    if (d < 60 * 60 * 1000) { const m = Math.floor(d / 60000); return m === 1 ? "من دقيقة" : (m === 2 ? "من دقيقتين" : `من ${m} دقايق`); }
-    if (d < 24 * 60 * 60 * 1000) { const h = Math.floor(d / 3600000); return h === 1 ? "من ساعة" : (h === 2 ? "من ساعتين" : `من ${h} ساعات`); }
-    if (d < 7 * 24 * 60 * 60 * 1000) { const dd = Math.floor(d / 86400000); return dd === 1 ? "من يوم" : (dd === 2 ? "من يومين" : `من ${dd} أيام`); }
-    const dt = new Date(t), hh = dt.getHours(), mm = String(dt.getMinutes()).padStart(2, "0");
-    const ap = hh < 12 ? "ص" : "م";
-    return `${dt.getDate()} ${PLH_MONTHS[dt.getMonth()]} ${hh % 12 === 0 ? 12 : hh % 12}:${mm} ${ap}`;
+async function plhPresenceBeat(extra) {
+    if (!currentUser || document.hidden) return;
+    try {
+        await setDoc(doc(db, PLH_PRESENCE_COL, String(currentUser.id)), Object.assign({
+            playerId: String(currentUser.id),
+            playerName: currentUser.name || String(currentUser.id),
+            appVersion: PLH_APP_VERSION,
+            lastSeenAt: Date.now()
+        }, extra || {}), { merge: true });
+    } catch (e) { console.warn("presence", e); }
 }
 function plhPresenceMount() {
     try {
         const sec = document.getElementById("adminSec");
-        if (!sec || !isAdminUser()) return;
+        if (!sec) return;
         let box = document.getElementById("presenceBox");
-        if (!box) { box = document.createElement("div"); box.id = "presenceBox"; sec.insertBefore(box, sec.firstChild); }
-        box.innerHTML = `<div class="panel"><div class="sec-head"><div class="sec-title"><i data-lucide="users"></i><span>المتواجدون</span></div></div><div class="empty">تم إيقاف تتبع الحضور مؤقتًا لتقليل استهلاك قراءات وكتابات قاعدة البيانات. بيانات الحضور السابقة لم تُحذف.</div></div>`;
+        if (!box) {
+            box = document.createElement("div");
+            box.id = "presenceBox";
+            sec.insertBefore(box, sec.firstChild);
+        }
+        /* بنعيد الرسم كل مرة القسم يتفتح بقراءة جديدة — عشان يشوف اللي متواجد دلوقتي مش كاش قديم */
+        plhPresenceRender(false);   /* القراءة بتحصل لو الكاش عدّى دقيقة */
     } catch (e) { console.warn("presence mount", e); }
 }
-async function plhPresenceRender(force) { plhPresenceMount(); }
-/* أول نسخة بتحط رقم في مستند الظهور. مستند من غير رقم = اتكتب من نسخة أقدم منها،
-   مش دليل إن الجهاز قديم دلوقتي — الرقم بيوصل مع أول نبضة على أي نسخة من .11 وطالع. */
-const PLH_VER_FIRST_TAG = "2026.12.21.11";
-function plhPresenceVerBadge(row) {
-    const v = String((row && row.appVersion) || "");
-    if (!row || !row.hasPresence) return `<span class="badge badge-red">مش مسجل</span>`;
-    if (!v) return `<span class="badge">أقدم من ${PLH_VER_FIRST_TAG}</span>`;
-    if (v === String(PLH_APP_VERSION)) return `<span class="badge badge-emerald">النسخة ${esc(v)}</span>`;
-    const older = !plhVerNewer(v, PLH_APP_VERSION);
-    return `<span class="badge ${older ? "badge-gold" : "badge-purple"}">${older ? "نسخة قديمة" : "نسخة أحدث"} ${esc(v)}</span>`;
+async function plhPresenceRender(force) {
+    const box = document.getElementById("presenceBox");
+    if (!box) return;
+    if (!isAdminUser()) { try { box.remove(); } catch (e) {} return; }   /* مش مدير = نشيل الصندوق خالص، مش نسيب مكانه فاضي */
+    /* المستمع هو اللي بيجيب البيانات — مفيش قراءة هنا غير أول مرة لو مفيش كاش */
+    if (plhPresenceUnsub || plhPresenceCache.length) { plhPresencePaint(box); return; }
+    box.innerHTML = `<div class="panel"><div class="sec-head"><div class="sec-title"><i data-lucide="users"></i><span>المتواجدون</span></div></div><div class="empty">بنقرا آخر ظهور…</div></div>`;
+    try {
+        const snap = await getDocs(collection(db, PLH_PRESENCE_COL));
+        plhPresenceCache = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+        plhPresenceLoadedAt = Date.now();
+        plhPresencePaint(box);
+        plhPresenceWatch(true);
+    } catch (e) {
+        console.warn("presence read", e);
+        box.innerHTML = `<div class="panel"><div class="sec-head"><div class="sec-title"><i data-lucide="users"></i><span>المتواجدون</span></div></div><div class="empty">مش قادرين نقرا المتواجدين دلوقتي — جرّب تحديث بعد شوية.</div></div>`;
+    }
 }
 /* كل اللاعبين، وكل واحد جانب اسمه نسخته من مستند الظهور.
    اللاعب اللي مستنده مش موجود خالص = جهاز على نسخة قديمة مبتكتبش ظهور. */
@@ -15244,6 +15249,39 @@ function plhPresencePaint(box) {
         </div>
     </div>`;
     try { if (window.lucide) lucide.createIcons(); } catch (e) {}
+}
+function plhPresenceStart() {
+    plhPresenceStop();
+    if (!currentUser) return;
+    plhPresenceBeat();
+    plhPresenceTimer = setInterval(() => { if (!document.hidden) plhPresenceBeat(); }, PLH_PRESENCE_TICK_MS);
+}
+function plhPresenceStop() { if (plhPresenceTimer) { clearInterval(plhPresenceTimer); plhPresenceTimer = null; } }
+
+const PLH_MONTHS = ["يناير","فبراير","مارس","أبريل","مايو","يونيو","يوليو","أغسطس","سبتمبر","أكتوبر","نوفمبر","ديسمبر"];
+function plhAgoText(ms) {
+    const t = Number(ms || 0);
+    if (!t) return "لسه مسجلش";
+    const d = Date.now() - t;
+    if (d < 3 * 60 * 1000) return "دلوقتي";
+    if (d < 60 * 60 * 1000) { const m = Math.floor(d / 60000); return m === 1 ? "من دقيقة" : (m === 2 ? "من دقيقتين" : `من ${m} دقايق`); }
+    if (d < 24 * 60 * 60 * 1000) { const h = Math.floor(d / 3600000); return h === 1 ? "من ساعة" : (h === 2 ? "من ساعتين" : `من ${h} ساعات`); }
+    if (d < 7 * 24 * 60 * 60 * 1000) { const dd = Math.floor(d / 86400000); return dd === 1 ? "من يوم" : (dd === 2 ? "من يومين" : `من ${dd} أيام`); }
+    const dt = new Date(t), hh = dt.getHours(), mm = String(dt.getMinutes()).padStart(2, "0");
+    const ap = hh < 12 ? "ص" : "م";
+    return `${dt.getDate()} ${PLH_MONTHS[dt.getMonth()]} ${hh % 12 === 0 ? 12 : hh % 12}:${mm} ${ap}`;
+}
+function plhPresenceWatch(on) {
+    if (plhPresenceUnsub) { try { plhPresenceUnsub(); } catch (e) {} plhPresenceUnsub = null; }
+    if (!on) return;
+    try {
+        plhPresenceUnsub = onSnapshot(collection(db, PLH_PRESENCE_COL), (snap) => {
+            plhPresenceCache = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+            plhPresenceLoadedAt = Date.now();
+            const box = document.getElementById("presenceBox");
+            if (box && box.isConnected) plhPresencePaint(box);
+        }, (e) => { console.warn("presence watch", e); });
+    } catch (e) { console.warn("presence watch start", e); }
 }
 window.plhPresenceRender = plhPresenceRender;
 

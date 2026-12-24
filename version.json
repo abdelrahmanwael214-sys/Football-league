@@ -1,1 +1,1 @@
-{"version":"2026.12.24.256","built":"2026-12-25T01:20:00Z","note":"port of four v248 fixes onto .255: last-section restore, coach audio stops on hide, clip playback keeps aspect, re-encode audio level 1"}
+{"version":"2026.12.24.257","built":"2026-12-25T01:26:00Z","note":"version removed from the home refresh bar; it appears once, in the account page"}

@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.24.252">
+    <meta name="plh-build" content="2026.12.24.253">
     <meta name="mobile-web-app-capable" content="yes">
     <title>دوري المحترفين | Pro League Hub</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -4392,7 +4392,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.24.252";
+        const PLH_APP_VERSION = "2026.12.24.253";
         try { window.PLH_APP_VERSION = PLH_APP_VERSION; } catch (e) {}
         function plhVerNum(v) { return String(v || "").split(/[^0-9]+/).filter(Boolean).map(Number); }
         function plhVerNewer(remote, local) {
@@ -8944,6 +8944,12 @@ window.renderRRAdmin = renderRRAdmin;
                     body:JSON.stringify({action:"auth_change_pin", playerId:currentUser.id, newPin, idToken}) });
                 const result = await response.json();
                 if (!result || !result.ok) throw new Error((result && result.error) || "تعذر تحديث الرمز.");
+                /* تأكيد حقيقي: لازم سجل المصادقة المشفّر يكون موجود بعد التغيير — لو مش موجود يبقى الرمز ما اتغيرش */
+                try {
+                    const authSnap = await getDoc(doc(db, "player_auth", currentUser.id));
+                    const ad = (authSnap && authSnap.exists()) ? (authSnap.data() || {}) : null;
+                    if (!ad || !ad.pinHash) throw new Error("الخادم رد إن العملية تمت، بس سجل الرمز المشفّر مش موجود — الرمز ما اتغيرش فعلاً. بلّغ المدير.");
+                } catch (ve) { throw ve; }
                 currentSessionPin = "";
                 $("profileNewPinInput").value = "";
                 showToast("تم تحديث رمزك السري بأمان 🔒");
@@ -10508,6 +10514,12 @@ window.renderRRAdmin = renderRRAdmin;
                 });
                 const result = await response.json();
                 if (!response.ok || !result || result.ok !== true) throw new Error((result && result.error) || "الخادم لم يؤكد تغيير PIN.");
+                /* نفس التأكيد للمدير: سجل المصادقة المشفّر لازم يكون موجود للاعب ده */
+                try {
+                    const authSnap = await getDoc(doc(db, "player_auth", pid));
+                    const ad = (authSnap && authSnap.exists()) ? (authSnap.data() || {}) : null;
+                    if (!ad || !ad.pinHash) throw new Error("الخادم رد إن العملية تمت، بس مفيش سجل رمز مشفّر للاعب ده — الرمز ما اتغيرش.");
+                } catch (ve) { throw ve; }
                 plhPendingPinRequest = null;
                 $("adminResetPinInput").value = "";
                 const _p = (playersCache || []).find(x => x && normId(x.id) === normId(pid));

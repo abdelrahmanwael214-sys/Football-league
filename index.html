@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.24.249">
+    <meta name="plh-build" content="2026.12.24.250">
     <meta name="mobile-web-app-capable" content="yes">
     <title>دوري المحترفين | Pro League Hub</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -2315,7 +2315,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
                 <span id="menuAlertDot" class="alert-dot hidden"></span>
             </button>
             <!-- نسخة التطبيق مكتوبة حرفيًا هنا: بتبان مع أول رسم للصفحة قبل أي داتا أو سكربت -->
-            <span id="plhVerChipTop" title="نسخة التطبيق اللي شغالة دلوقتي" style="font-size:9.5px;color:#64748b;font-weight:800;direction:ltr;letter-spacing:.3px;margin-inline-start:6px;white-space:nowrap;">v2026.12.24.249</span>
+            <span id="plhVerChipTop" title="نسخة التطبيق اللي شغالة دلوقتي" style="font-size:9.5px;color:#64748b;font-weight:800;direction:ltr;letter-spacing:.3px;margin-inline-start:6px;white-space:nowrap;">v2026.12.24.250</span>
 
             <div class="plh-head-grow"></div>
 
@@ -4391,7 +4391,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.24.249";
+        const PLH_APP_VERSION = "2026.12.24.250";
         try { window.PLH_APP_VERSION = PLH_APP_VERSION; } catch (e) {}
         function plhVerNum(v) { return String(v || "").split(/[^0-9]+/).filter(Boolean).map(Number); }
         function plhVerNewer(remote, local) {
@@ -5473,6 +5473,8 @@ window.plhDebugRole = () => {
 
         function completeLogin(userObj, saveSession = false, isRestored = false) {
             currentUser = { id: userObj.id, name: userObj.name, role: userObj.role };
+            /* بعد الدخول: توقعات اللاعب نفسه بدل قراءة كل توقعات الدوري */
+            try { if (typeof watchPredictions === "function") setTimeout(function () { try { watchPredictions(); } catch (e) {} }, 0); } catch (e) {}
             try { plhSeenRehydrate(); } catch (e) {}          /* مخازن الفرجة بتاعت اللاعب ده */
             try { plhNotifSeenLoad(); } catch (e) {}
             try { clipsOnAuthChange(); } catch (e) { console.warn("clips auth", e); }
@@ -6324,12 +6326,23 @@ window.plhDebugRole = () => {
                 if (typeof renderAdminInbox === "function") renderAdminInbox();
             }));
         }
+        /* التوقعات: اللاعب بيقرا توقعاته هو بس، والمدير بيقرا الكل.
+           التسوية (settleMatchPredictions) بتقرا توقعات الماتش نفسه قبل ما تدفع، فما فيش تسوية على كاش ناقص. */
+        let plhPredsFull = false;
         function watchPredictions() {
-            plhLazy("predictions", () => plhWatch("predictions", collection(db, "predictions"), (snap) => {
+            const admin = (() => { try { return isAdminUser(); } catch (e) { return false; } })();
+            const uid = currentUser && currentUser.id ? String(currentUser.id) : "";
+            if (!admin && !uid) return;                 /* مش مسجل ومش مدير: مفيش حاجة تخصه */
+            plhPredsFull = admin;
+            const ref = admin
+                ? collection(db, "predictions")
+                : query(collection(db, "predictions"), where("userId", "==", uid));
+            plhWatch("predictions", ref, (snap) => {
                 predictionsCache = snap.docs.map(d => ({ id: d.id, ...d.data() }));
                 if (typeof renderMatches === "function") renderMatches();
-            }));
+            });
         }
+        try { window.watchPredictions = watchPredictions; } catch (e) {}
         function watchPacks() {
             plhLazy("packs", () => plhWatch("packs", collection(db, "packs"), (snap) => {
             packsCache = snap.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => (a.price || 0) - (b.price || 0));
@@ -7755,6 +7768,15 @@ window.renderRRAdmin = renderRRAdmin;
 
         async function settleMatchPredictions(matchObj, hg, ag) {
             const actual = hg > ag ? "home" : ag > hg ? "away" : "draw";
+            /* التسوية لازم تشوف كل توقعات الماتش: لو الكاش ناقص (لاعب مش مدير) بنقرا توقعات الماتش نفسه الأول */
+            if (!plhPredsFull) {
+                try {
+                    const full = await getDocs(query(collection(db, "predictions"), where("matchId", "==", matchObj.id)));
+                    const mine = new Map(predictionsCache.map(p => [p.id, p]));
+                    full.docs.forEach(d => { mine.set(d.id, { id: d.id, ...d.data() }); });
+                    predictionsCache = Array.from(mine.values());
+                } catch (e) { console.warn("settle read", e); return; }
+            }
             const matchPreds = predictionsCache.filter(p => p.matchId === matchObj.id && !p.settled);
             for (const p of matchPreds) {
                 await updateDoc(doc(db, "predictions", p.id), { settled: true, won: p.pick === actual });

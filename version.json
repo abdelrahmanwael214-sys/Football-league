@@ -1,1 +1,1 @@
-{"version":"2026.12.24.249","built":"2026-12-24T08:13:00Z","note":"diagnostic: live listener document counts included in the per-collection breakdown"}
+{"version":"2026.12.24.250","built":"2026-12-24T10:04:00Z","note":"predictions: a player reads only his own rows, admin reads all; settlement reads that match predictions before paying"}

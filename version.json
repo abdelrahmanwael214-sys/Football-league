@@ -1,1 +1,1 @@
-{"version":"2026.12.24.254","built":"2026-12-25T00:10:00Z","note":"admin PIN control gets its own visible player selector and names the player it will change"}
+{"version":"2026.12.24.255","built":"2026-12-25T01:13:00Z","note":"coach voice upload: real timeout, one retry, and the failure message carries the actual server reason"}

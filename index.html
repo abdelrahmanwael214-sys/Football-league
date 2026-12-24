@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.24.254">
+    <meta name="plh-build" content="2026.12.24.255">
     <meta name="mobile-web-app-capable" content="yes">
     <title>دوري المحترفين | Pro League Hub</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -4393,7 +4393,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.24.254";
+        const PLH_APP_VERSION = "2026.12.24.255";
         try { window.PLH_APP_VERSION = PLH_APP_VERSION; } catch (e) {}
         function plhVerNum(v) { return String(v || "").split(/[^0-9]+/).filter(Boolean).map(Number); }
         function plhVerNewer(remote, local) {
@@ -22314,7 +22314,8 @@ Object.assign(window, {
       console.warn("voice send", e);
       tmp.sending = false;
       tmp.failed = true;
-      C.thread.msgs.push({ r: "c", t: "الفويس ما وصلش للسيرفر — جرّب تاني أو اكتب سؤالك.", at: Date.now(), err: true });
+      const _why = (e && e.message) ? String(e.message).slice(0, 160) : "سبب غير معروف";
+      C.thread.msgs.push({ r: "c", t: `الفويس ما وصلش للسيرفر — ${_why}`, at: Date.now(), err: true });
     }
     C.busy = false; render();
   }
@@ -22327,15 +22328,40 @@ Object.assign(window, {
       action: "voiceask", playerId: C.pid || "", idToken, audioBase64, mime, text: text || "",
       ctx: adminCtx()
     });
-    const r = await fetch(COACH_PROXY_URL, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body });
-    const raw = await r.text();
-    let j = null;
-    try { j = JSON.parse(raw); } catch (e) {
-      const m = raw.match(/^[^(]*\(([\s\S]*)\)\s*;?\s*$/);
-      if (m) { try { j = JSON.parse(m[1]); } catch (e2) { j = null; } }
+    /* نداء السيرفر بمهلة حقيقية وإعادة محاولة واحدة: Apps Script بيرد ببطء أول مرة،
+       وفشل الشبكة لحظة واحدة ما لازمش يضيّع التسجيل. وأي فشل بيقول سببه الحقيقي. */
+    const attempt = async (n) => {
+        const ctrl = new AbortController();
+        const timer = setTimeout(() => { try { ctrl.abort(); } catch (e) {} }, n === 1 ? 25000 : 45000);
+        try {
+            const r = await fetch(COACH_PROXY_URL, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body, signal: ctrl.signal });
+            const raw = await r.text();
+            let j = null;
+            try { j = JSON.parse(raw); } catch (e) {
+                const m = raw.match(/^[^(]*\(([\s\S]*)\)\s*;?\s*$/);
+                if (m) { try { j = JSON.parse(m[1]); } catch (e2) { j = null; } }
+            }
+            if (!j) {
+                const snippet = String(raw || "").replace(/\s+/g, " ").slice(0, 90);
+                const err = new Error(`رد غير مفهوم من السيرفر (HTTP ${r.status})${snippet ? ": " + snippet : ""}`);
+                err.retry = r.status >= 500 || r.status === 429;
+                throw err;
+            }
+            if (j.ok === false) { const e2 = new Error(j.error || "السيرفر رفض الفويس"); e2.server = true; throw e2; }
+            return j;
+        } finally { clearTimeout(timer); }
+    };
+    try { return await attempt(1); }
+    catch (e) {
+        const why = e && e.name === "AbortError" ? "السيرفر ما ردش في الوقت (مهلة)" : (e && e.message) || "فشل الاتصال";
+        if (e && e.server) throw e;                       /* رفض واضح من السيرفر: مفيش فايدة من الإعادة */
+        try { return await attempt(2); }
+        catch (e2) {
+            const why2 = e2 && e2.name === "AbortError" ? "السيرفر ما ردش في الوقت (مهلة تانية)" : (e2 && e2.message) || "فشل الاتصال";
+            const err = new Error(`محاولة أولى: ${why} • محاولة تانية: ${why2}`);
+            throw err;
+        }
     }
-    if (!j || j.ok === false) throw new Error((j && j.error) || "voice failed");
-    return j;
   }
   /* المايك: تسجيل جوه التطبيق لو الإذن اتقبل، وإلا بيكمّل باختيار تسجيل جاهز */
   const REC = { on: false, rec: null, chunks: [], t0: 0, iv: null, stream: null, starting: false, sending: false, lastSig: "", lastAt: 0, previewEl: null, previewOn: false, played: false };

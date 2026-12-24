@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.24.253">
+    <meta name="plh-build" content="2026.12.24.254">
     <meta name="mobile-web-app-capable" content="yes">
     <title>دوري المحترفين | Pro League Hub</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -3397,8 +3397,9 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
 
                         <div style="padding-top:10px;border-top:1px dashed #334155;margin-bottom:12px;">
                             <div class="field">
-                                <label>تغيير الرمز السري (PIN) للعضو المختار</label>
-                                <div style="font-size:12px;font-weight:800;color:#526d8e;margin:2px 0 7px;">
+                                <label>العضو اللي هيتغير رمزه (PIN)</label>
+                                <select id="adminPinPlayerSel" style="margin-bottom:7px;"></select>
+                                <div id="adminPinTargetLine" style="font-size:12px;font-weight:800;color:#526d8e;margin:2px 0 7px;">
                                     الرمز الحالي: <span id="adminCurrentPin" style="font-weight:900;">—</span>
                                 </div>
                                 <div style="display:flex;gap:7px;">
@@ -4392,7 +4393,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.24.253";
+        const PLH_APP_VERSION = "2026.12.24.254";
         try { window.PLH_APP_VERSION = PLH_APP_VERSION; } catch (e) {}
         function plhVerNum(v) { return String(v || "").split(/[^0-9]+/).filter(Boolean).map(Number); }
         function plhVerNewer(remote, local) {
@@ -10396,7 +10397,16 @@ window.renderRRAdmin = renderRRAdmin;
         function populateAdminSelectors() {
             const pOpts = `<option value="">اختر عضواً...</option>` + playersCache.map(p => `<option value="${p.id}">${esc(p.name)} (${p.points || 0} نقطة)</option>`).join("");
             const prevSquad = $("adminSquadPlayerSel").value, prevPts = $("ptsPlayerSel").value;
-            ["ptsPlayerSel","addPartSel","adminSquadPlayerSel","fHomeSel","fAwaySel","mutePlayerSel"].forEach(id => { if ($(id)) $(id).innerHTML = pOpts; });
+            ["ptsPlayerSel","adminPinPlayerSel","addPartSel","adminSquadPlayerSel","fHomeSel","fAwaySel","mutePlayerSel"].forEach(id => { if ($(id)) $(id).innerHTML = pOpts; });
+            try {
+                const pinSel = $("adminPinPlayerSel");
+                if (pinSel) {
+                    if (!pinSel.value || !playersCache.some(p => p.id === pinSel.value)) {
+                        pinSel.value = (prevPts && playersCache.some(p => p.id === prevPts)) ? prevPts : (playersCache[0] ? playersCache[0].id : "");
+                    }
+                    try { plhAdminPinTargetLine(); } catch (e) {}
+                }
+            } catch (e) {}
             if (prevSquad && playersCache.some(p => p.id === prevSquad)) $("adminSquadPlayerSel").value = prevSquad;
             if (prevPts && playersCache.some(p => p.id === prevPts)) $("ptsPlayerSel").value = prevPts;
             try { plhAdminShowCurrentPin(); } catch (e) {}
@@ -10493,14 +10503,28 @@ window.renderRRAdmin = renderRRAdmin;
         };
 
         if ($("ptsPlayerSel")) $("ptsPlayerSel").addEventListener("change", () => { try { plhAdminShowCurrentPin(); } catch (e) {} });
+        /* سطر بيقول بالاسم مين هيتغير رمزه — مفيش اختيار مخفي */
+        window.plhAdminPinTargetLine = (warn) => {
+            try {
+                const line = $("adminPinTargetLine"); if (!line) return;
+                const sel = $("adminPinPlayerSel");
+                const pid = sel ? sel.value : "";
+                const p = (playersCache || []).find(x => x && String(x.id) === String(pid));
+                if (!pid || !p) { line.innerHTML = `<span style="color:#fca5a5;">اختار العضو اللي عايز تغيّر رمزه من القايمة فوق</span>`; return; }
+                const cur = $("adminCurrentPin");
+                line.innerHTML = `هيتغير رمز: <b style="color:#fcd34d;">${esc(p.name || pid)}</b> • الرمز الحالي: <span id="adminCurrentPin" style="font-weight:900;">${cur ? esc(cur.textContent) : "—"}</span>`;
+                if (warn) line.style.color = "#fca5a5";
+            } catch (e) {}
+        };
+        if ($("adminPinPlayerSel")) $("adminPinPlayerSel").addEventListener("change", () => { try { plhAdminPinTargetLine(); plhAdminShowCurrentPin(); } catch (e) {} });
         let plhPendingPinRequest = null;
         function plhNewAdminRequestId(prefix) {
             return String(prefix || "op") + "_" + Date.now().toString(36) + "_" + Math.random().toString(36).slice(2, 14);
         }
         $("adminResetPinBtn").onclick = async () => {
             if (!isAdminUser()) return;
-            const pid = $("ptsPlayerSel").value, np = $("adminResetPinInput").value.trim();
-            if (!pid) return showToast("اختر العضو!", true);
+            const pid = ($("adminPinPlayerSel") || $("ptsPlayerSel")).value, np = $("adminResetPinInput").value.trim();
+            if (!pid) { try { plhAdminPinTargetLine(true); } catch (e) {} return showToast("اختار العضو اللي عايز تغيّر رمزه الأول!", true); }
             if (!/^\d{4,6}$/.test(np)) return showToast("PIN من 4 إلى 6 أرقام!", true);
             if (!await plhAsk("تأكيد تعيين PIN جديد؟ سيتم حفظ بصمته المشفرة على الخادم وحذف أي PIN قديم مكشوف.")) return;
             const user = auth.currentUser;

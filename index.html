@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.24.255">
+    <meta name="plh-build" content="2026.12.24.256">
     <meta name="mobile-web-app-capable" content="yes">
     <title>دوري المحترفين | Pro League Hub</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -3622,8 +3622,8 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
 .cl-thumb{position:relative;width:100%;aspect-ratio:16/9;background:#0c1a2b;overflow:hidden;cursor:pointer}
 .cl-thumb img,.cl-thumb video{width:100%;height:100%;object-fit:cover;object-position:center;display:block;background:#050b14}
 .cl-thumb video{background:#000}
-.clp video:fullscreen{object-fit:cover!important;background:#000!important}
-.clp video:-webkit-full-screen{object-fit:cover!important;background:#000!important}
+.clp video:fullscreen{object-fit:contain!important;background:#000!important}
+.clp video:-webkit-full-screen{object-fit:contain!important;background:#000!important}
 .cl-loading{position:absolute;inset:0;z-index:6}
 .cl-nothumb{position:absolute;inset:0;background:radial-gradient(120% 100% at 50% 0%,#16273f,#070e19)}
 .cl-thumb .cl-play,.cl-thumb .cl-type,.cl-thumb .cl-dur,.cl-thumb .cl-more{z-index:4}
@@ -3636,11 +3636,11 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
 .cl-thumb .clp-menu{bottom:44px;left:8px;min-width:150px}
 .cl-thumb .clp-menu button{font-size:12px;padding:9px 10px}
 .cl-thumb.playing .cl-dur,.cl-thumb.playing .cl-type{display:none}
-.cl-vid{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center;z-index:3;background:#000;display:block}
+.cl-vid{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;object-position:center;z-index:3;background:#000;display:block}
 /* ===== مشغّل الكليب: شاشة كاملة، الفيديو بيغطي الشاشة ===== */
 .clp{position:fixed;inset:0;z-index:99999;background:#000;overflow:hidden;touch-action:manipulation}
 .clp[hidden]{display:none!important}
-.clp video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;background:#000;display:block}
+.clp video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#000;display:block}
 .clp-top{position:absolute;top:0;right:0;left:0;z-index:4;display:flex;align-items:center;gap:10px;padding:12px;
   background:linear-gradient(180deg,rgba(0,0,0,.7),rgba(0,0,0,0));transition:opacity .2s}
 .clp-bar{position:absolute;bottom:0;right:0;left:0;z-index:4;display:flex;align-items:center;gap:8px;
@@ -4393,7 +4393,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.24.255";
+        const PLH_APP_VERSION = "2026.12.24.256";
         try { window.PLH_APP_VERSION = PLH_APP_VERSION; } catch (e) {}
         function plhVerNum(v) { return String(v || "").split(/[^0-9]+/).filter(Boolean).map(Number); }
         function plhVerNewer(remote, local) {
@@ -5504,8 +5504,9 @@ window.plhDebugRole = () => {
             let targetSec = "homeSec";
             if (isRestored) {
                 try {
-                    /* بعد الريفريش بننزل على الرئيسية — الأقسام اللي بترسم عند الضغط بس متبقاش فاضية */
-                    targetSec = "homeSec";
+                    /* استعادة آخر قسم محفوظ؛ switchSec يظل مسؤولاً عن منع دخول غير المدير */
+                    const savedSec = String(localStorage.getItem(LAST_SEC_KEY) || "");
+                    if (savedSec && $(savedSec)) targetSec = savedSec;
                 } catch (_) {}
             }
             switchSec(targetSec, isRestored);
@@ -12756,7 +12757,7 @@ async function clipEncode(file, cfg, maxBytes) {
                 const src = ac.createMediaElementSource(v);
                 src.connect(dest);
                 v.muted = false;
-                v.volume = 0.0001;
+                v.volume = 1;
             } catch (e) { console.warn("clip audio src", e); }
         }
         dest.stream.getAudioTracks().forEach(t => tracks.push(t));
@@ -12823,7 +12824,7 @@ async function clipEncodeBlob(file, cfg) {
     try {
         ac = new (window.AudioContext || window.webkitAudioContext)();
         const dest = ac.createMediaStreamDestination();
-        try { const src = ac.createMediaElementSource(v); src.connect(dest); v.muted = false; v.volume = 0.0001; } catch (e) {}
+        try { const src = ac.createMediaElementSource(v); src.connect(dest); v.muted = false; v.volume = 1; } catch (e) {}
         dest.stream.getAudioTracks().forEach(t => tracks.push(t));
     } catch (e) {}
     const mime = clipPickMime();
@@ -22789,6 +22790,18 @@ Object.assign(window, {
         try { const st = vbState(prev.i); st.state = "idle"; st.cur = 0; paintVB(prev.i); } catch (e) {}
       }
     } catch (e) {}
+  }
+  if (!window.__plhCoachBgAudioStopBound) {
+    window.__plhCoachBgAudioStopBound = true;
+    document.addEventListener("visibilitychange", () => {
+      if (!document.hidden) return;
+      try { coachAudioStop(); } catch (e) {}
+      try { stopSpeech(); } catch (e) {}
+    });
+    window.addEventListener("pagehide", () => {
+      try { coachAudioStop(); } catch (e) {}
+      try { stopSpeech(); } catch (e) {}
+    });
   }
   window.coachPlayMine = (i) => {
     const m = (C.thread && C.thread.msgs || [])[i];

@@ -1,1 +1,1 @@
-{"version":"2026.12.24.255","built":"2026-12-25T01:13:00Z","note":"coach voice upload: real timeout, one retry, and the failure message carries the actual server reason"}
+{"version":"2026.12.24.256","built":"2026-12-25T01:20:00Z","note":"port of four v248 fixes onto .255: last-section restore, coach audio stops on hide, clip playback keeps aspect, re-encode audio level 1"}

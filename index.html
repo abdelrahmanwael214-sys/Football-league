@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.24.251">
+    <meta name="plh-build" content="2026.12.24.252">
     <meta name="mobile-web-app-capable" content="yes">
     <title>دوري المحترفين | Pro League Hub</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -2315,7 +2315,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
                 <span id="menuAlertDot" class="alert-dot hidden"></span>
             </button>
             <!-- نسخة التطبيق مكتوبة حرفيًا هنا: بتبان مع أول رسم للصفحة قبل أي داتا أو سكربت -->
-            <span id="plhVerChipTop" title="نسخة التطبيق اللي شغالة دلوقتي" style="font-size:9.5px;color:#64748b;font-weight:800;direction:ltr;letter-spacing:.3px;margin-inline-start:6px;white-space:nowrap;">v2026.12.24.251</span>
+
 
             <div class="plh-head-grow"></div>
 
@@ -2665,6 +2665,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
                     <div class="sec-title"><i data-lucide="settings-2" style="color:#10b981;"></i><span>إعدادات حسابي، إطاري، وصورة التشكيلة</span></div>
                     <span class="badge badge-emerald">تحديث فوري</span>
                 </div>
+                <div style="font-size:10.5px;color:#94a3b8;font-weight:700;margin:-6px 0 10px;direction:rtl;">الإصدار <b id="plhVerProfile" style="direction:ltr;display:inline-block;font-weight:800;">—</b></div>
                 <div class="grid-2">
                     <div>
                         <div class="field"><label>تغيير صورتك الشخصية (الأفاتار)</label><input type="file" id="profileAvatarInput" accept="image/*"></div>
@@ -4391,7 +4392,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.24.251";
+        const PLH_APP_VERSION = "2026.12.24.252";
         try { window.PLH_APP_VERSION = PLH_APP_VERSION; } catch (e) {}
         function plhVerNum(v) { return String(v || "").split(/[^0-9]+/).filter(Boolean).map(Number); }
         function plhVerNewer(remote, local) {
@@ -15817,7 +15818,7 @@ window.plhPresenceRender = plhPresenceRender;
         d.textContent = "إصدار التطبيق: " + PLH_APP_VERSION;
         try { const chip = document.getElementById("plhVerChip"); if (chip) chip.textContent = PLH_APP_VERSION; } catch (e) {}
         /* شيب النسخة في الهيدر: بيفضل ظاهر مع أول رسم، والسكربت بيأكده بنفس رقم البيلد */
-        try { const top = document.getElementById("plhVerChipTop"); if (top) top.textContent = "v" + PLH_APP_VERSION; } catch (e) {}
+        try { const pr = document.getElementById("plhVerProfile"); if (pr) pr.textContent = PLH_APP_VERSION; } catch (e) {}
         sec.appendChild(d);
         const w = document.createElement("div");
         w.id = "plhWhoLine";

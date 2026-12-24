@@ -1,1 +1,1 @@
-{"version":"2026.12.24.251","built":"2026-12-24T10:07:00Z","note":"prediction widget fetches the player own prediction for that match once when the cache has no row"}
+{"version":"2026.12.24.252","built":"2026-12-24T20:29:00Z","note":"version chip removed from the header; the version now shows as a quiet line in the account page"}

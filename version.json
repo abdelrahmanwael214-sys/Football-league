@@ -1,1 +1,1 @@
-{"version":"2026.12.24.247","built":"2026-12-24T00:32:00Z","note":"admin coach: رجع حساب عادي reports a refused write instead of failing silently"}
+{"version":"2026.12.24.248","built":"2026-12-24T08:12:00Z","note":"diagnostic: per-collection read counters exposed for the cold-start breakdown"}

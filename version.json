@@ -1,1 +1,1 @@
-{"version":"2026.12.24.250","built":"2026-12-24T10:04:00Z","note":"predictions: a player reads only his own rows, admin reads all; settlement reads that match predictions before paying"}
+{"version":"2026.12.24.251","built":"2026-12-24T10:07:00Z","note":"prediction widget fetches the player own prediction for that match once when the cache has no row"}

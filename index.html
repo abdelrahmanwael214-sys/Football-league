@@ -5,7 +5,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.25.340">
+    <meta name="plh-build" content="2026.12.25.341">
 <script>
 /* الوضع محفوظ على الجهاز وبيتطبّق قبل أول رسم — مفيش وميض أبيض بعد اختياره */
 (function(){try{var t=localStorage.getItem("plh_theme");if(t!=="dark"&&t!=="light")t="light";document.documentElement.setAttribute("data-theme",t);if(t==="dark")document.documentElement.classList.add("plh-dark");}catch(e){}})();
@@ -4491,8 +4491,8 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
     <script type="module">
         import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js';
         import { getAuth, signInWithCustomToken, signOut } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js';
-        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.340';
-        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.340';
+        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.341';
+        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.341';
         /* ===== store switch: ?store=pg -> Supabase, ?store=firestore -> the old path ===== */
         const PLH_STORE = new URLSearchParams(location.search).get("store")
             || localStorage.getItem("plh_store") || "pg";
@@ -4707,7 +4707,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.25.340";
+        const PLH_APP_VERSION = "2026.12.25.341";
 
         /* ===== صور اللاعب والمدرب =====
            الصورة بتتحفظ في مستند اللاعب نفسه (avatar) بحجم صغير جداً، وصورة المدرب
@@ -6785,8 +6785,40 @@ window.plhDebugRole = () => {
            في نفس اللحظة. تأكيد السيرفر بيمشي في الخلفية: لو اتأخر أو فشل بنسيب الحالة المتفائلة
            ومش بنرجّعها للقديم، وبنعلّمها pending لحد ما السيرفر يأكدها. */
         const PLH_PENDING = {};                 /* name -> id -> { patch, at, del } */
+        /* v341: patch قديم محفوظ وفيه كائن __op خام من نسخة سابقة — بيتشال بدل ما يعطّل الرسم */
+        (function () {
+            try {
+                const seen = {};
+                Object.keys(localStorage).forEach(function (k) {
+                    if (k.indexOf("plh_pending") !== 0) return;
+                    try {
+                        const o = JSON.parse(localStorage.getItem(k) || "{}");
+                        let touched = false;
+                        Object.keys(o || {}).forEach(function (id) {
+                            const e = o[id]; if (!e || !e.patch) return;
+                            Object.keys(e.patch).forEach(function (f) {
+                                const v = e.patch[f];
+                                if (v && typeof v === "object" && v.__op) { delete e.patch[f]; touched = true; }
+                            });
+                        });
+                        if (touched) localStorage.setItem(k, JSON.stringify(o));
+                        seen[k] = true;
+                    } catch (err) {}
+                });
+            } catch (e) {}
+        })();
+        /* v341: الشيم بيرجّع {__op:'arrayUnion'|'increment'|'serverTimestamp'|'delete'}،
+           والقايمة دي ما كانتش معروفة هنا — فـ arrayUnion كان بيتخزن في الكاش المحلي ككائن
+           بدل مصفوفة، وأول .some على المشاركين كان بيوقّع الشاشة. */
         function plhSentinelOf(v) {
             if (!v || typeof v !== "object") return null;
+            if (v.__op) {
+                if (v.__op === "serverTimestamp") return { k: "ts" };
+                if (v.__op === "increment") return { k: "inc", n: Number(v.n) || 0 };
+                if (v.__op === "arrayUnion") return { k: "arr", v: Array.isArray(v.a) ? v.a : (v.a == null ? [] : [v.a]) };
+                if (v.__op === "delete") return { k: "del" };
+                return { k: "unknown", op: String(v.__op) };
+            }
             if (v.__serverTs) return { k: "ts" };
             if (typeof v.__inc === "number") return { k: "inc", n: v.__inc };
             if (Array.isArray(v.__arrUnion)) return { k: "arr", v: v.__arrUnion };
@@ -6797,6 +6829,9 @@ window.plhDebugRole = () => {
             return null;
         }
         function plhNowTs() { return { seconds: Math.floor(Date.now() / 1000), nanoseconds: 0 }; }
+        /* أي حقل المفروض يكون مصفوفة: لو جاله شكل غريب من كاش قديم، منكسرش الشاشة */
+        function plhArr(v) { return Array.isArray(v) ? v : []; }
+        window.plhArr = plhArr;
         function plhSetPath(obj, path, val) {
             const parts = String(path).split(".");
             let cur = obj;
@@ -6818,6 +6853,9 @@ window.plhDebugRole = () => {
             Object.keys(patch || {}).forEach(key => {
                 const raw = patch[key], sen = plhSentinelOf(raw);
                 if (!sen) { plhSetPath(out, key, raw); return; }
+                /* sentinel مش معروف: منسيبش الكائن الخام في المستند — بنسيب القيمة القديمة */
+                if (sen.k === "unknown") { console.warn("plhApplyPatch unknown sentinel", sen.op, key); return; }
+                if (sen.k === "del") { try { delete out[key]; } catch (e) {} return; }
                 if (sen.k === "ts") { plhSetPath(out, key, plhNowTs()); return; }
                 if (sen.k === "inc") {
                     const cur = plhGetPath(out, key);
@@ -6876,17 +6914,15 @@ window.plhDebugRole = () => {
                     if (idx >= 0) out = out.filter(d => d.id !== id);
                     return;
                 }
-                const keys = Object.keys(p.patch || {});
-                const matches = idx >= 0 && keys.every(k => {
-                    const have = plhGetPath(out[idx].data, k), want = p.patch[k];
-                    if (want && typeof want === "object" && typeof want.seconds === "number"
-                        && have && typeof have === "object" && typeof have.seconds === "number") return true;
-                    return JSON.stringify(have) === JSON.stringify(want);
-                });
+                /* v341: الدمج بقى بيحل الـ sentinels فوق مستند السيرفر (arrayUnion بتضيف مش بتستبدل)،
+                   و«خلصت» معناها إن المستند بقى فعلاً نفس نتيجة الباتش. قبل كده كان الباتش بيتحط خام،
+                   فمصفوفة المشاركين كانت بتستبدل بالقيمة الجديدة وتفضل ناقصة ١٠ دقايق. */
+                const resolved = (idx >= 0) ? plhApplyPatch(out[idx].data, p.patch) : plhApplyPatch({}, p.patch);
+                const matches = idx >= 0 && JSON.stringify(resolved) === JSON.stringify(out[idx].data);
                 if (matches && age > 2500) { delete pend[id]; return; }
                 if (age > 600000) { delete pend[id]; return; }
-                if (idx >= 0) { const d2 = Object.assign({}, out[idx].data); keys.forEach(k => plhSetPath(d2, k, p.patch[k])); out[idx] = { id, data: d2 }; }
-                else out.push({ id, data: Object.assign({}, p.patch) });
+                if (idx >= 0) out[idx] = { id, data: resolved };
+                else out.push({ id, data: resolved });
             });
             return out;
         }
@@ -6917,9 +6953,16 @@ window.plhDebugRole = () => {
                 return;
             }
             const data = (mode === "replace") ? plhApplyPatch({}, patch) : plhApplyPatch(i >= 0 ? docs[i].data : {}, patch);
-            if (i >= 0) docs[i] = { id, data }; else docs.push({ id, data });
-            PLH_PENDING[name][id] = { patch: plhApplyPatch({}, patch), at: Date.now() };
-            plhLocalPaint(name, docs, partialPaint);
+            /* v341: مستند مش موجود في الكاش ومعاه arrayUnion: مش بنرسم مستند فيه البند الجديد بس
+               (كان بيمسح باقي القايمة من الشاشة لحد ما الكاش يتحدّث). بنستنى القراءة، والـ pending
+               بيدمج نفسه فوقها لما تيجي. */
+            const _arrOnly = i < 0 && Object.keys(patch || {}).some(k => { const sen = plhSentinelOf(patch[k]); return sen && sen.k === "arr"; });
+            if (!_arrOnly) {
+                if (i >= 0) docs[i] = { id, data }; else docs.push({ id, data });
+            }
+            /* الخام هو اللي بيتحفظ — الحل بيحصل وقت الدمج فوق مستند السيرفر، مش على {} */
+            PLH_PENDING[name][id] = { patch: Object.assign({}, patch), at: Date.now() };
+            if (!_arrOnly) plhLocalPaint(name, docs, partialPaint);
         }
         function plhRekey(name, fromId, toId, original) {
             const docs = plhLocalDocs(name);
@@ -7884,12 +7927,12 @@ window.plhDebugRole = () => {
             const compsGrid = $("homeCompsGrid");
             if (compsGrid) {
                 const homeComps = compsCache.filter(c => !isCompArchived(c))
-                    .sort((a, b) => (b.participants || []).length - (a.participants || []).length)
+                    .sort((a, b) => plhArr(b.participants).length - plhArr(a.participants).length)
                     .slice(0, 3);
                 compsGrid.innerHTML = !homeComps.length
                     ? `<div class="empty" style="grid-column:1/-1;">لا توجد بطولات مفتوحة حالياً.</div>`
                     : homeComps.map((c, i) => {
-                        const parts = c.participants || [], maxT = Number(c.maxTeams || 0);
+                        const parts = plhArr(c.participants), maxT = Number(c.maxTeams || 0);
                         const fee = Number(c.entryFee || 0);
                         const r1 = Number(c.reward1 != null ? c.reward1 : (c.winnerPoints || 0));
                         const r2 = Number(c.reward2 || 0), r3 = Number(c.reward3 || 0);
@@ -8011,7 +8054,7 @@ window.plhDebugRole = () => {
             const admin = isAdminUser();
 
             grid.innerHTML = filtered.map(c => {
-                const parts = c.participants || [], maxT = Number(c.maxTeams || 0), isFull = maxT > 0 && parts.length >= maxT;
+                const parts = plhArr(c.participants), maxT = Number(c.maxTeams || 0), isFull = maxT > 0 && parts.length >= maxT;
                 const regPaused = Boolean(c.registrationPaused), joined = currentUser && parts.some(p => p.id === currentUser.id || p.name === currentUser.name);
                 const fee = Number(c.entryFee || 0), r1 = Number(c.reward1 ?? c.winnerPoints ?? 0), r2 = Number(c.reward2 || 0), r3 = Number(c.reward3 || 0);
                 const sObj = seasonsCache.find(s => s.id === c.seasonId);
@@ -8120,7 +8163,7 @@ window.plhDebugRole = () => {
             if (!isAdminUser() && window.plhEntryAllowed && !window.plhEntryAllowed(comp, me.id)) return showToast("البطولة دي مخصصة لناس معيّنة — كلّم المدير", true);
             if (isCompArchived(comp)) return showToast("هذه المسابقة منتهية!", true);
             if (comp.registrationPaused) return showToast("التسجيل متوقف مؤقتاً!", true);
-            const parts = comp.participants || [];
+            const parts = plhArr(comp.participants);
             if (comp.maxTeams && parts.length >= Number(comp.maxTeams)) return showToast("اكتمل العدد الأقصى!", true);
             if (parts.some(p => p.id === me.id || p.name === me.name)) return showToast("أنت مشارك بالفعل!");
             const fee = Number(comp.entryFee || 0);
@@ -8581,7 +8624,7 @@ window.renderRRAdmin = renderRRAdmin;
             const _pod = (n, m, cls, rank) => n ? `<span class="plh-podium-i ${cls}"><span class="plh-podium-m">${m}</span><span class="plh-podium-n">${esc(n)}</span><span class="plh-podium-r">${rank}</span></span>` : "";
             champArea.innerHTML = comp.championName ? `<div class="champ-banner"><div><div class="plh-podium-h">منصة التتويج: ${esc(comp.name)}</div><div class="plh-podium">${_pod(comp.championName, "🥇", "gold", "الأول")}${_pod(comp.secondName, "🥈", "silver", "الثاني")}${_pod(comp.thirdName, "🥉", "bronze", "الثالث")}</div></div><div style="display:flex;gap:7px;"><button class="btn btn-gold btn-sm" onclick="openCupModal('${comp.id}')">الكأس 🏆</button><button class="btn btn-emerald btn-sm" onclick="openCert('${escJs(comp.championName)}','${escJs(comp.name)}','البطل - المركز الأول')">الشهادة</button></div></div>` : "";
 
-            const admin = isAdminUser(), compMatches = matchesCache.filter(m => m.compId === comp.id), parts = comp.participants || [];
+            const admin = isAdminUser(), compMatches = matchesCache.filter(m => m.compId === comp.id), parts = plhArr(comp.participants);
             if (comp.type === "league") {
                 area.innerHTML = `<div class="panel"><div class="sec-head"><div class="sec-title"><i data-lucide="trophy" style="color:#10b981;"></i><span>جدول الدوري: ${esc(comp.name)}</span></div><span class="badge">${parts.length} فرق</span></div>${tableHTML(calcTable(parts.map(p => p.name), compMatches), admin, comp.id)}</div>`;
             } else if (comp.type === "groups_knockout") {
@@ -10082,7 +10125,7 @@ window.renderRRAdmin = renderRRAdmin;
                 gf += myG; ga += oppG; if (oppG === 0) cs++;
                 if (myG > oppG) w++; else if (myG < oppG) l++; else d++;
             });
-            const myComps = compsCache.filter(c => (c.participants || []).some(p => p.name === name) || c.championName === name || c.secondName === name || c.thirdName === name);
+            const myComps = compsCache.filter(c => plhArr(c.participants).some(p => p.name === name) || c.championName === name || c.secondName === name || c.thirdName === name);
             const wonComps = compsCache.filter(c => c.championName === name);
             const wonFinals = finalsCache.filter(f => f.status === "completed" && f.winnerName === name);
             const achievements = [];
@@ -10240,7 +10283,7 @@ window.renderRRAdmin = renderRRAdmin;
                 if (!mySched.length) return showToast("لا توجد لديك مباريات قادمة في بطولة حالياً!", true);
                 $("cardModalTitle").textContent = `🎲 تغيير المنافس (${cost} نقطة)`;
                 const m0 = mySched[0], c0 = compsCache.find(x => x.id === m0.compId), opp0 = m0.homeName === currentUser.name ? m0.awayName : m0.homeName;
-                const opts0 = (c0?.participants || []).filter(p => p.name !== currentUser.name && p.name !== opp0).map(p => `<option value="${esc(p.name)}">${esc(p.name)}</option>`).join("") || `<option value="">لا يوجد منافسون آخرون</option>`;
+                const opts0 = plhArr(c0?.participants).filter(p => p.name !== currentUser.name && p.name !== opp0).map(p => `<option value="${esc(p.name)}">${esc(p.name)}</option>`).join("") || `<option value="">لا يوجد منافسون آخرون</option>`;
                 body.innerHTML = `
                     <p style="font-size:12px;color:#fcd34d;margin-bottom:10px;">لن تُخصم النقاط إلا عند موافقة المدير ويتم التبديل تلقائياً.</p>
                     <div class="field"><label>مباراتك القادمة</label><select id="swapMatchSel" onchange="refreshSwapOpponents()">${mySched.map(m => `<option value="${m.id}">${esc(compsCache.find(x=>x.id===m.compId)?.name||"")}: ${esc(m.homeName)} ضد ${esc(m.awayName)}</option>`).join("")}</select></div>
@@ -10265,7 +10308,7 @@ window.renderRRAdmin = renderRRAdmin;
         window.refreshSwapOpponents = () => {
             const m = matchesCache.find(x => x.id === $("swapMatchSel")?.value); if (!m || !currentUser) return;
             const c = compsCache.find(x => x.id === m.compId), curOpp = m.homeName === currentUser.name ? m.awayName : m.homeName;
-            $("swapNewOppSel").innerHTML = (c?.participants || []).filter(p => p.name !== currentUser.name && p.name !== curOpp).map(p => `<option value="${esc(p.name)}">${esc(p.name)}</option>`).join("") || `<option value="">لا يوجد منافسون آخرون</option>`;
+            $("swapNewOppSel").innerHTML = plhArr(c?.participants).filter(p => p.name !== currentUser.name && p.name !== curOpp).map(p => `<option value="${esc(p.name)}">${esc(p.name)}</option>`).join("") || `<option value="">لا يوجد منافسون آخرون</option>`;
         };
 
         window.submitSpecialOrder = async (cardKey, cost) => {
@@ -10641,7 +10684,7 @@ window.renderRRAdmin = renderRRAdmin;
             if (still) return showToast("الحذف ماوصلش لقاعدة البيانات — الصف لسه موجود. جرّب تاني.", true);
             try { await deleteDoc(doc(db, "join_requests", pid)); } catch (_) {}
             for (const c of compsCache) {
-                const parts = c.participants || [];
+                const parts = plhArr(c.participants);
                 if (parts.some(p => p.id === pid || p.name === name)) {
                     try { await updateDoc(doc(db, "competitions", c.id), { participants: parts.filter(p => p.id !== pid && p.name !== name) }); }
                     catch (e) { console.warn("comp cleanup", e); }
@@ -11852,7 +11895,7 @@ window.renderRRAdmin = renderRRAdmin;
             $("mStage").value = comp.type === "league" ? "league" : comp.type === "knockout" ? "knockout" : "group";
             $("mStage").dispatchEvent(new Event("change")); $("mLegsCount").value = String(comp.legs || 1);
 
-            const parts = comp.participants || [];
+            const parts = plhArr(comp.participants);
             const tOpts = `<option value="">اختر الفريق...</option>` + parts.map(p => `<option value="${esc(p.name)}">${esc(p.name)}${isGrp ? " (مجموعة " + (p.group||"A") + ")" : ""}</option>`).join("");
             $("mHomeSel").innerHTML = tOpts; $("mAwaySel").innerHTML = tOpts;
             const cOpts = `<option value="">اختر...</option>` + parts.map(p => `<option value="${p.id}">${esc(p.name)}</option>`).join("");
@@ -12126,7 +12169,7 @@ window.renderRRAdmin = renderRRAdmin;
         $("randomDrawBtn").onclick = async () => {
             if (!isAdminUser()) return;
             const comp = adminSelectedComp(); if (!comp) return;
-            const parts = [...(comp.participants || [])];
+            const parts = [...plhArr(comp.participants)];
             if (parts.length < 2) return showToast("يلزم فريقان على الأقل!", true);
             if (!(await plhConfirmDlg("قرعة عشوائية", `توليد قرعة لـ <b>${parts.length}</b> فرق في «${esc(comp.name)}»؟<br>المواجهات الحالية للدور ده هتتولّد من جديد.`, "اعمل القرعة"))) return;
             for (let i = parts.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [parts[i], parts[j]] = [parts[j], parts[i]]; }
@@ -12205,7 +12248,7 @@ window.renderRRAdmin = renderRRAdmin;
             if (!isAdminUser()) return;
             const comp = compsCache.find(c => c.id === (($("rrCompSel") || {}).value || ""));
             if (!comp) return showToast("اختار مسابقة الأول", true);
-            const names = (comp.participants || []).map(p => p && p.name).filter(Boolean);
+            const names = plhArr(comp.participants).map(p => p && p.name).filter(Boolean);
             if (names.length < 2) return showToast("لازم لاعبين على الأقل في المسابقة", true);
             const existing = new Set(matchesCache.filter(m => m.compId === comp.id).map(m => pairKeyOf(m.homeName, m.awayName)));
             const rounds = rrRounds(names);
@@ -12226,7 +12269,7 @@ window.renderRRAdmin = renderRRAdmin;
             if (!isAdminUser()) return;
             const comp = adminSelectedComp(), pid = $("addPartSel").value; if (!comp || !pid) return showToast("اختر المسابقة والعضو!", true);
             const pl = playersCache.find(p => p.id === pid);
-            if ((comp.participants || []).some(p => p.id === pl.id || p.name === pl.name)) return showToast("موجود بالفعل!", true);
+            if (plhArr(comp.participants).some(p => p.id === pl.id || p.name === pl.name)) return showToast("موجود بالفعل!", true);
             await updateDoc(doc(db, "competitions", comp.id), { participants: arrayUnion({ id: pl.id, name: pl.name, group: comp.type === "groups_knockout" ? $("partGroupSel").value : "A" }) });
             showToast(`تمت إضافة "${pl.name}"!`);
         };
@@ -12235,7 +12278,7 @@ window.renderRRAdmin = renderRRAdmin;
             if (!isAdminUser()) return;
             if (!(await plhConfirmDlg("إزالة عضو", `إزالة <b>${esc(teamName)}</b> من المسابقة؟`, "إزالة"))) return;
             const comp = compsCache.find(c => c.id === compId); if (!comp) return;
-            await updateDoc(doc(db, "competitions", compId), { participants: (comp.participants || []).filter(p => p.name !== teamName) });
+            await updateDoc(doc(db, "competitions", compId), { participants: plhArr(comp.participants).filter(p => p.name !== teamName) });
             showToast("تمت الإزالة.");
         };
 
@@ -12281,7 +12324,7 @@ window.renderRRAdmin = renderRRAdmin;
             if (!isAdminUser()) return;
             const comp = adminSelectedComp(); if (!comp || comp.type !== "groups_knockout") return;
             const topN = parseInt($("qualifyTopN").value, 10) || 2, letters = Number(comp.groupsCount) === 4 ? ["A","B","C","D"] : ["A","B"];
-            const compMatches = matchesCache.filter(m => m.compId === comp.id), parts = comp.participants || [], qualifiers = {};
+            const compMatches = matchesCache.filter(m => m.compId === comp.id), parts = plhArr(comp.participants), qualifiers = {};
             letters.forEach(g => { qualifiers[g] = calcTable(parts.filter(p => (p.group || "A") === g).map(p => p.name), compMatches.filter(m => m.stage === "group" && m.groupName === g)).slice(0, topN).map(r => r.name); });
             const pairs = [];
             if (letters.length === 2 && topN === 2) {
@@ -12328,7 +12371,7 @@ window.renderRRAdmin = renderRRAdmin;
             if (!isAdminUser()) return;
             const comp = adminSelectedComp(); if (!comp || !await plhAsk(`إلغاء "${comp.name}"؟`)) return;
             const fee = Number(comp.entryFee || 0);
-            if (fee > 0 && (comp.participants || []).length && await plhAsk(`استرجاع الرسوم (${fee}) للجميع؟`)) {
+            if (fee > 0 && plhArr(comp.participants).length && await plhAsk(`استرجاع الرسوم (${fee}) للجميع؟`)) {
                 for (const pt of comp.participants) if (pt.id) await adjustPoints(pt.id, pt.name, fee, `استرجاع رسوم إلغاء: ${comp.name}`, false);
             }
             await updateDoc(doc(db, "competitions", comp.id), { status: "cancelled", registrationPaused: true });
@@ -13083,7 +13126,7 @@ window.renderRRAdmin = renderRRAdmin;
             const joinedYear = target && target.createdAt && target.createdAt.seconds ? new Date(target.createdAt.seconds * 1000).getFullYear() : 0;
             const seasonsPlayed = seasonsCache.filter(s => {
                 if (getSeasonMatchesForRank(s.id).some(m => m.homeName === name || m.awayName === name)) return true;
-                return compsCache.some(c => c.seasonId === s.id && (c.participants || []).some(p => p.name === name));
+                return compsCache.some(c => c.seasonId === s.id && plhArr(c.participants).some(p => p.name === name));
             }).length;
             const metaParts = [];
             if (joinedYear) metaParts.push(`عضو من موسم ${joinedYear}`);
@@ -26911,7 +26954,7 @@ Object.assign(window, {
     if (!c) return showToast("المسابقة مش متحمّلة دلوقتي — جرّب تاني.", true);
     var r1 = Number(c.reward1 != null ? c.reward1 : c.winnerPoints) || 0;
     var r2 = Number(c.reward2) || 0, r3 = Number(c.reward3) || 0, fee = Number(c.entryFee) || 0;
-    var parts = (c.participants || []).length;
+    var parts = plhArr(c.participants).length;
     var preview =
       (r1 || r2 || r3 ? lineRow("جوائز المراكز", [r1 ? "الأول +" + r1 : "", r2 ? "الثاني +" + r2 : "", r3 ? "الثالث +" + r3 : ""].filter(Boolean).join(" • ")) : "") +
       lineRow("الاشتراك", fee === 0 ? "مجاني" : fee + " نقطة") +

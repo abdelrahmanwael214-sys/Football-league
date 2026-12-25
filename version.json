@@ -1,5 +1,5 @@
 {
-  "version": "2026.12.25.287",
-  "built": "2026-12-25T03:29:13Z",
-  "note": "PRO poster removed from inside the plans sheet; the sheet is back to its own header, and the poster keeps its full-screen view, the chip, the lightbox and the fallback link"
+  "version": "2026.12.25.288",
+  "built": "2026-12-25T03:31:33Z",
+  "note": "Locked now means cannot use, not cannot see: a free player sees a PRO pack's full contents and a PRO competition's prizes and entry, only the action is gated. Report and opponent analysis stay blurred."
 }

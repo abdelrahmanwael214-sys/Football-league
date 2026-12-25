@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.25.287">
+    <meta name="plh-build" content="2026.12.25.288">
     <meta name="mobile-web-app-capable" content="yes">
     <title>دوري المحترفين | Pro League Hub</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -4455,7 +4455,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.25.287";
+        const PLH_APP_VERSION = "2026.12.25.288";
         /* اسم المدرب من أي شكل بيتخزن بيه: نص قديم، أو كائن المدرب، أو حقل اسم صريح.
            أي مكان بيعرض اسم المدرب لازم يمر من هنا — الكائن مايتعرضش كنص أبداً. */
         function coachNameOf(p) {
@@ -8649,13 +8649,12 @@ window.renderRRAdmin = renderRRAdmin;
                             ${pk.desc ? `<p style="font-size:12px;color:#cbd5e1;margin-top:3px;">${esc(pk.desc)}</p>` : ""}
                             ${(pkProOnly && pk.prizeLine) ? `<div class="plh-prize-line">${esc(pk.prizeLine)}</div>` : ""}
                         </div>
-                        ${pkLocked
-                            ? (window.plhProLockBlock
-                                ? window.plhProLockBlock(`<div class="pack-odds">${oddsHTML}</div>`, "محتوى الباكدج وجوايزه لبرو", "افتح ببرو")
-                                : `<div class="pack-odds">${oddsHTML}</div>`)
-                            : `<div class="pack-odds">${oddsHTML}</div>`}
+                        <div class="pack-odds">${oddsHTML}</div>
                         <div style="display:flex;flex-direction:column;gap:7px;margin-top:auto;">
-                            ${pkLocked ? "" : (reachedLimit
+                            ${pkLocked
+                                ? `<button class="btn btn-gold btn-full btn-sm" type="button" onclick="coachPlansOpen()">اشترك في برو للفتح</button>
+                                   ${(window.plhTrialAvailable && window.plhTrialAvailable()) ? `<button class="btn btn-purple btn-full btn-sm" type="button" onclick="coachTrialStart()">جرّب برو مجانًا ليوم واحد</button>` : ""}`
+                                : (reachedLimit
                                 ? `<button class="btn btn-ghost btn-full btn-sm" disabled>تم استخدام جميع فتحاتك (${myOpens}/${maxOpens})</button>`
                                 : `
                                     ${(myFree > 0 && price > 0) ? `<button id="pkOpenF_${pk.id}" class="btn btn-gold btn-full btn-sm" onclick="openPackWithAnimation('${pk.id}', true)">فتح بتذكرة مجانية (متبقي ${myFree})</button>` : ""}
@@ -24909,6 +24908,7 @@ Object.assign(window, {
 .plh-ir-badge{display:inline-flex;align-items:center;gap:3px;background:linear-gradient(180deg,#a855f7,#7c3aed);color:#fff;border-radius:7px;padding:1px 7px;font-size:10px;font-weight:900;letter-spacing:.4px}
 .plh-lk{margin-top:8px;border:1px solid rgba(168,85,247,.34);border-radius:14px;background:rgba(88,28,135,.10);overflow:hidden}
 .plh-lk-prev{padding:10px 12px 0;background:rgba(8,13,24,.72);border-radius:12px;filter:blur(3px);opacity:.92;pointer-events:none;user-select:none;max-height:190px;overflow:hidden;-webkit-mask-image:linear-gradient(180deg,#000 52%,rgba(0,0,0,.15));mask-image:linear-gradient(180deg,#000 52%,rgba(0,0,0,.15))}
+.plh-lk-prev.clear{filter:none;opacity:1;pointer-events:auto;user-select:auto;max-height:none;overflow:visible;-webkit-mask-image:none;mask-image:none;background:rgba(8,13,24,.55);padding:10px 12px;border:1px solid rgba(252,211,77,.35)}
 .plh-lk-cta{display:flex;flex-direction:column;align-items:center;gap:8px;padding:12px 12px 14px;border-top:1px solid rgba(168,85,247,.25);background:linear-gradient(180deg,rgba(2,6,23,.35),rgba(2,6,23,.82))}
 .plh-lk-lock{color:#c4b5fd;line-height:0}
 .plh-lk-txt{font-size:11.5px;font-weight:900;color:#e9d5ff;text-align:center}
@@ -24982,9 +24982,9 @@ Object.assign(window, {
     return '<button class="plh-lk-trial" type="button" onclick="coachTrialStart()">جرّب برو مجانًا ليوم واحد</button>';
   }
   function proBadge() { return '<span class="plh-ir-badge">' + ICO.crown(10) + 'PRO</span>'; }
-  function lockHTML(previewHTML, p, line, btnLabel) {
+  function lockHTML(previewHTML, p, line, btnLabel, clear) {
     return '<div class="plh-lk">' +
-      '<div class="plh-lk-prev" aria-hidden="true">' + previewHTML + '</div>' +
+      '<div class="plh-lk-prev' + (clear ? ' clear' : '') + '"' + (clear ? '' : ' aria-hidden="true"') + '>' + previewHTML + '</div>' +
       '<div class="plh-lk-cta">' +
         '<div class="plh-lk-lock">' + ICO.lock(20) + '</div>' +
         '<div class="plh-lk-txt">' + esc(line || "الباقي لبرو") + '</div>' +
@@ -25233,6 +25233,15 @@ Object.assign(window, {
     var p = meDoc();
     return !!(p && isProNow(p));
   };
+  /* هل التجربة المجانية لسه متاحة؟ نفس الداتا المتخزنة — مفيش قراءة زيادة */
+  window.plhTrialAvailable = function () {
+    var p = meDoc();
+    if (!p) return false;
+    try { if (coachTrialUsed(p)) return false; } catch (e) {}
+    try { if (coachTrialActive(p)) return false; } catch (e) {}
+    try { var ap = coachActivePlan(p); if (ap && Number(ap.price) > 0) return false; } catch (e) {}
+    return true;
+  };
   window.plhProLockBlock = function (previewHTML, line, btnLabel) {
     var p = meDoc();
     return lockHTML(previewHTML || "", p, line, btnLabel);
@@ -25252,10 +25261,10 @@ Object.assign(window, {
       lineRow("الفرق المشاركة", String(parts) + (c.maxTeams ? "/" + Number(c.maxTeams) : "")) +
       (c.type ? lineRow("النظام", String(typeLabelSafe(c.type))) : "");
     var visible = (c.prize ? lineRow("الجائزة", esc(nm(c.prize))) : "") +
-      '<div class="plh-ir-note">البطولة دي لبرو — تقدر تشوف الجايزة، والدخول بيتفتح مع الاشتراك.</div>';
+      '<div class="plh-ir-note">البطولة دي لبرو — كل تفاصيلها ظاهرة تحت، والدخول بيتفتح مع الاشتراك.</div>';
     window.mkDialog('<div class="plh-ir"><div class="plh-ir-h">مسابقة برو ' + proBadge() + '</div>' +
       '<div class="plh-ir-sub">' + esc(nm(c.name)) + '</div>' + visible +
-      lockHTML(preview, p, "اشترك في برو للدخول", "اشترك في برو") + '</div>' +
+      lockHTML(preview, p, "الدخول لبرو — التفاصيل كلها ظاهرة", "اشترك في برو", true) + '</div>' +
       '<div class="mk-dlg-actions"><button class="mk-btn mk-btn-ghost" type="button" onclick="mkDialogClose()">إغلاق</button></div>');
   };
   function typeLabelSafe(t) {

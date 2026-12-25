@@ -1,1 +1,1 @@
-{"version":"2026.12.25.271","built":"2026-12-25T01:07:00Z","note":"PIN receipt matches the proxy response shapes; a leftover pack claim no longer blocks a free open"}
+{"version":"2026.12.25.272","built":"2026-12-25T01:09:00Z","note":"reset opens clears the pack's own per-player counter and sets its allowance; it no longer writes free tickets or a gift banner"}

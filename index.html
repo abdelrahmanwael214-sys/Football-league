@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.25.271">
+    <meta name="plh-build" content="2026.12.25.272">
     <meta name="mobile-web-app-capable" content="yes">
     <title>دوري المحترفين | Pro League Hub</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -4401,7 +4401,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.25.271";
+        const PLH_APP_VERSION = "2026.12.25.272";
         try { window.PLH_APP_VERSION = PLH_APP_VERSION; } catch (e) {}
         function plhVerNum(v) { return String(v || "").split(/[^0-9]+/).filter(Boolean).map(Number); }
         function plhVerNewer(remote, local) {
@@ -10067,32 +10067,29 @@ window.renderRRAdmin = renderRRAdmin;
             showToast("تمت إضافة العنصر للباكدج بنجاح!");
         };
 
-        /* تصفير الفتحات: بياخد رقم حد الفتح من الخانة اللي جنبه، بيكتبه تذاكر لكل اللاعبين،
-           وبيرجّع عدّاد فتح الباكدج من الأول — فالفتحات المتاحة ترجع لحد أقصى الباكدج. */
+        /* تصفير الفتحات = الباكدج يرجع كأنه ما اتفتحش خالص:
+           عدّاد فتح الباكدج لكل لاعب بيترجع من الأول (openedCounts = {})، وحد الفتح بيتحدد من الخانة.
+           مفيش تذاكر مجانية ومفيش هدية من المدير هنا: freePacks ما بيتلمسش، وبانر الهدية ما بيظهرش
+           إلا لو المدير منح تذاكر فعلاً من مكان تاني. */
         async function plhResetPackOpensRun() {
             const btn = $("resetPackOpensBtn");
             const raw = String(($("pkMaxOpens") || {}).value || "").trim();
             const n = Math.floor(Number(raw));
-            const list = (playersCache || []).filter(p => p && p.id);
             const pk = packsCache.find(p => p.id === ($("pkEditSel") || {}).value) || null;
+            if (!pk) return showToast("اختار الباكدج الأول من القايمة", true);
             if (btn) { btn.dataset.busy = "1"; btn.disabled = true; btn.textContent = "بيصفّر…"; }
-            let ok = 0; const failed = [];
-            for (const p of list) {
-                try { await updateDoc(doc(db, "players", p.id), { freePacks: n }); p.freePacks = n; ok++; }
-                catch (e) { console.warn("freePacks reset", p.id, e); failed.push(p.name || p.id); }
-            }
-            if (pk) {
-                try { await updateDoc(doc(db, "packs", pk.id), { openedCounts: {}, maxOpens: n }); pk.openedCounts = {}; pk.maxOpens = n; }
-                catch (e) { console.warn("pack opens reset", pk.id, e); }
-            }
             try {
-                await setDoc(doc(db, "app_settings", "freePacks"), { perPlayer: n, savedAtMs: Date.now(), savedBy: (currentUser && currentUser.id) || "", updatedAt: serverTimestamp() }, { merge: true });
-                freePackSettings.perPlayer = n; freePackSettings.saved = true;
-            } catch (e) { console.warn("freePacks save", e); }
+                await updateDoc(doc(db, "packs", pk.id), { openedCounts: {}, maxOpens: n });
+                pk.openedCounts = {}; pk.maxOpens = n;
+            } catch (e) {
+                console.warn("pack opens reset", pk.id, e);
+                if (btn) { btn.dataset.busy = ""; btn.disabled = false; btn.textContent = "تصفير الفتحات 🔄"; }
+                return showToast("التصفير ما تمّش — الباكدج ما اتغيّرش", true);
+            }
             if (btn) { btn.dataset.busy = ""; btn.disabled = false; btn.textContent = "تصفير الفتحات 🔄"; }
-            try { updateMyWalletUI(); renderPacks(); } catch (e) {}
-            try { await pushNotification("points", `🎟️ تصفير الفتحات`, `المدير رجّع لكل لاعب ${n} فتحة متاحة${pk ? " على " + pk.name : ""}`); } catch (e) {}
-            showToast(failed.length ? `اتظبط ${ok} لاعب — فشل ${failed.length} (${failed.slice(0, 3).join(", ")})` : `تم: ${ok} لاعب بقى معاهم ${n} فتحة، والفتحات المتاحة رجعت من الأول 🔄`, failed.length > 0);
+            try { renderPacks(); } catch (e) {}
+            try { await pushNotification("points", `🔄 تصفير فتحات ${pk.name}`, `الباكدج رجع كأنه ما اتفتحش — ${n} ${n === 1 ? "فتحة" : n === 2 ? "فتحتين" : "فتحات"} متاحة لكل لاعب.`); } catch (e) {}
+            showToast(`تم: ${pk.name} رجع كأنه ما اتفتحش، وحد الفتح ${n} لكل لاعب 🔄`);
         }
         window.__plhResetPackOpens = () => { plhResetPackOpensRun().catch(e => { console.warn("reset opens", e); showToast("التصفير ما تمّش: " + (e && e.message ? e.message : e), true); }); };
         $("resetPackOpensBtn").onclick = async () => {
@@ -10107,26 +10104,26 @@ window.renderRRAdmin = renderRRAdmin;
             if (!list.length) return showToast("قايمة اللاعبين لسه ما اتحمّلتش — استنى ثانية وجرّب", true);
             const pk = packsCache.find(p => p.id === ($("pkEditSel") || {}).value) || null;
             if (!window.mkDialog) {
-                if (!await plhAsk(`تصفير الفتحات: هيتكتب ${n} فتحة لكل ${list.length} لاعب، وعدّاد فتح الباكدج يرجع من الأول؟`)) return;
+                if (!await plhAsk(`تصفير الفتحات: الباكدج هيرجع كأنه ما اتفتحش، وحد الفتح ${n} لكل لاعب. مفيش تذاكر مجانية هتتوزع — تأكد؟`)) return;
                 return plhResetPackOpensRun();
             }
             const word = n === 1 ? "فتحة واحدة" : n === 2 ? "فتحتين" : n <= 10 ? "فتحات" : "فتحة";
             window.mkDialog(`
                 <div class="mk-dlg-h">تأكيد تصفير الفتحات</div>
                 <div class="mk-dlg-big">
-                    <div class="lbl">هيتكتب لكل لاعب</div>
+                    <div class="lbl">حد الفتح لكل لاعب</div>
                     <div class="num">${n}</div>
-                    <div class="who">${word} باكدج متاحة</div>
+                    <div class="who">${word} لكل لاعب في الباكدج</div>
                 </div>
                 <div class="mk-dlg-rows">
                     <div class="mk-dlg-row"><span>عدد اللاعبين</span><b>${list.length}</b></div>
                     ${pk ? `<div class="mk-dlg-row"><span>الباكدج</span><b>${esc(pk.name)}</b></div>` : ""}
                 </div>
                 <div class="mk-dlg-hero">
-                    <div class="lbl">الفتحات المتاحة بترجع لحد أقصى الباكدج</div>
-                    <div class="num">${n} 🎟️</div>
+                    <div class="lbl">الباكدج يرجع كأنه ما اتفتحش</div>
+                    <div class="num">${n} 🔄</div>
                 </div>
-                <div class="mk-prev" style="font-size:11.5px;color:#94a3b8;text-align:center">كل لاعب بياخد ${n} ${n === 1 ? "فتحة" : n === 2 ? "فتحتين" : n <= 10 ? "فتحات" : "فتحة"}، واللي فتح خلاص بترجعله فتحاته تاني. الرقم ده بيتحفظ وبيظهر في خانة حد الفتح.</div>
+                <div class="mk-prev" style="font-size:11.5px;color:#94a3b8;text-align:center">عدّاد فتح الباكدج بيترجع من الأول لكل اللاعبين، وحد الفتح بيبقى ${n} ${n === 1 ? "فتحة" : n === 2 ? "فتحتين" : n <= 10 ? "فتحات" : "فتحة"}. مفيش تذاكر مجانية ومفيش بانر هدية — ده تصفير للباكدج بس.</div>
                 <div class="mk-dlg-actions">
                     <button class="mk-btn mk-btn-ghost" type="button" onclick="mkDialogClose()">إلغاء</button>
                     <button class="mk-btn mk-btn-gold" type="button" onclick="mkDialogClose();window.__plhResetPackOpens()">تأكيد التصفير</button>

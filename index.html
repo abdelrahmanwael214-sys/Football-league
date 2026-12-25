@@ -5,7 +5,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.25.362">
+    <meta name="plh-build" content="2026.12.25.363">
 <script>
 /* الوضع محفوظ على الجهاز وبيتطبّق قبل أول رسم — مفيش وميض أبيض بعد اختياره */
 (function(){try{var t=localStorage.getItem("plh_theme");if(t!=="dark"&&t!=="light")t="light";document.documentElement.setAttribute("data-theme",t);if(t==="dark")document.documentElement.classList.add("plh-dark");}catch(e){}})();
@@ -4613,8 +4613,8 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
     <script type="module">
         import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js';
         import { getAuth, signInWithCustomToken, signOut } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js';
-        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.362';
-        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.362';
+        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.363';
+        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.363';
         /* ===== store switch: ?store=pg -> Supabase, ?store=firestore -> the old path ===== */
         const PLH_STORE = new URLSearchParams(location.search).get("store")
             || localStorage.getItem("plh_store") || "pg";
@@ -4829,7 +4829,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.25.362";
+        const PLH_APP_VERSION = "2026.12.25.363";
 
         /* ===== صور اللاعب والمدرب =====
            الصورة بتتحفظ في مستند اللاعب نفسه (avatar) بحجم صغير جداً، وصورة المدرب
@@ -11197,6 +11197,7 @@ window.renderRRAdmin = renderRRAdmin;
             let done = null;
             try {
                 const ref = doc(db, "players", me.id);
+                let removedIds = [];
                 await runTransaction(db, async (tx) => {
                     const snap = await tx.get(ref);
                     if (!snap.exists()) return;
@@ -11204,18 +11205,16 @@ window.renderRRAdmin = renderRRAdmin;
                     const freshOwned = Array.isArray(data.ownedFrames) ? data.ownedFrames : [];
                     const still = freshOwned.filter(id => id && !known.has(id));
                     if (!still.length) return;
-                    const before = Number(data.points || 0);
-                    tx.update(ref, {
-                        points: before + refund,
-                        ownedFrames: freshOwned.filter(id => !(id && !known.has(id)))
-                    });
-                    done = { before: before, after: before + refund, refund: refund, removed: still };
+                    tx.update(ref, { ownedFrames: freshOwned.filter(id => !(id && !known.has(id))) });
+                    removedIds = still;
                 });
-                if (done) {
-                    await addDoc(collection(db, "points_log"), {
-                        playerId: me.id, playerName: me.name, delta: refund,
-                        reason: "استرجاع ثمن إطار اتشال", createdAt: serverTimestamp()
-                    });
+                if (removedIds.length) {
+                    /* v363: الفلوس بترجع بدالة النقاط على السيرفر — الرصيد والقيد في عملية واحدة،
+                       ومفيش كتابة نقاط مباشرة من العميل تقدر تسبق السجل أو تفوته */
+                    const idem = "frame-refund:" + me.id + ":" + refund + ":" + removedIds.slice().sort().join(",");
+                    const paid = await adjustPoints(me.id, me.name, refund, "استرجاع ثمن إطار اتشال", true, idem);
+                    if (paid === false) { console.warn("frame refund not confirmed"); return null; }
+                    done = { refund: refund, removed: removedIds };
                     try { showToast("اترجعلك " + refund + " نقطة ثمن إطار اتشال 🎁"); } catch (_) {}
                 }
             } catch (e) {
@@ -12781,6 +12780,8 @@ window.renderRRAdmin = renderRRAdmin;
 
         /* v324: تعديل لاعيبة بطولة موجودة من المدرب الذكي — نفس كتابة لوحة المدير */
         window.plhSetCompParticipants = async (compId, names) => {
+            /* v363: الحارس هنا كمان مش في الواجهة بس */
+            if (!isAdminUser()) return { ok: false, error: "الأمر ده للمدير بس" };
             const c = (compsCache || []).find(x => x && String(x.id) === String(compId));
             if (!c) return { ok: false, error: "البطولة مش موجودة" };
             const list = (names || []).map(n => {

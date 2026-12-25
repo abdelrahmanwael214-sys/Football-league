@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.25.283">
+    <meta name="plh-build" content="2026.12.25.284">
     <meta name="mobile-web-app-capable" content="yes">
     <title>دوري المحترفين | Pro League Hub</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -4048,7 +4048,8 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
     .plh-ps-maxline{flex:1 1 auto;display:flex;align-items:center;gap:6px;font-size:9.5px;font-weight:800;color:#e879f9;line-height:1.4;min-width:0}
     .plh-ps-inf{font-size:22px;font-weight:900;color:#c084fc;line-height:1}
     .plh-ps-ribbon{position:absolute;left:8%;right:8%;bottom:-7px;padding:2px 6px;border-radius:8px;background:linear-gradient(90deg,#c98a1d,#f5c453,#c98a1d);color:#2a1c00;font-size:8px;font-weight:900;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;box-shadow:0 2px 8px rgba(0,0,0,.4)}
-    .plh-ps-free{background:linear-gradient(180deg,#1f2937,#111827);border-color:#64748b;box-shadow:0 0 8px rgba(100,116,139,.25)}
+    .plh-ps-free{background:linear-gradient(180deg,#1f2937,#111827);border-color:#64748b;box-shadow:0 0 8px rgba(100,116,139,.25);flex-wrap:wrap}
+    .plh-ps-trial-wide{flex:0 0 100%;width:100%;margin-top:7px;padding:5px 9px;font-size:10px;line-height:1.5}
     .plh-ps-gift{background:linear-gradient(180deg,#334155,#1e293b);gap:2px;color:#e2e8f0;clip-path:none;border-radius:12px;width:46px;height:54px}
     .plh-ps-gift .plh-ps-en{margin-top:0;font-size:9px}
     .plh-ps-grid-free .plh-ps-num{color:#cbd5e1}
@@ -4056,6 +4057,14 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
     .plh-ps-note{flex:0 0 auto;width:46px;padding:5px 3px;border-radius:9px;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.14);font-size:7.5px;font-weight:800;color:#cbd5e1;text-align:center;line-height:1.35}
     .plh-ps-foot{margin-top:6px;padding:5px 10px;border-radius:9px;background:linear-gradient(90deg,#7c3aed,#a855f7,#7c3aed);color:#fff;font-size:10px;font-weight:900;text-align:center;box-shadow:0 0 12px rgba(168,85,247,.4)}
     .plh-ps-hint{margin-top:6px;font-size:8.5px;color:#a78bfa;text-align:center}
+    /* شريط «كل خطط برو بتفتح» — جوه الشيت نفسه، تحت كروت الخطط */
+    .plh-ps-unlock{margin:1px 0 10px;padding:9px 10px 10px;border-radius:13px;border:1.5px solid rgba(252,211,77,.6);background:linear-gradient(180deg,rgba(245,158,11,.22),rgba(245,158,11,.10));box-shadow:0 6px 16px rgba(0,0,0,.28),inset 0 0 16px rgba(245,196,83,.10)}
+    .plh-ps-unlock-h{display:flex;align-items:center;gap:6px;font-size:12.5px;font-weight:900;color:#f5c453;margin-bottom:7px;line-height:1.3}
+    .plh-ps-unlock-h svg{width:14px;height:14px;flex:0 0 14px}
+    .plh-ps-unlock-l{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:5px}
+    .plh-ps-unlock-l li{display:flex;align-items:flex-start;gap:7px;font-size:11.5px;font-weight:800;color:#fde68a;line-height:1.45}
+    .plh-ps-uli{flex:0 0 19px;width:19px;height:19px;border-radius:6px;display:inline-flex;align-items:center;justify-content:center;background:rgba(252,211,77,.16);border:1px solid rgba(252,211,77,.42);color:#fcd34d;margin-top:1px}
+    .plh-ps-uli svg{width:11px;height:11px}
     body[data-theme="light"] .plh-prosheet{background:radial-gradient(120% 90% at 80% 0%,#f3e8ff 0%,#faf5ff 50%,#ffffff 100%);border-color:rgba(124,58,237,.25);box-shadow:inset 0 0 30px rgba(124,58,237,.10)}
     body[data-theme="light"] .plh-ps-row{background:linear-gradient(180deg,#ffffff,#f7f3ff);border-color:var(--pa,#7c3aed)}
     body[data-theme="light"] .plh-ps-num{color:#1f1235}
@@ -4425,7 +4434,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.25.283";
+        const PLH_APP_VERSION = "2026.12.25.284";
         /* اسم المدرب من أي شكل بيتخزن بيه: نص قديم، أو كائن المدرب، أو حقل اسم صريح.
            أي مكان بيعرض اسم المدرب لازم يمر من هنا — الكائن مايتعرضش كنص أبداً. */
         function coachNameOf(p) {
@@ -24085,6 +24094,9 @@ Object.assign(window, {
     if (kind === "cal") return `<svg ${c}><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M8 3v4M16 3v4M3 11h18"/></svg>`;
     if (kind === "crown") return `<svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M3 8l4 3 5-6 5 6 4-3-2 11H5L3 8z"/></svg>`;
     if (kind === "gift") return `<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="9" width="18" height="12" rx="2"/><path d="M3 13h18M12 9v12"/><path d="M12 9C10 4 5 4 5 7s4 2 7 2 7 1 7-2-5-3-7 2z"/></svg>`;
+    if (kind === "target") return `<svg ${c}><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg>`;
+    if (kind === "shield") return `<svg ${c}><path d="M12 3l7 3v6c0 4-3 6.6-7 9-4-2.4-7-5-7-9V6l7-3z"/><path d="M9 12l2 2 4-4"/></svg>`;
+    if (kind === "trophy") return `<svg ${c}><path d="M7 4h10v4a5 5 0 0 1-10 0V4z"/><path d="M7 6H4v2a3 3 0 0 0 3 3M17 6h3v2a3 3 0 0 1-3 3"/><path d="M12 13v4M9 20h6"/></svg>`;
     return "";
   }
   const PRO_META = {
@@ -24145,8 +24157,7 @@ Object.assign(window, {
       <div class="plh-ps-price">
         <b class="plh-ps-amt plh-ps-amt-free">مجاني</b>
         <span class="plh-ps-dur">دايم</span>
-        ${trialActive ? `<span class="plh-ps-dur" style="color:#c4b5fd;font-weight:900;">التجربة شغالة — فاضل ${esc(trialLeftTxt)}</span>`
-          : (trialUsed || onPaid) ? "" : `<button class="plh-ps-buy plh-ps-trial" type="button" onclick="coachTrialStart()">جرّب برو مجانًا ليوم واحد</button>`}
+        ${trialActive ? `<span class="plh-ps-dur" style="color:#c4b5fd;font-weight:900;">التجربة شغالة — فاضل ${esc(trialLeftTxt)}</span>` : ""}
       </div>
       <div class="plh-ps-grid plh-ps-grid-free">
         ${proStatCol("min", free.min, "دقايق", "#94a3b8")}
@@ -24155,6 +24166,7 @@ Object.assign(window, {
         ${proStatCol("quiz", free.quiz, "كويز", "#94a3b8")}
         ${proStatCol("clips", free.clips, "كليبس", "#94a3b8")}
       </div>
+      ${(!trialActive && !trialUsed && !onPaid) ? `<button class="plh-ps-buy plh-ps-trial plh-ps-trial-wide" type="button" onclick="coachTrialStart()">جرّب برو مجانًا ليوم واحد</button>` : ""}
     </div>`;
     return `<div class="plh-prosheet">
       <div class="plh-ps-head">
@@ -24165,6 +24177,16 @@ Object.assign(window, {
       <div class="plh-ps-title">خطط الاشتراك</div>
       ${freeRow}
       ${rows}
+      <div class="plh-ps-unlock">
+        <div class="plh-ps-unlock-h">${proIco("crown")}<span>كل خطط برو بتفتح:</span></div>
+        <ul class="plh-ps-unlock-l">
+          <li><span class="plh-ps-uli">${proIco("quiz")}</span><span>تقرير الماتش بعد كل ماتش</span></li>
+          <li><span class="plh-ps-uli">${proIco("target")}</span><span>تحليل الخصم قبل ما تلعب</span></li>
+          <li><span class="plh-ps-uli">${proIco("shield")}</span><span>تحليل التشكيلة (كامل في بلس وبريميوم وماكس)</span></li>
+          <li><span class="plh-ps-uli">${proIco("gift")}</span><span>باكدجات برو بجوايز</span></li>
+          <li><span class="plh-ps-uli">${proIco("trophy")}</span><span>مسابقات برو بجوايز</span></li>
+        </ul>
+      </div>
       <div class="plh-ps-foot">★ اختر خطتك الآن واستمتع بتجربة استثنائية ★</div>
       <div class="plh-ps-hint">الاشتراك بيتفعّل يدوي من المدير — مفيش دفع جوه التطبيق.</div>
     </div>`;

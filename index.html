@@ -5,7 +5,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.25.342">
+    <meta name="plh-build" content="2026.12.25.343">
 <script>
 /* الوضع محفوظ على الجهاز وبيتطبّق قبل أول رسم — مفيش وميض أبيض بعد اختياره */
 (function(){try{var t=localStorage.getItem("plh_theme");if(t!=="dark"&&t!=="light")t="light";document.documentElement.setAttribute("data-theme",t);if(t==="dark")document.documentElement.classList.add("plh-dark");}catch(e){}})();
@@ -4491,8 +4491,8 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
     <script type="module">
         import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js';
         import { getAuth, signInWithCustomToken, signOut } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js';
-        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.342';
-        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.342';
+        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.343';
+        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.343';
         /* ===== store switch: ?store=pg -> Supabase, ?store=firestore -> the old path ===== */
         const PLH_STORE = new URLSearchParams(location.search).get("store")
             || localStorage.getItem("plh_store") || "pg";
@@ -4707,7 +4707,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.25.342";
+        const PLH_APP_VERSION = "2026.12.25.343";
 
         /* ===== صور اللاعب والمدرب =====
            الصورة بتتحفظ في مستند اللاعب نفسه (avatar) بحجم صغير جداً، وصورة المدرب
@@ -21334,6 +21334,18 @@ function qzBand(score) {
     return 0;
 }
 function qzAttemptId(dayKey, pid, round) { return `${dayKey}__${qzSetId}__${pid}` + ((Number(round) || 1) > 1 ? `__r${Number(round)}` : ""); }
+/* v343: الكويز بقى سلسلة مرقّمة في اليوم — كويز ١، كويز ٢، كويز ٣ — وكل واحد بأسئلة مختلفة */
+function qzAr(n) { return String(n).replace(/[0-9]/g, d => "٠١٢٣٤٥٦٧٨٩"[Number(d)]); }
+function qzQuizLimit() {
+    try {
+        const l = Number(window.plhUsageLimit ? window.plhUsageLimit("quiz") : 1);
+        if (!isFinite(l)) return -1;          /* -1 = بلا حد */
+        return l < 0 ? -1 : Math.max(1, l);
+    } catch (e) { return 1; }
+}
+function qzLimitText(lim) { return lim < 0 ? "بلا حد" : qzAr(lim); }
+function qzRoundName(r) { return "كويز " + qzAr(r); }
+function qzSetSalt(round) { return qzHash(qzSetId + "|r" + (Number(round) || 1)) % 997; }
 /* اليوم الوحيد اللي فيه محاولة إضافية لكل اللاعبين — تعويض عن الأعطال */
 const QZ_EXTRA_DAY = "2026-12-25";   /* محاولة إضافية النهاردة بس، تعويض عن الأعطال */
 function qzCairoDate() {
@@ -21376,24 +21388,44 @@ async function qzLoad() {
             qzRender(); return;
         }
     }
-    /* محاولة إضافية النهاردة بس: لو محاولة النهاردة خلصت، بندور على المحاولة التانية */
-    qzState.round = 1;
-    if (qzState.attempt && qzState.attempt.status === "done" && qzExtraAttemptDay()) {
-        qzState.round = 2;
+    /* v343: اليوم بقى سلسلة مرقّمة — كويز ١، كويز ٢، كويز ٣ — لحد حد الخطة.
+       بندور على أول كويز لسه ما خلصش، والباقي بيتقفل بسببه. */
+    const _lim = qzQuizLimit();
+    qzState.limit = _lim;
+    const _cap = _lim < 0 ? 30 : _lim;
+    let _round = 1, _att = null, _readErr = "", _last = null;
+    for (let r = 1; r <= _cap; r++) {
+        let a = null;
         try {
-            const snap2 = await QB.getDoc(QB.doc(QB.db, "quiz_attempts", qzAttemptId(qzState.dayKey, me.id, 2)));
-            const a2 = snap2.exists() ? Object.assign({ id: snap2.id }, snap2.data() || {}) : null;
-            if (!a2) { qzState.attempt = null; qzState.phase = "intro"; qzState.histOpen = true; qzRender(); return; }
-            qzState.attempt = a2;
+            const snapR = await QB.getDoc(QB.doc(QB.db, "quiz_attempts", qzAttemptId(qzState.dayKey, me.id, r)));
+            a = snapR.exists() ? Object.assign({ id: snapR.id }, snapR.data() || {}) : null;
         } catch (e) {
-            console.warn("quiz round 2", e);
-            qzState.readErr = qzErrKind(e);
-            if (qzState.readErr === "quota") {
-                qzState.phase = "readfail"; qzState.loadedFor = "";
-                try { if (window.plhQuotaBanner) window.plhQuotaBanner(); } catch (_) {}
-                qzRender(); return;
-            }
+            _readErr = qzErrKind(e);
+            break;
         }
+        if (!a || a.status !== "done") { _round = r; _att = a; break; }
+        _last = a;
+        _round = r + 1; _att = null;
+    }
+    qzState.round = _round;
+    qzState.attempt = _att;
+    qzState.allDone = (!_att && _round > _cap);
+    if (_readErr) {
+        qzState.readErr = _readErr;
+        if (_readErr === "quota") {
+            qzState.phase = "readfail"; qzState.loadedFor = "";
+            try { if (window.plhQuotaBanner) window.plhQuotaBanner(); } catch (_) {}
+            qzRender(); return;
+        }
+    }
+    if (qzState.allDone) {
+        /* خلص حد النهاردة: بنعرض نتيجة آخر كويز + إن التالي مقفول بسببه، مش شاشة «ابدأ» فاضية */
+        qzState.histOpen = true;
+        if (_last) { qzState.attempt = _last; qzState.score = Number(_last.score || 0); qzState.phase = "done"; }
+    }
+    /* أسئلة الكويز الحالي: كل رقم كويز بياخد ترتيب مختلف من البنك */
+    if (!qzState.qs || !qzState.qs.length) {
+        try { qzState.qs = qzDailySet(qzState.dayKey, qzState.seen, qzSetSalt(qzState.round)); } catch (e) { qzState.qs = []; }
     }
     if (qzState.attempt && qzState.attempt.status === "done") { qzState.phase = "done"; qzState.score = Number(qzState.attempt.score || 0); qzState.histOpen = true; }
     else if (qzState.attempt && qzState.attempt.status === "playing") {
@@ -21418,13 +21450,18 @@ async function qzStart() {
     /* البنك بيتولد من الداتا الحالية قبل ما نختار أسئلة النهاردة */
     try { qzRefreshBank(); } catch (e) {}
     /* ولو الاختيار اللي اتحسب وقت الفتح كان فاضي، بيتحسب تاني بعد توليد البنك */
-    if (!qzState.qs || !qzState.qs.length) qzState.qs = qzDailySet(qzState.dayKey, qzState.seen, qzHash(qzSetId) % 997);
+    if (!qzState.qs || !qzState.qs.length) qzState.qs = qzDailySet(qzState.dayKey, qzState.seen, qzSetSalt(qzState.round || 1));
     /* مفيش أسئلة = مفيش محاولة ومفيش خصم من حد الاختبارات اليومي */
     if (!qzState.qs.length) return QB.showToast("الأسئلة لسه بتتحمّل — افتح الكويز تاني بعد لحظة", true);
     if (window.plhUsageGate && !(await window.plhUsageGate("quiz"))) return;
         if (window.plhUsageCharge) await window.plhUsageCharge("quiz");
     } catch (e) { console.warn("quiz usage", e); }
     if (!qzState.round) qzState.round = 1;
+    /* v343: البوابة على رقم الكويز نفسه — مش بس عدّاد الخطة */
+    const _lim2 = qzQuizLimit();
+    if (_lim2 >= 0 && qzState.round > _lim2) {
+        return QB.showToast("خطتك بتفتح " + qzLimitText(_lim2) + " كويز في اليوم — اشترك في برو لفتح الباقي.", true);
+    }
     const docRef = QB.doc(QB.db, "quiz_attempts", qzAttemptId(qzState.dayKey, me.id, qzState.round));
     const row = {
         dayKey: qzState.dayKey, playerId: me.id, playerName: me.name || me.id, round: qzState.round,
@@ -21437,6 +21474,12 @@ async function qzStart() {
     qzStartTimer();
     try { await QB.setDoc(docRef, row); } catch (e) { console.warn("quiz start", e); }
 }
+/* v343: الانتقال للكويز اللي بعده في نفس اليوم */
+window.qzNextQuiz = () => {
+    qzState.qs = []; qzState.attempt = null; qzState.score = 0; qzState.idx = 0;
+    qzState.phase = "loading"; qzState.loadedFor = "";
+    qzLoad();
+};
 function qzStartTimer() {
     clearInterval(qzState.timer);
     qzState.left = QZ.SEC_PER_Q;
@@ -21722,9 +21765,10 @@ function qzRender() {
         return;
     }
     if (qzState.phase === "intro") {
+        const _r = Number(qzState.round || 1), _l = Number(qzState.limit != null ? qzState.limit : qzQuizLimit());
         root.innerHTML = stage(`<div class="qz-card">
-            <div class="qz-h">🧠 كويز الكورة اليومي</div>
-            <div class="qz-sub">${QZ.PER_DAY} سؤال، ${QZ.SEC_PER_Q} ثانية للسؤال، ومحاولة واحدة كل يوم. الأسئلة من السهل للصعب.</div>
+            <div class="qz-h">🧠 ${qzRoundName(_r)}</div>
+            <div class="qz-sub">كويز ${qzAr(_r)} من ${qzLimitText(_l)} على خطتك — ${QZ.PER_DAY} سؤال، ${QZ.SEC_PER_Q} ثانية للسؤال، والأسئلة مختلفة عن الكويز اللي قبله.</div>
             <div class="qz-rows">
                 <div class="qz-row"><span>عدد الأسئلة</span><b>${QZ.PER_DAY}</b></div>
                 <div class="qz-row"><span>وقت السؤال</span><b>${QZ.SEC_PER_Q} ثانية</b></div>
@@ -21738,11 +21782,18 @@ function qzRender() {
     }
     if (qzState.phase === "done") {
         const score = Number(qzState.score || 0), pts = Number((qzState.attempt || {}).points || qzBand(score));
+        const _r = Number((qzState.attempt || {}).round || qzState.round || 1), _l = Number(qzState.limit != null ? qzState.limit : qzQuizLimit());
+        const _next = _r + 1, _canNext = (_l < 0) || (_next <= _l);
+        const _unlimited = _l < 0;
         root.innerHTML = stage(`<div class="qz-card">
-            <div class="qz-h">خلصت كويز النهاردة</div>
+            <div class="qz-h">خلصت ${qzRoundName(_r)}</div>
             <div class="qz-score">${score}/${QZ.PER_DAY}</div>
             <div class="qz-sub">+${pts} نقطة اتحسبت في حسابك</div>
-            <div class="qz-lock">محاولة واحدة بس في اليوم — كويز جديد بعد نص الليل.</div>
+            ${_canNext
+                ? `<div class="qz-sub" style="margin-top:8px;">${_unlimited ? "خطتك بتفتح كويزات بلا حد." : "خطتك بتفتح " + qzLimitText(_l) + " كويزات في اليوم — فاضل لك " + qzAr(Math.max(0, _l - _r)) + "."}</div>
+                   <button class="qz-btn" type="button" onclick="qzNextQuiz()">ابدأ ${qzRoundName(_next)}</button>`
+                : `<div class="qz-lock">خطتك بتفتح ${qzLimitText(_l)} كويز في اليوم، وخلصت كلهم. ${qzRoundName(_next)} وباقي السلسلة بيتفتحوا مع برو — أو بكرة بعد نص الليل.</div>
+                   <button class="qz-btn" type="button" onclick="coachPlansOpen()">شوف عروض برو</button>`}
         </div>${qzHistCard()}`);
         return;
     }
@@ -22894,6 +22945,9 @@ Object.assign(window, {
   };
   window.plhUsageGate = usageGate;
   window.plhUsageCharge = usageCharge;
+  /* v343: حد الخطة للكويزات (عدد الكويزات في اليوم) — الكويز محتاجه عشان يرقّم السلسلة */
+  window.plhUsageLimit = (kind) => { try { const l = Number(usageLimitOf(myPlayerDoc(), kind)); return isFinite(l) ? l : -1; } catch (e) { return 1; } };
+  window.plhUsageLeft = (kind) => { try { const l = usageLeftOf(myPlayerDoc(), kind); return isFinite(l) ? l : -1; } catch (e) { return 0; } };
   async function usageGate(kind) {
     if (isCoachAdmin()) return true;
     const p = myPlayerDoc();

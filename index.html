@@ -5,7 +5,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.25.356">
+    <meta name="plh-build" content="2026.12.25.357">
 <script>
 /* الوضع محفوظ على الجهاز وبيتطبّق قبل أول رسم — مفيش وميض أبيض بعد اختياره */
 (function(){try{var t=localStorage.getItem("plh_theme");if(t!=="dark"&&t!=="light")t="light";document.documentElement.setAttribute("data-theme",t);if(t==="dark")document.documentElement.classList.add("plh-dark");}catch(e){}})();
@@ -4612,8 +4612,8 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
     <script type="module">
         import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js';
         import { getAuth, signInWithCustomToken, signOut } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js';
-        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.356';
-        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.356';
+        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.357';
+        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.357';
         /* ===== store switch: ?store=pg -> Supabase, ?store=firestore -> the old path ===== */
         const PLH_STORE = new URLSearchParams(location.search).get("store")
             || localStorage.getItem("plh_store") || "pg";
@@ -4828,7 +4828,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.25.356";
+        const PLH_APP_VERSION = "2026.12.25.357";
 
         /* ===== صور اللاعب والمدرب =====
            الصورة بتتحفظ في مستند اللاعب نفسه (avatar) بحجم صغير جداً، وصورة المدرب
@@ -9400,7 +9400,17 @@ window.renderRRAdmin = renderRRAdmin;
             pen:    { icon: "🎯", label: "ضربة جزاء" }
         };
         function lvEventsOf(m) {
-            const arr = (m && Array.isArray(m.liveEvents)) ? m.liveEvents.slice() : [];
+            const raw = (m && Array.isArray(m.liveEvents)) ? m.liveEvents.slice() : [];
+            /* v357: حدث واحد لكل id ولكل مفتاح — لو نسخة مكررة وصلت المخزن بترجع تتشال هنا،
+               فالسكور والتايم لاين بيعرضوا الحدث مرة واحدة */
+            const seenId = new Set(), seenKey = new Set(), arr = [];
+            raw.forEach(e => {
+                if (!e || typeof e !== "object") return;
+                const eid = String(e.id || ""), ek = String(e.key || "");
+                if (eid) { if (seenId.has(eid)) return; seenId.add(eid); }
+                if (ek) { if (seenKey.has(ek)) return; seenKey.add(ek); }
+                arr.push(e);
+            });
             arr.sort((x, y) => Number(x && x.at || 0) - Number(y && y.at || 0));
             let h = 0, a = 0;
             arr.forEach(g => { if (g && g.kind === "goal") { if (g.side === "home") h++; else a++; } });
@@ -9450,19 +9460,47 @@ window.renderRRAdmin = renderRRAdmin;
             });
         }
         window.lvClockTick = lvClockTick;
-        window.plhLiveEvent = async (id, side, kind) => {
+        /* v357: الضغطة الواحدة بتتكتب مرة واحدة بس.
+           - قفل لكل زرار أثناء الكتابة: أي ضغطة تانية قبل ما الكتابة تخلص بتتجاهل
+           - مفتاح تكرار لكل حدث: الكتابة بتستبدل المصفوفة بعد ما تشيل نفس الحدث،
+             فلو نفس الكتابة اتبعتت تاني (ضغطة مكررة أو إعادة محاولة) مفيش نسخة تانية */
+        const LV_EV_BUSY = {};
+        const LV_EV_TAP = {};
+        function lvEventButtons(key) {
+            try { return Array.from(document.querySelectorAll('[data-ev="' + key + '"]')); } catch (e) { return []; }
+        }
+        window.plhLiveEvent = async (id, side, kind, btn) => {
             const m = (typeof matchesCache !== "undefined" ? matchesCache : []).find(x => x && x.id === id);
             if (!plhLiveCanSet(m)) return showToast("تسجيل الأحداث لباعث الماتش أو المدير", true);
             if (!plhLiveOn(m)) return showToast("اللايف مقفول", true);
+            const sd = side === "away" ? "away" : "home";
+            const kd = LV_EVENTS[kind] ? kind : "goal";
+            const key = String(id) + "|" + sd + "|" + kd;
+            if (LV_EV_BUSY[key]) return;                       /* الكتابة شغالة — الضغطة دي متجاهلة */
+            const now = Date.now();
+            if (now - Number(LV_EV_TAP[key] || 0) < 700) return; /* نفس الضغطة وصلت مرتين */
+            LV_EV_TAP[key] = now;
+            LV_EV_BUSY[key] = true;
+            const lockAll = (on) => {
+                lvEventButtons(key).forEach(b => { b.disabled = !!on; b.style.opacity = on ? "0.45" : ""; });
+                if (btn && btn.isConnected) { btn.disabled = !!on; btn.style.opacity = on ? "0.45" : ""; }
+            };
+            lockAll(true);
             const whoEl = document.getElementById("lvWho_" + id);
             const who = whoEl ? String(whoEl.value || "").trim().slice(0, 40) : "";
             const minute = lvClockMinute(m, 0);
-            const ev = { id: "ev" + Date.now().toString(36) + Math.floor(Math.random() * 1000), side: side === "away" ? "away" : "home", kind: LV_EVENTS[kind] ? kind : "goal", who: who, minute: minute, at: Date.now() };
+            const ev = { id: "ev" + now.toString(36) + Math.floor(Math.random() * 1000), key: key + "#" + now.toString(36), side: sd, kind: kd, who: who, minute: minute, at: now };
             try {
-                await updateDoc(doc(db, "comp_matches", id), { liveEvents: arrayUnion(ev) });
+                const keep = lvEventsOf(m).list.filter(e => String((e && e.id) || "") !== ev.id && String((e && e.key) || "") !== ev.key);
+                await updateDoc(doc(db, "comp_matches", id), { liveEvents: keep.concat([ev]) });
                 if (whoEl) whoEl.value = "";
                 renderMatches();
-            } catch (e) { showToast("الحدث ما اتسجلش: " + String((e && (e.message || e.code)) || e), true); }
+            } catch (e) {
+                showToast("الحدث ما اتسجلش: " + String((e && (e.message || e.code)) || e), true);
+            } finally {
+                LV_EV_BUSY[key] = false;
+                lockAll(false);
+            }
         };
         window.plhLiveClock = async (id, on) => {
             const m = (typeof matchesCache !== "undefined" ? matchesCache : []).find(x => x && x.id === id);
@@ -9518,7 +9556,7 @@ window.renderRRAdmin = renderRRAdmin;
                 <div class="lv-board">
                     <div class="lv-score">
                         <span>${esc(m.homeName || "")}</span>
-                        <b id="lvScore_${m.id}">${Number((LV_SCORE[m.id] || {}).h != null ? LV_SCORE[m.id].h : ((Number(m.homeGoals) || 0) + lvGoalsOf(m).home))} - ${Number((LV_SCORE[m.id] || {}).a != null ? LV_SCORE[m.id].a : ((Number(m.awayGoals) || 0) + lvGoalsOf(m).away))}</b>
+                        <b id="lvScore_${m.id}" dir="ltr">${Number((LV_SCORE[m.id] || {}).h != null ? LV_SCORE[m.id].h : ((Number(m.homeGoals) || 0) + lvGoalsOf(m).home))} - ${Number((LV_SCORE[m.id] || {}).a != null ? LV_SCORE[m.id].a : ((Number(m.awayGoals) || 0) + lvGoalsOf(m).away))}</b>
                         <span>${esc(m.awayName || "")}</span>
                     </div>
                     <div class="lv-clock"><span>د</span><b id="lvMin_${m.id}">${lvClockMinute(m, plhLiveDelay(m))}</b></div>
@@ -9526,8 +9564,8 @@ window.renderRRAdmin = renderRRAdmin;
                 <div class="lv-timeline" id="lvTl_${m.id}">${lvTimelineHTML(m, canSet)}</div>
                 ${canSet ? `<div class="lv-goals">
                     <input id="lvWho_${m.id}" class="lv-in" placeholder="اسم اللاعب في اللعبة (اختياري)" style="margin-bottom:6px;">
-                    <div class="lv-ev-row"><span>${esc(m.homeName || "")}</span>${Object.keys(LV_EVENTS).map(k => `<button type="button" title="${LV_EVENTS[k].label}" onclick="plhLiveEvent('${m.id}','home','${k}')">${LV_EVENTS[k].icon}</button>`).join("")}</div>
-                    <div class="lv-ev-row"><span>${esc(m.awayName || "")}</span>${Object.keys(LV_EVENTS).map(k => `<button type="button" title="${LV_EVENTS[k].label}" onclick="plhLiveEvent('${m.id}','away','${k}')">${LV_EVENTS[k].icon}</button>`).join("")}</div>
+                    <div class="lv-ev-row"><span>${esc(m.homeName || "")}</span>${Object.keys(LV_EVENTS).map(k => `<button type="button" data-ev="${esc(m.id)}|home|${k}" title="${LV_EVENTS[k].label}" onclick="plhLiveEvent('${m.id}','home','${k}',this)">${LV_EVENTS[k].icon}</button>`).join("")}</div>
+                    <div class="lv-ev-row"><span>${esc(m.awayName || "")}</span>${Object.keys(LV_EVENTS).map(k => `<button type="button" data-ev="${esc(m.id)}|away|${k}" title="${LV_EVENTS[k].label}" onclick="plhLiveEvent('${m.id}','away','${k}',this)">${LV_EVENTS[k].icon}</button>`).join("")}</div>
                     ${Number(m.liveClockStart) && !Number(m.liveClockStop)
                         ? `<button type="button" class="ghost" onclick="plhLiveClock('${m.id}', false)">أوقف الساعة</button>`
                         : `<button type="button" class="ghost" onclick="plhLiveClock('${m.id}', true)">ابدأ الساعة</button>`}

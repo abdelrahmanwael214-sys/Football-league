@@ -1,5 +1,5 @@
 {
-  "version": "2026.12.25.322",
-  "built": "2026-12-25T14:18:00Z",
-  "note": "The coach start screen no longer shows a paywall line to the admin (it says the coach is always open for him). Every admin command that writes now stages a confirmation card first — points, prices, market freeze, announcements, plans, deletions and join-request decisions."
+  "version": "2026.12.25.323",
+  "built": "2026-12-25T14:22:00Z",
+  "note": "The coach creates the tournament through the app's own writer now, so the competition and its first-round draw land in the database with a confirmation, instead of failing silently inside the chat."
 }

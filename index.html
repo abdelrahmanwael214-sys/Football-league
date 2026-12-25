@@ -5,7 +5,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.25.322">
+    <meta name="plh-build" content="2026.12.25.323">
 <script>
 /* الوضع محفوظ على الجهاز وبيتطبّق قبل أول رسم — مفيش وميض أبيض بعد اختياره */
 (function(){try{var t=localStorage.getItem("plh_theme");if(t!=="dark"&&t!=="light")t="light";document.documentElement.setAttribute("data-theme",t);if(t==="dark")document.documentElement.classList.add("plh-dark");}catch(e){}})();
@@ -4441,8 +4441,8 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
     <script type="module">
         import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js';
         import { getAuth, signInWithCustomToken, signOut } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js';
-        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.322';
-        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.322';
+        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.323';
+        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.323';
         /* ===== store switch: ?store=pg -> Supabase, ?store=firestore -> the old path ===== */
         const PLH_STORE = new URLSearchParams(location.search).get("store")
             || localStorage.getItem("plh_store") || "pg";
@@ -4655,7 +4655,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.25.322";
+        const PLH_APP_VERSION = "2026.12.25.323";
 
         /* ===== صور اللاعب والمدرب =====
            الصورة بتتحفظ في مستند اللاعب نفسه (avatar) بحجم صغير جداً، وصورة المدرب
@@ -11665,6 +11665,20 @@ window.renderRRAdmin = renderRRAdmin;
             $("cName").value = ""; $("cPrize").value = ""; showToast(`تم إنشاء "${name}"!`);
         };
 
+        /* v323: منشئ بطولة مكشوف للمدرب الذكي — الكود اللي بيكتب في قاعدة البيانات في الموديول الرئيسي */
+        window.plhCreateComp = async (f) => {
+            const fields = Object.assign({
+                name: "بطولة", type: "knockout", scope: "special", seasonId: "", prize: "", proOnly: false,
+                maxTeams: 8, entryFee: 0, winnerPoints: 0, reward1: 0, reward2: 0, reward3: 0,
+                legs: 1, groupsCount: 2, registrationPaused: false, status: "active", participants: [],
+                championName: "", secondName: "", thirdName: ""
+            }, f || {});
+            fields.createdAt = serverTimestamp();
+            const ref = await addDoc(collection(db, "competitions"), fields);
+            try { activeCompId = ref.id; adminCompId = ref.id; localStorage.setItem(PLH_ADMIN_COMP_KEY, adminCompId); populateAdminSelectors(); } catch (e) {}
+            try { plhWatchRefresh("competitions"); } catch (e) {}
+            return { ok: true, id: ref.id, name: fields.name };
+        };
         $("givePtsBtn").onclick = async () => {
             if (!isAdminUser()) return;
             const pid = $("ptsPlayerSel").value, delta = parseInt($("ptsDelta").value, 10);
@@ -23602,12 +23616,13 @@ Object.assign(window, {
       if (!B.isAdmin()) return say("الأمر ده للمدير بس — حسابك مش مدير.", true);
       const names = (plan.players || []).slice();
       if (names.length < 2) return say("محتاج لاعبين على الأقل اتنين.", true);
-      const ref = await addDoc(collection(db, "competitions"), {
-        name: plan.name, type: plan.type, scope: "special", seasonId: "", prize: "", proOnly: false,
-        maxTeams: names.length, entryFee: 0, winnerPoints: 0, reward1: 0, reward2: 0, reward3: 0,
-        legs: 1, groupsCount: 2, registrationPaused: false, status: "active", participants: [],
-        championName: "", secondName: "", thirdName: "", createdAt: serverTimestamp()
+      if (typeof window.plhCreateComp !== "function") return say("منشئ البطولات مش متاح في النسخة دي — حدّث الصفحة وجرّب تاني.", true);
+      const created = await window.plhCreateComp({
+        name: plan.name, type: plan.type, scope: "special", seasonId: "", maxTeams: names.length,
+        entryFee: 0, winnerPoints: 0, reward1: 0, reward2: 0, reward3: 0, legs: 1, status: "active"
       });
+      if (!created || !created.ok || !created.id) return say("مقدرتش أفتح البطولة — مفيش تأكيد من قاعدة البيانات.", true);
+      const ref = { id: created.id };
       /* قرعة عشوائية للدور الأول */
       const pool = names.slice();
       for (let i = pool.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); const t = pool[i]; pool[i] = pool[j]; pool[j] = t; }
@@ -23615,15 +23630,15 @@ Object.assign(window, {
       for (let i = 0; i + 1 < pool.length; i += 2) pairs.push([pool[i], pool[i + 1]]);
       const bye = pool.length % 2 ? pool[pool.length - 1] : "";
       for (const pr of pairs) {
-        await addDoc(collection(db, "comp_matches"), {
-          compId: ref.id, stage: plan.type === "knockout" ? "knockout" : "league", groupName: "",
-          roundName: plan.type === "knockout" ? "الدور الأول" : "الدوري", leg: 0,
-          homeName: pr[0], awayName: pr[1], status: "scheduled", createdAt: serverTimestamp()
-        });
+        const r = await window.plhAddMatch(ref.id, pr[0], pr[1], { roundName: plan.type === "knockout" ? "الدور الأول" : "الدوري" });
+        if (!r || !r.ok) throw new Error("مباراة مش اتضافت: " + pr[0] + " ضد " + pr[1]);
       }
       try { await pushNotification("comp", `🏆 ${plan.type === "knockout" ? "بطولة خروج مغلوب جديدة" : "بطولة دوري جديدة"}: ${plan.name}`, `${names.length} لاعب • قرعة الدور الأول اتعملت`); } catch (e) {}
-      const lines = pairs.map((pr, i) => `${i + 1}) ${pr[0]} ضد ${pr[1]}`);
-      say(`اتعملت "${plan.name}" بـ ${names.length} لاعب، والقرعة طلعت:\n${lines.join("\n")}${bye ? "\n" + bye + " بيكمل على طول (عدد فردي)" : ""}`);
+      let msg = 'اتعملت "' + plan.name + '" بـ ' + names.length + ' لاعب، والقرعة طلعت:';
+      pairs.forEach(function (pr, i) { msg += "\n" + (i + 1) + ") " + pr[0] + " ضد " + pr[1]; });
+      if (bye) msg += "\n" + bye + " بيكمل على طول (عدد فردي)";
+      say(msg);
+      try { B.showToast("اتعملت البطولة والقرعة"); } catch (e) {}
       try { window.plhWatchRefresh && window.plhWatchRefresh("competitions"); } catch (e) {}
       try { window.plhWatchRefresh && window.plhWatchRefresh("comp_matches"); } catch (e) {}
     } catch (e) {

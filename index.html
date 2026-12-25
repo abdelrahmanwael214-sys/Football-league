@@ -4636,7 +4636,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.25.309";
+        const PLH_APP_VERSION = "2026.12.25.310";
 
         /* ===== صور اللاعب والمدرب =====
            الصورة بتتحفظ في مستند اللاعب نفسه (avatar) بحجم صغير جداً، وصورة المدرب
@@ -26664,7 +26664,9 @@ html[data-theme="dark"] [style*="background: #fcd34d"]{background:#243146!import
         method: "POST",
         headers: { apikey: DL.key, Authorization: "Bearer " + DL.key,
                    "Content-Type": mime || blob.type || "application/octet-stream",
-                   "x-upsert": "true", "cache-control": "public, max-age=31536000" },
+                   /* v310: بدون x-upsert — الـ upsert محتاج سياسة تحديث على storage.objects
+                      وبيترفض بـ RLS. المسارات عشوائية فمفيش تعارض أصلاً. */
+                   "cache-control": "public, max-age=31536000" },
         body: blob
       });
       if (!up.ok) throw new Error("الرفع فشل (" + up.status + ")");

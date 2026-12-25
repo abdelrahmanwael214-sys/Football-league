@@ -5,7 +5,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.25.325">
+    <meta name="plh-build" content="2026.12.26.326">
 <script>
 /* الوضع محفوظ على الجهاز وبيتطبّق قبل أول رسم — مفيش وميض أبيض بعد اختياره */
 (function(){try{var t=localStorage.getItem("plh_theme");if(t!=="dark"&&t!=="light")t="light";document.documentElement.setAttribute("data-theme",t);if(t==="dark")document.documentElement.classList.add("plh-dark");}catch(e){}})();
@@ -4441,8 +4441,8 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
     <script type="module">
         import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js';
         import { getAuth, signInWithCustomToken, signOut } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js';
-        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.325';
-        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.325';
+        import * as PLH_SHIM from './plh-shim.js?v=2026.12.26.326';
+        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.26.326';
         /* ===== store switch: ?store=pg -> Supabase, ?store=firestore -> the old path ===== */
         const PLH_STORE = new URLSearchParams(location.search).get("store")
             || localStorage.getItem("plh_store") || "pg";
@@ -4657,7 +4657,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.25.325";
+        const PLH_APP_VERSION = "2026.12.26.326";
 
         /* ===== صور اللاعب والمدرب =====
            الصورة بتتحفظ في مستند اللاعب نفسه (avatar) بحجم صغير جداً، وصورة المدرب
@@ -22871,6 +22871,18 @@ Object.assign(window, {
       await Promise.race([auth.authStateReady(), new Promise(r => setTimeout(r, Number(maxMs) || 2500))]);
     } catch (e) {}
   }
+  /* v326: سبب الفشل في سطر واحد. التفاصيل الخام في الكونسول بس، والشاشة بتقول الحالة */
+  function coachErrLine(e) {
+    const msg = String((e && (e.message || e.error)) || "");
+    const code = String((e && (e.serverCode || e.code)) || "");
+    const diag = String((e && e.diag) || "");
+    const nm = String((e && e.name) || "");
+    try { console.warn("coach failure", { msg: msg, code: code, diag: diag, name: nm }); } catch (_) {}
+    if (/الجلسة غير موثقة|غير متطابق|سجّل الدخول|session|token|401|403|AUTH/i.test(msg + " " + code + " " + diag)) return "الجلسة مش موثقة — سجّل دخول تاني.";
+    if (nm === "AbortError" || /timeout|اتأخر/i.test(msg + " " + diag)) return "الخدمة اتأخرت في الرد — ابعت السؤال تاني.";
+    if (nm === "TypeError" || /network|failed to fetch|fetch|net:|load failed|مفيش اتصال/i.test(msg + " " + diag)) return "مفيش اتصال — اتأكد من النت وجرّب تاني.";
+    return "الخدمة ردت بخطأ — جرّب تاني بعد شوية.";
+  }
   async function coachPostAsk(question, imageDoc, mode, requestId, context, imgOwner) {
     const ctl = (typeof AbortController !== "undefined") ? new AbortController() : null;
     /* الخدمة بتاخد وقت معقول (سلسلة موديلات، محاولتين لكل واحد) — 90 ثانية بدل 45
@@ -23167,7 +23179,7 @@ Object.assign(window, {
         console.warn("coach proxy", e);
         console.warn("coach ask diag:", (e && e.diag) || (e && e.message) || e);
         if (e && e.noSession) {          /* مفيش جلسة دخول: سطر واضح بدل الفقاعة الحمرا */
-          C.thread.msgs.push({ r: "c", t: "المدرب محتاج تسجيل دخول من جديد — اعمل خروج وادخل تاني.", at: Date.now(), sys: true });
+          C.thread.msgs.push({ r: "c", t: coachErrLine(e), at: Date.now(), sys: true });
           try { await saveThread(); } catch (e2) {}
           C.busy = false;
           C.forceBottom = true;
@@ -23193,7 +23205,8 @@ Object.assign(window, {
         if (!img) {
           const _local = coachLocalAnswer(q);
           if (_local) {
-            C.thread.msgs.push({ r: "c", t: _local, at: Date.now() });
+            /* v326: الجواب المحلي بيقول سببه الأول — عشان الصورة تبقى مفهومة من غير تخمين */
+            C.thread.msgs.push({ r: "c", t: coachErrLine(e) + "\n\n" + _local, at: Date.now() });
             try { await saveThread(); } catch (e3) {}
             C.busy = false;
             C.forceBottom = true;
@@ -23201,11 +23214,7 @@ Object.assign(window, {
             return;
           }
         }
-        const code = e && e.diag ? String(e.diag).split("|").map(x => x.split(":")[0]).join("+") : "";
-        const m = e && e.proxyError ? String(e.message || "المدرب مش قادر يرد دلوقتي")
-          : e && e.message === "timeout" ? "المدرب اتأخر في الرد — ابعت السؤال تاني."
-          : e && e.message === "network" ? "مش قادرين نوصل للمدرب دلوقتي — اتأكد من النت وجرّب تاني" + (code ? " (خطأ: " + code + ")" : "")
-          : "حصلت مشكلة والمدرب مردّش" + (code ? " (خطأ: " + code + ")" : "") + ".";
+        const m = coachErrLine(e);
         C.thread.msgs.push({ r: "c", t: m, at: Date.now(), err: true });
         await saveThread();
         C.busy = false;
@@ -24090,7 +24099,7 @@ Object.assign(window, {
     let d = null;
     try { d = await adminAsk(cmd); }
     catch (e) {
-      C.thread.msgs.push({ r: "c", t: e && e.message === "timeout" ? "الأمر اتأخر — جرّب تاني." : "مش قادرين نوصل للمدرب دلوقتي.", at: Date.now(), err: true });
+      C.thread.msgs.push({ r: "c", t: coachErrLine(e), at: Date.now(), err: true });
       render(); return;
     }
     if (!d || d.ok === false) {
@@ -24252,8 +24261,7 @@ Object.assign(window, {
       tmp.failed = true;
       /* لا نحتفظ برابط blob محلي بعد فشل الإرسال؛ الرسالة تظل ظاهرة كفاشلة فقط. */
       tmp.voice = { dur: Number(dur) || 0, failed: true };
-      const _why = (e && e.message) ? String(e.message).slice(0, 160) : "سبب غير معروف";
-      C.thread.msgs.push({ r: "c", t: `الفويس ما وصلش للسيرفر — ${_why}`, at: Date.now(), err: true });
+      C.thread.msgs.push({ r: "c", t: coachErrLine(e), at: Date.now(), err: true });
     }
     C.busy = false; render();
   }

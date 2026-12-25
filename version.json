@@ -1,5 +1,5 @@
 {
-  "version": "2026.12.25.325",
-  "built": "2026-12-25T14:44:00Z",
-  "note": "The coach conversation is saved message by message in the new database, per player, so closing the app no longer loses it. Opening the coach loads that history, a staged confirmation card comes back with it, the admin lands straight in the conversation with no start screen, and a running session resumes with its remaining time."
+  "version": "2026.12.26.326",
+  "built": "2026-12-25T14:48:00Z",
+  "note": "When the coach cannot answer, the line he sees now names the reason: session not verified, no connection, the service answered with an error, or the answer was slow. When the coach still answers from the app's own data, that answer starts with the reason it had to."
 }

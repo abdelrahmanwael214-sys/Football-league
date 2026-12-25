@@ -1,5 +1,5 @@
 {
-  "version": "2026.12.28.328",
-  "built": "2026-12-25T14:54:00Z",
-  "note": "The coach now carries one compact rule core (about 7 KB, 20 domains of the manager doctrine) in every request: identity and roles, the hard app rules, card safety, data truth, refusals and the write path. The full doctrine stays a reference and is not sent."
+  "version": "2026.12.25.329",
+  "built": "2026-12-25T14:56:00Z",
+  "note": "A command with a collective subject (everyone, all players) is refused in one clear line instead of being matched as a single player name, so no card can confirm into a failed write. The build date stays on the 25th."
 }

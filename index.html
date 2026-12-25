@@ -5,7 +5,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.28.328">
+    <meta name="plh-build" content="2026.12.25.329">
 <script>
 /* الوضع محفوظ على الجهاز وبيتطبّق قبل أول رسم — مفيش وميض أبيض بعد اختياره */
 (function(){try{var t=localStorage.getItem("plh_theme");if(t!=="dark"&&t!=="light")t="light";document.documentElement.setAttribute("data-theme",t);if(t==="dark")document.documentElement.classList.add("plh-dark");}catch(e){}})();
@@ -4441,8 +4441,8 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
     <script type="module">
         import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js';
         import { getAuth, signInWithCustomToken, signOut } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js';
-        import * as PLH_SHIM from './plh-shim.js?v=2026.12.28.328';
-        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.28.328';
+        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.329';
+        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.329';
         /* ===== store switch: ?store=pg -> Supabase, ?store=firestore -> the old path ===== */
         const PLH_STORE = new URLSearchParams(location.search).get("store")
             || localStorage.getItem("plh_store") || "pg";
@@ -4657,7 +4657,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.28.328";
+        const PLH_APP_VERSION = "2026.12.25.329";
 
         /* ===== صور اللاعب والمدرب =====
            الصورة بتتحفظ في مستند اللاعب نفسه (avatar) بحجم صغير جداً، وصورة المدرب
@@ -23791,13 +23791,19 @@ Object.assign(window, {
     if (/(?:مش\s+بيلعبوا|مش\s+بيلعب|غير\s+نشطين|غير\s+نشط|بقالهم\s+فتره\s+مش\s+بيلعبوا|اللاعبين\s+الغايبين)/.test(norm)) return { kind: "read", report: "inactive_players" };
     if (/(?:اكثر|أكثر)\s+اللاعبين\s+نشاط|اللاعبين\s+النشطين|اكتر\s+اللاعبين\s+نشاط/.test(norm)) return { kind: "read", report: "activity" };
     if (/(?:اكثر|أكثر)\s+اللاعبين\s+(?:فوز|فوزا|فوزًا)|اللاعبين\s+(?:الاكثر|الأكثر|اكثر|أكثر)\s+(?:فوز|فوزا|فوزًا|خساره|خسارة)|ملخص\s+الفوز\s+والخساره|الفوز\s+والخساره/.test(norm)) return { kind: "read", report: "match_stats" };
+    const COLLECTIVE = /(?:كل|جميع|الكل|كلهم|الجميع|everyone|all)\s*(?:ال)?لاعب|للاعبين\s*كلهم|(?:^|\s)(?:الكل|الجميع|كلهم)(?:\s|$)/;
     let m = norm.match(/^(?:امسح|احذف|شيل|الغي|ألغي)\s+(?:ماتش|الماتش|نتيجة|النتيجة)\s*(.*)$/);
     if (m) return { kind: "delmatch", who: String(m[1] || "").trim() };
     m = norm.match(/(?:خلي|خَلّي|ظبط|حدد|غيّر|غير)\s+سعر\s+(.+?)\s+(?:لـ|ل|بـ|ب)?\s*(\d{1,3})\s*(?:جنيه|نقطة)?$/);
     if (!m) m = norm.match(/^سعر\s+(.+?)\s+(\d{1,3})\s*(?:جنيه|نقطة)?$/);
-    if (m) return { kind: "price", who: m[1], val: Number(m[2]) };
+    if (m) { if (COLLECTIVE.test(m[1])) return { kind: "bulk", what: "تغيير سعر جماعي" }; return { kind: "price", who: m[1], val: Number(m[2]) }; }
+    /* v329: أي أمر فاعله جماعي (كل اللاعبين/الجميع/الكل) بيترفض بسطر واضح —
+       مفيش تحويل لاسم لاعب واحد، ومفيش كارت هيفشل عند التأكيد */
     m = norm.match(/^(?:ادي|ادّي|اعطي|أعطي|زوّد|زود|ضيف|حط)\s+(.+?)\s+(\d{1,4})\s*(?:نقطة|نقط|نقاط)$/);
-    if (m) return { kind: "points", who: m[1], val: Number(m[2]) };
+    if (m) {
+        if (COLLECTIVE.test(m[1])) return { kind: "bulk", what: "تعديل جماعي للنقاط" };
+        return { kind: "points", who: m[1], val: Number(m[2]) };
+    }
     m = norm.match(/^(?:خصم|شيل|اسحب)\s+(\d{1,4})\s*(?:نقطة|نقط|نقاط)?\s*(?:من)?\s+(.+)$/);
     if (m) return { kind: "points", who: m[2], val: -Number(m[1]) };
     /* v324: شيل لاعبين من بطولة موجودة */
@@ -24087,6 +24093,10 @@ Object.assign(window, {
         C.thread.msgs.push({ r: "c", t: "راجع الأمر ده قبل ما أنفّذه:", at: Date.now(), card: true });
         render();
         return;
+      }
+      if (localD.kind === "bulk") {
+        C.thread.msgs.push({ r: "c", t: "الأمر ده لسه مش مدعوم — أقدر أعدّل لاعب واحد في المرة. قولي اسم اللاعب والقيمة وأنا أجهّز الكارت.", at: Date.now(), noVoice: true });
+        render(); return;
       }
       if (localD.kind === "points") localD.requestId = null;
       await adminRunLocal(localD); return;

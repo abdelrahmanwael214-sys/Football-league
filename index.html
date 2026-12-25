@@ -5,7 +5,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.25.305">
+    <meta name="plh-build" content="2026.12.25.306">
 <script>
 /* الوضع محفوظ على الجهاز وبيتطبّق قبل أول رسم — مفيش وميض أبيض بعد اختياره */
 (function(){try{var t=localStorage.getItem("plh_theme");if(t!=="dark"&&t!=="light")t="light";document.documentElement.setAttribute("data-theme",t);if(t==="dark")document.documentElement.classList.add("plh-dark");}catch(e){}})();
@@ -4627,7 +4627,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.25.305";
+        const PLH_APP_VERSION = "2026.12.25.306";
 
         /* ===== صور اللاعب والمدرب =====
            الصورة بتتحفظ في مستند اللاعب نفسه (avatar) بحجم صغير جداً، وصورة المدرب
@@ -6103,8 +6103,10 @@ window.plhDebugRole = () => {
             try { await auth.authStateReady(); } catch (_) {}
             const user = auth.currentUser;
             if (!user && saved && saved.id) {
-                // Offline continuity only: restore as a regular player, never trust cached admin role.
-                completeLogin({ id: String(saved.id), name: String(saved.name || saved.id), role: "player", k: "" }, false, true);
+                /* استعادة بلا اتصال: الدور من الجلسة المحفوظة زي ما هو، مش "player" افتراضي.
+                   الدور هنا للعرض بس — كل عملية إدارية بتتحقق من التوكن على السيرفر. */
+                const savedRole = (saved.role === "admin") ? "admin" : "player";
+                completeLogin({ id: String(saved.id), name: String(saved.name || saved.id), role: savedRole, k: "" }, false, true);
                 showToast("تم فتح جلستك المحفوظة. جاري استعادة الاتصال الآمن...");
                 return;
             }
@@ -6113,7 +6115,16 @@ window.plhDebugRole = () => {
                 $("loginScreen").classList.remove("hidden");
                 return;
             }
-            const fallbackUser = { id: user.uid, name: String(saved && saved.id === user.uid && saved.name || user.displayName || user.uid), role: "player", k: "" };
+            /* الدور بييجي من claims التوكن أولًا (من غير شبكة لو التوكن متخزن)، وبعد كده
+               من الجلسة المحفوظة. ممنوع ننزل لـ "player" لمجرد إننا لسه بنحمّل. */
+            let earlyRole = null;
+            try {
+                const early = await user.getIdTokenResult(false);
+                earlyRole = (early && early.claims && early.claims.admin === true) ? "admin" : "player";
+            } catch (_) {}
+            const savedRole = (saved && saved.id === user.uid && saved.role === "admin") ? "admin" : null;
+            const fallbackRole = earlyRole || savedRole || "player";
+            const fallbackUser = { id: user.uid, name: String(saved && saved.id === user.uid && saved.name || user.displayName || user.uid), role: fallbackRole, k: "" };
             try { saveSessionPersist(fallbackUser); } catch (_) {}
             // Do not block rendering on a forced token refresh; Firebase can refresh in the background.
             completeLogin(fallbackUser, false, true);
@@ -6123,15 +6134,21 @@ window.plhDebugRole = () => {
                     if (delay) await new Promise(resolve => setTimeout(resolve, delay));
                     try {
                         const claims = await user.getIdTokenResult(delay > 0);
+                        const isAdminClaim = !!(claims && claims.claims && claims.claims.admin === true);
                         const snap = await getDoc(doc(db, "players", user.uid));
                         if (!snap.exists()) {
-                            // A confirmed missing player document is not a transient token failure.
+                            /* مستند مش موجود في المتجر الجديد مش معناه إن الحساب اتشال.
+                               صاحب التوكن اللي معاه claim المدير بيفضل داخل، والباقي زي الأول. */
+                            if (isAdminClaim) {
+                                completeLogin({ id: user.uid, name: fallbackUser.name, role: "admin", k: "" }, true, true);
+                                return;
+                            }
                             doLogout(true);
                             $("loginErr").textContent = "الحساب مش موجود في قاعدة البيانات. [AUTH-04]";
                             return;
                         }
                         const player = snap.data();
-                        completeLogin({ id: user.uid, name: player.name || player.username || fallbackUser.name, role: claims.claims.admin === true ? "admin" : "player", k: "" }, true, true);
+                        completeLogin({ id: user.uid, name: player.name || player.username || fallbackUser.name, role: isAdminClaim ? "admin" : "player", k: "" }, true, true);
                         return;
                     } catch (e) { console.warn("background session refresh", e); }
                 }

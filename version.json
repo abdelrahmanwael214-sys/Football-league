@@ -1,5 +1,5 @@
 {
-  "version": "2026.12.25.324",
-  "built": "2026-12-25T14:31:00Z",
-  "note": "The coach now edits a tournament card it already staged (remove or add players by name, Arabic or Latin), removes players from an existing competition with its own confirmation card, and the create command stores the participant list so a later edit has something real to shrink."
+  "version": "2026.12.25.325",
+  "built": "2026-12-25T14:44:00Z",
+  "note": "The coach conversation is saved message by message in the new database, per player, so closing the app no longer loses it. Opening the coach loads that history, a staged confirmation card comes back with it, the admin lands straight in the conversation with no start screen, and a running session resumes with its remaining time."
 }

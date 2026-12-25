@@ -16,7 +16,7 @@
 
 /* v317: the data layer is versioned with the page — a cached copy of this file under a new
    index.html was silently writing rows without their document (presence looked dead). */
-import { MAP } from './map.js?v=2026.12.25.317';
+import { MAP } from './map.js?v=2026.12.25.325';
 
 // ---------------------------------------------------------------------------
 // config

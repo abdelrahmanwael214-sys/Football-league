@@ -5,7 +5,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.25.324">
+    <meta name="plh-build" content="2026.12.25.325">
 <script>
 /* الوضع محفوظ على الجهاز وبيتطبّق قبل أول رسم — مفيش وميض أبيض بعد اختياره */
 (function(){try{var t=localStorage.getItem("plh_theme");if(t!=="dark"&&t!=="light")t="light";document.documentElement.setAttribute("data-theme",t);if(t==="dark")document.documentElement.classList.add("plh-dark");}catch(e){}})();
@@ -4441,8 +4441,8 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
     <script type="module">
         import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js';
         import { getAuth, signInWithCustomToken, signOut } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js';
-        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.324';
-        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.324';
+        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.325';
+        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.325';
         /* ===== store switch: ?store=pg -> Supabase, ?store=firestore -> the old path ===== */
         const PLH_STORE = new URLSearchParams(location.search).get("store")
             || localStorage.getItem("plh_store") || "pg";
@@ -4465,7 +4465,9 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
             /* CUTOVER BUILD: media and coach attachments stay on Firestore, as today;
                the coach also reads these six collections there, so they are mirrored */
             fs: PLH_FS,
-            fsOnly: ["coach_threads", "coach_images", "clip_media", "clip_chunks"],
+            /* v325: محادثة المدرب بقت في Postgres (coach_messages صف لكل رسالة + coach_threads للحالة)،
+               فمش fsOnly خلاص — coach_threads كان بيروح Firestore وضاع مع كل قفل للتطبيق */
+            fsOnly: ["coach_images", "clip_media", "clip_chunks"],
             shadow: ["players", "competitions", "comp_matches", "join_requests",
                      "presence", "market_prices"],
             sinkUnmapped: false
@@ -4655,7 +4657,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.25.324";
+        const PLH_APP_VERSION = "2026.12.25.325";
 
         /* ===== صور اللاعب والمدرب =====
            الصورة بتتحفظ في مستند اللاعب نفسه (avatar) بحجم صغير جداً، وصورة المدرب
@@ -21863,6 +21865,8 @@ Object.assign(window, {
   if (!B || window.__coachInit) return;
   window.__coachInit = true;
   const db = B.db, doc = B.doc, getDoc = B.getDoc, setDoc = B.setDoc, updateDoc = B.updateDoc, serverTimestamp = B.serverTimestamp;
+  /* v325: قراءة سجل المدرب من coach_messages محتاجة الاستعلامات دي في موديول المدرب نفسه */
+  const collection = B.collection, getDocs = B.getDocs, query = B.query, where = B.where, orderBy = B.orderBy, limit = B.limit;
   const GAP = 5 * 86400000;
   const C = { adminMode: false, pendingCmd: null, pid: "", thread: null, playbook: null, ctx: null, busy: false, err: "", ready: false, img: null, imgBusy: false, formation: null, speaking: null, voiceOn: (function(){ try { return localStorage.getItem("plh_coach_voice") !== "0"; } catch(e){ return true; } })() };
   const esc = (s) => B.esc(String(s == null ? "" : s));
@@ -22576,138 +22580,105 @@ Object.assign(window, {
     Array.from(map.values()).sort((x, y) => Number(x.at || 0) - Number(y.at || 0)).forEach(m => {
       const t = String(m.t || "").slice(0, 80);
       const at = Number(m.at || 0);
-      const dup = seen.some(x => x.r === (m.r || "c") && x.t === t && Math.abs(x.at - at) < 5000);
+      /* v325: الرسالة اللي ليها مفتاح محفوظ متكررة لو اتكررت فعلًا — التكرار بالتشابه بس للرسايل القديمة اللي بلا مفتاح */
+      const keyed = !!(m.k || m._saved);
+      const dup = !keyed && seen.some(x => !x.keyed && x.r === (m.r || "c") && x.t === t && Math.abs(x.at - at) < 5000);
       if (dup) return;
-      seen.push({ r: m.r || "c", t, at });
+      seen.push({ r: m.r || "c", t, at, keyed });
       out.push(m);
     });
     return out;
   }
+  /* v325: المحادثة صف لكل رسالة في coach_messages — بتتقري كده وبتتكتب كده */
+  async function coachMsgsFetch(pid) {
+    if (!pid) return [];
+    try {
+      const snap = await getDocs(query(collection(db, "coach_messages"), where("playerId", "==", String(pid)), orderBy("at", "asc"), limit(200)));
+      const out = [];
+      ((snap && snap.docs) || []).forEach(d => {
+        const v = (d && typeof d.data === "function") ? (d.data() || {}) : {};
+        const _a = v.at;
+        const at = (_a && typeof _a.toMillis === "function") ? _a.toMillis()
+          : (typeof _a === "string") ? (Date.parse(_a) || Date.now())
+          : (typeof _a === "number") ? _a
+          : (_a && _a.seconds ? Number(_a.seconds) * 1000 : Date.now());
+        const meta = (v.meta && typeof v.meta === "object") ? v.meta : {};
+        out.push(Object.assign({}, meta, { r: v.role === "u" ? "u" : "c", t: String(v.body || ""), at, k: String(d.id), _saved: true }));
+      });
+      return out;
+    } catch (e) { console.warn("coach history", e); return []; }
+  }
+  async function coachStateFetch(pid) {
+    try { const snap = await getDoc(doc(db, "coach_threads", pid)); return (snap && snap.exists()) ? (snap.data() || {}) : null; }
+    catch (e) { console.warn("coach state", e); return null; }
+  }
   async function loadThread() {
     const pid = C.pid;
-    let th = { msgs: [], open: false, startedAt: 0 };
     let localMsgs = [];
     try {
       const cached = localStorage.getItem("plh_coach_th_" + pid);
-      if (cached) {
-        const p2 = JSON.parse(cached);
-        if (p2 && Array.isArray(p2.msgs)) { localMsgs = p2.msgs; C.thread = p2; try { render(); } catch (e) {} }
-      }
+      if (cached) { const p2 = JSON.parse(cached); if (p2 && Array.isArray(p2.msgs)) localMsgs = p2.msgs; }
     } catch (e) {}
-    let serverMsgs = [];
-    const _localSyncAt = Number((C.thread && C.thread.remoteSyncedAt) || 0);
-    const _freshLocal = !!(localMsgs.length && _localSyncAt && Date.now() - _localSyncAt < 120000);
-    try {
-      if (!_freshLocal) {
-      const snap = await getDoc(doc(db, "coach_threads", pid));
-      if (snap.exists()) {
-        const d = snap.data() || {};
-        th = Object.assign(th, d);
-        const M = d.M || {};
-        Object.keys(M).forEach(k => { const m = M[k]; if (m && typeof m === "object") { m.k = m.k || k; serverMsgs.push(m); } });
-        if (Array.isArray(d.msgs)) serverMsgs = mergeMsgs(serverMsgs, d.msgs);   /* توافق مع النسخة القديمة */
-      }
-      th.remoteSyncedAt = Date.now();
-      }
-    } catch (e) { console.warn("coach thread", e); C.err = "مش قادرين نقرا المحادثة دلوقتي"; }
-    /* دمج مش استبدال: أي رسالة عند اللاعب أو على السيرفر بتفضل موجودة */
+    const both = await Promise.all([coachMsgsFetch(pid), coachStateFetch(pid)]);
+    const serverMsgs = both[0], state = both[1];
+    const th = { msgs: [], open: false, startedAt: 0 };
+    if (state) { th.open = !!state.open; th.startedAt = Number(state.startedAt || 0) || 0; }
+    /* دمج مش استبدال: اللي على الجهاز واللي على السيرفر بيتجمعوا بمفتاح الرسالة */
     th.msgs = mergeMsgs(localMsgs, serverMsgs).slice(-200);
-    if (_freshLocal) th.remoteSyncedAt = _localSyncAt;
-    delete th.M;
+    if (state && state.pending && typeof state.pending === "object" && state.pending.kind) th.pending = state.pending;
     C.thread = th;
     return th;
+  }
+  /* v325: الحالة (الجلسة + الكارت المفتوح) في مستند واحد، والرسايل صفوف لوحدها */
+  function coachMsgFields(m) {
+    const meta = {};
+    if (m.voice) meta.voice = { dur: Number(m.voice.dur) || 0, src: (typeof m.voice.src === "string" && m.voice.src.length <= 400000) ? m.voice.src : "", failed: !!m.voice.failed };
+    if (m.imgDoc) meta.imgDoc = String(m.imgDoc);
+    if (m.img && String(m.img).length <= 8000) meta.img = String(m.img);
+    if (m.err) meta.err = true;
+    if (m.sys) meta.sys = true;
+    if (m.card) meta.card = true;
+    if (m.noVoice) meta.noVoice = true;
+    if (m.failed) meta.failed = true;
+    const kind = m.card ? "card" : m.voice ? "voice" : (m.imgDoc || m.img) ? "image" : m.sys ? "sys" : "text";
+    return { playerId: String(C.pid || ""), role: m.r === "u" ? "u" : "c", body: String(m.t || ""), at: new Date(Number(m.at) || Date.now()), kind, meta };
+  }
+  async function coachStateSave() {
+    if (!C.pid) return;
+    const th = C.thread || {};
+    try {
+      await setDoc(doc(db, "coach_threads", C.pid), {
+        playerId: String(C.pid), open: !!th.open, startedAt: Number(th.startedAt || 0) || 0,
+        updatedAt: serverTimestamp(), pending: C.pendingCmd ? C.pendingCmd : null
+      }, { merge: true });
+    } catch (e) { console.warn("coach state save", e); }
   }
   async function saveThread() {
     const th = C.thread;
     if (!th) return;
-    th.msgs = (th.msgs || []).slice(-200);
-    const stamp = Date.now();
-    /* بنكتب كل رسالة في خريطة M بمفتاحها: كتابتين ورا بعض بيتجمعوا، مش بيمسحوا بعض */
-    const M = {};
-    /* الضغط التلقائي: فوق 80 رسالة بنسيب آخر 40 وبنحوّل الأقدم لرسالة ملخص واحدة،
-       فالخيط ما يكبرش بلا سقف والمحادثة الجديدة تفضل كاملة */
-    try {
-      const _all = (th.msgs || []).filter(Boolean);
-      if (_all.length > 80) {
-        const _keepN = 40;
-        const _old = _all.slice(0, _all.length - _keepN);
-        const _keep = _all.slice(-_keepN);
-        th.msgs = [{ r: "c", sys: true, at: Number((_keep[0] || {}).at || Date.now()), t: plhThreadSummaryText(_old) }].concat(_keep);
-      }
-    } catch (e) { console.warn("coach thread compact", e); }
-    (th.msgs || []).forEach((m, i) => {
-      if (!m) return;
-      const k = msgKey(m, i);
-      const mm = Object.assign({}, m, { k });
-      /* الصورة مش بتتخزن جوه المحادثة: مستند واحد أقصى 1MB، وصورة واحدة بتعديه */
-      if (mm.img && String(mm.img).length > 8000) { mm.imgDoc = mm.imgDoc || ""; mm.img = ""; }
-      /* الفويس مش بيتخزن جوه المحادثة: الصوت مئات الكيلوبايت وبيعدّي حد المستند 1MB —
-         بنسيب المدة بس، والصوت بيفضل في الذاكرة/الكاش المحلي */
-      if (mm.voice && mm.voice.src && String(mm.voice.src).length > 2000) {
-        mm.voice = { dur: Number(mm.voice.dur) || 0, local: true, notStored: true };
-      }
-      M[k] = mm;
-    });
-    const _keys = Object.keys(M);
-    const _tooBig = _keys.length > 120;
-    /* الكاش المحلي بعد ما المفاتيح تتثبت — عشان المراجعة ما تعملش نسخ مكررة */
+    th.msgs = (th.msgs || []).slice(-300);
     try { localStorage.setItem("plh_coach_th_" + C.pid, JSON.stringify(th)); } catch (e) {}
-    let _patchM = M;
-    if (_tooBig) {
-      /* سقف للخريطة: بنسيب آخر 120 رسالة ونكتب المستند من الأول (مسح الباقي) */
-      const _sorted = _keys.sort((a, b) => Number(M[a].at || 0) - Number(M[b].at || 0)).slice(-120);
-      _patchM = {};
-      _sorted.forEach(k => { _patchM[k] = M[k]; });
-    }
-    try {
-      /* M بس — مصفوفة msgs القديمة مش بتتكتب تاني، فمفيش نسختين بيكبروا مع بعض */
-      await setDoc(doc(db, "coach_threads", C.pid), { M: _patchM, open: !!th.open, startedAt: Number(th.startedAt || 0) || 0, updatedAt: serverTimestamp(), localStamp: stamp }, { merge: !_tooBig });
-      th.savedAt = stamp;
-      th.remoteSyncedAt = stamp;
-      try { localStorage.setItem("plh_coach_th_" + C.pid, JSON.stringify(th)); } catch (e) {}
-      window.__plhThreadDirty = false;
-      let _hadUnsent = false;
-      (th.msgs || []).forEach(m => { if (m && (m.unsent || m.sending)) { m.unsent = false; m.sending = false; _hadUnsent = true; } });
-      if (_hadUnsent) { try { localStorage.setItem("plh_coach_th_" + C.pid, JSON.stringify(th)); render(); } catch (e) {} }
-      return;
-    } catch (e) {
-      /* ما نعلنش فشل غير لما نتأكد: قراءة واحدة للمستند ومقارنة */
-      let ok = false;
+    const todo = [];
+    (th.msgs || []).forEach((m, i) => { if (!m) return; const k = msgKey(m, i); if (!m._saved) todo.push([k, m]); });
+    let failed = 0;
+    for (const [k, m] of todo) {
       try {
-        const snap = await getDoc(doc(db, "coach_threads", C.pid));
-        if (snap && snap.exists()) {
-          const d = snap.data() || {};
-          const remoteM = Object.keys(d.M || {}).length;
-          const want = Object.keys(M || {}).length;
-          if (Number(d.localStamp || 0) >= stamp || remoteM >= want) ok = true;
-        }
-      } catch (x) {}
-      if (ok) { console.warn("coach save (اتأكد بعد الخطأ)", e); return; }
-      const code = String((e && e.code) || "").toLowerCase();
-      const msg = String((e && e.message) || "");
-      const why = code.includes("permission") ? "مفيش صلاحية"
-        : code.includes("unavailable") || code.includes("network") ? "النت واقع"
-        : code.includes("resource-exhausted") || /quota/i.test(msg) ? "الحد اليومي"
-        : "";
-      console.warn("coach save", e);
-      /* الداتابيز واقعة (حد يومي): مفيش توست لكل رسالة — البانر ظاهر أصلاً،
-         والرسايل بتتعلّم «مش متسجلة» وبتفضل محفوظة على الجهاز لحد ما الكتابة ترجع. */
-      if (window.__plhQuotaDown || why === "الحد اليومي" || code.includes("resource-exhausted")) {
-        try {
-          const _savedAt = Number(th.savedAt || 0);
-          (th.msgs || []).forEach(m => { if (m && Number(m.at || 0) > _savedAt) m.unsent = true; });
-          window.__plhThreadDirty = true;
-          localStorage.setItem("plh_coach_th_" + C.pid, JSON.stringify(th));
-          try { render(); } catch (x) {}
-        } catch (x) {}
-        return;
-      }
-      const _now2 = Date.now();
-      if (!window.__plhSaveToastAt || _now2 - window.__plhSaveToastAt > 5000) {
-        window.__plhSaveToastAt = _now2;
-        B.showToast(why ? `الرسالة ما اتسجلتش — ${why}` : "الرسالة ما اتسجلتش — جرّب تاني", true);
-      }
+        await setDoc(doc(db, "coach_messages", k), coachMsgFields(m), { merge: true });
+        m._saved = true; m.unsent = false; m.sending = false;
+      } catch (e) { failed += 1; m.unsent = true; console.warn("coach msg save", e); }
     }
+    if (todo.length) {
+      try { localStorage.setItem("plh_coach_th_" + C.pid, JSON.stringify(th)); } catch (e) {}
+      if (failed) {
+        window.__plhThreadDirty = true;
+        const now = Date.now();
+        if (!window.__plhSaveToastAt || now - window.__plhSaveToastAt > 8000) {
+          window.__plhSaveToastAt = now;
+          B.showToast("الرسالة ما اتسجلتش — جرّب تاني", true);
+        }
+      } else { window.__plhThreadDirty = false; }
+    }
+    await coachStateSave();
   }
   /* لما التطبيق يرجع للمقدمة: لو فيه رسايل ما اتسجلتش، بنحاول تاني مرة واحدة */
   try {
@@ -22906,8 +22877,10 @@ Object.assign(window, {
        عشان إجابة وصلت ما تترميش، والحساب ما يتحملش محاولة تانية */
     const timer = ctl ? setTimeout(() => { try { ctl.abort(); } catch (e) {} }, 90000) : null;
     try {
-      const user = auth.currentUser;
+      /* v325: التوكن ما بيتقراش قبل ما authReady يخلص — ده كان بيخلي أول رسالة في الجلسة تفشل */
       await authReady();
+      let user = auth.currentUser;
+      if (!user) { await new Promise(r => setTimeout(r, 1200)); user = auth.currentUser; }
       if (!user) { const _e = new Error("سجّل الدخول الأول."); _e.noSession = true; throw _e; }
       const idToken = await user.getIdToken();
       const r = await fetch(COACH_PROXY_URL, {
@@ -23183,6 +23156,8 @@ Object.assign(window, {
     if (imgOwner) C.thread.msgs.push({ r: "c", t: "شفت تشكيلة " + imgOwner.name + " المحفوظة.", at: Date.now(), sys: true });
     C.forceBottom = true;
     render();
+    /* v325: رسالته بتتسجل لحظة إرسالها، مش بعد الرد — قفل التطبيق مش بيضيعها */
+    try { saveThread().catch(() => {}); } catch (e) {}
     try {
       await loadPlaybook();
       C.ctx = buildContext();
@@ -23321,8 +23296,10 @@ Object.assign(window, {
     const hit = TTS_CACHE.get(txt);
     if (hit) return hit;
     try {
-      const user = auth.currentUser;
+      /* v325: التوكن ما بيتقراش قبل ما authReady يخلص — ده كان بيخلي أول رسالة في الجلسة تفشل */
       await authReady();
+      let user = auth.currentUser;
+      if (!user) { await new Promise(r => setTimeout(r, 1200)); user = auth.currentUser; }
       if (!user) { const _e = new Error("سجّل الدخول الأول."); _e.noSession = true; throw _e; }
       const idToken = await user.getIdToken();
       const r = await fetch(COACH_PROXY_URL, { method:"POST", headers:{"Content-Type":"text/plain;charset=utf-8"},
@@ -23637,6 +23614,18 @@ Object.assign(window, {
       say("اتشال " + (plan.names || []).join("، ") + " من " + (plan.compName || "") + ". عدد اللاعبين بقى " + r.count + ".");
       try { B.showToast("اتعدلت البطولة"); } catch (e) {}
     } catch (e) { say("مقدرتش أعدّل البطولة: " + String((e && (e.message || e)) || "").slice(0, 140), true); }
+  }
+  /* v325: الكارت المفتوح بيتحفظ مع الجلسة — قفل التطبيق وفتحه تاني مش بيضيّعه */
+  function stagePending(pc) {
+    C.pendingCmd = pc;
+    try { if (C.thread) C.thread.pending = pc; } catch (e) {}
+    /* بعد ما كارت الرسالة نفسه يتضاف — الحفظ بياخد الرسالة والكارت مع بعض */
+    setTimeout(() => { try { saveThread().catch(() => {}); } catch (e) {} }, 0);
+  }
+  function clearPending() {
+    C.pendingCmd = null;
+    try { if (C.thread) C.thread.pending = null; } catch (e) {}
+    try { coachStateSave(); } catch (e) {}
   }
   function adminGenericLabel(d) {
     const k = String((d && d.kind) || "");
@@ -24057,7 +24046,7 @@ Object.assign(window, {
             if (!cur.some(n => admNorm(n) === admNorm(nm))) { plan.players = cur.concat([nm]); plan.excluded = (plan.excluded || []).filter(n => admNorm(n) !== admNorm(nm)); touched.push("ضفت " + nm); }
           }
         });
-        C.pendingCmd = { kind: "createcomp", plan, at: Date.now() };
+        stagePending({ kind: "createcomp", plan, at: Date.now() });
         C.thread.msgs.push({ r: "c", t: touched.length ? (touched.join("، ") + " — راجع الكارت قبل التأكيد.") : "مش لاقي الأسماء دي في القايمة — اكتبهم زي ما هما في التطبيق.", at: Date.now() });
         render();
         return;
@@ -24068,14 +24057,14 @@ Object.assign(window, {
     if (localD) {
       if (localD.kind === "rmcomp") {
         const plan = adminRmCompPlan(localD);
-        C.pendingCmd = { kind: "rmcomp", plan, at: Date.now() };
+        stagePending({ kind: "rmcomp", plan, at: Date.now() });
         C.thread.msgs.push({ r: "c", t: "راجع الشيل ده قبل ما أنفّذه:", at: Date.now(), card: true });
         render();
         return;
       }
       if (localD.kind === "createcomp") {
         const plan = adminCreateCompPlan(localD);
-        C.pendingCmd = { kind: "createcomp", plan, at: Date.now() };
+        stagePending({ kind: "createcomp", plan, at: Date.now() });
         C.thread.msgs.push({ r: "c", t: "راجع البطولة دي قبل ما أعملها:", at: Date.now(), card: true });
         render();
         return;
@@ -24083,7 +24072,7 @@ Object.assign(window, {
       /* v322: كل أمر محلي بيكتب بيتعرض في كارت تأكيد الأول — مفيش كتابة من غير موافقة */
       const CARDED = ["points", "price", "freeze", "announce", "resetusage", "plan", "freeplan", "delmatch", "reqok", "reqno"];
       if (CARDED.indexOf(localD.kind) >= 0) {
-        C.pendingCmd = { kind: "generic", d: localD, at: Date.now() };
+        stagePending({ kind: "generic", d: localD, at: Date.now() });
         C.thread.msgs.push({ r: "c", t: "راجع الأمر ده قبل ما أنفّذه:", at: Date.now(), card: true });
         render();
         return;
@@ -24093,7 +24082,7 @@ Object.assign(window, {
     }
     const addD = parseAddMatch(cmd);
     if (addD) {
-      C.pendingCmd = { d: addD, r: adminResolve(addD), kind: "add", round: "", at: Date.now() };
+      stagePending({ d: addD, r: adminResolve(addD), kind: "add", round: "", at: Date.now() });
       C.thread.msgs.push({ r: "c", t: "راجع المباراة دي قبل ما أضيفها:", at: Date.now(), card: true });
       render();
       return;
@@ -24117,7 +24106,7 @@ Object.assign(window, {
       if (WRITE_HINT.test(cmd) && (WALK.test(clean) || !clean)) {
         const isResult = /(نتيجة|نتيجه|نتايج|سجل نتيجة|اعتمد نتيجة|فاز|كسب)/.test(cmd);
         const d2 = { competition: "", playerA: "", playerB: "", scoreA: 0, scoreB: 0 };
-        C.pendingCmd = { d: d2, r: adminResolve(d2), kind: isResult ? "result" : "add", round: "", at: Date.now() };
+        stagePending({ d: d2, r: adminResolve(d2), kind: isResult ? "result" : "add", round: "", at: Date.now() });
         C.thread.msgs.push({ r: "c", t: "محتاج منك الاختيارات دي الأول — اختار من الكارت وأنا أنفّذ:", at: Date.now(), card: true });
         render(); return;
       }
@@ -24125,7 +24114,7 @@ Object.assign(window, {
       render(); return;
     }
     const r = adminResolve(d);
-    C.pendingCmd = { d, r, kind: "result", at: Date.now() };
+    stagePending({ d, r, kind: "result", at: Date.now() });
     C.thread.msgs.push({ r: "c", t: "تمام، راجع قبل ما أكتب:", at: Date.now(), card: true });
     await saveThread();
     render();
@@ -24135,16 +24124,16 @@ Object.assign(window, {
     const pc = C.pendingCmd;
     if (!pc) return;
     const { r } = pc;
-    if (pc.kind === "createcomp") { const plan = pc.plan; C.pendingCmd = null; render(); return adminRunCreateComp(plan); }
-    if (pc.kind === "generic") { const d = pc.d; C.pendingCmd = null; render(); if (d && d.kind === "points") d.requestId = null; return adminRunLocal(d); }
-    if (pc.kind === "rmcomp") { const plan = pc.plan; C.pendingCmd = null; render(); return adminRunRmComp(plan); }
+    if (pc.kind === "createcomp") { const plan = pc.plan; clearPending(); render(); return adminRunCreateComp(plan); }
+    if (pc.kind === "generic") { const d = pc.d; clearPending(); render(); if (d && d.kind === "points") d.requestId = null; return adminRunLocal(d); }
+    if (pc.kind === "rmcomp") { const plan = pc.plan; clearPending(); render(); return adminRunRmComp(plan); }
     if (pc.kind === "add") {
       if (!(r.a && r.b && r.c)) return B.showToast("كمّل الاختيارات الأول", true);
       const roundEl = document.getElementById("coAddRound");
       const round = roundEl ? String(roundEl.value || "").trim() : (pc.round || "");
       const res = await window.plhAddMatch(r.c.id, r.a.name, r.b.name, { roundName: round || undefined });
       if (res && res.ok) {
-        C.pendingCmd = null;
+        clearPending();
         C.thread.msgs.push({ r: "c", t: `اتضافت: ${res.home} ضد ${res.away} في ${r.c.name}${res.roundName ? " — " + res.roundName : ""}`, at: Date.now() });
         render();
       }
@@ -24167,14 +24156,14 @@ Object.assign(window, {
       eh.value = hg; ea.value = ag;
       if (typeof window.saveMatchScore === "function") window.saveMatchScore(targetId, false);
     }
-    C.pendingCmd = null;
+    clearPending();
     C.thread.msgs.push({ r: "c", t: "اتسجلت النتيجة ✅", at: Date.now() });
     render();
   }
   /* خطاف للمعاينة بس: بيفتح كارت التأكيد بأمر جاهز من غير ما ننده البروكسي */
   window.coachAdminPreview = (d) => {
     if (!B.isAdmin || !B.isAdmin()) return false;
-    C.pendingCmd = { d: d || {}, r: adminResolve(d || {}), at: Date.now() };
+    stagePending({ d: d || {}, r: adminResolve(d || {}), at: Date.now() });
     C.thread.msgs.push({ r: "c", t: "تمام، راجع قبل ما أكتب:", at: Date.now(), card: true });
     render();
     return true;
@@ -24189,7 +24178,7 @@ Object.assign(window, {
     render();
   };
   window.coachAdminApply = () => adminApply();
-  window.coachAdminCancel = () => { C.pendingCmd = null; render(); };
+  window.coachAdminCancel = () => { clearPending(); render(); };
   window.coachAdminToggle = () => {
     if (!B.isAdmin()) { try { B.showToast("وضع الأوامر للمدير بس", true); } catch (e) {} return; }
     C.adminMode = !C.adminMode; render();
@@ -24269,8 +24258,10 @@ Object.assign(window, {
     C.busy = false; render();
   }
   async function voiceAsk(audioBase64, mime, text) {
-    const user=auth.currentUser;
+    /* v325: نفس ترتيب الأوث في الفويس — التوكن بعد authReady */
     await authReady();
+    let user=auth.currentUser;
+    if (!user) { await new Promise(r => setTimeout(r, 1200)); user=auth.currentUser; }
     if (!user) { const _e = new Error("سجّل الدخول الأول."); _e.noSession = true; throw _e; }
     const idToken=await user.getIdToken();
     const body = JSON.stringify({
@@ -24877,7 +24868,7 @@ Object.assign(window, {
         </div>
       </div>
       <div id="coFormDrawer" class="co-drawer hidden"></div>`;
-    if (!th.open) {
+    if (!th.open && !st.unlimited) {
       const body = st.canStart
         ? `<div class="co-static-in">
              <div class="co-h2">${th.msgs.length ? "جلسة جديدة" : "ابدأ جلستك"}</div>
@@ -24905,6 +24896,8 @@ Object.assign(window, {
       _seenDup.add(key);
       return true;
     });
+    let _lastCardIdx = -1;
+    list.forEach((m, i) => { if (m && m.card) _lastCardIdx = i; });
     const rows = list.map((m, i) => {
       const mine = m.r === "u";
       const prev = list[i - 1];
@@ -24924,7 +24917,7 @@ Object.assign(window, {
       const body = `${imgBlock}${m.t ? `<div class="co-txt">${fmt(m.t)}</div>` : ""}${m.voice ? `<div class="co-myvoice"><button class="co-myvoice-btn" type="button" onclick="coachPlayMine(${i})">${(window.__minePlaying === i) ? "■" : "▶"}</button><span class="co-myvoice-dur">${m.sending ? "بيتبعت…" : (m.voice.dur ? m.voice.dur + "″" : "🎙️")}</span>${m.failed ? `<span class="co-myvoice-dur" style="color:#fca5a5">ما اتبعتش</span>` : ""}</div>${m.t ? `<div class="co-myvoice-txt">${fmt(m.t)}</div>` : ""}` : ""}`;
       const txtLen = mine ? 0 : speakable(m.t).length;
       const vbOn = !mine && !m.err && !m.noVoice && TTS_OK && C.voiceOn && st.voiceLeft > 0 && txtLen > 0 && txtLen <= TTS_MAX_CHARS && vbState(i).state !== "fail";
-      const cardHTML = (m.card && C.pendingCmd) ? adminCardHTML() : "";
+      const cardHTML = (m.card && C.pendingCmd && i === _lastCardIdx) ? adminCardHTML() : "";
       const bub = cardHTML ? cardHTML : vbOn
         ? `${vbHTML(i, m)}<button class="co-vbtxt" type="button" onclick="coachVoiceText(${i})">${(C.vbOpen || {})[i] ? "إخفاء النص" : "النص"}</button>${(C.vbOpen || {})[i] ? `<div class="co-bub coach">${body}</div>` : ""}`
         : `<div class="co-bub ${mine ? "me" : "coach"} ${m.err ? "err" : ""}">${body}</div>`;
@@ -25270,6 +25263,14 @@ Object.assign(window, {
     try { plhTrialPurge(); } catch (e) {}
     try { await loadPlaybook(); } catch (e) {}
     try { await loadThread(); } catch (e) {}
+    /* v325: المدير ملهوش شاشة بداية — بيدخل على المحادثة، والكارت المفتوح بيرجع زي ما كان */
+    try {
+      if (isCoachAdmin() && C.thread && !C.thread.open) { C.thread.open = true; C.thread.startedAt = C.thread.startedAt || Date.now(); coachStateSave(); }
+      if (C.thread && C.thread.pending && C.thread.pending.kind) {
+        C.pendingCmd = C.thread.pending;
+        if (!(C.thread.msgs || []).some(m => m && m.card)) C.thread.msgs.push({ r: "c", t: "راجع الأمر ده قبل ما أنفّذه:", at: Date.now(), card: true });
+      }
+    } catch (e) { console.warn("coach restore", e); }
     if (!C.settings) { try { await loadCoachSettings(); } catch (e) {} }   /* إعدادات الخطط مرة واحدة في الجلسة */
     try {
       const _p = myPlayerDoc();

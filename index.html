@@ -5,7 +5,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.25.361">
+    <meta name="plh-build" content="2026.12.25.362">
 <script>
 /* الوضع محفوظ على الجهاز وبيتطبّق قبل أول رسم — مفيش وميض أبيض بعد اختياره */
 (function(){try{var t=localStorage.getItem("plh_theme");if(t!=="dark"&&t!=="light")t="light";document.documentElement.setAttribute("data-theme",t);if(t==="dark")document.documentElement.classList.add("plh-dark");}catch(e){}})();
@@ -4158,6 +4158,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
                             <button id="clHeroUploadBtn" class="cl-btn cl-btn-main" type="button" onclick="clipsOpenUpload()"><i data-lucide="upload" style="width:16px;height:16px;"></i> ارفع كليب</button>
                             <button id="clHeroPostBtn" class="cl-btn cl-btn-main" type="button" style="display:none" onclick="clipsOpenPost()"><i data-lucide="pen-line" style="width:16px;height:16px;"></i> اكتب بوست</button>
                             <button class="cl-btn cl-btn-ghost" type="button" onclick="clipsScrollFeed()"><i data-lucide="play" style="width:15px;height:15px;"></i> الكليبات</button>
+                            <button id="clMigrateBtn" class="cl-btn cl-btn-ghost" type="button" style="display:none" onclick="plhMigrateClips()">ترحيل الكليبات للسوبابيز</button>
                         </div>
                     </div>
                 </div>
@@ -4612,8 +4613,8 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
     <script type="module">
         import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js';
         import { getAuth, signInWithCustomToken, signOut } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js';
-        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.361';
-        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.361';
+        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.362';
+        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.362';
         /* ===== store switch: ?store=pg -> Supabase, ?store=firestore -> the old path ===== */
         const PLH_STORE = new URLSearchParams(location.search).get("store")
             || localStorage.getItem("plh_store") || "pg";
@@ -4828,7 +4829,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.25.361";
+        const PLH_APP_VERSION = "2026.12.25.362";
 
         /* ===== صور اللاعب والمدرب =====
            الصورة بتتحفظ في مستند اللاعب نفسه (avatar) بحجم صغير جداً، وصورة المدرب
@@ -14866,6 +14867,15 @@ function clipsScheduleRender() {
     clipsRenderTimer = setTimeout(() => { clipsRenderTimer = null; clipsRenderAll(); }, 150);
 }
 function clipsRenderAll() {
+    /* v362: زرار الترحيل بيظهر للمدير بس، ولما يبقى فيه كليب لسه على الطريقة القديمة */
+    try {
+        const _mb = $("clMigrateBtn");
+        if (_mb) {
+            const _left = (clipsCache || []).filter(c => c && !plhStoragePathOf(c.videoUrl)).length;
+            _mb.style.display = (isAdminUser() && _left) ? "" : "none";
+            if (_left) _mb.textContent = `ترحيل الكليبات للسوبابيز (${_left})`;
+        }
+    } catch (e) {}
     clipsRenderStatus();
     clipsRenderWinnerBox();
     clipsRenderTabs();
@@ -15410,6 +15420,20 @@ async function clipResolveSrc(c, onProgress) {
     } catch (e) {}
     let src = clipLocalUrls[c.id] || c.videoUrl || "";
     let revoke = null;
+    /* v362: كليب على المساحة — بننزّله بالتوكن ونشغّله من blob ونخزنه على الجهاز */
+    const _sp = plhStoragePathOf(src);
+    if (_sp) {
+        try {
+            const blob = await plhStorageFetchBlob(_sp, onProgress);
+            if (blob && blob.size > 0) {
+                const url = URL.createObjectURL(new Blob([blob], { type: blob.type || "video/webm" }));
+                clipCacheSet(c.id, url);
+                try { clipIdbPut(clipIdbKey(c), blob); } catch (e) {}
+                return { src: url, revoke: null };
+            }
+        } catch (e) { console.warn("clip storage read", e); }
+        src = "";
+    }
     const nChunks = Number((c.media && c.media.chunks) || 0);
     if (!src && (c.mediaMode === "chunks" || nChunks > 0)) {
         const parts = await clipFetchChunks(c, onProgress);
@@ -15856,6 +15880,17 @@ async function clipDeleteMedia(clip) {
     jobs.push(deleteDoc(doc(db, "clip_media", clip.id)).catch(() => {}));
     const n = Number((clip.media && clip.media.chunks) || 0);
     for (let i = 0; i < n; i++) jobs.push(deleteDoc(doc(db, "clip_chunks", clipChunkId(clip.id, i))).catch(() => {}));
+    /* v362: الفيديو على المساحة بيتشال كمان */
+    const sp = plhStoragePathOf(clip.videoUrl);
+    if (sp) {
+        jobs.push((async () => {
+            try {
+                const tk = await plhStorageToken();
+                if (!tk) return;
+                await fetch(`${PLH_STORE_URL}/storage/v1/object/${sp}`, { method: "DELETE", headers: { apikey: PLH_STORE_KEY, Authorization: "Bearer " + tk } });
+            } catch (e) { console.warn("storage delete", e); }
+        })());
+    }
     await Promise.all(jobs);
 }
 
@@ -15891,7 +15926,58 @@ function plhPlain(v, depth) {
 }
 window.plhPlain = plhPlain;
 
+/* ===== v362: فيديو الكليب على Supabase Storage =====
+   الباكت `clips` خاص (مش عام): الرفع والقراءة بالتوكن بتاع اللاعب.
+   المستند بيحفظ المسار بس: storage:clips/<clipId>.webm — مش base64 ومش أجزاء. */
+const PLH_STORE_URL = "https://lylsfapnusmsdlguoosd.supabase.co";
+const PLH_STORE_KEY = "sb_publishable_MKJOxzMyvbqJsKZ3D9jTzg_j5GfFed1";
+const PLH_CLIP_BUCKET = "clips";
+async function plhStorageToken() {
+    try { const u = auth && auth.currentUser; return u ? await u.getIdToken() : ""; } catch (e) { return ""; }
+}
+function plhStoragePathOf(v) {
+    const s = String(v || "");
+    return s.indexOf("storage:") === 0 ? s.slice(8) : "";
+}
+async function plhStorageUpload(path, blob) {
+    const tk = await plhStorageToken();
+    if (!tk) throw new Error("محتاج تسجيل دخول من جديد");
+    const res = await fetch(`${PLH_STORE_URL}/storage/v1/object/${path}`, {
+        method: "POST",
+        headers: { apikey: PLH_STORE_KEY, Authorization: "Bearer " + tk, "Content-Type": blob.type || "video/webm", "x-upsert": "true" },
+        body: blob
+    });
+    if (!res.ok) {
+        let m = "";
+        try { m = (await res.json()).message || ""; } catch (e) {}
+        throw new Error("storage " + res.status + " " + m);
+    }
+    return "storage:" + path;
+}
+async function plhStorageFetchBlob(path, onProgress) {
+    const tk = await plhStorageToken();
+    if (!tk) throw new Error("محتاج تسجيل دخول من جديد");
+    const res = await fetch(`${PLH_STORE_URL}/storage/v1/object/${path}`, { headers: { apikey: PLH_STORE_KEY, Authorization: "Bearer " + tk } });
+    if (!res.ok) throw new Error("storage " + res.status);
+    try { if (onProgress) onProgress(0.6); } catch (e) {}
+    const blob = await res.blob();
+    try { if (onProgress) onProgress(1); } catch (e) {}
+    return blob;
+}
+window.plhStorageUpload = plhStorageUpload;
+window.plhStorageFetchBlob = plhStorageFetchBlob;
+
 async function clipUploadMedia(clipId, blob) {
+    /* v362: الأول Storage، ولو فشل بنرجع للأجزاء القديمة عشان النشر ما يقفش */
+    try {
+        const path = `${PLH_CLIP_BUCKET}/${clipId}.webm`;
+        clipsSetProgress(70, "بنرفع الكليب...");
+        const url = await plhStorageUpload(path, blob);
+        return { mediaMode: "url", videoUrl: url, media: { kind: "storage", bytes: blob.size, mime: blob.type || "video/webm" } };
+    } catch (e) {
+        console.warn("clip storage upload failed, falling back to chunks", e);
+        try { QB.showToast("الرفع على المساحة ما نجحش — بنرفعه بطريقة الأجزاء", true); } catch (_) {}
+    }
     if (CLIP_MEDIA_MODE === "firebase") {
         const mod = await import("https://www.gstatic.com/firebasejs/13.4.0/firebase-storage.js");
         const storage = mod.getStorage(app);
@@ -15937,6 +16023,46 @@ async function clipUploadMedia(clipId, blob) {
     }
     return { mediaMode: "chunks", videoUrl: "", media: { kind: "chunks", chunks: total, bytes: bytes.length, mime: cleanType } };
 }
+
+/* ===== v362: ترحيل الكليبات القديمة من Firebase لمساحة Supabase =====
+   لكل كليب: بنقرا بایتاته بالمسار القديم، بنرفعها للمساحة، بنكتب المسار في المستند،
+   بنقراها تاني بالمسار الجديد — وبعد ما القراءة تنجح بس بنمسح مستندات Firebase. */
+window.plhMigrateClips = async () => {
+    if (!isAdminUser()) return showToast("الترحيل للمدير بس", true);
+    if (window.__plhMigrating) return showToast("الترحيل شغال دلوقتي", true);
+    window.__plhMigrating = true;
+    const btn = $("clMigrateBtn");
+    const todo = (clipsCache || []).filter(c => c && !plhStoragePathOf(c.videoUrl));
+    let done = 0, failed = 0;
+    try {
+        for (let i = 0; i < todo.length; i++) {
+            const c = todo[i];
+            try {
+                if (btn) btn.textContent = `بنرحّل ${i + 1} من ${todo.length}...`;
+                const r = await clipResolveSrc(c);
+                if (!r || !r.src) throw new Error("no bytes");
+                const blob = await (await fetch(r.src)).blob();
+                if (!blob || !blob.size) throw new Error("empty blob");
+                const url = await plhStorageUpload(`${PLH_CLIP_BUCKET}/${c.id}.webm`, blob);
+                await updateDoc(doc(db, "clips", c.id), { videoUrl: url, mediaMode: "url" });
+                /* قراءة تانية بالمسار الجديد قبل أي مسح */
+                clipCacheDel(c.id);
+                const back = await clipResolveSrc(Object.assign({}, c, { videoUrl: url, mediaMode: "url", media: { kind: "storage" } }));
+                if (!back || !back.src) throw new Error("readback failed");
+                try { await clipDeleteMedia(c); } catch (e) { console.warn("legacy media delete", e); }
+                done++;
+            } catch (e) {
+                failed++;
+                console.warn("clip migrate failed", c && c.id, e);
+            }
+        }
+        showToast(`الترحيل خلص: ${done} كليب اتنقل${failed ? ` — ${failed} فشل` : ""}`);
+    } finally {
+        window.__plhMigrating = false;
+        if (btn) btn.textContent = "ترحيل الكليبات للسوبابيز";
+        try { clipsRenderAll(); } catch (e) {}
+    }
+};
 
 window.clipsPost = async () => {
     if (!currentUser) return showToast("سجّل دخول الأول", true);

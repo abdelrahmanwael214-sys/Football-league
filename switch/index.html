@@ -6073,6 +6073,7 @@ window.plhDebugRole = () => {
         }
 
         $("dailyCheckinBtn").onclick = async () => {
+            if (PLH_STORE === "pg") return await window.plhPgCheckin();
             const me = getCurrentPlayerDoc(); if (!me) return;
             const today = getTodayStr(), yest = getYesterdayStr();
             if (me.lastCheckinDate === today) return showToast("تم تسجيل حضورك اليوم بالفعل!");
@@ -9043,6 +9044,7 @@ window.renderRRAdmin = renderRRAdmin;
         }
         window.plhPackBusy = plhPackBusy;
         window.openPackWithAnimation = async (packId, useFree) => {
+            if (PLH_STORE === "pg") return await window.plhPgOpenPack(packId, useFree);
             if (!currentUser || isOpeningPack) return;
             const pk = packsCache.find(p => p.id === packId), me = getCurrentPlayerDoc();
             if (!pk || !me) return;
@@ -9731,6 +9733,7 @@ window.renderRRAdmin = renderRRAdmin;
         window.delStoreItem = async (id) => { if (!isAdminUser()) return; await deleteDoc(doc(db, "reward_store", id)); showToast("تم الحذف."); };
 
         window.approveStoreOrder = async (orderId) => {
+            if (PLH_STORE === "pg") return await window.plhPgApproveOrder(orderId);
             if (!isAdminUser()) return;
             const o = storeOrdersCache.find(x => x.id === orderId); if (!o || o.status !== "pending") return;
             /* الطلب الواحد بيتنفذ مرة واحدة: الضغطتين ورا بعض كانوا بيخصموا مرتين
@@ -16673,6 +16676,47 @@ window.PLH_BRIDGE = {
     settleWager: (m, w, l) => { try { return settleBountyAndWager(m, w, l); } catch (e) { return null; } },
     render: () => { try { scheduleFullRender(); } catch (e) {} }
 };
+/* ===== PG switch: the server functions replace these client write paths ===== */
+async function plhPgError(e) {
+    const m = String((e && e.message) || e);
+    if (m.includes('pro_only')) return "الباكدج ده لبرو بس — اشترك في برو الأول";
+    if (m.includes('already_opened')) return "لقد فتحت هذا الباكدج بالفعل!";
+    if (m.includes('insufficient_points')) return "رصيدك غير كافي";
+    if (m.includes('no_free_pack')) return "ليس لديك تذاكر باكدج مجانية!";
+    if (m.includes('pack_empty')) return "هذا الباكدج فارغ حالياً!";
+    if (m.includes('READ_ONLY')) return "نسخة تجريبية — الكتابة مقفولة هنا";
+    return "مش قادرين ننفذ العملية دلوقتي — جرّب تاني";
+}
+window.plhPgOpenPack = async (packId, useFree) => {
+    try {
+        const r = await PLH_D.rpc('open_pack', { p_pack_id: packId, p_use_free: !!useFree, p_idem: null });
+        const label = (r && r.label) || '';
+        showToast(label ? ('🎁 ' + label) : 'تم فتح الباكدج');
+        try { plhWatchRefresh('players'); plhWatchRefresh('packs'); plhWatchRefresh('pack_history'); plhWatchRefresh('active_cards'); } catch (e) {}
+        try { scheduleFullRender(); } catch (e) {}
+        return r;
+    } catch (e) { showToast(await plhPgError(e), true); return null; }
+};
+window.plhPgCheckin = async () => {
+    try {
+        const r = await PLH_D.rpc('daily_checkin', {});
+        if (r && r.already) { showToast('تم تسجيل حضورك اليوم بالفعل!'); return r; }
+        showToast('تم تسجيل حضور اليوم! (' + (r && r.streak) + ' / 5)');
+        try { plhWatchRefresh('players'); } catch (e) {}
+        try { scheduleFullRender(); } catch (e) {}
+        return r;
+    } catch (e) { showToast(await plhPgError(e), true); return null; }
+};
+window.plhPgApproveOrder = async (orderId) => {
+    try {
+        const r = await PLH_D.rpc('approve_store_order', { p_order_id: orderId });
+        showToast('تم تفعيل الطلب');
+        try { plhWatchRefresh('players'); plhWatchRefresh('store_orders'); plhWatchRefresh('active_cards'); } catch (e) {}
+        try { scheduleFullRender(); } catch (e) {}
+        return r;
+    } catch (e) { showToast(await plhPgError(e), true); return null; }
+};
+
 
 </script>
     <!-- ===== تعديل عدد البطولات يدوياً من لوحة المدير ===== -->

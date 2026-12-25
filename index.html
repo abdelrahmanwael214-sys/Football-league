@@ -5,7 +5,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.25.357">
+    <meta name="plh-build" content="2026.12.25.358">
 <script>
 /* الوضع محفوظ على الجهاز وبيتطبّق قبل أول رسم — مفيش وميض أبيض بعد اختياره */
 (function(){try{var t=localStorage.getItem("plh_theme");if(t!=="dark"&&t!=="light")t="light";document.documentElement.setAttribute("data-theme",t);if(t==="dark")document.documentElement.classList.add("plh-dark");}catch(e){}})();
@@ -4612,8 +4612,8 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
     <script type="module">
         import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js';
         import { getAuth, signInWithCustomToken, signOut } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js';
-        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.357';
-        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.357';
+        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.358';
+        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.358';
         /* ===== store switch: ?store=pg -> Supabase, ?store=firestore -> the old path ===== */
         const PLH_STORE = new URLSearchParams(location.search).get("store")
             || localStorage.getItem("plh_store") || "pg";
@@ -4828,7 +4828,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.25.357";
+        const PLH_APP_VERSION = "2026.12.25.358";
 
         /* ===== صور اللاعب والمدرب =====
            الصورة بتتحفظ في مستند اللاعب نفسه (avatar) بحجم صغير جداً، وصورة المدرب
@@ -9455,8 +9455,19 @@ window.renderRRAdmin = renderRRAdmin;
         }
         function lvClockTick() {
             (matchesCache || []).forEach(m => {
-                if (!m || !plhLiveOn(m) || !Number(m.liveClockStart)) return;
-                lvClockPaint(m.id, lvClockMinute(m, plhLiveDelay(m)));
+                /* v358: العدّاد بيقرا بداية الساعة من العنصر نفسه (اللي جاي من المستند المخزّن)،
+                   مش من الكاش — فالساعة بتمشي حتى لو الكاش اتأخر، وبتكمل صح بعد أي إعادة رسم أو ريفريش */
+                if (!m) return;
+                const el = document.getElementById("lvMin_" + m.id);
+                if (!el) return;
+                const dStart = Number(el.getAttribute("data-start") || 0);
+                const dStop = Number(el.getAttribute("data-stop") || 0);
+                const start = dStart || Number(m.liveClockStart) || 0;
+                if (!start) return;
+                const stop = dStop || Number(m.liveClockStop) || 0;
+                const end = stop > 0 ? stop : Date.now();
+                const mins = Math.max(0, Math.floor((end - start) / 60000));
+                if (el.textContent !== String(mins)) el.textContent = String(mins);
             });
         }
         window.lvClockTick = lvClockTick;
@@ -9506,9 +9517,19 @@ window.renderRRAdmin = renderRRAdmin;
             const m = (typeof matchesCache !== "undefined" ? matchesCache : []).find(x => x && x.id === id);
             if (!plhLiveCanSet(m)) return showToast("ساعة الماتش لباعث الماتش أو المدير", true);
             try {
+                const at = Date.now();
                 await updateDoc(doc(db, "comp_matches", id), on
-                    ? { liveClockStart: Date.now(), liveClockStop: null }
-                    : { liveClockStop: Date.now() });
+                    ? { liveClockStart: at, liveClockStop: null }
+                    : { liveClockStop: at });
+                /* الكاش والعنصر بيتحدّثوا فوراً — الساعة بتبدأ من الوقت الحقيقي حتى لو
+                   تحديث السيرفر اتأخر، وأوقف بيثبّت الدقيقة */
+                if (m) { if (on) { m.liveClockStart = at; m.liveClockStop = null; } else { m.liveClockStop = at; } }
+                const _clkEl = document.getElementById("lvMin_" + id);
+                if (_clkEl) {
+                    if (on) { _clkEl.setAttribute("data-start", String(at)); _clkEl.setAttribute("data-stop", "0"); _clkEl.textContent = "0"; }
+                    else { _clkEl.setAttribute("data-stop", String(at)); }
+                }
+                lvClockTick();
                 renderMatches();
             } catch (e) { showToast("الساعة ما اتظبطتش: " + String((e && (e.message || e.code)) || e), true); }
         };
@@ -9559,7 +9580,7 @@ window.renderRRAdmin = renderRRAdmin;
                         <b id="lvScore_${m.id}" dir="ltr">${Number((LV_SCORE[m.id] || {}).h != null ? LV_SCORE[m.id].h : ((Number(m.homeGoals) || 0) + lvGoalsOf(m).home))} - ${Number((LV_SCORE[m.id] || {}).a != null ? LV_SCORE[m.id].a : ((Number(m.awayGoals) || 0) + lvGoalsOf(m).away))}</b>
                         <span>${esc(m.awayName || "")}</span>
                     </div>
-                    <div class="lv-clock"><span>د</span><b id="lvMin_${m.id}">${lvClockMinute(m, plhLiveDelay(m))}</b></div>
+                    <div class="lv-clock"><span>د</span><b id="lvMin_${m.id}" data-start="${Number(m.liveClockStart) || 0}" data-stop="${Number(m.liveClockStop) || 0}">${lvClockMinute(m, plhLiveDelay(m))}</b></div>
                 </div>
                 <div class="lv-timeline" id="lvTl_${m.id}">${lvTimelineHTML(m, canSet)}</div>
                 ${canSet ? `<div class="lv-goals">
@@ -14702,7 +14723,7 @@ function clipsCard(c, round, myVote) {
     const disabled = mine || !isOpen;
     const initial = (c.playerName || "?").trim().charAt(0);
     return `<article class="cl-card" data-clip="${esc(c.id)}">
-        <div class="cl-thumb" style="${clipFrameStyle(c)}" onclick="clipsPlay('${escJs(c.id)}')"
+        <div class="cl-thumb" style="${clipFrameStyle(c)}" onclick="event.preventDefault();clipsPlay('${escJs(c.id)}')"
              ontouchstart="plhClipPressStart(event,'${escJs(c.id)}')" ontouchend="plhClipPressEnd()" ontouchmove="plhClipPressEnd()">
             ${isAdminUser() ? `<button class="cl-more" type="button" title="خيارات الكليب" onclick="event.stopPropagation();plhClipMenu('${escJs(c.id)}')">⋯</button>` : ""}
             ${c.thumb ? `<img id="clthumb-${esc(c.id)}" src="${c.thumb}" alt="" loading="lazy" decoding="async">` : `<div class="cl-nothumb" id="clthumb-${esc(c.id)}"></div>`}
@@ -15432,11 +15453,46 @@ function clpBuildBar() {
     return bar;
 }
 
+function clpSrcType(c, src) {
+    const mime = String((c && c.media && c.media.mime) || "").split(";")[0].trim().toLowerCase();
+    if (mime) return mime;
+    const s2 = String(src || "");
+    if (s2.indexOf("data:") === 0) {
+        const i = s2.indexOf(";base64,");
+        if (i > 5) return s2.slice(5, i).split(";")[0].trim().toLowerCase() || "video/webm";
+    }
+    return "video/webm";
+}
+/* v358: التنزيل مكانه الوحيد هنا — من ⋮ جوه المشغّل، مش من الضغط على الكليب */
+async function clpDownload(st) {
+    try {
+        const v = st && st.vid;
+        const srcEl = v && v.querySelector("source");
+        const src = String((v && (v.currentSrc || v.src)) || (srcEl && srcEl.src) || "");
+        if (!src) return showToast("مفيش فيديو للكليب ده", true);
+        const mime = clpSrcType(st.clip, src);
+        const ext = mime.indexOf("mp4") >= 0 ? ".mp4" : (mime.indexOf("quicktime") >= 0 ? ".mov" : ".webm");
+        const name = "clip-" + String((st.clip && st.clip.id) || "plh") + ext;
+        let url = src, tmp = "";
+        if (src.indexOf("blob:") === 0 || src.indexOf("data:") === 0) {
+            const res = await fetch(src);
+            const blob = await res.blob();
+            url = URL.createObjectURL(new Blob([blob], { type: mime }));
+            tmp = url;
+        }
+        const a = document.createElement("a");
+        a.href = url; a.download = name; a.rel = "noopener";
+        document.body.appendChild(a); a.click(); a.remove();
+        if (tmp) setTimeout(() => { try { URL.revokeObjectURL(tmp); } catch (e) {} }, 15000);
+        showToast("بننزّل الكليب ⬇️");
+    } catch (e) { showToast("مش قادرين ننزّل الكليب", true); }
+}
 function clpBuildMenu() {
     const m = document.createElement("div");
     m.className = "clp-menu";
     m.hidden = true;
-    m.innerHTML = `<button type="button" data-act="delete" class="clp-danger">حذف الكليب</button>
+    m.innerHTML = `<button type="button" data-act="download">تنزيل الكليب</button>
+                   <button type="button" data-act="delete" class="clp-danger">حذف الكليب</button>
                    <button type="button" data-act="close">إغلاق</button>`;
     return m;
 }
@@ -15617,13 +15673,20 @@ function clpStart(c, src, revoke, holder) {
     vid.setAttribute("playsinline", "");
     vid.setAttribute("webkit-playsinline", "");
     vid.preload = "auto";
-    vid.src = src;
+    vid.removeAttribute("download");
+    /* v358: النوع بيتقال صريح في <source> — من غير كده الويب فيو بيعتبر الرابط ملف فينزّله
+       بدل ما يشغّله. الضغط على الكليب بيشغّل بس؛ التنزيل من ⋮ لوحده. */
+    const _srcEl = document.createElement("source");
+    _srcEl.src = src;
+    _srcEl.type = clpSrcType(c, src);
+    vid.appendChild(_srcEl);
     vid.style.objectFit = "cover";
     holder.appendChild(vid);
+    try { vid.load(); } catch (e) {}
 
     const bar = clpBuildBar();
     const menu = clpBuildMenu();
-    if (!isAdminUser()) { const mb = bar.querySelector('[data-k="more"]'); if (mb) mb.style.display = "none"; }
+    if (!isAdminUser()) { const _db = menu.querySelector('[data-act="delete"]'); if (_db) _db.style.display = "none"; }
     holder.appendChild(bar);
     holder.appendChild(menu);
     holder.classList.add("playing");
@@ -15688,6 +15751,7 @@ function clpStart(c, src, revoke, holder) {
         const act = b.getAttribute("data-act");
         const clipId = st.clip.id;
         clpCloseMenu();
+        if (act === "download") { clpDownload(st); return; }
         if (act === "delete") { clpStop(); plhAdminDeleteClip(clipId); }
         else clpStop();
     };

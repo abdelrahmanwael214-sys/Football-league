@@ -1,5 +1,5 @@
 {
-  "version": "2026.12.25.299",
-  "built": "2026-12-25T11:40:00Z",
-  "note": "Layout that holds at any text size: strip headings and pills wrap onto their own lines instead of overlapping, flex items cannot shrink below their text, long pills and buttons wrap inside the card, and the top bar is fully opaque so nothing shows through it. Also publishes the Android 2.5 self-update files."
+  "version": "2026.12.25.300",
+  "built": "2026-12-25T11:42:00Z",
+  "note": "Same as .299 with the app's own version string corrected: the published .299 file still carried 2026.12.25.298 inside it, so the app showed a new-version bar that did not exist. Layout holds at any text size, and the Android 2.5 self-update files are published."
 }

@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.25.267">
+    <meta name="plh-build" content="2026.12.25.268">
     <meta name="mobile-web-app-capable" content="yes">
     <title>دوري المحترفين | Pro League Hub</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -4401,7 +4401,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.25.267";
+        const PLH_APP_VERSION = "2026.12.25.268";
         try { window.PLH_APP_VERSION = PLH_APP_VERSION; } catch (e) {}
         function plhVerNum(v) { return String(v || "").split(/[^0-9]+/).filter(Boolean).map(Number); }
         function plhVerNewer(remote, local) {
@@ -18904,7 +18904,7 @@ async function mkRecalcFromResults(opts) {
 }
 
 window.MKT = {
-    MK, S, r2,
+    MK, S, r2, money: mkMoney,
     weights: mkWeights, wLabel: mkWLabel, W_DEFAULT: MK_W_DEFAULT, W_ORDER: MK_W_ORDER, W_LABEL: MK_W_LABEL,
     applyMatchToMatch: mkApplyMatchToMatch, recalcFromResults: mkRecalcFromResults, applyProgress: mkApplyProgress,
     base: mkBasePrice, matchPct: mkMatchPct, applyPct: mkApplyPct,
@@ -19909,6 +19909,12 @@ const esc2 = (x) => AB.esc(String(x == null ? "" : x));
 const money2 = (n) => AB.money(n);
 const mkWeights = M.weights, mkWLabel = M.wLabel;
 const MK_W_DEFAULT = M.W_DEFAULT, MK_W_ORDER = M.W_ORDER, MK_W_LABEL = M.W_LABEL;
+/* معادلة التقييم نفسها بتتعرض في اللوحة: لازم تيجي من موديول السوق اللي بيملكها،
+   مش من اسم متغير في موديول تاني — ده اللي كان بيرمي ReferenceError ويحوّل اللوحة
+   كلها للنسخة المبسطة عند أي مدير. */
+const mkMoney = (M && M.money) ? M.money : (n) => String(Math.round(Number(n) || 0));
+const plhValuationOf = (M && M.valuationOf) ? M.valuationOf : function (name) { return { name: name, value: 0, price: 0, stats: {} }; };
+const PLH_VAL = (M && M.VAL) ? M.VAL : { base: 60, goal: 6, win: 8, draw: 2, loss: -2, gd: 1, trophy: 30, floor: 10, ceil: 700, version: "val-v2", priceFloor: 40, priceCap: 230, priceTop: 225, curve: 82 };
 
 function mkAdminBox() { return document.getElementById("mkAdminBox"); }
 

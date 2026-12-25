@@ -1,5 +1,5 @@
 {
-  "version": "2026.12.25.281",
-  "built": "2026-12-25T03:06:47Z",
-  "note": "PRO packages and PRO competitions: pro-only flag plus a prize line on packs, pro-only on competitions, both gated with the same lock and plan check"
+  "version": "2026.12.25.282",
+  "built": "2026-12-25T03:10:45Z",
+  "note": "Packs and competitions: no emoji glyphs (gift SVG on pack card, rest removed), prize headline readable on light and dark, pack prize band solid chip, blurred lock preview visible"
 }

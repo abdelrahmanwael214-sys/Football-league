@@ -5,7 +5,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.25.349">
+    <meta name="plh-build" content="2026.12.25.350">
 <script>
 /* الوضع محفوظ على الجهاز وبيتطبّق قبل أول رسم — مفيش وميض أبيض بعد اختياره */
 (function(){try{var t=localStorage.getItem("plh_theme");if(t!=="dark"&&t!=="light")t="light";document.documentElement.setAttribute("data-theme",t);if(t==="dark")document.documentElement.classList.add("plh-dark");}catch(e){}})();
@@ -1984,7 +1984,7 @@ table{color:#263e59!important}th{background:#edf5ff!important;color:#24527f!impo
         .fx-pitch{display:inline-flex;align-items:center;gap:5px;opacity:.95}
         .fx-chip{font-size:10.5px;font-weight:900;padding:3px 9px;border-radius:999px;background:rgba(56,189,248,.16);border:1px solid rgba(56,189,248,.35);color:#7dd3fc}
         .fx-chip.ok{background:rgba(16,185,129,.16);border-color:rgba(16,185,129,.35);color:#6ee7b7}
-        .fx-who{display:grid;grid-template-columns:1fr auto 1fr;gap:8px;align-items:start;margin-bottom:8px}
+        .fx-who{display:grid;grid-template-columns:1fr auto 1fr;gap:18px;align-items:start;margin-bottom:10px}
         .fx-side{min-width:0}
         .fx-side.away{display:flex;justify-content:flex-start}
         .fx-side.home{display:flex;justify-content:flex-end}
@@ -1999,7 +1999,8 @@ table{color:#263e59!important}th{background:#edf5ff!important;color:#24527f!impo
         .fx-chips{display:flex;gap:4px;flex-wrap:wrap}
         .fx-chips span{font-size:9px;font-weight:900;padding:1px 6px;border-radius:999px;background:rgba(148,163,184,.18);border:1px solid rgba(148,163,184,.3);color:#cbd5e1;white-space:nowrap}
         html[data-theme="light"] .fx-chips span{background:#eef2f8;border-color:rgba(34,78,132,.16);color:#475569}
-        .fx-vs{color:var(--muted);font-weight:800;font-size:10.5px;padding-top:6px}
+        .fx-vs{color:var(--muted);font-weight:900;font-size:13px;padding:6px 8px;letter-spacing:.5px;background:rgba(148,163,184,.14);border-radius:999px;align-self:center}
+        html[data-theme="light"] .fx-vs{background:#eef2f8;color:#5b6a80}
         .fx-extra{margin-top:9px;padding-top:9px;border-top:1px dashed rgba(148,163,184,.25)}
         html[data-theme="light"] .fx-hero{background:linear-gradient(180deg,#fdf0cf,#f7dda0);border-color:rgba(190,140,40,.35)}
         html[data-theme="light"] .fx-round-h{background:#eef4fb;border-color:rgba(34,78,132,.14)}
@@ -2018,6 +2019,8 @@ table{color:#263e59!important}th{background:#edf5ff!important;color:#24527f!impo
         .lv-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}
         .lv-title{font-size:13px;font-weight:900;display:flex;align-items:center;gap:6px;color:#f1f5f9}
         html[data-theme="light"] .lv-title{color:#14243b}
+        .lv-watch{font-size:11px;font-weight:800;color:#9fb0c6;margin-top:6px;text-align:center}
+        html[data-theme="light"] .lv-watch{color:#5b6a80}
         .lv-who{font-size:11.5px;font-weight:800;color:#cbd5e1;background:rgba(148,163,184,.12);border-radius:10px;padding:6px 9px;margin-bottom:8px;text-align:center}
         .lv-who b{color:#fcd34d}
         html[data-theme="light"] .lv-who{background:#eef3fa;color:#334155}
@@ -2795,6 +2798,13 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
                     <div id="rrPublicBox"></div>
                 </div>
                 <div id="plhFxHero"></div>
+                <div id="plhLiveChBox" class="panel hidden" style="padding:10px 12px;">
+                    <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                        <span style="font-size:12px;font-weight:900;">قناة البث (تويتش)</span>
+                        <input id="plhLeagueCh" placeholder="اسم القناة" style="flex:1;min-width:120px;border-radius:9px;border:1px solid rgba(148,163,184,.3);background:transparent;color:inherit;padding:7px 9px;font-size:12px;font-family:inherit;">
+                        <button class="btn btn-emerald btn-sm" type="button" onclick="plhLiveSaveChannel()">حفظ</button>
+                    </div>
+                </div>
                 <div class="panel">
                     <div class="sec-head">
                         <div class="sec-title"><i data-lucide="clock" style="color:#06b6d4;"></i><span>المباريات القادمة (توقعات • بوستر • تحفيل)</span></div>
@@ -4580,8 +4590,8 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
     <script type="module">
         import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js';
         import { getAuth, signInWithCustomToken, signOut } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js';
-        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.349';
-        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.349';
+        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.350';
+        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.350';
         /* ===== store switch: ?store=pg -> Supabase, ?store=firestore -> the old path ===== */
         const PLH_STORE = new URLSearchParams(location.search).get("store")
             || localStorage.getItem("plh_store") || "pg";
@@ -4796,7 +4806,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.25.349";
+        const PLH_APP_VERSION = "2026.12.25.350";
 
         /* ===== صور اللاعب والمدرب =====
            الصورة بتتحفظ في مستند اللاعب نفسه (avatar) بحجم صغير جداً، وصورة المدرب
@@ -9128,7 +9138,33 @@ window.renderRRAdmin = renderRRAdmin;
         }
         /* ===== v347: غرفة بث الماتش (فاينال / نصف نهائي) ===== */
         const LV_PARENT = "abdelrahmanwael214-sys.github.io";
-        function plhLiveChannel(m) { return String((m && (m.liveChannel || "")) || "").trim().replace(/^#/, "").toLowerCase(); }
+        const LV_DELAY_MS = 3000;                    /* v350: التأخير ثابت */
+        let LV_LEAGUE_CH = "";                       /* قناة الدوري: app_settings/live.channel */
+        async function plhLiveLoadChannel() {
+            try {
+                const snap = await getDoc(doc(db, "app_settings", "live"));
+                LV_LEAGUE_CH = snap && snap.exists() ? String((snap.data() || {}).channel || "").trim().toLowerCase() : "";
+            } catch (e) { LV_LEAGUE_CH = ""; }
+            try { window.LV_LEAGUE_CH = LV_LEAGUE_CH; } catch (e) {}
+            return LV_LEAGUE_CH;
+        }
+        window.plhLiveLoadChannel = plhLiveLoadChannel;
+        window.plhLiveSaveChannel = async () => {
+            if (!isAdminUser()) return showToast("الأمر ده للمدير بس", true);
+            const el = document.getElementById("plhLeagueCh");
+            const ch = el ? String(el.value || "").trim().replace(/^#/, "").toLowerCase() : "";
+            try {
+                await setDoc(doc(db, "app_settings", "live"), { channel: ch, updatedAt: Date.now() }, { merge: true });
+                LV_LEAGUE_CH = ch;
+                showToast(ch ? "قناة البث اتحفظت: " + ch : "قناة البث اتشالت");
+                renderMatches();
+            } catch (e) { showToast("مش قادر أحفظ القناة: " + String((e && (e.message || e.code)) || e), true); }
+        };
+        function plhLiveChannel(m) {
+            const own = String((m && (m.liveChannel || "")) || "").trim().replace(/^#/, "").toLowerCase();
+            if (own) return own;
+            return String(LV_LEAGUE_CH || "").trim().replace(/^#/, "").toLowerCase();
+        }
         function plhLiveOn(m) { return !!(m && (m.liveOn === true || m.liveOn === "true") && plhLiveChannel(m)); }
         function plhTwitchUrl(ch, autoplay) {
             const c = String(ch || "").trim().toLowerCase();
@@ -9197,12 +9233,11 @@ window.renderRRAdmin = renderRRAdmin;
         window.plhLiveSet = async (id, on) => {
             const _m = (typeof matchesCache !== "undefined" ? matchesCache : []).find(x => x && x.id === id);
             if (!plhLiveCanSet(_m)) return showToast("غرفة البث للاعبين اللي في الماتش أو المدير", true);
-            const chIn = document.getElementById("lvCh_" + id), tIn = document.getElementById("lvTitle_" + id);
-            const ch = chIn ? chIn.value.trim().replace(/^#/, "").toLowerCase() : "";
-            const title = tIn ? tIn.value.trim() : "";
-            const dIn = document.getElementById("lvDelay_" + id);
-            const delayMs = dIn ? Math.max(0, Math.min(15, Number(dIn.value) || 0)) * 1000 : 3000;
-            if (on && !ch) return showToast("اكتب اسم قناة تويتش الأول", true);
+            const _mObj = (typeof matchesCache !== "undefined" ? matchesCache : []).find(x => x && x.id === id);
+            const ch = plhLiveChannel(_mObj);
+            const title = String((_mObj && _mObj.liveTitle) || "").trim();
+            const delayMs = LV_DELAY_MS;
+            if (on && !ch) return showToast("قناة البث مش متسجلة — المدير يحطها من إعدادات البث فوق.", true);
             try {
                 const _who = (currentUser && (currentUser.name || currentUser.id)) || "";
                 await updateDoc(doc(db, "comp_matches", id), {
@@ -9244,17 +9279,77 @@ window.renderRRAdmin = renderRRAdmin;
                 await window.plhLiveSend(id, emo);
             } catch (e) {}
         };
+        const LV_WATCH = {};
+        function lvWatchKey(id) { return "plh_watch:" + String(id) + ":" + String((currentUser && currentUser.id) || ""); }
+        function lvWatchLoad(id) {
+            if (LV_WATCH[id]) return LV_WATCH[id];
+            let st = { sec: 0, at: 0, paid: false };
+            try { const raw = localStorage.getItem(lvWatchKey(id)); if (raw) st = Object.assign(st, JSON.parse(raw) || {}); } catch (e) {}
+            LV_WATCH[id] = st; return st;
+        }
+        function lvWatchSave(id) { try { localStorage.setItem(lvWatchKey(id), JSON.stringify(LV_WATCH[id] || {})); } catch (e) {} }
+        /* v350: نقطة عن كل دقيقة مشاهدة، بحد أقصى ١٥ — العدّ بيتراكم والباقي بيتبعت دقيقة بدقيقة */
+        const LV_WATCH_MAX_MIN = 15;
+        function plhWatchText(id) {
+            const st = lvWatchLoad(id);
+            const mins = Math.floor(Number(st.sec || 0) / 60);
+            const paid = Math.min(LV_WATCH_MAX_MIN, Number(st.paidMins || 0));
+            const cap = Math.min(mins, LV_WATCH_MAX_MIN);
+            let t = "⏱ مشاهدة: " + (mins > 0 ? mins + " دقيقة" : "أقل من دقيقة");
+            if (paid > 0) t += " • +" + paid + " نقطة";
+            if (mins >= LV_WATCH_MAX_MIN) t += " • وصلت الحد";
+            return t;
+        }
+        function lvWatchPaint(id) { const el = document.getElementById("lvWatch_" + id); if (el) el.textContent = plhWatchText(id); }
+        function lvWatchTick() {
+            if (document.hidden || !currentUser) return;
+            (matchesCache || []).forEach(m => {
+                if (!m || !plhLiveOn(m)) return;
+                const st = lvWatchLoad(m.id);
+                if (!st.at) st.at = Date.now();
+                const now = Date.now();
+                const delta = Math.max(0, Math.min(30, Math.round((now - st.at) / 1000)));
+                st.at = now;
+                if (delta) st.sec = Number(st.sec || 0) + delta;
+                lvWatchSave(m.id);
+                lvWatchPaint(m.id);
+                lvWatchClaimMins(m.id, st);
+            });
+        }
+        /* كل دقيقة كاملة = نقطة، بحد أقصى ١٥. المفتاح على السيرفر watch:<match>:<player>:<minute>
+           فإعادة التحميل أو إعادة الإرسال مابتخلصش مرتين. */
+        let LV_WATCH_BUSY = false;
+        async function lvWatchClaimMins(matchId, st) {
+            if (LV_WATCH_BUSY) return;
+            const mins = Math.min(LV_WATCH_MAX_MIN, Math.floor(Number(st.sec || 0) / 60));
+            const paid = Number(st.paidMins || 0);
+            if (mins <= paid) return;
+            LV_WATCH_BUSY = true;
+            const next = paid + 1;
+            try {
+                const r = (window.PLH_D && window.PLH_D.rpc)
+                    ? await window.PLH_D.rpc("claim_watch_minute", { p_match_id: matchId, p_minute: next })
+                    : null;
+                if (r && r.ok) {
+                    st.paidMins = Math.max(paid, Number(r.minute || next));
+                    lvWatchSave(matchId);
+                    lvWatchPaint(matchId);
+                }
+            } catch (e) { console.warn("watch claim", e); }
+            finally { LV_WATCH_BUSY = false; }
+        }
+        window.lvWatchClaimMins = lvWatchClaimMins;
+        window.plhWatchText = plhWatchText;
+        window.lvWatchTick = lvWatchTick;
         function plhLiveRoomHTML(m, admin) {
             const ch = plhLiveChannel(m), on = plhLiveOn(m), title = String(m.liveTitle || "").trim();
             const canSet = plhLiveCanSet(m);
             const mine = (typeof matchCommentsCache !== "undefined" ? matchCommentsCache : []).filter(c => c && c.matchId === m.id).slice(0, 30).reverse();
             const msgs = mine.slice(-30).map(c => `<div class="lv-msg"><b>${esc(c.userName || "")}</b> ${esc(c.text || "")}</div>`).join("");
             const adminBox = canSet ? `<div class="lv-admin">
-                    <input id="lvCh_${m.id}" placeholder="اسم قناة تويتش" value="${esc(m.liveChannel || "")}">
-                    <input id="lvTitle_${m.id}" placeholder="عنوان البث (اختياري)" value="${esc(m.liveTitle || "")}">
-                    <input id="lvDelay_${m.id}" type="number" min="0" max="15" step="1" title="تأخير النتيجة بالثواني" placeholder="تأخير" value="${Math.round(plhLiveDelay(m) / 1000)}" style="max-width:78px;">
-                    <button class="btn btn-emerald btn-sm" type="button" onclick="plhLiveSet('${m.id}', true)">تشغيل</button>
-                    ${on ? `<button class="btn btn-danger btn-sm" type="button" onclick="plhLiveSet('${m.id}', false)">إيقاف</button>` : ""}
+                    ${on
+                        ? `<button class="btn btn-danger btn-sm" type="button" onclick="plhLiveSet('${m.id}', false)">اقفل اللايف</button>`
+                        : `<button class="btn btn-emerald btn-sm" type="button" onclick="plhLiveSet('${m.id}', true)">شغّل اللايف</button>`}
                 </div>` : "";
             if (!on) {
                 return `<div class="lv-room">
@@ -9296,6 +9391,7 @@ window.renderRRAdmin = renderRRAdmin;
                     <input id="lvIn_${m.id}" class="lv-in" placeholder="اكتب في الغرفة…" onkeydown="if(event.key==='Enter'){plhLiveSend('${m.id}')}">
                     <button class="lv-send" type="button" onclick="plhLiveSend('${m.id}')">إرسال</button>
                 </div>
+                <div class="lv-watch" id="lvWatch_${m.id}">${plhWatchText(m.id)}</div>
                 <div class="lv-emo">
                     ${["🔥", "⚽", "👏", "😂", "😮", "💪"].map(e => `<button type="button" onclick="plhLiveEmoji('${m.id}','${e}')">${e}</button>`).join("")}
                 </div>
@@ -9303,6 +9399,9 @@ window.renderRRAdmin = renderRRAdmin;
             </div>`;
         }
         try { window.plhLiveRoomHTML = plhLiveRoomHTML; } catch (e) {}
+        try { setInterval(lvWatchTick, 15000); } catch (e) {}
+        try { document.addEventListener("visibilitychange", () => { if (!document.hidden) lvWatchTick(); }); } catch (e) {}
+        try { plhLiveLoadChannel(); } catch (e) {}
         function fxHeroHTML(comp, all, done) {
             const rounds = {};
             (all || []).forEach(m => { const k = String(m.roundName || "").trim(); if (k) rounds[k] = 1; });
@@ -9465,6 +9564,14 @@ window.renderRRAdmin = renderRRAdmin;
 
         function renderMatches() {
             const comp = getActiveComp(), admin = isAdminUser();
+            try {
+                const _box = $("plhLiveChBox");
+                if (_box) {
+                    _box.classList.toggle("hidden", !admin);
+                    const _inp = $("plhLeagueCh");
+                    if (_inp && document.activeElement !== _inp) _inp.value = LV_LEAGUE_CH || "";
+                }
+            } catch (e) {}
             if (!comp) {
                 $("schedCount").textContent = "0"; $("doneCount").textContent = "0";
                 $("schedList").innerHTML = `<div class="empty">اختر مسابقة لعرض مبارياتها.</div>`;

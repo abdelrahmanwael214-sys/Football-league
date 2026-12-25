@@ -5,7 +5,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.25.338">
+    <meta name="plh-build" content="2026.12.25.339">
 <script>
 /* الوضع محفوظ على الجهاز وبيتطبّق قبل أول رسم — مفيش وميض أبيض بعد اختياره */
 (function(){try{var t=localStorage.getItem("plh_theme");if(t!=="dark"&&t!=="light")t="light";document.documentElement.setAttribute("data-theme",t);if(t==="dark")document.documentElement.classList.add("plh-dark");}catch(e){}})();
@@ -4491,8 +4491,8 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
     <script type="module">
         import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js';
         import { getAuth, signInWithCustomToken, signOut } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js';
-        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.338';
-        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.338';
+        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.339';
+        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.339';
         /* ===== store switch: ?store=pg -> Supabase, ?store=firestore -> the old path ===== */
         const PLH_STORE = new URLSearchParams(location.search).get("store")
             || localStorage.getItem("plh_store") || "pg";
@@ -4707,7 +4707,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.25.338";
+        const PLH_APP_VERSION = "2026.12.25.339";
 
         /* ===== صور اللاعب والمدرب =====
            الصورة بتتحفظ في مستند اللاعب نفسه (avatar) بحجم صغير جداً، وصورة المدرب
@@ -6440,9 +6440,29 @@ window.plhDebugRole = () => {
                     const prev = plhCacheGet(name);
                     if (prev && Array.isArray(prev.docs) && prev.docs.length) return;
                 }
-                localStorage.setItem(PLH_CACHE_PREFIX + name, JSON.stringify({ t: Date.now(), docs }));
+                /* v339: الكاش بيتحفظ مع نسخة الداتا اللي اتقرا تحتها — كاش من غير نسخة = مش صالح */
+                localStorage.setItem(PLH_CACHE_PREFIX + name, JSON.stringify({ t: Date.now(), v: String(window.__PLH_DV || ""), docs }));
             } catch (e) {}
         }
+        /* v339: الكاش صالح بس لو اتحفظ تحت نفس نسخة الداتا اللي على السيرفر.
+           قبل كده «النسخة مطابقة» كانت معناها «استخدم الكاش ٢٤ ساعة» حتى لو الكاش أقدم من التغيير. */
+        function plhCacheFresh(name) {
+            try {
+                const c = plhCacheGet(name);
+                if (!c) return false;
+                const v = String(c.v || "");
+                return !!(v && window.__PLH_DV && v === String(window.__PLH_DV));
+            } catch (e) { return false; }
+        }
+        /* إسقاط كاش مجموعات معيّنة: بتتمسح من الجهاز ومن الذاكرة، والقراءة اللي بعدها بتيجي من السيرفر */
+        function plhCacheDrop(names) {
+            (names || []).forEach(name => {
+                try { localStorage.removeItem(PLH_CACHE_PREFIX + name); } catch (e) {}
+                const e = PLH_WATCH_BY_NAME[name];
+                if (e) { try { e.docs = []; e.readAt = 0; } catch (_) {} }
+            });
+        }
+        window.plhCacheDrop = plhCacheDrop;
         /* شريط صادق لما بنعرض نسخة محفوظة على الجهاز بدل قراءة فشلت */
         function plhStaleBanner() {
             try {
@@ -6547,7 +6567,7 @@ window.plhDebugRole = () => {
             if (entry.wantLive) entry.attach();
             /* البيانات الكبيرة: بنستنى نتيجة البصمة الأول؛ لو مطابقة بنستخدم كاش الجهاز من غير أي قراءة */
             const _decide = () => {
-                const _fresh = !!(window.__PLH_DV_FRESH && PLH_DATA_V_COLS.indexOf(name) >= 0 && plhCacheGet(name));
+                const _fresh = !!(window.__PLH_DV_FRESH && PLH_DATA_V_COLS.indexOf(name) >= 0 && plhCacheFresh(name));
                 if (_fresh) { entry.readAt = Date.now(); return; }
                 if (!PLH_DEFER_BOOT[name]) { if (Date.now() - entry.readAt > ttl) entry.read(); }
                 /* مجموعة مؤجلة: المستمع بتاعها بيتعمل لما شاشتها تفتح — ولازم تتقرا في اللحظة دي،
@@ -6583,7 +6603,14 @@ window.plhDebugRole = () => {
                 }
                 const local = String(localStorage.getItem("plh_data_v") || "");
                 window.__PLH_DV = remote;
-                window.__PLH_DV_FRESH = !!(remote && local && remote === local);
+                const same = !!(remote && local && remote === local);
+                window.__PLH_DV_FRESH = same;
+                /* v339: نسخة السيرفر مختلفة = الكاش المحفوظ مش صالح. بنمسحه بدل ما نستنى الـ TTL،
+                   فالقراءة اللي بعدها بتيجي من السيرفر على طول — من غير أي تحديث يدوي. */
+                if (!same) {
+                    try { plhCacheDrop(PLH_DATA_V_COLS); } catch (e) {}
+                    try { localStorage.setItem("plh_data_v", remote); } catch (e) {}
+                }
                 plhReads(1);
             } catch (e) {
                 window.__PLH_DV = "";
@@ -6609,7 +6636,8 @@ window.plhDebugRole = () => {
                     window.__PLH_DV = remote;
                     try { localStorage.setItem("plh_data_v", remote); } catch (e) {}
                     window.__PLH_DV_FRESH = true;
-                    /* النسخة اتغيّرت على جهاز تاني — المجموعات دي بتتقرا من جديد فورًا */
+                    /* النسخة اتغيّرت على جهاز تاني — الكاش المحفوظ بيتشال والمجموعات بتتقرا من جديد فورًا */
+                    try { plhCacheDrop(PLH_DATA_V_COLS); } catch (e) {}
                     PLH_DATA_V_COLS.forEach(col => { try { plhWatchRefresh(col, true); } catch (e) {} });
                     try { if (typeof playersCache !== "undefined" && Array.isArray(playersCache)) { /* القراءة الحيّة بتحدّث الكاش */ } } catch (e) {}
                 } else if (remote) {

@@ -1,5 +1,5 @@
 {
-  "version": "2026.12.25.307",
-  "built": "2026-12-25T12:33:00Z",
-  "note": "Admin gate decided by the player id (fixed list, his id included), not by a claim that can arrive late: every admin button works again for a restored session. The switch layer's read-only flag is now opt-in (?ro=1) instead of on by default, so writes reach the new database again. Delete player reports the real result and confirms by reading the row back instead of claiming success."
+  "version": "2026.12.25.308",
+  "built": "2026-12-25T12:39:00Z",
+  "note": "Saving a file on the phone now works inside the app: the backup export goes through a real https URL instead of a blob, and a tap on any image or clip offers a save button. A successful player delete now writes an activity-log line naming the player and who did it. The PIN screen now shows the account server's own failure detail instead of only the generic sentence."
 }

@@ -4636,7 +4636,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.25.307";
+        const PLH_APP_VERSION = "2026.12.25.308";
 
         /* ===== صور اللاعب والمدرب =====
            الصورة بتتحفظ في مستند اللاعب نفسه (avatar) بحجم صغير جداً، وصورة المدرب
@@ -10199,6 +10199,15 @@ window.renderRRAdmin = renderRRAdmin;
                     catch (e) { console.warn("comp cleanup", e); }
                 }
             }
+            /* v308: سطر في سجل النشاط لكل حذف ناجح — مين حذف مين */
+            try {
+                await addDoc(collection(db, "points_log"), {
+                    playerId: pid, playerName: name, delta: 0,
+                    reason: `حذف العضو نهائياً من قاعدة البيانات بواسطة ${(currentUser && (currentUser.name || currentUser.id)) || "المدير"}`,
+                    createdAt: serverTimestamp()
+                });
+                try { plhWatchRefresh("points_log"); } catch (e) {}
+            } catch (e) { console.warn("delete activity log", e); }
             try { playersCache = playersCache.filter(p => p.id !== pid); } catch (e) {}
             try { scheduleFullRender(); } catch (e) {}
             showToast(`تم حذف "${name}" نهائياً.`);
@@ -11473,7 +11482,10 @@ window.renderRRAdmin = renderRRAdmin;
             try { result = await response.json(); } catch (e) { result = null; }
             if (!response.ok || !result || result.ok !== true) {
                 const msg = (result && (result.error || result.message)) || `سيرفر الحساب رفض الطلب (HTTP ${response.status}).`;
-                return { ok: false, error: String(msg), code: String((result && (result.code || "")) || ""), status: response.status };
+                /* v308: السيرفر بيرجّع detail (HTTP code + نص الرفض). كنا بنرميه، فالشاشة كانت
+                   بتقول "تعذر تحديث الرمز بأمان" من غير ما تقول السبب. */
+                const det = result && result.detail ? " — " + String(result.detail).slice(0, 150) : "";
+                return { ok: false, error: String(msg) + det, code: String((result && (result.code || "")) || ""), status: response.status };
             }
             const rcpt = plhPinReceipt(result, pid);
             if (!rcpt.ok) return { ok: false, error: rcpt.why, code: "RECEIPT", result };
@@ -11880,15 +11892,19 @@ window.renderRRAdmin = renderRRAdmin;
             }, null, 2);
         }
 
-        $("exportBackupBtn").onclick = () => {
+        $("exportBackupBtn").onclick = async () => {
             if (!isAdminUser()) return;
-            const blob = new Blob([buildBackupPayload()], { type: "application/json;charset=utf-8" });
+            /* v308: النسخة الاحتياطية بقت تنزل كملف https حقيقي — الـ blob كان بيفشل جوه التطبيق */
+            const text = buildBackupPayload();
+            const name = `pro-league-backup-${new Date().toISOString().slice(0,10)}.json`;
+            const blob = new Blob([text], { type: "application/json;charset=utf-8" });
+            try {
+                if (window.plhSaveAny) { await window.plhSaveAny(name, "application/json", blob, text); return; }
+            } catch (e) { console.warn("save backup", e); }
             const url = URL.createObjectURL(blob), a = document.createElement("a");
-            a.href = url; a.download = `pro-league-backup-${new Date().toISOString().slice(0,10)}.json`;
-            let okDl = false;
-            try { okDl = (typeof a.download !== "undefined"); } catch (e) { okDl = false; }
+            a.href = url; a.download = name;
             document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(url);
-            showToast(okDl ? "تم تحميل النسخة الاحتياطية! لو الملف مانزلش، استخدم زر «انسخ»." : "لو الملف مانزلش، اضغط «انسخ» عشان تاخد النسخة نص.");
+            showToast("تم تحميل النسخة الاحتياطية! لو الملف مانزلش، استخدم زر «انسخ».");
         };
         $("copyBackupBtn").onclick = async () => {
             if (!isAdminUser()) return;
@@ -26608,5 +26624,101 @@ html[data-theme="dark"] [style*="background: #bfdbfe"]{background:#1f2b3d!import
 html[data-theme="dark"] [style*="background:#fcd34d"]{background:#243146!important}
 html[data-theme="dark"] [style*="background: #fcd34d"]{background:#243146!important}
 </style>
+<!-- ===== v308: حفظ أي ملف أو صورة أو فيديو على الموبايل (https حقيقي بدل blob) ===== -->
+<script type="module">
+(function(){
+  var DL = { url: "https://lylsfapnusmsdlguoosd.supabase.co",
+             key: "sb_publishable_MKJOxzMyvbqJsKZ3D9jTzg_j5GfFed1",
+             bucket: "plh-dl" };
+  var MAX = 45 * 1024 * 1024;
+  function toast(m, err) {
+    try {
+      var t = document.getElementById("toast"); if (!t) return alert(m);
+      t.textContent = m; t.className = "toast show" + (err ? " err" : "");
+      clearTimeout(window.__plhDlT); window.__plhDlT = setTimeout(function(){ t.classList.remove("show"); }, 3600);
+    } catch (e) {}
+  }
+  function rnd(){ return (window.crypto && crypto.randomUUID ? crypto.randomUUID() : String(Date.now()) + Math.random().toString(36).slice(2)).replace(/[^a-z0-9]/gi, "").slice(0, 20) || String(Date.now()); }
+  function safeName(n){ return String(n || "file").replace(/[\\/:*?"<>|]+/g, "_").slice(0, 80) || "file"; }
+  function clickDownload(href, name) {
+    var a = document.createElement("a");
+    a.href = href; a.download = name; a.rel = "noopener";
+    document.body.appendChild(a); a.click(); a.remove();
+  }
+  async function toBlob(src) {
+    if (src && typeof Blob !== "undefined" && src instanceof Blob) return src;
+    var s = String(src || ""); if (!s) throw new Error("مفيش ملف");
+    if (s.indexOf("data:") === 0 || s.indexOf("blob:") === 0) { var r = await fetch(s); return await r.blob(); }
+    return null;
+  }
+  window.plhSaveAny = async function (name, mime, src, textFallback) {
+    name = safeName(name);
+    try {
+      var blob = await toBlob(src);
+      if (!blob) { clickDownload(String(src), name); toast("بنزّل الملف…"); return true; }
+      if (blob.size < 1) throw new Error("الملف فاضي");
+      if (blob.size > MAX) { toast("الملف كبير أوي على النقل — جرّب حاجة أصغر.", true); return false; }
+      toast("بنرفع الملف عشان ينزل على تليفونك…");
+      var path = rnd().slice(0, 2) + "/" + rnd() + "-" + name;
+      var up = await fetch(DL.url + "/storage/v1/object/" + DL.bucket + "/" + encodeURI(path), {
+        method: "POST",
+        headers: { apikey: DL.key, Authorization: "Bearer " + DL.key,
+                   "Content-Type": mime || blob.type || "application/octet-stream",
+                   "x-upsert": "true", "cache-control": "public, max-age=31536000" },
+        body: blob
+      });
+      if (!up.ok) throw new Error("الرفع فشل (" + up.status + ")");
+      var url = DL.url + "/storage/v1/object/public/" + DL.bucket + "/" + encodeURI(path) + "?download=" + encodeURIComponent(name);
+      window.__plhLastSavedUrl = url;
+      clickDownload(url, name);
+      toast("الملف جاهز — لو مافتحش، جرّب تاني.");
+      return true;
+    } catch (e) {
+      try {
+        if (src && typeof Blob !== "undefined" && src instanceof Blob && src.size <= 3 * 1024 * 1024) {
+          var b64 = await new Promise(function (res, rej) { var fr = new FileReader(); fr.onload = function(){ res(String(fr.result || "")); }; fr.onerror = rej; fr.readAsDataURL(src); });
+          clickDownload(b64, name); toast("بنزّل الملف…"); return true;
+        }
+        if (textFallback) { clickDownload("data:application/json;charset=utf-8," + encodeURIComponent(textFallback), name); toast("بنزّل الملف…"); return true; }
+      } catch (x) {}
+      toast("مقدرناش نحفظ الملف: " + (e && e.message ? e.message : "خطأ"), true);
+      return false;
+    }
+  };
+
+  /* شيب «حفظ» بيظهر لما تدوس على أي صورة كبيرة أو فيديو جوه التطبيق */
+  var chip = null, hideT = 0, target = null;
+  function ensureChip() {
+    if (chip) return chip;
+    chip = document.createElement("button"); chip.id = "plhSaveChip"; chip.type = "button";
+    chip.style.cssText = "position:fixed;z-index:99998;left:50%;transform:translateX(-50%);bottom:104px;display:none;align-items:center;gap:6px;padding:10px 16px;border-radius:999px;border:0;background:#f59e0b;color:#111;font:800 13px Cairo,sans-serif;box-shadow:0 8px 24px rgba(0,0,0,.35)";
+    chip.textContent = "⬇ حفظ الملف على التليفون";
+    chip.addEventListener("click", function (ev) { ev.preventDefault(); ev.stopPropagation(); chip.style.display = "none"; if (target) saveElement(target); });
+    document.body.appendChild(chip); return chip;
+  }
+  function srcOf(el) { if (!el) return ""; return el.currentSrc || el.src || ""; }
+  function nameFor(el) {
+    try {
+      var u = srcOf(el) || "";
+      var m = /\.(png|jpe?g|webp|gif|mp4|webm|mov)(\?|$)/i.exec(u);
+      var ext = m ? m[1].toLowerCase() : (el.tagName === "VIDEO" ? "webm" : "png");
+      return "pro-league-" + new Date().toISOString().slice(0, 10) + "." + ext;
+    } catch (e) { return "pro-league-file"; }
+  }
+  async function saveElement(el) {
+    var src = srcOf(el); if (!src) return toast("مفيش ملف جوه العنصر ده", true);
+    var isVid = el.tagName === "VIDEO";
+    await window.plhSaveAny(nameFor(el), isVid ? "video/webm" : "image/png", src);
+  }
+  window.__plhSaveElement = saveElement;
+  document.addEventListener("click", function (ev) {
+    var el = ev.target && ev.target.closest ? ev.target.closest("img,video") : null;
+    if (!el) return;
+    if (el.tagName === "IMG" && (el.naturalWidth && el.naturalWidth < 80 || el.naturalHeight && el.naturalHeight < 80)) return;
+    target = el; var c = ensureChip(); c.style.display = "flex";
+    clearTimeout(hideT); hideT = setTimeout(function () { if (chip) chip.style.display = "none"; }, 7000);
+  }, true);
+})();
+</script>
 </body>
 </html>

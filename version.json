@@ -1,5 +1,5 @@
 {
-  "version": "2026.12.25.311",
-  "built": "2026-12-25T13:29:00Z",
-  "note": "The red dot on the bell and the menu now only shows when there is something genuinely new, and clears as soon as notifications are opened. The activity log shows the newest entry at the top, and keeps that order when a new entry is added."
+  "version": "2026.12.25.312",
+  "built": "2026-12-25T13:33:00Z",
+  "note": "Buying and selling player shares is open on the new database. A point change moves the player's price and pays holders their 20% (server side). Auctions are not part of this build."
 }

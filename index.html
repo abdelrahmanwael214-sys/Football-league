@@ -4636,7 +4636,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.25.311";
+        const PLH_APP_VERSION = "2026.12.25.312";
 
         /* ===== صور اللاعب والمدرب =====
            الصورة بتتحفظ في مستند اللاعب نفسه (avatar) بحجم صغير جداً، وصورة المدرب
@@ -18224,7 +18224,7 @@ function mkPgLocked() {
     return true;
 }
 async function mkRequestBuy(playerId, pctWanted) {
-    if (mkPgLocked()) return;
+    /* v312: buy and sell are open on the new database — the guard stays only for the auction lock */
     const me = B.user;
     if (!me) return B.showToast("سجّل دخول الأول", true);
     const st = S.prices[playerId];
@@ -18351,7 +18351,7 @@ async function mkSetBuybacksFrozen(on) {
 }
 /* المدير بيوقف طلب شراء رجوع واحد قبل ما المستثمر يوافق: الطلب بيتقفل ومفيش حاجة بتتحرك */
 async function mkBlockBuyback(reqId) {
-    if (mkPgLocked()) return;
+    /* v312: buy and sell are open on the new database — the guard stays only for the auction lock */
     if (!B.isAdmin()) return B.showToast("للمدير بس", true);
     const req = (S.requests || []).find(x => x.id === reqId);
     if (!req || req.type !== "buyback") return B.showToast("الطلب مش موجود", true);
@@ -18374,7 +18374,7 @@ async function mkToggleBuybacksFrozen() {
     try { if (window.mkAdminRender) window.mkAdminRender(); } catch (e) {}
 }
 async function mkMaybeExecute(req) {
-    if (mkPgLocked()) return;
+    /* v312: buy and sell are open on the new database — the guard stays only for the auction lock */
     if (!req || !mkReqReady(req) || req.status === "executed") return false;
     const bId0 = mkRealPlayerId(req.investorId) || mkRealPlayerId(req.investorName);
     const sId0 = mkRealPlayerId(req.playerId) || mkRealPlayerId(req.playerName);
@@ -18392,7 +18392,7 @@ async function mkMaybeExecute(req) {
     return true;
 }
 async function mkAdminDecide(reqId, decision) {
-    if (mkPgLocked()) return;
+    /* v312: buy and sell are open on the new database — the guard stays only for the auction lock */
     const req = (S.requests || []).find(x => x.id === reqId);
     if (!req || req.status !== "pending") return B.showToast("الطلب مش موجود", true);
     if (req.type === "buyback") return B.showToast("ده طلب شراء رجوع — المستثمر هو اللي بيوافق، وانت تقدر توقفه", true);
@@ -18415,7 +18415,7 @@ async function mkAdminDecide(reqId, decision) {
     try { if (window.mkAdminRender) window.mkAdminRender(); } catch (e) {}
 }
 async function mkPlayerDecide(reqId, decision) {
-    if (mkPgLocked()) return;
+    /* v312: buy and sell are open on the new database — the guard stays only for the auction lock */
     const req = (S.requests || []).find(x => x.id === reqId);
     if (!req || req.status !== "pending") return;
     req.playerDecision = decision === "refused" ? "refused" : "approved";
@@ -18439,7 +18439,7 @@ async function mkPlayerDecide(reqId, decision) {
 /* طلب على حصة مستثمر معيّن بسعر السوق الحالي. المستثمر هو اللي بيوافق أو يرفض،
    ولو رفض أو سكت مفيش حاجة بتتحرك. التنفيذ بمفتاح ثابت لكل طلب — مستحيل يدفع مرتين. */
 async function mkRequestBuyback(playerId, investorId, pctWanted) {
-    if (mkPgLocked()) return;
+    /* v312: buy and sell are open on the new database — the guard stays only for the auction lock */
     const me = B.user;
     if (!me) return B.showToast("سجّل دخول الأول", true);
     if (B.normId(me.id) !== B.normId(playerId)) return B.showToast("ده مش حسابك", true);
@@ -18473,7 +18473,7 @@ async function mkRequestBuyback(playerId, investorId, pctWanted) {
 }
 
 async function mkBuybackDecide(reqId, decision) {
-    if (mkPgLocked()) return;
+    /* v312: buy and sell are open on the new database — the guard stays only for the auction lock */
     const me = B.user;
     if (!me) return B.showToast("سجّل دخول الأول", true);
     const req = (S.requests || []).find(x => x.id === reqId);

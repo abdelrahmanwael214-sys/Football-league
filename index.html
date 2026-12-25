@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.25.263">
+    <meta name="plh-build" content="2026.12.25.264">
     <meta name="mobile-web-app-capable" content="yes">
     <title>دوري المحترفين | Pro League Hub</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -4269,6 +4269,10 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         let currentSessionPin = "";
         let playersLoadedOnce = false;
 
+        /* حالة «الإشعارات المقروءة» بتتعرّف هنا قبل أي دالة بتقراها:
+           كانت تحت دوال الرسم، وأي رسم بيحصل قبل سطر تعريفها كان بيرمي TDZ. */
+        let plhNotifSeenAt = 0, plhNotifSeenLoaded = false;
+
         let playersCache = [];
         let compsCache = [];
         let matchesCache = [];
@@ -4392,7 +4396,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.25.263";
+        const PLH_APP_VERSION = "2026.12.25.264";
         try { window.PLH_APP_VERSION = PLH_APP_VERSION; } catch (e) {}
         function plhVerNum(v) { return String(v || "").split(/[^0-9]+/).filter(Boolean).map(Number); }
         function plhVerNewer(remote, local) {
@@ -4901,6 +4905,18 @@ window.plhDebugRole = () => {
             const part = (type) => Number((parts.find(x => x.type === type) || {}).value || 0);
             const day = new Date(Date.UTC(part("year"), part("month") - 1, part("day")) + dayOffset * 86400000);
             return `${day.getUTCFullYear()}-${String(day.getUTCMonth()+1).padStart(2,"0")}-${String(day.getUTCDate()).padStart(2,"0")}`;
+        }
+
+        /* نفس اليوم بتوقيت القاهرة، لكن كرقم ميلي‑ثانية على ساعة الحيط: بنستخدمه في أي حساب
+           بيفرّق أيام (حدود اليوم، عدّاد الأيام) علشان النتيجة متبقاش حسب توقيت الموبايل. */
+        function plhCairoWallMs(ms) {
+            const t = Number(ms) || 0;
+            const parts = new Intl.DateTimeFormat("en-US", {
+                timeZone: "Africa/Cairo", year: "numeric", month: "2-digit", day: "2-digit",
+                hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false
+            }).formatToParts(new Date(t));
+            const part = (type) => Number((parts.find(x => x.type === type) || {}).value || 0);
+            return Date.UTC(part("year"), part("month") - 1, part("day"), part("hour") % 24, part("minute"), part("second"));
         }
 
         function getTodayStr() { return plhCairoDateStr(); }
@@ -9573,7 +9589,6 @@ window.renderRRAdmin = renderRRAdmin;
         }
 
         /* ===== إشعارات مقروءة/غير مقروءة: علامة محفوظة في فايرستور لكل لاعب ===== */
-        let plhNotifSeenAt = 0, plhNotifSeenLoaded = false;
         async function plhNotifSeenLoad() {
             if (!currentUser || plhNotifSeenLoaded) return;
             plhNotifSeenLoaded = true;
@@ -15345,13 +15360,13 @@ function plhCloseText(ms) {
 }
 window.plhCloseText = (ms) => plhCloseText(ms);
 function plhLocalDayNum(ms) {
-    const d = new Date(Number(ms) || 0);
-    return Math.floor((Number(ms) - d.getTimezoneOffset() * 60000 - PLH_GATE_DAY_START_HOUR * 3600000) / 86400000);
+    /* اليوم بيبدأ 10 بالليل بتوقيت القاهرة، مش بتوقيت الموبايل */
+    return Math.floor((plhCairoWallMs(ms) - PLH_GATE_DAY_START_HOUR * 3600000) / 86400000);
 }
 /* رقم اليوم بالتقويم (من نص الليل) — بيتستخدم في الكلام بس: النهاردة/بكره */
 function plhCalDayNum(ms) {
-    const d = new Date(Number(ms) || 0);
-    return Math.floor((Number(ms) - d.getTimezoneOffset() * 60000) / 86400000);
+    /* رقم اليوم بالتقويم بتوقيت القاهرة (من نص الليل) */
+    return Math.floor(plhCairoWallMs(ms) / 86400000);
 }
 /* الأيام اللي عدّت من فتح الجولة لحد آخرها — بتتحسب بحدود نص الليل المحلية */
 function plhGateDayIndex(round) {

@@ -1,1 +1,1 @@
-{"version":"2026.12.25.263","built":"2026-12-25T00:42:00Z","note":"forced market refresh bypasses the 10-minute cache; Cairo calendar for check-in and quiz days; dhikr 20s + one-time reminder; most-appearances quiz question; completedAt on results with createdAt fallback; voice cancel clears the temporary bubble"}
+{"version":"2026.12.25.264","built":"2026-12-25T00:45:00Z","note":"notification-seen state declared before every reader (boot TDZ fixed); voting-gate day numbers on the Cairo calendar"}

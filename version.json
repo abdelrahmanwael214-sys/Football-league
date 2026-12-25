@@ -1,5 +1,5 @@
 {
-  "version": "2026.12.25.294",
-  "built": "2026-12-25T11:05:21Z",
-  "note": "Dark mode fixes: gradient text no longer painted as solid bars, opaque top bar, podium pairs each medal with its own player in champion-first order, and light-theme card labels darkened for contrast"
+  "version": "2026.12.25.293",
+  "built": "2026-12-25T10:12:00Z",
+  "note": "Rollback to 2026.12.25.293: .294 left the app stuck on the splash screen on cold load. Restores the last build known to boot (dark mode fixes temporarily withdrawn)."
 }

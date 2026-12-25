@@ -5,7 +5,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.25.343">
+    <meta name="plh-build" content="2026.12.25.344">
 <script>
 /* الوضع محفوظ على الجهاز وبيتطبّق قبل أول رسم — مفيش وميض أبيض بعد اختياره */
 (function(){try{var t=localStorage.getItem("plh_theme");if(t!=="dark"&&t!=="light")t="light";document.documentElement.setAttribute("data-theme",t);if(t==="dark")document.documentElement.classList.add("plh-dark");}catch(e){}})();
@@ -4491,8 +4491,8 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
     <script type="module">
         import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js';
         import { getAuth, signInWithCustomToken, signOut } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js';
-        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.343';
-        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.343';
+        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.344';
+        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.344';
         /* ===== store switch: ?store=pg -> Supabase, ?store=firestore -> the old path ===== */
         const PLH_STORE = new URLSearchParams(location.search).get("store")
             || localStorage.getItem("plh_store") || "pg";
@@ -4707,7 +4707,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.25.343";
+        const PLH_APP_VERSION = "2026.12.25.344";
 
         /* ===== صور اللاعب والمدرب =====
            الصورة بتتحفظ في مستند اللاعب نفسه (avatar) بحجم صغير جداً، وصورة المدرب
@@ -26765,6 +26765,16 @@ Object.assign(window, {
       return !!(pl.pro || Number(pl.price) > 0);
     } catch (e) { return false; }
   }
+  /* v344: بوابة برو واحدة للكل. المدير مفتوح دايماً — من غير ما يكون له خطة،
+     ومن غير ما كل بوابة تفتكر تحط الاستثناء بنفسها. */
+  function plhIsAdminSession() {
+    try { return !!(window.isAdminUser && window.isAdminUser()); } catch (e) { return false; }
+  }
+  function proOpenFor(p) {
+    if (plhIsAdminSession()) return true;
+    return !!(p && isProNow(p));
+  }
+  window.plhProOpenFor = proOpenFor;
   function proBadge() { return '<span class="plh-ir-badge">' + ICO.crown(10) + 'PRO</span>'; }
   function lockHTML(previewHTML, p, line, btnLabel, clear) {
     return '<div class="plh-lk">' +
@@ -26881,7 +26891,7 @@ Object.assign(window, {
   function matchReportHTML(m, p) {
     var s = sideOf(m, p.name);
     if (!s) return '<div class="plh-ir"><div class="plh-ir-h">تقرير الماتش</div><div class="plh-ir-sub">الماتش ده مش من مبارياتك.</div></div>';
-    var pro = isProNow(p);
+    var pro = proOpenFor(p);
     var verdict = s.res === "win" ? "فزت" : s.res === "loss" ? "خسرت" : "تعادلت";
     var verdictColor = s.res === "win" ? "#34d399" : s.res === "loss" ? "#f87171" : "#fbbf24";
     var head = '<div class="plh-ir"><div class="plh-ir-h">تقرير الماتش' + (pro ? " " + proBadge() : "") + '</div>' +
@@ -26933,12 +26943,12 @@ Object.assign(window, {
 
   /* ---------- تحليل الخصم ---------- */
   function opponentHTML(oppName, p) {
-    var pro = isProNow(p);
+    var pro = proOpenFor(p);
     var h = h2h(p.name, oppName);
     var opp = (function () {
       try { return (playersCache || []).find(function (x) { return x && nk(x.name) === nk(oppName); }) || null; } catch (e) { return null; }
     })();
-    var oppPro = opp ? isProNow(opp) : false;
+    var oppPro = opp ? proOpenFor(opp) : false;
     var head = '<div class="plh-ir"><div class="plh-ir-h">تحليل الخصم' + (pro ? " " + proBadge() : "") + '</div>' +
       '<div class="plh-ir-sub">' + esc(nm(oppName)) + (oppPro ? " • برو" : "") + '</div>';
     if (!h || !h.n) {
@@ -26995,7 +27005,7 @@ Object.assign(window, {
     historyHint();
     var mine = doneMatches().filter(function (m) { return sideOf(m, p.name); });
     mine.sort(function (x, y) { return (msOf(y.completedAt) || msOf(y.createdAt)) - (msOf(x.completedAt) || msOf(x.createdAt)); });
-    var pro = isProNow(p);
+    var pro = proOpenFor(p);
     var list = mine.slice(0, 12).map(function (m) {
       var s = sideOf(m, p.name);
       var v = s.res === "win" ? "فزت" : s.res === "loss" ? "خسرت" : "تعادلت";
@@ -27013,6 +27023,8 @@ Object.assign(window, {
   /* ===== بوابة برو المشتركة: الباكدجات والبطولات =====
      نفس فحص الخطة، ونفس مكوّن القفل اللي التقارير بتستخدمه. */
   window.plhProActive = function () {
+    /* v344: نقطة واحدة — أي بوابة بتبني على plhProActive بقت بتستثني المدير تلقائياً */
+    if (plhIsAdminSession()) return true;
     var p = meDoc();
     /* مش قادرين نقرا حساب اللاعب؟ ده خطأ عندنا، مش «مالوش خطة» — البوابة بتفضل مفتوحة */
     if (!p && window.__PLH_PRO_RESOLVE_ERR) return true;

@@ -5,7 +5,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.25.318">
+    <meta name="plh-build" content="2026.12.25.319">
 <script>
 /* الوضع محفوظ على الجهاز وبيتطبّق قبل أول رسم — مفيش وميض أبيض بعد اختياره */
 (function(){try{var t=localStorage.getItem("plh_theme");if(t!=="dark"&&t!=="light")t="light";document.documentElement.setAttribute("data-theme",t);if(t==="dark")document.documentElement.classList.add("plh-dark");}catch(e){}})();
@@ -4441,8 +4441,8 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
     <script type="module">
         import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js';
         import { getAuth, signInWithCustomToken, signOut } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js';
-        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.318';
-        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.318';
+        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.319';
+        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.319';
         /* ===== store switch: ?store=pg -> Supabase, ?store=firestore -> the old path ===== */
         const PLH_STORE = new URLSearchParams(location.search).get("store")
             || localStorage.getItem("plh_store") || "pg";
@@ -4655,7 +4655,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.25.318";
+        const PLH_APP_VERSION = "2026.12.25.319";
 
         /* ===== صور اللاعب والمدرب =====
            الصورة بتتحفظ في مستند اللاعب نفسه (avatar) بحجم صغير جداً، وصورة المدرب
@@ -22785,7 +22785,24 @@ Object.assign(window, {
             const pl = players.find(p => p && nid(p.id) === nid(id)) || {};
             return { name: pl.name || id, price: Number((S.prices[id] || {}).price || 0) };
           }).filter(x => x.price > 0).sort((a, b) => b.price - a.price);
-          if (rows.length) { L.push("[السوق — السعر]"); rows.forEach(r => L.push(`- ${r.name}: ${r.price}`)); }
+          if (rows.length) {
+            L.push("[السوق — السعر وتغيّر اليوم]");
+            rows.forEach(r => {
+              const st = S.prices[Object.keys(S.prices).find(k => nid(k) === nid((players.find(p => p.name === r.name) || {}).id || "")) || ""] || {};
+              const open = Number(st.dayOpen || 0), cur = Number(st.price || r.price || 0);
+              const chg = open > 0 ? ((cur - open) / open) * 100 : 0;
+              L.push(`- ${r.name}: ${r.price} نقطة${open > 0 ? ` (${chg >= 0 ? "+" : ""}${Math.round(chg * 100) / 100}% من افتتاح اليوم)` : ""}`);
+            });
+          }
+          /* v319: الحصص — مين معاه كام في المية من مين، وسيولة المستثمرين */
+          const hold = (S.holdings || []).filter(h => h && Number(h.pct) > 0);
+          if (hold.length) {
+            L.push("[حصص المستثمرين]");
+            hold.forEach(h => {
+              const pl = players.find(p => p && nid(p.id) === nid(h.playerId)) || {};
+              L.push(`- ${h.investorName || h.investorId} معاه ${Math.round(Number(h.pct) * 100) / 100}% من ${pl.name || h.playerId} (تكلفة ${Math.round(Number(h.cost || 0) * 100) / 100} نقطة)`);
+            });
+          } else L.push("[حصص المستثمرين] مفيش أي حصة مسجلة.");
         }
       } catch (e) {}
       const comps = (B.comps || []).filter(c => c && (c.name || c.title));

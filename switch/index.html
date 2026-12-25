@@ -4343,12 +4343,14 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
     <script type="module">
         import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js';
         import { getAuth, signInWithCustomToken, signOut } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js';
+        import * as PLH_SHIM from './plh-shim.js';
+        import * as PLH_FS_MOD from './plh-firestore.js';
         /* ===== store switch: ?store=pg -> Supabase, ?store=firestore -> the old path ===== */
         const PLH_STORE = new URLSearchParams(location.search).get("store")
             || localStorage.getItem("plh_store") || "pg";
         try { localStorage.setItem("plh_store", PLH_STORE); } catch (e) {}
-        const PLH_FS = await import('./plh-firestore.js');
-        const PLH_D = PLH_STORE === "pg" ? await import('./plh-shim.js') : PLH_FS;
+        const PLH_FS = PLH_FS_MOD;
+        const PLH_D = PLH_STORE === "pg" ? PLH_SHIM : PLH_FS;
         if (PLH_STORE === "pg") PLH_D.configure({
             url: "https://lylsfapnusmsdlguoosd.supabase.co",
             key: "sb_publishable_MKJOxzMyvbqJsKZ3D9jTzg_j5GfFed1",
@@ -12892,6 +12894,13 @@ window.renderRRAdmin = renderRRAdmin;
                 const p = playersCache.find(x => x.id === ($("trhAdminPlayerSel") || {}).value);
                 if (!p) return showToast("اختر العضو أولاً!", true);
                 if (!await plhAsk(`تصفير كل المنح اليدوي لـ ${p.name}؟ (الكؤوس المحسوبة تلقائياً مش هتتأثر)`)) return;
+                if (PLH_STORE === "pg") {
+                    try {
+                        await PLH_D.rpc('set_trophy_override', { p_player_id: p.id, p_award_id: 'manual', p_count: 0 });
+                        try { window.plhWatchRefresh && window.plhWatchRefresh("players"); } catch (e) {}
+                        return showToast("تم تصفير المنح اليدوي.");
+                    } catch (e) { return showToast("تعذر تصفير المنح.", true); }
+                }
                 try {
                     await updateDoc(doc(db, "players", p.id), { "trophyBonus.manual": 0 });
                     showToast("تم تصفير المنح اليدوي.");
@@ -16674,7 +16683,8 @@ window.PLH_BRIDGE = {
     refresh: () => { try { scheduleFullRender(); } catch (e) {} },
     settlePredictions: (m, hg, ag) => { try { return settleMatchPredictions(m, hg, ag); } catch (e) { return null; } },
     settleWager: (m, w, l) => { try { return settleBountyAndWager(m, w, l); } catch (e) { return null; } },
-    render: () => { try { scheduleFullRender(); } catch (e) {} }
+    render: () => { try { scheduleFullRender(); } catch (e) {} },
+    rpc: (fn, args) => PLH_D.rpc(fn, args)
 };
 /* ===== PG switch: the server functions replace these client write paths ===== */
 async function plhPgError(e) {
@@ -16776,6 +16786,13 @@ window.plhPgApproveOrder = async (orderId) => {
       if (!pid) return notify("اختر العضو أولاً من الأعلى!", true);
       if (!db) return notify("تعذر الاتصال بقاعدة البيانات!", true);
       const val = Math.max(0, parseInt(document.getElementById("adminTrophiesIn").value, 10) || 0);
+      if (PLH_STORE === "pg") {
+        try {
+          await PLH_D.rpc('set_trophy_override', { p_player_id: pid, p_award_id: 'manual', p_count: val });
+          try { window.plhWatchRefresh && window.plhWatchRefresh("players"); } catch (e) {}
+          return notify(`تم تعديل عدد البطولات إلى ${val} 🏆`);
+        } catch (e) { return notify("تعذر تعديل البطولات بأمان.", true); }
+      }
       try {
         const user = getAuth(getApps()[0]).currentUser;
         if (!user) throw new Error("انتهت الجلسة؛ سجّل الدخول مرة أخرى.");
@@ -20617,6 +20634,30 @@ function qzPaintFeedback() {
         why.textContent = (Number(qzState.picked) === Number(q.a) ? "✅ صح — " : (Number(qzState.picked) === -1 ? "⏰ الوقت خلص — " : "❌ غلط — ")) + (q.why || "");
     }
 }
+/* quiz finish: the server scores the attempt and pays the points, once per attempt */
+window.plhPgQuizFinish = async () => {
+    const att = qzState.attempt || {};
+    const ans = Array.isArray(att.answers) ? att.answers : [];
+    const qlog = (qzState.qs || []).map((qq, i) => {
+        const a = ans[i] || {};
+        return { qid: qq.id, q: String(qq.q || '').slice(0, 160), pick: Number(a.pick), right: Number(qq.a), ok: a.ok === true, t: !!a.timeout };
+    });
+    const payload = {
+        id: att.id, dayKey: String(qzState.dayKey || ''), setId: qzSetId,
+        round: Number(qzState.round || 1), qlog: qlog,
+        qs: (qzState.qs || []).map(q => q.id)
+    };
+    const me = QB.user || {};
+    const r = await QB.rpc('submit_quiz', { p_attempt: payload });
+    if (!(r && r.already)) {
+        try { await QB.pushNotification("points", "🧠 كويز اليوم", `${me.name}: ${r.score}/${QZ.PER_DAY} — +${r.points} نقطة`); } catch (e) {}
+        try { QB.showToast(`خلصت الكويز: ${r.score}/${QZ.PER_DAY} — +${r.points} نقطة`); } catch (e) {}
+    } else {
+        try { QB.showToast(`الكويز ده محسوب قبل كده: ${r.score}/${QZ.PER_DAY}`); } catch (e) {}
+    }
+    try { window.plhWatchRefresh && window.plhWatchRefresh('players'); } catch (e) {}
+    return r;
+};
 async function qzFinish() {
     clearInterval(qzState.timer);
     const me = QB.user;
@@ -20631,6 +20672,15 @@ async function qzFinish() {
     const pts = qzBand(score);
     qzState.phase = "done"; qzState.score = score;
     qzRender();
+    if (PLH_STORE === "pg") {
+        try { await window.plhPgQuizFinish(); }
+        catch (e) { console.warn("quiz finish pg", e); try { showToast(await plhPgError(e), true); } catch (_) {} }
+        qzState.attempt.status = "done";
+        qzState.histOpen = true;
+        try { await qzHistRefresh(); } catch (e) {}
+        qzRender();
+        return;
+    }
     try {
         /* سجل كل سؤال: النص، اللي اختاره، الصح، وصح/غلط — عشان يظهر في سجله وفي جدول المدير */
         let qlog = [];

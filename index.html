@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.24.258">
+    <meta name="plh-build" content="2026.12.24.259">
     <meta name="mobile-web-app-capable" content="yes">
     <title>دوري المحترفين | Pro League Hub</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -4392,7 +4392,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.24.258";
+        const PLH_APP_VERSION = "2026.12.24.259";
         try { window.PLH_APP_VERSION = PLH_APP_VERSION; } catch (e) {}
         function plhVerNum(v) { return String(v || "").split(/[^0-9]+/).filter(Boolean).map(Number); }
         function plhVerNewer(remote, local) {
@@ -5349,25 +5349,9 @@ window.plhDebugRole = () => {
             return { kind: "server", code: "AUTH-05", message: "تعذر إكمال تسجيل الدخول الآمن. هنحاول الطريقة الاحتياطية." };
         }
 
-        async function plhLegacyLogin(rawName, enteredPin) {
-            const snap = await getDocs(collection(db, "players"));
-            const wanted = String(rawName || "").trim().toLocaleLowerCase();
-            const rows = snap.docs.map(d => ({ id: d.id, ...d.data() }));
-            const player = rows.find(x => {
-                const name = String(x.name || "").trim().toLocaleLowerCase();
-                const username = String(x.username || "").trim().toLocaleLowerCase().replace(/^@/, "");
-                const queryName = wanted.replace(/^@/, "");
-                return name === wanted || username === queryName || String(x.id).toLocaleLowerCase() === wanted;
-            });
-            if (!player) return { ok: false, kind: "missing", code: "AUTH-04", message: "الحساب مش موجود في قاعدة البيانات." };
-            if (String(player.pin == null ? "" : player.pin) !== String(enteredPin))
-                return { ok: false, kind: "credentials", code: "AUTH-02", message: "الاسم أو رمز PIN غير صحيح." };
-            const userObj = { id: player.id, name: player.name || player.username || rawName, role: "player", k: "" };
-            completeLogin(userObj, true, false);
-            showToast("تم الدخول بالوضع الاحتياطي. جاري محاولة تأمين الجلسة في الخلفية.");
-            plhRetryAuthMigration(rawName, enteredPin, player.id);
-            return { ok: true };
-        }
+        /* اتشال خلاص: الدخول الاحتياطي اللي كان بينزّل كل اللاعبين ويقارن الـ PIN في المتصفح.
+           الدخول بقى من السيرفر و player_auth بس — مفيش أي مسار بيقرا PIN من مستند لاعب. */
+
 
         async function plhRetryAuthMigration(login, pin, expectedPlayerId) {
             const delays = [1500, 4000, 9000];
@@ -5442,23 +5426,15 @@ window.plhDebugRole = () => {
                         if (jd && jd.ok) { $("loginOk").textContent = "تم إرسال طلب انضمامك للمدير. لا ترسل رقمك السري في الطلب."; $("loginOk").classList.remove("hidden"); return; }
                     } catch (_) {}
                 }
-                const fallback = await plhLegacyLogin(rawName, enteredPin);
-                if (fallback.ok) return;
-                $("loginErr").textContent = `${failure.message} [${failure.code}] — ${fallback.message} [${fallback.code}]`;
+                /* مفيش دخول احتياطي من المتصفح: الدخول بيمشي على السيرفر و player_auth بس */
+                $("loginErr").textContent = `${failure.message} [${failure.code}]`;
             } catch (e) {
                 console.error("secure login", e);
                 if (e && e.plhKind === "credentials") { $("loginErr").textContent = `${e.message} [${e.plhCode || "AUTH-02"}]`; return; }
                 const failure = e && e.plhKind ? { kind: e.plhKind, code: e.plhCode, message: e.message } : plhClassifyLoginFailure(e && e.code, (e && e.message) || responseText, httpStatus);
                 if (failure.kind === "ratelimit") { $("loginErr").textContent = `${failure.message} [${failure.code}]`; return; }
                 if (failure.kind === "credentials") { $("loginErr").textContent = `${failure.message} [${failure.code}]`; return; }
-                try {
-                    const fallback = await plhLegacyLogin(rawName, enteredPin);
-                    if (fallback.ok) return;
-                    $("loginErr").textContent = `${failure.message} [${failure.code}] — ${fallback.message} [${fallback.code}]`;
-                } catch (legacyError) {
-                    const dbFailure = plhClassifyLoginFailure(legacyError && legacyError.code, legacyError && legacyError.message, 0);
-                    $("loginErr").textContent = `${failure.message} [${failure.code}] — تعذر الوصول لقاعدة بيانات الحسابات [${dbFailure.code === "NET-01" ? "DB-01" : dbFailure.code}]`;
-                }
+                $("loginErr").textContent = `${failure.message} [${failure.code}]`;
             } finally { btn.disabled = false; btn.textContent = oldText; }
         };
 

@@ -1,5 +1,5 @@
 {
-  "version": "2026.12.25.308",
-  "built": "2026-12-25T12:39:00Z",
-  "note": "Saving a file on the phone now works inside the app: the backup export goes through a real https URL instead of a blob, and a tap on any image or clip offers a save button. A successful player delete now writes an activity-log line naming the player and who did it. The PIN screen now shows the account server's own failure detail instead of only the generic sentence."
+  "version": "2026.12.25.309",
+  "built": "2026-12-25T12:51:00Z",
+  "note": "The PIN screen now shows the account server's full failure detail (420 characters instead of 150), so a rejected write names the exact field or document in the toast instead of the truncated prefix. Nothing else changed."
 }

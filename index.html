@@ -4636,7 +4636,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.25.308";
+        const PLH_APP_VERSION = "2026.12.25.309";
 
         /* ===== صور اللاعب والمدرب =====
            الصورة بتتحفظ في مستند اللاعب نفسه (avatar) بحجم صغير جداً، وصورة المدرب
@@ -11484,7 +11484,7 @@ window.renderRRAdmin = renderRRAdmin;
                 const msg = (result && (result.error || result.message)) || `سيرفر الحساب رفض الطلب (HTTP ${response.status}).`;
                 /* v308: السيرفر بيرجّع detail (HTTP code + نص الرفض). كنا بنرميه، فالشاشة كانت
                    بتقول "تعذر تحديث الرمز بأمان" من غير ما تقول السبب. */
-                const det = result && result.detail ? " — " + String(result.detail).slice(0, 150) : "";
+                const det = result && result.detail ? " — " + String(result.detail).slice(0, 420) : "";
                 return { ok: false, error: String(msg) + det, code: String((result && (result.code || "")) || ""), status: response.status };
             }
             const rcpt = plhPinReceipt(result, pid);

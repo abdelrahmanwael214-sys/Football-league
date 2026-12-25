@@ -1,1 +1,1 @@
-{"version":"2026.12.25.264","built":"2026-12-25T00:45:00Z","note":"notification-seen state declared before every reader (boot TDZ fixed); voting-gate day numbers on the Cairo calendar"}
+{"version":"2026.12.25.265","built":"2026-12-25T00:49:00Z","note":"quiz bank is built before the day's set is chosen (empty set fixed); plan expiry parsed strictly and the trial end derived from one start instant"}

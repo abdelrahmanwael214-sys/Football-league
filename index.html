@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.25.264">
+    <meta name="plh-build" content="2026.12.25.265">
     <meta name="mobile-web-app-capable" content="yes">
     <title>دوري المحترفين | Pro League Hub</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -4396,7 +4396,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.25.264";
+        const PLH_APP_VERSION = "2026.12.25.265";
         try { window.PLH_APP_VERSION = PLH_APP_VERSION; } catch (e) {}
         function plhVerNum(v) { return String(v || "").split(/[^0-9]+/).filter(Boolean).map(Number); }
         function plhVerNewer(remote, local) {
@@ -19541,6 +19541,9 @@ async function qzLoad() {
         }
     } catch (e) { qzSetId = qzSetId || QZ_SET_DEFAULT; }
     try { qzState.seen = await qzSeenLoad(me.id); } catch (e) { qzState.seen = new Set(); }
+    /* البنك لازم يتولد قبل ما نختار أسئلة النهاردة. كان بيتولد جوه qzStart بعد ما الاختيار
+       اتحسب على بنك فاضي، فاليوم كله بيطلع صفر سؤال وبتظهر «مفيش أسئلة». */
+    try { qzRefreshBank(); } catch (e) { console.warn("quiz bank load", e); }
     qzState.qs = qzDailySet(qzState.dayKey, qzState.seen, qzHash(qzSetId) % 997);
     qzState.phase = "loading";
     qzRender();
@@ -19554,8 +19557,9 @@ async function qzLoad() {
         /* النتيجة المحفوظة بترجع مع المحاولة — كانت بتتصفّر مع كل ريفريش */
         qzState.score = Number(qzState.attempt.score || 0);
         if (!Array.isArray(qzState.attempt.answers)) qzState.attempt.answers = [];
-        qzState.phase = "question";
-        qzStartTimer();
+        /* محاولة قديمة واقفة بعد آخر سؤال: تتحسب خلصت بدل ما الشاشة تقول «مفيش أسئلة» */
+        if (qzState.idx >= qzState.qs.length) { qzState.phase = "done"; }
+        else { qzState.phase = "question"; qzStartTimer(); }
     }
     else qzState.phase = "intro";
     qzRender();
@@ -19566,8 +19570,12 @@ async function qzStart() {
     if (qzState.attempt && qzState.attempt.status !== "cancelled") return QB.showToast("محاولتك النهاردة بدأت خلاص", true);
     /* حد الاختبارات اليومي حسب الخطة — العدّاد في موديول المدرب */
     try {
-        /* البنك بيتولد من الداتا الحالية قبل ما نختار أسئلة النهاردة */
+    /* البنك بيتولد من الداتا الحالية قبل ما نختار أسئلة النهاردة */
     try { qzRefreshBank(); } catch (e) {}
+    /* ولو الاختيار اللي اتحسب وقت الفتح كان فاضي، بيتحسب تاني بعد توليد البنك */
+    if (!qzState.qs || !qzState.qs.length) qzState.qs = qzDailySet(qzState.dayKey, qzState.seen, qzHash(qzSetId) % 997);
+    /* مفيش أسئلة = مفيش محاولة ومفيش خصم من حد الاختبارات اليومي */
+    if (!qzState.qs.length) return QB.showToast("الأسئلة لسه بتتحمّل — افتح الكويز تاني بعد لحظة", true);
     if (window.plhUsageGate && !(await window.plhUsageGate("quiz"))) return;
         if (window.plhUsageCharge) await window.plhUsageCharge("quiz");
     } catch (e) { console.warn("quiz usage", e); }
@@ -20663,12 +20671,42 @@ Object.assign(window, {
     const p = (C.settings && Array.isArray(C.settings.plans) && C.settings.plans.length) ? C.settings.plans : COACH_PLANS_DEFAULT;
     return p;
   }
+  /* نهاية الخطة كرقم ميلي‑ثانية، مهما كان شكل الرقم اللي اتخزن:
+     رقم، نص رقمي، {seconds}، أو Firestore Timestamp.
+     أي شكل مش مفهوم = منتهية. قبل كده Number(x) لو طلعت NaN كانت المقارنة بترجع false
+     والخطة تفضل شغالة للأبد — ده كان أوضح طريق لتجربة «مش بتخلص». */
+  function planEndMs(plan) {
+    if (!plan) return 0;
+    const v = plan.endsAt;
+    if (v == null) return 0;
+    let n = 0;
+    if (typeof v === "number") n = v;
+    else if (typeof v === "string") n = Number(v);
+    else if (typeof v === "object") {
+      if (typeof v.toMillis === "function") { try { n = Number(v.toMillis()) || 0; } catch (e) { n = 0; } }
+      else if (v.seconds != null) n = Number(v.seconds) * 1000 + Math.round((Number(v.nanoseconds) || 0) / 1e6);
+    }
+    if (!isFinite(n) || n <= 0) return 0;
+    return n;
+  }
+  /* نهاية التجربة: 24 ساعة بالظبط من لحظة البداية، والرقم بيتحسب في مكان واحد بس
+     علشان plan.endsAt و trialEndsAt يستحيل يختلفوا. */
+  function plhTrialEndMs(startMs) {
+    const s = Number(startMs) || Date.now();
+    return s + 24 * 60 * 60 * 1000;
+  }
+  /* تاريخ بالتقويم المصري للعرض بس (مش للحساب) */
+  function plhCairoDayText(ms) {
+    try { return new Intl.DateTimeFormat("ar-EG", { timeZone: "Africa/Cairo", day: "numeric", month: "numeric" }).format(new Date(Number(ms) || 0)); }
+    catch (e) { return ""; }
+  }
   /* الخطة السارية للاعب: لو انتهت بيرجع للمجاني لوحده */
   function coachActivePlan(p) {
     const c = (p && p.coach) || {};
     const pl = c.plan;
-    if (!pl || !pl.endsAt) return null;
-    if (Number(pl.endsAt) <= Date.now()) return null;
+    if (!pl) return null;
+    const end = planEndMs(pl);
+    if (!end || end <= Date.now()) return null;
     return pl;
   }
   /* ===== حدود الخطة: فويس / صور / اختبارات / كليبات — الصوت واحد مشترك بين اللاعب والمدرب ===== */
@@ -20680,7 +20718,8 @@ Object.assign(window, {
   }
   function coachTrialActive(p) {
     const c = (p && p.coach) || {};
-    const e = Number(c.trialEndsAt || 0);
+    /* نفس مصدر الحقيقة اللي الحدود بتقرا منه: موعد نهاية التجربة، ولو مش مكتوب نهاية الخطة */
+    const e = planEndMs({ endsAt: c.trialEndsAt }) || planEndMs(c.plan);
     return e > Date.now();
   }
   function coachPlanOf(p) {
@@ -20827,15 +20866,29 @@ Object.assign(window, {
     return false;
   }
   window.coachTrialStart = async () => {
-    const p = myPlayerDoc();
-    if (!p) return;
-    const c = p.coach || {};
+    const me = B.user;
+    if (!me) return;
+    const pid = String(C.pid || me.id || "");
+    if (!pid) return;
+    /* المستند نفسه لازم يكون متحمّل: علامة «التجربة اتاخدت» وموعد النهاية عليهم.
+       الكاش المحلي ممكن يكون فاضي وقت الضغط، وساعتها كانت التجربة تفتح تاني كل مرة. */
+    let p = (B.players || []).find(x => x && nid(x.id) === nid(pid));
+    if (!p) {
+      try {
+        const snap = await getDoc(doc(db, "players", pid));
+        if (snap.exists()) p = Object.assign({ id: snap.id }, snap.data() || {});
+      } catch (e) { p = null; }
+    }
+    if (!p) return B.showToast("بيانات حسابك لسه بتحمّل — جرّب تاني بعد لحظة", true);
     if (coachTrialUsed(p)) return B.showToast("جربت البرو قبل كده — التجربة مرة واحدة بس", true);
     if (coachActivePlan(p)) return B.showToast("عندك خطة شغالة خلاص", true);
+    /* بداية واحدة ونهاية واحدة: 24 ساعة بالظبط من نفس اللحظة، والرقم واحد في كل الحقول */
+    const start = Date.now();
+    const end = plhTrialEndMs(start);
     try {
-      await saveCoachField(C.pid || p.id, {
-        trialUsed: true, trialAt: Date.now(), trialUsedAt: Date.now(), trialEndsAt: Date.now() + 86400000,
-        plan: { id: "trial", name: "برو بلس (تجربة)", label: TRIAL_PLAN.label, price: 0, days: 1, min: TRIAL_PLAN.min, voice: TRIAL_PLAN.voice, img: TRIAL_PLAN.img, quiz: TRIAL_PLAN.quiz, clips: TRIAL_PLAN.clips, trial: true, pro: true, deep: true, startedAt: Date.now(), endsAt: Date.now() + 86400000 }
+      await saveCoachField(pid, {
+        trialUsed: true, trialAt: start, trialUsedAt: start, trialEndsAt: end,
+        plan: { id: "trial", name: "برو بلس (تجربة)", label: TRIAL_PLAN.label, price: 0, days: 1, min: TRIAL_PLAN.min, voice: TRIAL_PLAN.voice, img: TRIAL_PLAN.img, quiz: TRIAL_PLAN.quiz, clips: TRIAL_PLAN.clips, trial: true, pro: true, deep: true, startedAt: start, endsAt: end }
       });
       try { window.mkDialogClose(); } catch (e) {}
       try { proSync(); } catch (e) {}
@@ -23142,7 +23195,7 @@ Object.assign(window, {
           const leftMin = Math.round(st.left / 60 * 10) / 10;
           const vLim = (c.voiceLimit === undefined || c.voiceLimit === null || c.voiceLimit === "") ? "" : String(c.voiceLimit);
           return `<div class="co-adm-row co-adm-p">
-            <div class="co-adm-name">${esc(p.name || p.id)}<small>${st.open ? "مفتوح دايماً" : `استخدم ${usedMin} د • فاضل ${leftMin} د • ${st.daysUsed}/${st.days} يوم`}${(() => { const pl = coachActivePlan(p); return pl ? ` • خطة: ${esc(pl.name || pl.label)} لحد ${new Date(Number(pl.endsAt)).toLocaleDateString("ar-EG")}` : " • مجاني"; })()}</small>
+            <div class="co-adm-name">${esc(p.name || p.id)}<small>${st.open ? "مفتوح دايماً" : `استخدم ${usedMin} د • فاضل ${leftMin} د • ${st.daysUsed}/${st.days} يوم`}${(() => { const pl = coachActivePlan(p); return pl ? ` • خطة: ${esc(pl.name || pl.label)} لحد ${plhCairoDayText(planEndMs(pl))}` : " • مجاني"; })()}</small>
               <div class="co-use">${(() => {
                 const u = usageOf(p);
                 const row = (k, lab, unit) => {
@@ -23232,7 +23285,7 @@ Object.assign(window, {
     try { proSync(); } catch (e) {}
     try { p.coach = Object.assign({}, p.coach || {}, { plan: { id: plan.id, name: plan.name || "", label: plan.label, min: Number(plan.min) || 0, voice: Number(plan.voice), img: Number(plan.img), quiz: Number(plan.quiz), clips: Number(plan.clips), price: Number(plan.price) || 0, pro: true, deep: !!plan.deep, startedAt: now, endsAt } }); } catch (e) {}
     if (reqId) { try { await B.updateDoc(B.doc(B.db, "coach_sub_requests", reqId), { status: "active", activatedAt: now }); } catch (e) {} }
-    try { await B.pushNotification("coach", "✅ اشتراكك اتفعّل", `${plan.label} اتفعّل على حسابك لحد ${new Date(endsAt).toLocaleDateString("ar-EG")}.`, pid); } catch (e) {}
+    try { await B.pushNotification("coach", "✅ اشتراكك اتفعّل", `${plan.label} اتفعّل على حسابك لحد ${plhCairoDayText(endsAt)}.`, pid); } catch (e) {}
     B.showToast("الاشتراك اتفعّل");
     await coachSubsLoad();
     coachAdminRender();
@@ -23243,7 +23296,7 @@ Object.assign(window, {
     if (!plan) return;
     const p = (B.players || []).find(x => x && String(x.id) === String(pid)) || {};
     const endsAt = Date.now() + (Number(plan.days) || 0) * 86400000;
-    const endTxt = new Date(endsAt).toLocaleDateString("ar-EG");
+    const endTxt = plhCairoDayText(endsAt);
     window.mkDialog(`<div class="mk-dlg-h">تأكيد تفعيل برو</div>
       <div class="mk-prev" style="font-size:13px;color:#e2e8f0;text-align:center;line-height:2">
         اللاعب: <b>${esc(p.name || pid)}</b><br>
@@ -23438,7 +23491,8 @@ Object.assign(window, {
     const onPaid = !!(coachActivePlan(me) && Number((coachActivePlan(me) || {}).price) > 0);
     const trialActive = coachTrialActive(me);
     const trialLeftTxt = trialActive ? (() => {
-      const ms = Number((me.coach || {}).trialEndsAt) - Date.now();
+      const _cc = (me.coach || {});
+      const ms = (planEndMs({ endsAt: _cc.trialEndsAt }) || planEndMs(_cc.plan)) - Date.now();
       const h = Math.floor(ms / 3600000), m = Math.max(0, Math.floor((ms % 3600000) / 60000));
       return `${h} ساعة ${m} دقيقة`;
     })() : "";

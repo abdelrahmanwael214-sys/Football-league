@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.25.293">
+    <meta name="plh-build" content="2026.12.25.295">
 <script>
 /* الوضع محفوظ على الجهاز وبيتطبّق قبل أول رسم — مفيش وميض أبيض بعد اختياره */
 (function(){try{var t=localStorage.getItem("plh_theme");if(t!=="dark"&&t!=="light")t="light";document.documentElement.setAttribute("data-theme",t);if(t==="dark")document.documentElement.classList.add("plh-dark");}catch(e){}})();
@@ -1197,6 +1197,34 @@
             max-height: 60vh; overflow-y: auto; margin-top: 0 !important;
         }
         .plh-top-actions { display: flex; align-items: center; gap: 7px; flex-shrink: 0; }
+        /* منصة التتويج: كل ميدالية جوه صندوق مع اسمها — مفيش خلط بين الأسماء والميداليات */
+        .plh-podium { display:flex; flex-wrap:wrap; align-items:center; gap:6px; direction:rtl; margin-top:3px; }
+        .plh-podium-i { display:inline-flex; align-items:center; gap:5px; direction:rtl; unicode-bidi:isolate;
+            font-size:14.5px; font-weight:900; line-height:1.25; padding:2px 7px; border-radius:999px; }
+        .plh-podium-i .plh-podium-m { font-size:14px; line-height:1; }
+        .plh-podium-i .plh-podium-n { unicode-bidi:isolate; }
+        .plh-podium-i.gold { color:#8a5a06; background:rgba(245,158,11,.14); border:1px solid rgba(245,158,11,.45); }
+        .plh-podium-i.silver { color:#334155; background:rgba(148,163,184,.16); border:1px solid rgba(148,163,184,.5); }
+        .plh-podium-i.bronze { color:#7c2d12; background:rgba(180,83,9,.14); border:1px solid rgba(180,83,9,.4); }
+        html[data-theme="dark"] .plh-podium-i.gold { color:#fde68a; background:rgba(245,158,11,.18); border-color:rgba(245,158,11,.5); }
+        html[data-theme="dark"] .plh-podium-i.silver { color:#e2e8f0; background:rgba(148,163,184,.16); border-color:rgba(148,163,184,.42); }
+        html[data-theme="dark"] .plh-podium-i.bronze { color:#fcd9b6; background:rgba(180,83,9,.18); border-color:rgba(180,83,9,.46); }
+        .plh-podium-r { font-size:10px; font-weight:900; opacity:.9; padding-inline-start:6px; border-inline-start:1px solid currentColor; }
+        .plh-podium-h { font-size:12px; font-weight:800; color:#8a5a06; }
+        /* ===== تباين الوضع الفاتح: اللافتات الصغيرة ما تبقاش رمادي فاتح على كارت أبيض ===== */
+        html:not([data-theme="dark"]) .plh-lbl,
+        html:not([data-theme="dark"]) .plh-tile .plh-lbl { color:#46587a !important; }
+        html:not([data-theme="dark"]) .plh-eyebrow { color:#33507d !important; }
+        html:not([data-theme="dark"]) .plh-hero p { color:#33445e !important; }
+        html:not([data-theme="dark"]) .plh-hero-in p { color:#33445e !important; }
+        html:not([data-theme="dark"]) .plh-row-hl .plh-lbl,
+        html:not([data-theme="dark"]) .plh-hl-sub,
+        html:not([data-theme="dark"]) .plh-hl-meta { color:#46587a !important; }
+        html:not([data-theme="dark"]) .mk-sub,
+        html:not([data-theme="dark"]) .sec-sub,
+        html:not([data-theme="dark"]) .plh-sub { color:#4a5a78 !important; }
+        html:not([data-theme="dark"]) .field label { color:#3f4f6b !important; }
+        html[data-theme="dark"] .plh-podium-h { color:#fde68a; }
         /* ===== صور اللاعب والمدرب ===== */
         .plh-photo-row { display:flex; align-items:center; gap:12px; margin-top:6px; }
         .plh-photo-prev { width:72px; height:72px; border-radius:18px; flex:0 0 72px; display:flex; align-items:center; justify-content:center;
@@ -4524,7 +4552,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.25.293";
+        const PLH_APP_VERSION = "2026.12.25.295";
 
         /* ===== صور اللاعب والمدرب =====
            الصورة بتتحفظ في مستند اللاعب نفسه (avatar) بحجم صغير جداً، وصورة المدرب
@@ -4650,14 +4678,17 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         window.plhBindPhotoInputs = plhBindPhotoInputs;
         /* الصورة بتتطبق على شاشة المدرب أول ما ترسم */
         try {
-            let _photoT = 0;
+            let _photoT = 0, _photoBusy = false;
             const _photoSync = () => {
                 clearTimeout(_photoT);
                 _photoT = setTimeout(() => {
+                    if (_photoBusy) return;
+                    _photoBusy = true;
                     try { plhCoachPhotoApply(); } catch (e) {}
                     try { plhBindPhotoInputs(); } catch (e) {}
                     try { plhMemberPhotoPaint(); } catch (e) {}
                     try { plhMyPhotoPaint(); } catch (e) {}
+                    _photoBusy = false;
                 }, 180);
             };
             const _mo = new MutationObserver(_photoSync);
@@ -8096,7 +8127,8 @@ window.renderRRAdmin = renderRRAdmin;
             const area = $("standingsContent"), champArea = $("champBannerArea"), comp = getActiveComp();
             if (!comp) { champArea.innerHTML = ""; area.innerHTML = `<div class="panel"><div class="empty">اختر أو أنشئ بطولة أولاً.</div></div>`; return; }
 
-            champArea.innerHTML = comp.championName ? `<div class="champ-banner"><div><div style="font-size:12px;color:#fde68a;font-weight:700;">منصة التتويج: ${esc(comp.name)}</div><div style="font-size:18px;font-weight:900;">🥇 ${esc(comp.championName)}${comp.secondName ? ` • 🥈 ${esc(comp.secondName)}` : ""}${comp.thirdName ? ` • 🥉 ${esc(comp.thirdName)}` : ""}</div></div><div style="display:flex;gap:7px;"><button class="btn btn-gold btn-sm" onclick="openCupModal('${comp.id}')">الكأس 🏆</button><button class="btn btn-emerald btn-sm" onclick="openCert('${escJs(comp.championName)}','${escJs(comp.name)}','البطل - المركز الأول')">الشهادة</button></div></div>` : "";
+            const _pod = (n, m, cls, rank) => n ? `<span class="plh-podium-i ${cls}"><span class="plh-podium-m">${m}</span><span class="plh-podium-n">${esc(n)}</span><span class="plh-podium-r">${rank}</span></span>` : "";
+            champArea.innerHTML = comp.championName ? `<div class="champ-banner"><div><div class="plh-podium-h">منصة التتويج: ${esc(comp.name)}</div><div class="plh-podium">${_pod(comp.championName, "🥇", "gold", "الأول")}${_pod(comp.secondName, "🥈", "silver", "الثاني")}${_pod(comp.thirdName, "🥉", "bronze", "الثالث")}</div></div><div style="display:flex;gap:7px;"><button class="btn btn-gold btn-sm" onclick="openCupModal('${comp.id}')">الكأس 🏆</button><button class="btn btn-emerald btn-sm" onclick="openCert('${escJs(comp.championName)}','${escJs(comp.name)}','البطل - المركز الأول')">الشهادة</button></div></div>` : "";
 
             const admin = isAdminUser(), compMatches = matchesCache.filter(m => m.compId === comp.id), parts = comp.participants || [];
             if (comp.type === "league") {
@@ -25675,7 +25707,7 @@ html[data-theme="dark"] body::before{
     linear-gradient(180deg,#0e1626,#0b1220 60%,#090f1b)!important;
 }
 html[data-theme="dark"] .plh-side{background:linear-gradient(180deg,#131c2c 0%,#101828 100%)!important}
-html[data-theme="dark"] .plh-top{background:rgba(22,31,48,.94)!important}
+html[data-theme="dark"] .plh-top{background:#141d2c!important;border-color:#2c3a51!important;box-shadow:0 9px 28px rgba(0,0,0,.55)!important}
 html[data-theme="dark"] #mainApp,html[data-theme="dark"] .plh-main{background:transparent!important}
 html[data-theme="dark"] img,html[data-theme="dark"] video,html[data-theme="dark"] canvas{filter:none}
 /* عناصر لونها براند في الفاتح: في الليلي بتفضل براند بس بدرجة أهدى */
@@ -25732,7 +25764,6 @@ html[data-theme="dark"] .trh-cta{color:#e8eef7!important}
 html[data-theme="dark"] .trh-shape-btn.active{border-color:#2c3a51!important}
 html[data-theme="dark"] .trh-card:not(.is-empty)::after{background:linear-gradient(90deg, rgba(255,255,255,0.000), rgba(255,255,255,0.062), rgba(255,255,255,0.000))!important}
 html[data-theme="dark"] .trh-museum::after{background:linear-gradient(105deg, rgba(255,255,255,0.000), rgba(253,224,71,.055) 48%, rgba(255,255,255,0.000) 92%)!important}
-html[data-theme="dark"] .plh-brand-name{background:linear-gradient(180deg, #141d2c 20%, #1f2b3d 100%)!important}
 html[data-theme="dark"] .plh-brand-sub{color:#a9bad0!important}
 html[data-theme="dark"] .plh-nav .nav-tab.active{box-shadow:inset 0 1px 0 rgba(255,255,255,.22), 0 0 26px -12px rgba(0,0,0,0.600)!important}
 html[data-theme="dark"] .plh-top{box-shadow:0 10px 30px -18px rgba(0,0,0,0.600), inset 0 1px 0 rgba(255,255,255,.07)!important}
@@ -25742,24 +25773,20 @@ html[data-theme="dark"] .plh-iconbtn .notif-count{box-shadow:0 0 12px rgba(0,0,0
 html[data-theme="dark"] .plh-hero{box-shadow:var(--plh-rim), 0 26px 60px -30px rgba(0,0,0,0.600), 0 0 70px -26px rgba(0,0,0,0.600)!important}
 html[data-theme="dark"] .plh-eyebrow{box-shadow:inset 0 1px 0 rgba(255,255,255,.28), 0 0 20px -10px rgba(0,0,0,0.600)!important}
 html[data-theme="dark"] .plh-hero h1{text-shadow:0 2px 20px rgba(0,0,0,0.600), 0 0 34px rgba(0,0,0,0.600)!important}
-html[data-theme="dark"] .plh-wordmark{background:linear-gradient(180deg, #182233 0%, #ffd66b 40%, #e8a233 72%, #1b2637 100%)!important}
 html[data-theme="dark"] .plh-hero p{text-shadow:0 1px 10px rgba(0,0,0,0.600)!important}
 html[data-theme="dark"] .plh-btn{box-shadow:inset 0 0 0 1px rgba(255,255,255,.16), inset 0 1px 0 rgba(255,255,255,.34), inset 0 -3px 10px rgba(0,0,0,0.600), 0 12px 24px -14px rgba(0,0,0,0.600)!important}
 html[data-theme="dark"] .plh-btn::after{background:linear-gradient(90deg, rgba(255,255,255,0.000), rgba(255,255,255,0.100), rgba(255,255,255,0.000))!important}
 html[data-theme="dark"] .plh-btn-primary{box-shadow:inset 0 0 0 1px rgba(196,181,253,.55), inset 0 1px 0 rgba(255,255,255,.45), 0 16px 30px -14px rgba(0,0,0,0.600), 0 0 34px -10px rgba(0,0,0,0.600)!important}
 html[data-theme="dark"] .plh-btn-ghost{box-shadow:inset 0 0 0 1px rgba(255,255,255,.14), inset 0 1px 0 rgba(255,255,255,.18), 0 12px 24px -16px rgba(0,0,0,0.600)!important}
 html[data-theme="dark"] .plh-tile .plh-ti{box-shadow:inset 0 1px 0 rgba(255,255,255,.3), 0 0 20px -10px var(--tc, rgba(0,0,0,0.600))!important}
-html[data-theme="dark"] .plh-tile .plh-num{background:linear-gradient(180deg, #182233, #ffd66b 42%, #e8a233 70%, #1b2637)!important}
 html[data-theme="dark"] .plh-hl{box-shadow:var(--plh-rim), var(--plh-shadow), 0 0 40px -22px var(--hc, rgba(0,0,0,0.600))!important}
 html[data-theme="dark"] .plh-checkin{border:1px solid rgba(255,255,255,0.200)!important}
 html[data-theme="dark"] .plh-comp::after{background:linear-gradient(90deg, rgba(255,255,255,0.000), rgba(255,255,255,0.045), rgba(255,255,255,0.000))!important}
-html[data-theme="dark"] .plh-comp-prize{background:linear-gradient(180deg, #182233, #ffd66b 45%, #e8a233 72%, #1b2637)!important}
 html[data-theme="dark"] .plh-rk.r1{background:linear-gradient(180deg, #1b2637, #ffd66b 50%, #c98a1b)!important}
 html[data-theme="dark"] .plh-rk.r2{color:#e8eef7!important;background:linear-gradient(180deg, #182233, #243146 50%, #6b768f)!important}
 html[data-theme="dark"] .plh-rk.r3{color:#e8eef7!important;background:linear-gradient(180deg, #1f2b3d, #d98a4b 50%, #8a4a1c)!important}
 html[data-theme="dark"] .plh-news-thumb{box-shadow:inset 0 0 0 1px rgba(255,255,255,.08), 0 0 22px -12px rgba(0,0,0,0.600)!important}
 html[data-theme="dark"] .plh-frow em{color:#a9bad0!important}
-html[data-theme="dark"] .plh-drawer .plh-drawer-name{background:linear-gradient(180deg, #141d2c 20%, #1f2b3d 100%)!important}
 html[data-theme="dark"] .plh-drawer .plh-drawer-sub{color:#a9bad0!important}
 html[data-theme="dark"] .plh-drawer .drawer-item.active{box-shadow:inset 0 1px 0 rgba(255,255,255,.22), 0 0 26px -12px rgba(0,0,0,0.600)!important}
 html[data-theme="dark"] .plh-hero::after{background:linear-gradient(90deg, rgba(255,255,255,0.000), rgba(255,255,255,0.056) 45%, rgba(255,255,255,0.017) 62%, rgba(255,255,255,0.000))!important}
@@ -26114,6 +26141,7 @@ html[data-theme="dark"] .plh-rep-btn button{box-shadow:0 6px 14px rgba(0,0,0,0.6
 html[data-theme="dark"] .plh-opp-btn{background:#1f2b3d!important;border:1px solid #2c3a51!important;color:#e8eef7!important}
 html[data-theme="dark"] .plh-prize-line{box-shadow:0 4px 12px rgba(0,0,0,0.550)!important}
 html[data-theme="dark"] .plh-pack-pro{box-shadow:0 0 0 1.5px rgba(252,211,77,.55),0 14px 30px rgba(0,0,0,0.600)!important}
+html[data-theme="dark"] #drawer .plh-drawer-name,html[data-theme="dark"] .plh-brand-name,html[data-theme="dark"] .plh-comp-prize,html[data-theme="dark"] .plh-drawer .plh-drawer-name,html[data-theme="dark"] .plh-tile .plh-num,html[data-theme="dark"] .plh-tile.v4 .plh-num,html[data-theme="dark"] .plh-wordmark{-webkit-background-clip:text!important;background-clip:text!important;-webkit-text-fill-color:transparent!important}
 html[data-theme="dark"] [style*="color:#64748b"]{color:#e6edf7!important}
 html[data-theme="dark"] [style*="color: #64748b"]{color:#e6edf7!important}
 html[data-theme="dark"] [style*="color:#64748B"]{color:#e6edf7!important}

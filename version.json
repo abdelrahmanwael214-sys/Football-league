@@ -1,5 +1,5 @@
 {
-  "version": "2026.12.25.293",
-  "built": "2026-12-25T10:12:00Z",
-  "note": "Rollback to 2026.12.25.293: .294 left the app stuck on the splash screen on cold load. Restores the last build known to boot (dark mode fixes temporarily withdrawn)."
+  "version": "2026.12.25.295",
+  "built": "2026-12-25T11:17:00Z",
+  "note": "Fixes the .294 splash hang (photo observer ran unthrottled on every DOM change and locked the main thread) and keeps the .294 dark-mode fixes: gradient text restored, opaque top bar, podium medal/name pairing, darker light-theme labels"
 }

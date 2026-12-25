@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.25.295">
+    <meta name="plh-build" content="2026.12.25.296">
 <script>
 /* الوضع محفوظ على الجهاز وبيتطبّق قبل أول رسم — مفيش وميض أبيض بعد اختياره */
 (function(){try{var t=localStorage.getItem("plh_theme");if(t!=="dark"&&t!=="light")t="light";document.documentElement.setAttribute("data-theme",t);if(t==="dark")document.documentElement.classList.add("plh-dark");}catch(e){}})();
@@ -628,6 +628,13 @@
 
         .active-comp-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 9px; background: rgba(15, 25, 42, 0.88); border: 1px solid rgba(16,185,129,0.35); border-radius: 16px; padding: 10px 14px; margin-bottom: 13px; }
         .active-comp-bar select { width: auto; min-width: 210px; padding: 8px 12px; font-size: 13.5px; }
+        /* شرائط الموسم/المسابقة: الشارات الطويلة كانت بتخرج بره الكارت لأنها nowrap،
+           والصف كان بيتزحلق جنب الـ select. الصف بياخد سطر كامل والشارة بتلف جواه. */
+        .season-strip, .active-comp-bar { align-items: stretch; }
+        .season-strip > div, .active-comp-bar > div { flex: 1 1 100%; min-width: 0; align-items: center; justify-content: flex-start; }
+        .season-strip .badge, .active-comp-bar .badge { white-space: normal; max-width: 100%; text-align: center; line-height: 1.55; overflow-wrap: anywhere; }
+        .season-strip select, .active-comp-bar select { max-width: 100%; }
+        .season-strip > div > span:first-child, .active-comp-bar > div > span:first-child { flex-shrink: 0; }
 
         /* ===== ADMIN TABS ===== */
         .admin-tabs { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 6px; margin-bottom: 14px; -webkit-overflow-scrolling: touch; scrollbar-width: none; }
@@ -1197,6 +1204,8 @@
             max-height: 60vh; overflow-y: auto; margin-top: 0 !important;
         }
         .plh-top-actions { display: flex; align-items: center; gap: 7px; flex-shrink: 0; }
+        /* الشريط العلوي ثابت: أي قفزة لقسم لازم توقف تحته مش جواه */
+        .sec, .panel, [data-sec] { scroll-margin-top: 84px; }
         /* منصة التتويج: كل ميدالية جوه صندوق مع اسمها — مفيش خلط بين الأسماء والميداليات */
         .plh-podium { display:flex; flex-wrap:wrap; align-items:center; gap:6px; direction:rtl; margin-top:3px; }
         .plh-podium-i { display:inline-flex; align-items:center; gap:5px; direction:rtl; unicode-bidi:isolate;
@@ -1771,7 +1780,7 @@ table{color:#263e59!important}th{background:#edf5ff!important;color:#24527f!impo
  #mobileDock .dock-item svg{width:19px;height:19px}
  #mobileDock .dock-item.active{background:#eaf4ff;color:#126bc1;box-shadow:inset 0 0 0 1px #d5e8fb}
  .plh-main{padding-bottom:calc(96px + env(safe-area-inset-bottom,0px))!important}
- .plh-top{top:5px!important}
+ .plh-top{top:0!important;border-radius:0 0 18px 18px!important}
 }
 @media(min-width:901px){#mobileDock{display:none!important}}
 @media(prefers-reduced-motion:no-preference){.card,.plh-card,.stat-card,.match-card,.comp-card,.nav-tab,.dock-item{transition:transform .18s ease,box-shadow .18s ease,background .18s ease}.card:hover,.plh-card:hover,.stat-card:hover{transform:translateY(-2px);box-shadow:0 13px 30px rgba(35,76,122,.09)!important}}
@@ -3508,6 +3517,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
                                 <div id="adminPinTargetLine" style="font-size:12px;font-weight:800;color:#526d8e;margin:2px 0 7px;">
                                     الرمز الحالي: <span id="adminCurrentPin" style="font-weight:900;">—</span>
                                 </div>
+                                <div id="adminRevealPinNote" style="display:none;font-size:12px;font-weight:800;color:#526d8e;margin:0 0 7px;line-height:1.6;"></div>
                                 <div id="adminRevealPinRow" style="display:flex;align-items:center;gap:8px;margin:0 0 7px;flex-wrap:wrap;">
                                     <button id="adminRevealPinBtn" class="btn btn-purple btn-sm" type="button" style="white-space:nowrap;">👁️ إظهار الرمز</button>
                                     <span id="adminRevealPinOut" style="font-weight:900;font-size:17px;letter-spacing:3px;color:#fcd34d;direction:ltr;font-family:monospace;"></span>
@@ -4552,7 +4562,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.25.295";
+        const PLH_APP_VERSION = "2026.12.25.296";
 
         /* ===== صور اللاعب والمدرب =====
            الصورة بتتحفظ في مستند اللاعب نفسه (avatar) بحجم صغير جداً، وصورة المدرب
@@ -10949,7 +10959,7 @@ window.renderRRAdmin = renderRRAdmin;
         function plhAdminShowCurrentPin() {
             const el = $("adminCurrentPin");
             if (!el) return;
-            el.textContent = "لا نعرض رموز PIN. استخدم حقل تغيير PIN لتعيين رمز جديد؛ سيُحفظ مشفرًا على الخادم.";
+            el.textContent = "مش بيتعرض هنا — عيّن رمز جديد من الخانة تحت لو محتاج تغيّره.";
         }
         window.plhAdminShowCurrentPin = plhAdminShowCurrentPin;
         /* ===== شرح أخطاء الخادم =====
@@ -11004,6 +11014,30 @@ window.renderRRAdmin = renderRRAdmin;
            الـ console، مش بيتحفظ في localStorage ولا في أي cache، وبيتمسح أول ما
            المدير يغيّر العضو أو يدوس إخفاء أو تعدّي دقيقتين. */
         let plhRevealPinBusy = false, plhRevealPinTimer = null;
+        /* الأعضاء اللي السيرفر قال إن رمزهم القديم مش قابل للعرض. الزرار بيختفي ليهم
+           ومش بيرجع غير لما نغيّر العضو — مفيش وعد بحاجة السيرفر مش هيقدر يعملها. */
+        const plhRevealPinNoOld = new Set();
+        const PLH_PIN_NOTE = "الرمز الحالي مش متاح للعرض — الرمز اللي متخزن على الخادم مش قابل للفك. عيّن رمز جديد من الخانة تحت.";
+        function plhRevealPinRefresh() {
+            const sel = $("adminPinPlayerSel");
+            const pid = sel ? String(sel.value || "") : "";
+            const btn = $("adminRevealPinBtn"), note = $("adminRevealPinNote");
+            const blocked = Boolean(pid) && plhRevealPinNoOld.has(pid);
+            if (btn) btn.style.display = blocked ? "none" : "";
+            if (note) {
+                if (blocked) { note.textContent = PLH_PIN_NOTE; note.style.display = ""; }
+                else note.style.display = "none";
+            }
+        }
+        window.plhRevealPinRefresh = plhRevealPinRefresh;
+        function plhRevealPinNotAvailable() {
+            const sel = $("adminPinPlayerSel");
+            const pid = sel ? String(sel.value || "") : "";
+            if (pid) plhRevealPinNoOld.add(pid);
+            plhRevealPinRefresh();
+            try { plhFocusPinChange(); } catch (e) {}
+        }
+        window.plhRevealPinNotAvailable = plhRevealPinNotAvailable;
         function plhRevealPinClear() {
             try { if (plhRevealPinTimer) { clearTimeout(plhRevealPinTimer); plhRevealPinTimer = null; } } catch (e) {}
             const out = $("adminRevealPinOut"), btn = $("adminRevealPinBtn");
@@ -11055,8 +11089,12 @@ window.renderRRAdmin = renderRRAdmin;
                     const _code = String((result && result.code) || "").trim().toUpperCase();
                     const why = plhRevealPinWhy(_code, (result && (result.error || result.message)) || ("سيرفر الحساب رفض الطلب (HTTP " + response.status + ")."));
                     plhRevealPinClear();
+                    if (_code === "PIN_NOT_AVAILABLE" || _code === "PIN_DECRYPT_FAILED" || _code === "PIN_REVEAL_DISABLED") {
+                        /* حالة معروفة: مفيش رمز قديم ممكن يظهر. سطر هادي بدل خطأ أحمر */
+                        plhRevealPinNotAvailable();
+                        return;
+                    }
                     showToast(why, true);
-                    if (_code === "PIN_NOT_AVAILABLE" || _code === "PIN_DECRYPT_FAILED") { try { plhFocusPinChange(); } catch (e) {} }
                     return;
                 }
                 const pin = String(result.pin || "").trim();
@@ -11066,6 +11104,7 @@ window.renderRRAdmin = renderRRAdmin;
                 }
                 out = $("adminRevealPinOut");
                 if (out) { out.textContent = pin; out.dataset.shown = "1"; }
+                const _note = $("adminRevealPinNote"); if (_note) _note.style.display = "none";
                 if (btn) btn.textContent = "🙈 إخفاء الرمز";
                 try { plhRevealPinTimer = setTimeout(() => { plhRevealPinClear(); }, 120000); } catch (e) {}
             } finally {
@@ -11079,7 +11118,7 @@ window.renderRRAdmin = renderRRAdmin;
             try { await plhRevealPinRun(); }
             catch (e) { plhRevealPinClear(); showToast("الإظهار ما تمّش — جرّب تاني.", true); }
         };
-        if ($("adminPinPlayerSel")) $("adminPinPlayerSel").addEventListener("change", () => { try { plhRevealPinClear(); } catch (e) {} });
+        if ($("adminPinPlayerSel")) $("adminPinPlayerSel").addEventListener("change", () => { try { plhRevealPinClear(); } catch (e) {} try { plhRevealPinRefresh(); } catch (e) {} });
         /* المسابقة اللي المدير بيديرها: اختيار مستقل عن "المسابقة النشطة" اللي بتظهر للاعبين */
         const PLH_ADMIN_COMP_KEY = "plh_admin_comp";
         let adminCompId = (() => { try { return String(localStorage.getItem(PLH_ADMIN_COMP_KEY) || ""); } catch (e) { return ""; } })();
@@ -11111,6 +11150,7 @@ window.renderRRAdmin = renderRRAdmin;
                         pinSel.value = (prevPts && playersCache.some(p => p.id === prevPts)) ? prevPts : (playersCache[0] ? playersCache[0].id : "");
                     }
                     try { plhAdminPinTargetLine(); } catch (e) {}
+                    try { plhRevealPinRefresh(); } catch (e) {}
                 }
             } catch (e) {}
             if (prevSquad && playersCache.some(p => p.id === prevSquad)) $("adminSquadPlayerSel").value = prevSquad;

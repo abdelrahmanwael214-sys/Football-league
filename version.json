@@ -1,5 +1,5 @@
 {
-  "version": "2026.12.25.295",
-  "built": "2026-12-25T11:17:00Z",
-  "note": "Fixes the .294 splash hang (photo observer ran unthrottled on every DOM change and locked the main thread) and keeps the .294 dark-mode fixes: gradient text restored, opaque top bar, podium medal/name pairing, darker light-theme labels"
+  "version": "2026.12.25.296",
+  "built": "2026-12-25T11:28:00Z",
+  "note": "PIN: reveal only when the server can actually produce the code, a neutral line instead of a red error when it cannot, and the old value no longer promised. Season and competition strips: long badges wrap inside the card instead of spilling out, and each row takes its own line. Sticky top bar sits flush at the top and anchored jumps stop below it."
 }

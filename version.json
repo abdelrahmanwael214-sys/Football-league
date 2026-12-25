@@ -1,1 +1,1 @@
-{"version":"2026.12.25.269","built":"2026-12-25T01:01:00Z","note":"one fee constant decides both the charge and every label; what sellers receive is unchanged"}
+{"version":"2026.12.25.270","built":"2026-12-25T01:02:00Z","note":"cost basis shrinks with a partial sale, so profit and the player's cut are computed on the remaining holding"}

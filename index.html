@@ -4636,7 +4636,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.25.313";
+        const PLH_APP_VERSION = "2026.12.25.314";
 
         /* ===== صور اللاعب والمدرب =====
            الصورة بتتحفظ في مستند اللاعب نفسه (avatar) بحجم صغير جداً، وصورة المدرب
@@ -18268,7 +18268,12 @@ async function mkRequestBuy(playerId, pctWanted) {
             }
         } catch (e) {}
         B.showToast(`طلبك راح للمدير: ${pct}% من ${pl.name} بـ ${money(cost)}`);
-    } catch (e) { console.warn("request buy", e); B.showToast("الطلب ماحصلش — جرّب تاني", true); }
+    } catch (e) {
+        /* v314: السبب الحقيقي على الشاشة — الرسالة العامة كانت بتخفي رد قاعدة البيانات */
+        console.warn("request buy", e);
+        const _det = String((e && (e.message || e)) || "خطأ غير معروف").slice(0, 220);
+        B.showToast("الطلب ماحصلش — جرّب تاني | " + _det, true);
+    }
     finally { mkRender(); }
 }
 /* تنفيذ الشراء بعد موافقة المدير */
@@ -18920,15 +18925,21 @@ function mkWhyMovedHTML(playerId) {
     const all = S.history[playerId] || [];
     const rows = all.filter(x => x && x.reason).slice(-8).reverse();
     if (!rows.length) return "";
+    /* خريطة السعر السابق لكل نقطة، بالترتيب الزمني */
+    const prevPriceOf = {};
+    try {
+        const asc = all.filter(x => x && Number(x.price) > 0).slice().sort((a, b) => Number(a.ts) - Number(b.ts));
+        for (let i = 1; i < asc.length; i++) prevPriceOf[String(asc[i].ts)] = Number(asc[i - 1].price);
+    } catch (e) {}
     return `<div class="mk-mine" style="border-color:#38bdf8">
         <div class="mk-mine-h">ليه السعر اتحرك</div>
         ${rows.map(x => {
             const d = x.delta == null || isNaN(Number(x.delta)) ? null : Number(x.delta);
-            /* v313: النسبة بقت من السعر اللي قبله. قبل كده كانت delta (فرق بالنقاط) بتتضرب ×100،
-               فطلعت أرقام زي +12763% و-1100% على حركة 20% سقفها. */
-            const prevPx = Number(x.price) - (d || 0);
-            const pctMove = (d != null && prevPx > 0) ? (d / prevPx) * 100 : 0;
-            const dTxt = d == null ? "" : (pctMove > 0 ? "+" : (pctMove < 0 ? "−" : "")) + (Math.round(Math.abs(pctMove) * 100) / 100) + "%";
+            /* v314: النسبة بتتحسب من السعر اللي قبله في نفس السلسلة، مش من delta —
+               لأن delta متخزنة أحيانًا كنسبة وأحيانًا كفرق نقاط، فمفيش معادلة واحدة تصلح للكل. */
+            const prevPx = prevPriceOf[String(x.ts)];
+            const pctMove = (prevPx > 0 && Number(x.price) > 0) ? ((Number(x.price) - prevPx) / prevPx) * 100 : null;
+            const dTxt = pctMove == null ? "" : (pctMove > 0 ? "+" : (pctMove < 0 ? "−" : "")) + (Math.round(Math.abs(pctMove) * 100) / 100) + "%";
             const col = d == null || Math.abs(d) < 0.00005 ? "#94a3b8" : (d > 0 ? "#6ee7b7" : "#fca5a5");
             const when = new Date(Number(x.ts) || 0).toLocaleString("ar-EG", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
             return `<div class="mk-mine-row">

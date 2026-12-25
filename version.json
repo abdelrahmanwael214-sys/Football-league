@@ -1,5 +1,5 @@
 {
-  "version": "2026.12.25.313",
-  "built": "2026-12-25T13:37:00Z",
-  "note": "The buy request now saves (a new row no longer sends an empty created_at, which the database refused). The app updates itself when a newer build is on the server. Price-history percentages are computed from the previous price instead of the raw point difference."
+  "version": "2026.12.25.314",
+  "built": "2026-12-25T13:45:00Z",
+  "note": "The buy failure now shows the real error from the database on screen instead of a generic sentence. Price-history percentages are computed from the previous price in the series."
 }

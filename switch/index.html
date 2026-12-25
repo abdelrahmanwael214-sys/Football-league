@@ -4349,6 +4349,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const PLH_STORE = new URLSearchParams(location.search).get("store")
             || localStorage.getItem("plh_store") || "pg";
         try { localStorage.setItem("plh_store", PLH_STORE); } catch (e) {}
+        window.PLH_STORE_MODE = PLH_STORE;
         const PLH_FS = PLH_FS_MOD;
         const PLH_D = PLH_STORE === "pg" ? PLH_SHIM : PLH_FS;
         if (PLH_STORE === "pg") PLH_D.configure({
@@ -17947,7 +17948,14 @@ async function mkDistribute(playerId, deltaPoints, reason) {
 
 /* ---------- الشراء ---------- */
 /* أي طلب استثمار بيروح للمدير — مفيش شراء من غير موافقته */
+/* سوق الانتقالات لسه مش متوصل بالداتابيز الجديدة: نقولها بصراحة بدل رسالة صلاحيات خام */
+function mkPgLocked() {
+    if (window.PLH_STORE_MODE !== "pg") return false;
+    try { B.showToast("سوق الانتقالات مقفول في النسخة الجديدة لحد ما نفعّله — باقي التطبيق شغال عادي", true); } catch (e) {}
+    return true;
+}
 async function mkRequestBuy(playerId, pctWanted) {
+    if (mkPgLocked()) return;
     const me = B.user;
     if (!me) return B.showToast("سجّل دخول الأول", true);
     const st = S.prices[playerId];
@@ -18074,6 +18082,7 @@ async function mkSetBuybacksFrozen(on) {
 }
 /* المدير بيوقف طلب شراء رجوع واحد قبل ما المستثمر يوافق: الطلب بيتقفل ومفيش حاجة بتتحرك */
 async function mkBlockBuyback(reqId) {
+    if (mkPgLocked()) return;
     if (!B.isAdmin()) return B.showToast("للمدير بس", true);
     const req = (S.requests || []).find(x => x.id === reqId);
     if (!req || req.type !== "buyback") return B.showToast("الطلب مش موجود", true);
@@ -18096,6 +18105,7 @@ async function mkToggleBuybacksFrozen() {
     try { if (window.mkAdminRender) window.mkAdminRender(); } catch (e) {}
 }
 async function mkMaybeExecute(req) {
+    if (mkPgLocked()) return;
     if (!req || !mkReqReady(req) || req.status === "executed") return false;
     const bId0 = mkRealPlayerId(req.investorId) || mkRealPlayerId(req.investorName);
     const sId0 = mkRealPlayerId(req.playerId) || mkRealPlayerId(req.playerName);
@@ -18113,6 +18123,7 @@ async function mkMaybeExecute(req) {
     return true;
 }
 async function mkAdminDecide(reqId, decision) {
+    if (mkPgLocked()) return;
     const req = (S.requests || []).find(x => x.id === reqId);
     if (!req || req.status !== "pending") return B.showToast("الطلب مش موجود", true);
     if (req.type === "buyback") return B.showToast("ده طلب شراء رجوع — المستثمر هو اللي بيوافق، وانت تقدر توقفه", true);
@@ -18135,6 +18146,7 @@ async function mkAdminDecide(reqId, decision) {
     try { if (window.mkAdminRender) window.mkAdminRender(); } catch (e) {}
 }
 async function mkPlayerDecide(reqId, decision) {
+    if (mkPgLocked()) return;
     const req = (S.requests || []).find(x => x.id === reqId);
     if (!req || req.status !== "pending") return;
     req.playerDecision = decision === "refused" ? "refused" : "approved";
@@ -18158,6 +18170,7 @@ async function mkPlayerDecide(reqId, decision) {
 /* طلب على حصة مستثمر معيّن بسعر السوق الحالي. المستثمر هو اللي بيوافق أو يرفض،
    ولو رفض أو سكت مفيش حاجة بتتحرك. التنفيذ بمفتاح ثابت لكل طلب — مستحيل يدفع مرتين. */
 async function mkRequestBuyback(playerId, investorId, pctWanted) {
+    if (mkPgLocked()) return;
     const me = B.user;
     if (!me) return B.showToast("سجّل دخول الأول", true);
     if (B.normId(me.id) !== B.normId(playerId)) return B.showToast("ده مش حسابك", true);
@@ -18191,6 +18204,7 @@ async function mkRequestBuyback(playerId, investorId, pctWanted) {
 }
 
 async function mkBuybackDecide(reqId, decision) {
+    if (mkPgLocked()) return;
     const me = B.user;
     if (!me) return B.showToast("سجّل دخول الأول", true);
     const req = (S.requests || []).find(x => x.id === reqId);

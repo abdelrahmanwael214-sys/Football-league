@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.25.273">
+    <meta name="plh-build" content="2026.12.25.275">
     <meta name="mobile-web-app-capable" content="yes">
     <title>دوري المحترفين | Pro League Hub</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -4401,7 +4401,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.25.273";
+        const PLH_APP_VERSION = "2026.12.25.275";
         try { window.PLH_APP_VERSION = PLH_APP_VERSION; } catch (e) {}
         function plhVerNum(v) { return String(v || "").split(/[^0-9]+/).filter(Boolean).map(Number); }
         function plhVerNewer(remote, local) {
@@ -9667,9 +9667,37 @@ window.renderRRAdmin = renderRRAdmin;
             if (!plhNotifSeenAt) return list.length;
             return list.filter(n => plhNotifMs(n) > plhNotifSeenAt).length;
         }
+        /* كارت الاعتذار: بيظهر مرة واحدة لكل لاعب، لما يكون على مستنده apology5 وما اتقفلش بعد.
+           مفيش أي قراءة زيادة — البيانات جاية مع مستند اللاعب، والقفل بيتكتب مرة واحدة عند الإغلاق. */
+        function plhApologyCard() {
+            try {
+                if (!currentUser) return;
+                const p = (playersCache || []).find(x => x && normId(x.id) === normId(currentUser.id)) || null;
+                if (!p || !Number(p.apology5 || 0) || p.apology5Seen === true) return;
+                if (document.getElementById("plhApology5")) return;
+                const el = document.createElement("div");
+                el.id = "plhApology5";
+                el.style.cssText = "position:fixed;inset:0;z-index:4000;background:rgba(3,7,18,.72);display:flex;align-items:center;justify-content:center;padding:18px;";
+                el.innerHTML = `<div style="max-width:360px;width:100%;background:linear-gradient(160deg,#0b1220,#12203a);border:1px solid rgba(245,158,11,.5);border-radius:18px;padding:20px;text-align:center;box-shadow:0 18px 50px rgba(0,0,0,.5);font-family:'Cairo',sans-serif;">
+                    <div style="font-size:34px;line-height:1;">🎁</div>
+                    <div style="font-size:16px;font-weight:900;color:#fcd34d;margin-top:8px;">+5 نقاط اعتذار</div>
+                    <div style="font-size:13px;color:#cbd5e1;line-height:1.9;margin-top:8px;">اتضافتلك ٥ نقاط على حسابك اعتذارًا عن الأخطاء اللي واجهتك في التطبيق. شكرًا لصبرك 🙏</div>
+                    <button type="button" id="plhApology5Btn" style="margin-top:14px;width:100%;padding:12px;border:0;border-radius:14px;background:linear-gradient(90deg,#f59e0b,#fbbf24);color:#111827;font-weight:900;font-family:inherit;cursor:pointer;">تمام</button>
+                </div>`;
+                document.body.appendChild(el);
+                const close = async () => {
+                    try { el.remove(); } catch (e) {}
+                    try { p.apology5Seen = true; } catch (e) {}
+                    try { await updateDoc(doc(db, "players", String(p.id)), { apology5Seen: true }); } catch (e) { console.warn("apology flag", e); }
+                };
+                document.getElementById("plhApology5Btn").addEventListener("click", close);
+            } catch (e) { console.warn("apology card", e); }
+        }
+
         function updateTopAlertDot() {
             const myF = currentUser ? friendlyReqsCache.filter(r => r.toId === currentUser.id && r.status === "awaiting_opponent").length : 0;
             const adminP = isAdminUser() ? (requestsCache.filter(r => r.status === "pending").length + storeOrdersCache.filter(o => o.status === "pending").length + friendlyReqsCache.filter(f => f.status === "awaiting_admin").length) : 0;
+            try { plhApologyCard(); } catch (e) {}
             const unread = plhUnreadNotifs();
             $("menuAlertDot").classList.toggle("hidden", (myF + adminP + unread) === 0);
             /* نقطة حمرا على جرس الإشعارات نفسها */
@@ -19285,6 +19313,36 @@ function qzOpts(correct, others, key) {
     const rot = four.slice(k).concat(four.slice(0, k));
     return { opts: rot, a: rot.indexOf(qzClean(correct)) };
 }
+/* ===== بنك ثابت: كورة عامة ومعلومات عامة =====
+   كل سؤال هنا إجابته حقيقة واحدة ثابتة ومكتوبة في الكود نفسه (a = رقم الاختيار الصح)،
+   فمفيش سؤال رأي ولا سؤال إجابته بتتغير. الأسئلة دي بتتخلط مع أسئلة الدوري المحسوبة من الداتا. */
+const QZ_STATIC = [
+    { id: "s_f1", diff: "easy",   q: "كام لاعب في فريق كورة واحد جوه الملعب؟", opts: ["11", "10", "12", "9"], a: 0, why: "الفريق بيبدأ بـ11 لاعب." },
+    { id: "s_f2", diff: "easy",   q: "إيه اسم البطولة الأوروبية للأندية الأقوى؟", opts: ["دوري أبطال أوروبا", "الدوري الأوروبي", "كأس العالم للأندية", "السوبر الأوروبي"], a: 0, why: "دوري أبطال أوروبا هو بطولة الأندية الأولى." },
+    { id: "s_f3", diff: "easy",   q: "مين بيلبس القفاز في الملعب؟", opts: ["حارس المرمى", "المهاجم", "الظهير", "المحور"], a: 0, why: "حارس المرمى هو الوحيد اللي بيستخدم إيديه." },
+    { id: "s_f4", diff: "easy",   q: "كام دقيقة في الشوط الواحد؟", opts: ["45", "30", "60", "40"], a: 0, why: "الشوط 45 دقيقة." },
+    { id: "s_f5", diff: "medium", q: "الفريق اللي بيسجل أكتر في مجموع المباراتين بيكسب نظام إيه؟", opts: ["الذهاب والإياب", "الترجيح المباشر", "الوقت الإضافي", "التعادل"], a: 0, why: "نظام الذهاب والإياب بيتحسم بمجموع النتيجتين." },
+    { id: "s_f6", diff: "medium", q: "إيه اسم الخطأ اللي بيتحسب لما اللاعب يلمس الكورة بإيده من غير قصد بره منطقة الجزاء؟", opts: ["لمسة يد", "تسلل", "عرقلة", "خطأ فني"], a: 0, why: "لمسة اليد خطأ مباشر." },
+    { id: "s_f7", diff: "medium", q: "الكارت الأحمر معناه إيه؟", opts: ["طرد من الملعب", "إنذار", "وقف المباراة", "ضربة جزاء"], a: 0, why: "الأحمر طرد، والأصفر إنذار." },
+    { id: "s_f8", diff: "medium", q: "مين بيدير المباراة من غير ما يلعب؟", opts: ["الحكم", "المدرب", "الكابتن", "المدير الفني"], a: 0, why: "الحكم هو اللي بيدير المباراة." },
+    { id: "s_f9", diff: "hard",   q: "إيه اسم الكرة اللي بتتحسب لما اللاعب يستقبل الكورة وهو متقدم على آخر مدافع؟", opts: ["تسلل", "لمسة يد", "عرقلة", "ضربة ركنية"], a: 0, why: "ده تعريف التسلل." },
+    { id: "s_f10", diff: "hard",  q: "ضربة الجزاء بتتحسب لما الخطأ يحصل فين؟", opts: ["جوه منطقة الجزاء", "في نص الملعب", "عند خط التماس", "في أي مكان"], a: 0, why: "ضربة الجزاء بتبقى جوه منطقة الجزاء." },
+    { id: "s_f11", diff: "hard",  q: "إيه اسم الوقت الزيادة في نهاية كل شوط؟", opts: ["الوقت بدل الضائع", "الوقت الإضافي", "الترجيح", "الشوط الإضافي"], a: 0, why: "الوقت بدل الضائع هو الزيادة في نهاية الشوط." },
+    { id: "s_f12", diff: "easy",  q: "كورة اليد بتلعب بإيه؟", opts: ["بالإيد", "بالرجل بس", "بالرأس بس", "بالجسم بس"], a: 0, why: "كورة اليد بالطبع بالإيد." },
+    { id: "s_g1", diff: "easy",   q: "كام قارة في العالم؟", opts: ["7", "5", "6", "8"], a: 0, why: "سبع قارات." },
+    { id: "s_g2", diff: "easy",   q: "إيه عاصمة مصر؟", opts: ["القاهرة", "الإسكندرية", "الجيزة", "أسيوط"], a: 0, why: "القاهرة هي العاصمة." },
+    { id: "s_g3", diff: "easy",   q: "كام يوم في السنة الميلادية العادية؟", opts: ["365", "360", "366", "354"], a: 0, why: "365 يوم، و366 في السنة الكبيسة." },
+    { id: "s_g4", diff: "easy",   q: "إيه اللون اللي بيتولد من خلط الأزرق والأصفر؟", opts: ["الأخضر", "البنفسجي", "البرتقالي", "البني"], a: 0, why: "أزرق + أصفر = أخضر." },
+    { id: "s_g5", diff: "medium", q: "مين اكتشف قانون الجذب العام؟", opts: ["نيوتن", "أينشتاين", "جاليليو", "أرخميدس"], a: 0, why: "إسحاق نيوتن." },
+    { id: "s_g6", diff: "medium", q: "إيه أكبر محيط في العالم؟", opts: ["المحيط الهادي", "الأطلسي", "الهندي", "المتجمد الشمالي"], a: 0, why: "الهادي هو الأكبر." },
+    { id: "s_g7", diff: "medium", q: "إيه عدد أضلاع المثلث؟", opts: ["3", "4", "5", "6"], a: 0, why: "المثلث ثلاثة أضلاع." },
+    { id: "s_g8", diff: "medium", q: "إيه اسم أطول نهر في العالم؟", opts: ["النيل", "الأمازون", "المسيسيبي", "الدانوب"], a: 0, why: "النيل هو الأطول بحسب التصنيف الشائع." },
+    { id: "s_g9", diff: "hard",   q: "إيه العنصر الكيميائي اللي رمزه O؟", opts: ["الأكسجين", "الذهب", "الحديد", "الهيدروجين"], a: 0, why: "O = أكسجين." },
+    { id: "s_g10", diff: "hard",  q: "كام ضلع في الشكل السداسي؟", opts: ["6", "5", "7", "8"], a: 0, why: "السداسي ستة أضلاع." },
+    { id: "s_g11", diff: "hard",  q: "إيه أسرع حيوان بري في العالم؟", opts: ["الفهد", "الأسد", "الحصان", "الذئب"], a: 0, why: "الفهد أسرع حيوان بري." },
+    { id: "s_g12", diff: "hard",  q: "إيه الجهاز اللي بيضخ الدم في جسم الإنسان؟", opts: ["القلب", "الرئة", "الكبد", "الكلى"], a: 0, why: "القلب هو المضخة." }
+];
+
 function qzBuildBank() {
     const out = [];
     const players = (QB && QB.players) || [];
@@ -19504,6 +19562,8 @@ function qzBuildBank() {
         const so = qzOpts(String(n), [n + 1, n - 1, n + 2].map(String), "d_biggest");
         if (so) out.push({ id: "d_biggest", diff: "hard", q: "إيه أعلى عدد أهداف اتسجل في ماتش واحد؟", opts: so.opts, a: so.a, why: qzClean(big[0].m.homeName) + " ضد " + qzClean(big[0].m.awayName) + " — " + n + " هدف." });
     }
+    /* الأسئلة الثابتة بتتضاف بعد المحسوبة: كورة عامة + معلومات عامة، وإجاباتها مكتوبة في الكود */
+    try { QZ_STATIC.forEach(x => { if (x && x.id && Array.isArray(x.opts) && x.a >= 0 && x.a < x.opts.length) out.push(x); }); } catch (e) { console.warn("quiz static", e); }
     return out;
 }
 function qzRefreshBank() {
@@ -19517,7 +19577,7 @@ function qzRefreshBank() {
 /* QUIZ_BANK_END */
 
 const QZ = {
-    PER_DAY: 15,
+    PER_DAY: 20,
     SEC_PER_Q: 20,
     FEEDBACK_MS: 900,
     /* [أقل عدد صح, النقاط] — من الأعلى للأقل */
@@ -19644,7 +19704,14 @@ function qzBand(score) {
     for (const [min, pts] of QZ.BANDS) if (s >= min) return pts;
     return 0;
 }
-function qzAttemptId(dayKey, pid) { return `${dayKey}__${qzSetId}__${pid}`; }
+function qzAttemptId(dayKey, pid, round) { return `${dayKey}__${qzSetId}__${pid}` + ((Number(round) || 1) > 1 ? `__r${Number(round)}` : ""); }
+/* اليوم الوحيد اللي فيه محاولة إضافية لكل اللاعبين — تعويض عن الأعطال */
+const QZ_EXTRA_DAY = "2026-12-25";   /* محاولة إضافية النهاردة بس، تعويض عن الأعطال */
+function qzCairoDate() {
+    try { return new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Cairo", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date()); }
+    catch (e) { return ""; }
+}
+function qzExtraAttemptDay() { try { return qzCairoDate() === QZ_EXTRA_DAY; } catch (e) { return false; } }
 
 async function qzLoad() {
     const me = QB.user;
@@ -19660,17 +19727,26 @@ async function qzLoad() {
             if (sv) qzSetId = sv;
         }
     } catch (e) { qzSetId = qzSetId || QZ_SET_DEFAULT; }
-    try { qzState.seen = await qzSeenLoad(me.id); } catch (e) { qzState.seen = new Set(); }
-    /* البنك لازم يتولد قبل ما نختار أسئلة النهاردة. كان بيتولد جوه qzStart بعد ما الاختيار
-       اتحسب على بنك فاضي، فاليوم كله بيطلع صفر سؤال وبتظهر «مفيش أسئلة». */
-    try { qzRefreshBank(); } catch (e) { console.warn("quiz bank load", e); }
-    qzState.qs = qzDailySet(qzState.dayKey, qzState.seen, qzHash(qzSetId) % 997);
+    /* فتح الكويز = قواعد وزر واحد بس. مفيش توليد أسئلة، مفيش خصم من الحد اليومي،
+       ومفيش محاولة بتتعمل قبل ما اللاعب يدوس «ابدأ الكويز». */
+    qzState.qs = [];
     qzState.phase = "loading";
     qzRender();
     try {
-        const snap = await QB.getDoc(QB.doc(QB.db, "quiz_attempts", qzAttemptId(qzState.dayKey, me.id)));
+        const snap = await QB.getDoc(QB.doc(QB.db, "quiz_attempts", qzAttemptId(qzState.dayKey, me.id, 1)));
         qzState.attempt = snap.exists() ? Object.assign({ id: snap.id }, snap.data() || {}) : null;
     } catch (e) { qzState.attempt = null; }
+    /* محاولة إضافية النهاردة بس: لو محاولة النهاردة خلصت، بندور على المحاولة التانية */
+    qzState.round = 1;
+    if (qzState.attempt && qzState.attempt.status === "done" && qzExtraAttemptDay()) {
+        qzState.round = 2;
+        try {
+            const snap2 = await QB.getDoc(QB.doc(QB.db, "quiz_attempts", qzAttemptId(qzState.dayKey, me.id, 2)));
+            const a2 = snap2.exists() ? Object.assign({ id: snap2.id }, snap2.data() || {}) : null;
+            if (!a2) { qzState.attempt = null; qzState.phase = "intro"; qzRender(); return; }
+            qzState.attempt = a2;
+        } catch (e) { console.warn("quiz round 2", e); }
+    }
     if (qzState.attempt && qzState.attempt.status === "done") { qzState.phase = "done"; qzState.score = Number(qzState.attempt.score || 0); }
     else if (qzState.attempt && qzState.attempt.status === "playing") {
         qzState.idx = Number(qzState.attempt.idx || 0);
@@ -19699,10 +19775,12 @@ async function qzStart() {
     if (window.plhUsageGate && !(await window.plhUsageGate("quiz"))) return;
         if (window.plhUsageCharge) await window.plhUsageCharge("quiz");
     } catch (e) { console.warn("quiz usage", e); }
-    const docRef = QB.doc(QB.db, "quiz_attempts", qzAttemptId(qzState.dayKey, me.id));
+    if (!qzState.round) qzState.round = 1;
+    const docRef = QB.doc(QB.db, "quiz_attempts", qzAttemptId(qzState.dayKey, me.id, qzState.round));
     const row = {
-        dayKey: qzState.dayKey, playerId: me.id, playerName: me.name || me.id,
-        idx: 0, answers: [], score: 0, status: "playing", startedAt: Date.now(), createdAt: QB.serverTimestamp()
+        dayKey: qzState.dayKey, playerId: me.id, playerName: me.name || me.id, round: qzState.round,
+        idx: 0, answers: [], score: 0, status: "playing", startedAt: Date.now(), createdAt: QB.serverTimestamp(),
+        qs: qzState.qs.map(q => q.id)
     };
     qzState.attempt = Object.assign({ id: docRef.id }, row);
     qzState.idx = 0; qzState.score = 0; qzState.phase = "question";
@@ -19787,8 +19865,17 @@ async function qzFinish() {
     qzState.phase = "done"; qzState.score = score;
     qzRender();
     try {
+        /* سجل كل سؤال: النص، اللي اختاره، الصح، وصح/غلط — عشان يظهر في سجله وفي جدول المدير */
+        let qlog = [];
+        try {
+            qlog = (qzState.qs || []).map((qq, i) => {
+                const a = (_ans || [])[i] || {};
+                return { qid: qq.id, q: String(qq.q || "").slice(0, 160), pick: Number(a.pick), right: Number(qq.a), ok: a.ok === true, t: !!a.timeout };
+            });
+        } catch (e) { qlog = []; }
         await QB.setDoc(QB.doc(QB.db, "quiz_attempts", qzState.attempt.id), {
-            status: "done", score, points: pts, finishedAt: Date.now(), updatedAt: QB.serverTimestamp()
+            status: "done", score, points: pts, finishedAt: Date.now(), updatedAt: QB.serverTimestamp(),
+            qs: (qzState.qs || []).map(q => q.id), qlog: qlog
         }, { merge: true });
         qzState.attempt.status = "done";
         try { qzState.seenCount = (await qzSeenAdd(me.id, qzState.qs.map(q => q.id))).length; } catch (e) {}
@@ -19848,6 +19935,63 @@ window.qzResetAll = async () => {
         try { await QB.pushNotification("comp", "🧠 الكويز", "الكويز اتصفّر النهاردة — تقدر تعيده بالبنك المصحح."); } catch (e) {}
     } catch (e) { console.warn("qz reset all", e); QB.showToast("التصفير ماحصلش — جرّب تاني", true); }
 };
+/* ===== سجل الكويز =====
+   اللاعب بيشوف محاولاته هو بس، والمدير بيشوف محاولات كل اللاعبين في جدول واحد:
+   التاريخ، النتيجة، النقاط، وكل سؤال صح ولا غلط. بيتقري عند الطلب بس. */
+async function qzHistoryLoad() {
+    const me = QB.user;
+    if (!me) return [];
+    const isAdm = String((me && me.role) || "") === "admin";
+    try {
+        const col = QB.collection(QB.db, "quiz_attempts");
+        const qref = isAdm ? QB.query(col) : QB.query(col, QB.where("playerId", "==", String(me.id)));
+        const snap = await QB.getDocs(qref);
+        const rows = snap.docs.map(d => Object.assign({ id: d.id }, d.data() || {}));
+        rows.sort((a, b) => Number(b.finishedAt || b.startedAt || 0) - Number(a.finishedAt || a.startedAt || 0));
+        return rows.slice(0, isAdm ? 200 : 30);
+    } catch (e) { console.warn("quiz history", e); return []; }
+}
+function qzHistDate(r) {
+    const ms = Number(r.finishedAt || r.startedAt || 0);
+    if (!ms) return "—";
+    try { return new Intl.DateTimeFormat("ar-EG", { timeZone: "Africa/Cairo", day: "numeric", month: "numeric", hour: "2-digit", minute: "2-digit" }).format(new Date(ms)); }
+    catch (e) { return "—"; }
+}
+function qzHistoryHTML(rows, isAdm) {
+    if (!rows || !rows.length) return `<div class="qz-card"><div class="qz-h">مفيش محاولات لسه</div><div class="qz-sub">أول محاولة بتظهر هنا بعد ما تخلص الكويز.</div></div>`;
+    const head = isAdm
+        ? `<div class="qz-h">📜 سجل الكويز — كل اللاعبين (${rows.length} محاولة)</div>`
+        : `<div class="qz-h">📜 سجلي في الكويز</div>`;
+    const cards = rows.map(r => {
+        const score = Number(r.score || 0), pts = Number(r.points || 0);
+        const done = String(r.status || "") === "done";
+        const qlog = Array.isArray(r.qlog) ? r.qlog : [];
+        const wrong = qlog.filter(x => x && !x.ok);
+        const rightN = qlog.filter(x => x && x.ok).length;
+        const detail = qlog.length ? `<details style="margin-top:6px;"><summary style="cursor:pointer;font-size:12px;color:#93c5fd;">التفاصيل (${rightN} صح / ${wrong.length} غلط)</summary>
+            <div style="margin-top:6px;font-size:11.5px;line-height:1.9;">
+            ${qlog.map((x, i) => `<div>${x.ok ? "✅" : "❌"} ${i + 1}. ${qzEsc(String(x.q || ""))}${x.ok ? "" : ` — الصح: <b>${qzEsc(String((r.qsTexts && r.qsTexts[x.qid]) || ""))}</b>`}</div>`).join("")}
+            </div></details>` : "";
+        return `<div class="qz-card" style="margin-bottom:8px;">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+                <b style="font-size:13px;">${isAdm ? qzEsc(String(r.playerName || r.playerId || "")) : "محاولة"}</b>
+                <span style="font-size:12px;color:#94a3b8;">${qzHistDate(r)}</span>
+            </div>
+            <div style="font-size:12.5px;margin-top:4px;">${done ? `النتيجة <b>${score}/${QZ.PER_DAY}</b> • <b>+${pts}</b> نقطة` : `ما خلصتش (${Number(r.idx || 0)}/${QZ.PER_DAY})`}${Number(r.round || 1) > 1 ? " • محاولة إضافية" : ""}</div>
+            ${detail}
+        </div>`;
+    }).join("");
+    return `<div class="qz-card">${head}<div class="qz-sub">كل محاولة بتتحفظ بتاريخها وأسئلتها واللي صح واللي غلط.</div></div>${cards}`;
+}
+async function qzHistoryOpen() {
+    qzState.phase = "history";
+    qzRender();
+    const rows = await qzHistoryLoad();
+    qzState.history = rows;
+    qzRender();
+}
+function qzHistoryBack() { qzState.phase = "intro"; qzLoad(); }
+
 function qzRender() {
     const root = document.getElementById("qzRoot");
     if (!root) return;
@@ -19862,15 +20006,22 @@ function qzRender() {
     if (qzState.phase === "intro") {
         root.innerHTML = stage(`<div class="qz-card">
             <div class="qz-h">🧠 كويز الكورة اليومي</div>
-            <div class="qz-sub">15 سؤال، 20 ثانية للسؤال، ومحاولة واحدة كل يوم. الأسئلة من السهل للصعب.</div>
+            <div class="qz-sub">${QZ.PER_DAY} سؤال، ${QZ.SEC_PER_Q} ثانية للسؤال، ومحاولة واحدة كل يوم. الأسئلة من السهل للصعب.</div>
             <div class="qz-rows">
-                <div class="qz-row"><span>عدد الأسئلة</span><b>${qzState.qs.length}</b></div>
+                <div class="qz-row"><span>عدد الأسئلة</span><b>${QZ.PER_DAY}</b></div>
                 <div class="qz-row"><span>وقت السؤال</span><b>${QZ.SEC_PER_Q} ثانية</b></div>
-                <div class="qz-row"><span>النقاط</span><b>13-15 = 6 • 10-12 = 4 • 7-9 = 3 • 4-6 = 2 • 1-3 = 1 • 0 = 0</b></div>
-                <div class="qz-row"><span>بنك الأسئلة</span><b>شفت ${(qzState.seen && qzState.seen.size) || 0} من ${QUIZ_BANK.length}</b></div>
+                <div class="qz-row"><span>النقاط</span><b>13+ = 6 • 10-12 = 4 • 7-9 = 3 • 4-6 = 2 • 1-3 = 1 • 0 = 0</b></div>
+                <div class="qz-row"><span>الأسئلة</span><b>من الدوري (لاعبين، مواجهات، ترتيب، كؤوس، سوق) + كورة عامة + معلومات عامة</b></div>
             </div>
+            <div class="qz-sub" style="margin-top:6px;">المحاولة بتبدأ لما تدوس الزر — قبل كده مفيش حاجة بتتخصم ومفيش محاولة بتتسجل.</div>
             <button class="qz-btn" type="button" onclick="qzStart()">ابدأ الكويز</button>
+            <button class="qz-btn" type="button" style="margin-top:8px;background:#1e293b;border-color:#334155;" onclick="qzHistoryOpen()">📜 سجلي في الكويز</button>
         </div>`);
+        return;
+    }
+    if (qzState.phase === "history") {
+        const isAdm = String((me && me.role) || "") === "admin";
+        root.innerHTML = qzHistoryHTML(qzState.history || [], isAdm) + `<button class="qz-btn" type="button" onclick="qzHistoryBack()">رجوع</button>`;
         return;
     }
     if (qzState.phase === "done") {

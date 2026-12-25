@@ -5,7 +5,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.25.350">
+    <meta name="plh-build" content="2026.12.25.352">
 <script>
 /* الوضع محفوظ على الجهاز وبيتطبّق قبل أول رسم — مفيش وميض أبيض بعد اختياره */
 (function(){try{var t=localStorage.getItem("plh_theme");if(t!=="dark"&&t!=="light")t="light";document.documentElement.setAttribute("data-theme",t);if(t==="dark")document.documentElement.classList.add("plh-dark");}catch(e){}})();
@@ -2019,6 +2019,22 @@ table{color:#263e59!important}th{background:#edf5ff!important;color:#24527f!impo
         .lv-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}
         .lv-title{font-size:13px;font-weight:900;display:flex;align-items:center;gap:6px;color:#f1f5f9}
         html[data-theme="light"] .lv-title{color:#14243b}
+        .lv-board{display:flex;align-items:center;justify-content:center;gap:14px;margin:9px 0}
+        .lv-clock{display:inline-flex;align-items:baseline;gap:3px;background:rgba(148,163,184,.14);border:1px solid rgba(148,163,184,.28);border-radius:12px;padding:4px 10px;font-weight:900;color:#fcd34d}
+        .lv-clock span{font-size:10px;color:#9fb0c6}
+        .lv-clock b{font-size:19px;line-height:1}
+        html[data-theme="light"] .lv-clock{background:#eef2f8;border-color:rgba(34,78,132,.16);color:#8a5a00}
+        .lv-goals{display:flex;gap:6px;flex-wrap:wrap;justify-content:center;margin-top:6px}
+        .lv-goals button{border:0;border-radius:10px;padding:6px 10px;font-size:11.5px;font-weight:900;font-family:inherit;cursor:pointer;background:linear-gradient(180deg,#34d399,#059669);color:#04231a}
+        .lv-goals button.ghost{background:rgba(148,163,184,.18);color:inherit;border:1px solid rgba(148,163,184,.3)}
+        .lv-timeline{max-height:120px;overflow:auto;margin:8px 0;display:flex;flex-direction:column;gap:4px}
+        .lv-tl{display:flex;align-items:center;justify-content:space-between;gap:6px;font-size:11.5px;font-weight:800;color:#e2e8f0;background:rgba(148,163,184,.12);border-radius:9px;padding:4px 8px}
+        html[data-theme="light"] .lv-tl{color:#14243b;background:#eef3fa}
+        .lv-tl button{background:none;border:0;color:#fca5a5;font-weight:900;cursor:pointer;font-size:11px}
+        .lv-tl-empty{font-size:11px;color:#9fb0c6;text-align:center;padding:4px}
+        .lv-ev-row{display:flex;align-items:center;gap:5px;flex-wrap:wrap;margin-top:5px}
+        .lv-ev-row span{font-size:10.5px;font-weight:900;color:#9fb0c6;min-width:60px}
+        .lv-ev-row button{border:0;border-radius:9px;padding:4px 8px;font-size:13px;background:rgba(148,163,184,.16);cursor:pointer}
         .lv-watch{font-size:11px;font-weight:800;color:#9fb0c6;margin-top:6px;text-align:center}
         html[data-theme="light"] .lv-watch{color:#5b6a80}
         .lv-who{font-size:11.5px;font-weight:800;color:#cbd5e1;background:rgba(148,163,184,.12);border-radius:10px;padding:6px 9px;margin-bottom:8px;text-align:center}
@@ -4590,8 +4606,8 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
     <script type="module">
         import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js';
         import { getAuth, signInWithCustomToken, signOut } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js';
-        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.350';
-        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.350';
+        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.352';
+        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.352';
         /* ===== store switch: ?store=pg -> Supabase, ?store=firestore -> the old path ===== */
         const PLH_STORE = new URLSearchParams(location.search).get("store")
             || localStorage.getItem("plh_store") || "pg";
@@ -4806,7 +4822,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.25.350";
+        const PLH_APP_VERSION = "2026.12.25.352";
 
         /* ===== صور اللاعب والمدرب =====
            الصورة بتتحفظ في مستند اللاعب نفسه (avatar) بحجم صغير جداً، وصورة المدرب
@@ -9288,16 +9304,16 @@ window.renderRRAdmin = renderRRAdmin;
             LV_WATCH[id] = st; return st;
         }
         function lvWatchSave(id) { try { localStorage.setItem(lvWatchKey(id), JSON.stringify(LV_WATCH[id] || {})); } catch (e) {} }
-        /* v350: نقطة عن كل دقيقة مشاهدة، بحد أقصى ١٥ — العدّ بيتراكم والباقي بيتبعت دقيقة بدقيقة */
-        const LV_WATCH_MAX_MIN = 15;
+        /* v351: نقطة كل دقيقتين مشاهدة، بحد أقصى ٢٥ نقطة — العدّ بيتراكم خطوة بخطوة */
+        const LV_WATCH_STEP_SEC = 120;
+        const LV_WATCH_MAX_PTS = 25;
         function plhWatchText(id) {
             const st = lvWatchLoad(id);
             const mins = Math.floor(Number(st.sec || 0) / 60);
-            const paid = Math.min(LV_WATCH_MAX_MIN, Number(st.paidMins || 0));
-            const cap = Math.min(mins, LV_WATCH_MAX_MIN);
+            const paid = Math.min(LV_WATCH_MAX_PTS, Number(st.paidMins || 0));
             let t = "⏱ مشاهدة: " + (mins > 0 ? mins + " دقيقة" : "أقل من دقيقة");
             if (paid > 0) t += " • +" + paid + " نقطة";
-            if (mins >= LV_WATCH_MAX_MIN) t += " • وصلت الحد";
+            if (paid >= LV_WATCH_MAX_PTS) t += " • وصلت الحد";
             return t;
         }
         function lvWatchPaint(id) { const el = document.getElementById("lvWatch_" + id); if (el) el.textContent = plhWatchText(id); }
@@ -9321,7 +9337,7 @@ window.renderRRAdmin = renderRRAdmin;
         let LV_WATCH_BUSY = false;
         async function lvWatchClaimMins(matchId, st) {
             if (LV_WATCH_BUSY) return;
-            const mins = Math.min(LV_WATCH_MAX_MIN, Math.floor(Number(st.sec || 0) / 60));
+            const mins = Math.min(LV_WATCH_MAX_PTS, Math.floor(Number(st.sec || 0) / LV_WATCH_STEP_SEC));
             const paid = Number(st.paidMins || 0);
             if (mins <= paid) return;
             LV_WATCH_BUSY = true;
@@ -9341,6 +9357,92 @@ window.renderRRAdmin = renderRRAdmin;
         window.lvWatchClaimMins = lvWatchClaimMins;
         window.plhWatchText = plhWatchText;
         window.lvWatchTick = lvWatchTick;
+        /* ===== v351: ساعة الماتش ولوحة النتيجة =====
+           الساعة بتتحسب من وقت بداية مخزّن على الماتش — مفيش كتابة كل ثانية،
+           وإعادة التحميل بترجع لنفس الدقيقة لأن البداية محفوظة. */
+        /* v352: أحداث الماتش — الهدف نفسه هو مصدر النتيجة، مش كتابتين منفصلتين */
+        const LV_EVENTS = {
+            goal:   { icon: "⚽", label: "هدف" },
+            yellow: { icon: "🟨", label: "كارت أصفر" },
+            red:    { icon: "🟥", label: "كارت أحمر" },
+            foul:   { icon: "⚠️", label: "خطأ" },
+            pen:    { icon: "🎯", label: "ضربة جزاء" }
+        };
+        function lvEventsOf(m) {
+            const arr = (m && Array.isArray(m.liveEvents)) ? m.liveEvents.slice() : [];
+            arr.sort((x, y) => Number(x && x.at || 0) - Number(y && y.at || 0));
+            let h = 0, a = 0;
+            arr.forEach(g => { if (g && g.kind === "goal") { if (g.side === "home") h++; else a++; } });
+            return { goalsHome: h, goalsAway: a, list: arr };
+        }
+        function lvGoalsOf(m) { const e = lvEventsOf(m); return { home: e.goalsHome, away: e.goalsAway, list: e.list }; }
+        function lvEventLine(m, ev) {
+            const meta = LV_EVENTS[ev && ev.kind] || { icon: "•", label: "حدث" };
+            const side = ev && ev.side === "away" ? String(m.awayName || "") : String(m.homeName || "");
+            const who = String((ev && ev.who) || "").trim();
+            return "د " + Number(ev && ev.minute || 0) + " — " + meta.icon + " " + meta.label + (who ? " — " + who : "") + " — " + side;
+        }
+        function lvTimelineHTML(m, canSet) {
+            const delay = plhLiveDelay(m);
+            const cut = Date.now() - delay;
+            const list = lvEventsOf(m).list.filter(e => Number(e && e.at || 0) <= cut);
+            if (!list.length) return `<div class="lv-tl-empty">مفيش أحداث لسه</div>`;
+            return list.map(e => `<div class="lv-tl"><span>${esc(lvEventLine(m, e))}</span>${canSet ? `<button type="button" onclick="plhLiveEventDel('${m.id}','${esc(e.id || "")}')">✕</button>` : ""}</div>`).join("");
+        }
+        window.lvTimelineHTML = lvTimelineHTML;
+        window.plhLiveEventDel = async (id, eventId) => {
+            const m = (typeof matchesCache !== "undefined" ? matchesCache : []).find(x => x && x.id === id);
+            if (!plhLiveCanSet(m)) return showToast("حذف الأحداث لباعث الماتش أو المدير", true);
+            if (!eventId) return;
+            try {
+                const keep = lvEventsOf(m).list.filter(e => String(e && e.id || "") !== String(eventId));
+                await updateDoc(doc(db, "comp_matches", id), { liveEvents: keep });
+                renderMatches();
+            } catch (e) { showToast("الحدث ما اتشالش: " + String((e && (e.message || e.code)) || e), true); }
+        };
+        function lvClockMinute(m, delayMs) {
+            const start = Number(m && m.liveClockStart);
+            if (!start) return 0;
+            const stop = Number(m && m.liveClockStop);
+            const end = stop > 0 ? stop : (Date.now() - Math.max(0, Number(delayMs) || 0));
+            return Math.max(0, Math.floor((end - start) / 60000));
+        }
+        window.lvClockMinute = lvClockMinute;
+        function lvClockPaint(id, mins) {
+            const el = document.getElementById("lvMin_" + id);
+            if (el) el.textContent = String(mins);
+        }
+        function lvClockTick() {
+            (matchesCache || []).forEach(m => {
+                if (!m || !plhLiveOn(m) || !Number(m.liveClockStart)) return;
+                lvClockPaint(m.id, lvClockMinute(m, plhLiveDelay(m)));
+            });
+        }
+        window.lvClockTick = lvClockTick;
+        window.plhLiveEvent = async (id, side, kind) => {
+            const m = (typeof matchesCache !== "undefined" ? matchesCache : []).find(x => x && x.id === id);
+            if (!plhLiveCanSet(m)) return showToast("تسجيل الأحداث لباعث الماتش أو المدير", true);
+            if (!plhLiveOn(m)) return showToast("اللايف مقفول", true);
+            const whoEl = document.getElementById("lvWho_" + id);
+            const who = whoEl ? String(whoEl.value || "").trim().slice(0, 40) : "";
+            const minute = lvClockMinute(m, 0);
+            const ev = { id: "ev" + Date.now().toString(36) + Math.floor(Math.random() * 1000), side: side === "away" ? "away" : "home", kind: LV_EVENTS[kind] ? kind : "goal", who: who, minute: minute, at: Date.now() };
+            try {
+                await updateDoc(doc(db, "comp_matches", id), { liveEvents: arrayUnion(ev) });
+                if (whoEl) whoEl.value = "";
+                renderMatches();
+            } catch (e) { showToast("الحدث ما اتسجلش: " + String((e && (e.message || e.code)) || e), true); }
+        };
+        window.plhLiveClock = async (id, on) => {
+            const m = (typeof matchesCache !== "undefined" ? matchesCache : []).find(x => x && x.id === id);
+            if (!plhLiveCanSet(m)) return showToast("ساعة الماتش لباعث الماتش أو المدير", true);
+            try {
+                await updateDoc(doc(db, "comp_matches", id), on
+                    ? { liveClockStart: Date.now(), liveClockStop: null }
+                    : { liveClockStop: Date.now() });
+                renderMatches();
+            } catch (e) { showToast("الساعة ما اتظبطتش: " + String((e && (e.message || e.code)) || e), true); }
+        };
         function plhLiveRoomHTML(m, admin) {
             const ch = plhLiveChannel(m), on = plhLiveOn(m), title = String(m.liveTitle || "").trim();
             const canSet = plhLiveCanSet(m);
@@ -9381,11 +9483,23 @@ window.renderRRAdmin = renderRRAdmin;
                     </div>
                 </div>
                 <a class="lv-link" href="https://www.twitch.tv/${encodeURIComponent(ch)}" target="_blank" rel="noopener">افتح البث على تويتش ↗</a>
-                <div class="lv-score">
-                    <span>${esc(m.homeName || "")}</span>
-                    <b id="lvScore_${m.id}">${Number((LV_SCORE[m.id] || {}).h != null ? LV_SCORE[m.id].h : (m.homeGoals || 0))} - ${Number((LV_SCORE[m.id] || {}).a != null ? LV_SCORE[m.id].a : (m.awayGoals || 0))}</b>
-                    <span>${esc(m.awayName || "")}</span>
+                <div class="lv-board">
+                    <div class="lv-score">
+                        <span>${esc(m.homeName || "")}</span>
+                        <b id="lvScore_${m.id}">${Number((LV_SCORE[m.id] || {}).h != null ? LV_SCORE[m.id].h : ((Number(m.homeGoals) || 0) + lvGoalsOf(m).home))} - ${Number((LV_SCORE[m.id] || {}).a != null ? LV_SCORE[m.id].a : ((Number(m.awayGoals) || 0) + lvGoalsOf(m).away))}</b>
+                        <span>${esc(m.awayName || "")}</span>
+                    </div>
+                    <div class="lv-clock"><span>د</span><b id="lvMin_${m.id}">${lvClockMinute(m, plhLiveDelay(m))}</b></div>
                 </div>
+                <div class="lv-timeline" id="lvTl_${m.id}">${lvTimelineHTML(m, canSet)}</div>
+                ${canSet ? `<div class="lv-goals">
+                    <input id="lvWho_${m.id}" class="lv-in" placeholder="اسم اللاعب في اللعبة (اختياري)" style="margin-bottom:6px;">
+                    <div class="lv-ev-row"><span>${esc(m.homeName || "")}</span>${Object.keys(LV_EVENTS).map(k => `<button type="button" title="${LV_EVENTS[k].label}" onclick="plhLiveEvent('${m.id}','home','${k}')">${LV_EVENTS[k].icon}</button>`).join("")}</div>
+                    <div class="lv-ev-row"><span>${esc(m.awayName || "")}</span>${Object.keys(LV_EVENTS).map(k => `<button type="button" title="${LV_EVENTS[k].label}" onclick="plhLiveEvent('${m.id}','away','${k}')">${LV_EVENTS[k].icon}</button>`).join("")}</div>
+                    ${Number(m.liveClockStart) && !Number(m.liveClockStop)
+                        ? `<button type="button" class="ghost" onclick="plhLiveClock('${m.id}', false)">أوقف الساعة</button>`
+                        : `<button type="button" class="ghost" onclick="plhLiveClock('${m.id}', true)">ابدأ الساعة</button>`}
+                </div>` : ""}
                 <div class="lv-chat" id="lvChat_${m.id}">${msgs || `<div class="lv-off" style="border:0;background:none;">مفيش كلام لسه — ابدأ انت 🔥</div>`}</div>
                 <div class="lv-row">
                     <input id="lvIn_${m.id}" class="lv-in" placeholder="اكتب في الغرفة…" onkeydown="if(event.key==='Enter'){plhLiveSend('${m.id}')}">
@@ -9400,6 +9514,17 @@ window.renderRRAdmin = renderRRAdmin;
         }
         try { window.plhLiveRoomHTML = plhLiveRoomHTML; } catch (e) {}
         try { setInterval(lvWatchTick, 15000); } catch (e) {}
+        try { setInterval(() => { if (!document.hidden) lvClockTick(); }, 5000); } catch (e) {}
+        try {
+            setInterval(() => {
+                if (document.hidden) return;
+                (matchesCache || []).forEach(mm => {
+                    if (!mm || !plhLiveOn(mm)) return;
+                    const el = document.getElementById("lvTl_" + mm.id);
+                    if (el) el.innerHTML = lvTimelineHTML(mm, plhLiveCanSet(mm));
+                });
+            }, 5000);
+        } catch (e) {}
         try { document.addEventListener("visibilitychange", () => { if (!document.hidden) lvWatchTick(); }); } catch (e) {}
         try { plhLiveLoadChannel(); } catch (e) {}
         function fxHeroHTML(comp, all, done) {
@@ -9594,8 +9719,16 @@ window.renderRRAdmin = renderRRAdmin;
             /* النتيجة في غرفة اللايف بتتأخر بمقدار التأخير المضبوط على الماتش */
             try {
                 (matchesCache || []).forEach(mm => {
-                    if (mm && plhLiveOn(mm)) plhLiveScoreTick(mm.id, Number(mm.homeGoals || 0), Number(mm.awayGoals || 0), plhLiveDelay(mm));
+                    if (mm && plhLiveOn(mm)) {
+                        const g = lvGoalsOf(mm);
+                        const _hasEv = g.list.length > 0;
+                        plhLiveScoreTick(mm.id,
+                            _hasEv ? g.home : (Number(mm.homeGoals) || 0),
+                            _hasEv ? g.away : (Number(mm.awayGoals) || 0),
+                            plhLiveDelay(mm));
+                    }
                 });
+                lvClockTick();
             } catch (e) {}
             refreshIconsDebounced();
         }

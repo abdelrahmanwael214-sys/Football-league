@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.25.290">
+    <meta name="plh-build" content="2026.12.25.291">
     <meta name="mobile-web-app-capable" content="yes">
     <title>دوري المحترفين | Pro League Hub</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -4463,7 +4463,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.25.290";
+        const PLH_APP_VERSION = "2026.12.25.291";
         /* اسم المدرب من أي شكل بيتخزن بيه: نص قديم، أو كائن المدرب، أو حقل اسم صريح.
            أي مكان بيعرض اسم المدرب لازم يمر من هنا — الكائن مايتعرضش كنص أبداً. */
         function coachNameOf(p) {
@@ -23718,7 +23718,7 @@ Object.assign(window, {
         <div class="co-top-row1">
           <div class="co-ava-coach co-ava-big"><img src="coach_avatar.png" loading="lazy" alt="" onload="this.parentNode.classList.add('on')" onerror="this.parentNode.classList.add('noimg');this.remove()"><span>م</span></div>
           <div class="co-top-txt">
-            <b>مدربك</b>${coachIsPro(p) ? ` <span style="display:inline-block;font-size:10px;font-weight:800;color:#111;background:linear-gradient(135deg,#f5c453,#e8a33d);border-radius:999px;padding:2px 8px;vertical-align:middle">رد أولوية</span>` : ""}
+            <b>مدربك</b>${coachIsPro(p) ? ` <span style="display:inline-block;align-self:flex-start;font-size:10px;font-weight:800;color:#111;background:linear-gradient(135deg,#f5c453,#e8a33d);border-radius:999px;padding:2px 8px;vertical-align:middle">رد أولوية</span>` : ""}
             <div class="co-top-sub">${esc(p.name || "")} • ${quotaLine}</div>
           </div>
           <div class="co-top-r">
@@ -23726,12 +23726,13 @@ Object.assign(window, {
           </div>
         </div>
         <div class="co-top-row2">
-          ${timerChip}
-          ${pauseBtn}
+          ${(timerChip || pauseBtn) ? `<div class="co-grp">${timerChip}${pauseBtn}</div>` : ""}
+          <div class="co-grp">
           ${B.isAdmin() ? `<button class="co-iconbtn co-admbtn${C.adminMode ? " on" : ""}" type="button" onclick="coachAdminToggle()">أوامر</button>` : ""}
           ${TTS_OK ? `<button class="co-iconbtn co-voice${C.voiceOn ? " on" : ""}" type="button" onclick="toggleVoice()" title="سماع ردود المدرب">الصوت</button>` : ""}
-          <button class="co-iconbtn" type="button" onclick="coachPosterOpen()" title="صورة عروض برو">صورة العروض</button>
+          <button class="co-iconbtn co-txtbtn" type="button" onclick="coachPosterOpen()" title="صورة عروض برو">صورة العروض</button>
           <button class="co-iconbtn" type="button" onclick="coachToggleForm()" title="صورة تشكيلتك"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg></button>
+          </div>
         </div>
       </div>
       <div id="coFormDrawer" class="co-drawer hidden"></div>`;
@@ -24451,6 +24452,8 @@ Object.assign(window, {
     .co-iconbtn{width:34px !important;height:34px !important;border-radius:12px !important;border:1px solid rgba(255,255,255,.08) !important;background:rgba(255,255,255,.03) !important;color:#93a3b8 !important;display:flex;align-items:center;justify-content:center;padding:0;cursor:pointer;transition:background .15s,color .15s,transform .1s}
     .co-iconbtn:active{background:rgba(255,255,255,.1) !important;color:#e2e8f0 !important;transform:scale(.94)}
     .co-iconbtn svg{width:16px;height:16px;stroke-width:1.7}
+    .co-iconbtn{overflow:hidden;white-space:nowrap;flex:0 0 auto;line-height:1;box-sizing:border-box;text-align:center}
+    .co-iconbtn.co-txtbtn{width:auto !important;min-width:34px;padding:0 11px !important;font-size:11px;font-weight:900;border-radius:999px !important;white-space:nowrap}
     .co-top-r{gap:6px;display:flex;align-items:center}
     .co-old-iconbtn{width:32px;height:32px;border-radius:10px;border:1px solid #334155;background:rgba(255,255,255,.05);color:#cbd5e1;font-size:14px;display:flex;align-items:center;justify-content:center;padding:0;cursor:pointer}
     .co-iconbtn.co-end{color:#fca5a5;border-color:rgba(248,113,113,.4)}
@@ -24481,7 +24484,8 @@ Object.assign(window, {
     .co-vbtxt{background:transparent;border:0;color:#7c8aa0;font-size:10.5px;font-weight:800;padding:4px 2px;cursor:pointer;text-align:right}
     .co-top{flex-direction:column;align-items:stretch;gap:8px}
     .co-top-row1{display:flex;align-items:center;gap:10px;min-width:0}
-    .co-top-row2{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+    .co-top-row2{display:flex;align-items:center;gap:7px;row-gap:7px;flex-wrap:wrap;min-width:0}
+    .co-grp{display:flex;align-items:center;gap:7px;flex:0 0 auto;min-width:0}
     .co-pausebtn.on{color:#6ee7b7 !important;border-color:rgba(52,211,153,.5) !important;background:rgba(16,185,129,.14) !important}
     .co-use{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px}
     .co-use-i{font-size:9.5px;font-weight:700;color:#cbd5e1;background:rgba(148,163,184,.14);border:1px solid rgba(148,163,184,.22);border-radius:999px;padding:1px 7px;line-height:1.7}
@@ -24509,6 +24513,8 @@ Object.assign(window, {
     .co-spk{width:24px;height:20px;border-radius:7px;border:0;background:transparent;color:#7c8aa0;display:inline-flex;align-items:center;justify-content:center;padding:0;cursor:pointer;vertical-align:-4px;margin-inline-end:5px}
     .co-spk.on{color:#a78bfa}
     .co-top-sub{font-size:10.5px;color:#8b9ab0;margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:130px}
+    .co-top-txt{flex:1 1 auto;min-width:0}
+    .co-top-row1 .co-top-sub{max-width:100%}
     .co-top-l{min-width:0}
     .co-top-txt{min-width:0}
     .co-drawer{flex:0 0 auto;max-height:44vh;overflow-y:auto}

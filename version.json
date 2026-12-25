@@ -1,5 +1,5 @@
 {
-  "version": "2026.12.25.290",
-  "built": "2026-12-25T03:35:27Z",
-  "note": "Free trial removed completely and every trial-granted PRO plan cancelled automatically (admin untouched, admin button as fallback); pack item duration no longer repeats; new home strip كسبوا من برو showing real PRO pack wins"
+  "version": "2026.12.25.291",
+  "built": "2026-12-25T03:40:00Z",
+  "note": "Coach header fixed at 390px: text buttons size to their label instead of wrapping inside a 34px box, so اوامر / الصوت / صورة العروض no longer overlap each other or the header text; status buttons group separately so any wrap is clean"
 }

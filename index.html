@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.25.291">
+    <meta name="plh-build" content="2026.12.25.292">
     <meta name="mobile-web-app-capable" content="yes">
     <title>دوري المحترفين | Pro League Hub</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -4463,7 +4463,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.25.291";
+        const PLH_APP_VERSION = "2026.12.25.292";
         /* اسم المدرب من أي شكل بيتخزن بيه: نص قديم، أو كائن المدرب، أو حقل اسم صريح.
            أي مكان بيعرض اسم المدرب لازم يمر من هنا — الكائن مايتعرضش كنص أبداً. */
         function coachNameOf(p) {
@@ -5823,16 +5823,17 @@ window.plhDebugRole = () => {
         const PLH_CACHE_PREFIX = "plh_cache2:";
         /* كل المجموعات اللي التطبيق بيقراها بقت حيّة من أول الفتح:
            الشاشة ما بتستناش شاشة تانية تفتح، وأي تغيير من جهاز تاني بيوصل لوحده */
+        /* ===== اللي بيستمع حيّ دلوقتي: خمس مجموعات بس =====
+           كل مستمع حيّ = كل تغيير في المجموعة بيتقرا على كل جهاز مفتوح. الخمسة دول
+           اللي الشاشة الأساسية بتتغير بيهم فعلاً. الباقي بيتقرا مرة ويتخزن (PLH_TTL_MS)
+           وبيتعاد قراءته لما القسم بتاعه يتفتح — الشاشات بتتملي زي الأول، بس مش حيّ. */
         const PLH_LIVE_COLS = {
-            players: 1, competitions: 1, comp_matches: 1, seasons: 1, champions_finals: 1,
-            packs: 1, pack_history: 1, reward_store: 1, avatar_frames: 1, notifications: 1,
-            posts: 1, post_comments: 1, post_reactions: 1, clips: 1, clip_votes: 1,
-            clip_rounds: 1, clip_reactions: 1, points_log: 1, store_orders: 1,
-            friendly_requests: 1, join_requests: 1, active_cards: 1, predictions: 1,
-            match_comments: 1, presence: 1
+            players: 1, competitions: 1, comp_matches: 1, notifications: 1, app_settings: 1
         };
-        /* دول بس بيستمعوا حيّ — ولما قسم الكليبس أو البوابة تتفتح، ويتقفلوا معاهم */
-        const PLH_SECTION_LIVE = {};   /* مفيش استماع حيّ لمجموعة كاملة: كل استماع = قراءة كل مستنداتها. البوابة بتقرا الجولة المفتوحة بس */
+        /* ===== استماع حيّ مربوط بقسمه =====
+           الكليبس والبوابة: بتستمع بس وهي مفتوحة، وبتفصل أول ما تخرج (plhSyncClipsLive).
+           كده الشاشة زي ما هي بالحرف وهي مفتوحة، ومفيش أي استماع ليها في باقي الوقت. */
+        const PLH_SECTION_LIVE = { clips: 1, clip_votes: 1, clip_rounds: 1, clip_reactions: 1, posts: 1, post_comments: 1, post_reactions: 1 };
         /* الصلاحية للداتا الباردة على جهاز جديد بس. اللي المستخدم بيكتبه بيتحدّث في نفس اللحظة
            من غير ما يستنى الصلاحية (شوف طبقة الكتابة المتفائلة تحت)، والمدد الطويلة دي بقت قصيرة
            عشان تغييرات الأجهزة التانية توصل بسرعة معقولة. */
@@ -6383,8 +6384,20 @@ window.plhDebugRole = () => {
            لما شاشة تحتاجه (ترتيب/إحصائيات/بطولات/حسابي/مدير) عن طريق plhMatchesFull. */
         /* بنقرا البصمة الأول (قراءة واحدة) قبل ما نقرر نقرا المجموعات ولا لأ */
         try { window.__PLH_DV_READY = plhDataVCheck(); } catch (e) {}
-        plhWatch("comp_matches", collection(db, "comp_matches"), (snap) => {
-            matchesCache = snap.docs.map(d => ({ id: d.id, ...d.data() }))
+        /* ===== المباريات بحد =====
+           المجموعة دي بتكبر كل موسم ومحدش بيمسحها، وكانت بتتقرا كلها مع كل فتحة.
+           أول قراءة (واللي بتتبعت حيّ) بقت آخر ٦٠ مباراة، والأرشيف بيتقرا مرة واحدة
+           لما شاشة تحتاجه عن طريق plhMatchesFull() الموجود أصلاً.
+           الماتش نفسه مفيهوش seasonId — الموسم بييجي من البطولة عن طريق compId —
+           فالفلترة بالموسم على المجموعة هترجع صفر وتفضي الشاشة، فماعملهاش. */
+        const PLH_MATCH_LIVE_LIMIT = 60;
+        plhWatch("comp_matches", query(collection(db, "comp_matches"), orderBy("createdAt", "desc"), limit(PLH_MATCH_LIVE_LIMIT)), (snap) => {
+            const incoming = snap.docs.map(d => ({ id: d.id, ...d.data() })).filter(x => x && x.id);
+            /* قراءة بحد مش بتمسح الأرشيف اللي اتقرا قبل كده: بنضم الجديد على القديم بالـ id */
+            const byId = {};
+            (matchesCache || []).forEach(x => { if (x && x.id) byId[x.id] = x; });
+            incoming.forEach(x => { byId[x.id] = x; });
+            matchesCache = Object.keys(byId).map(k => byId[k])
                 .sort((a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0));
             scheduleFullRender();
         });
@@ -7885,7 +7898,27 @@ window.renderRRAdmin = renderRRAdmin;
             return parts.length ? `<div style="font-size:11.5px;color:#93c5fd;margin-bottom:8px;font-weight:700;">${parts.join("  |  ")}</div>` : "";
         }
 
-        const plhPredFetching = {};
+        /* توقعات اللاعب: قراءة واحدة لكل فترة، مش قراءة لكل كارت ماتش.
+           الكارت اللي ملوش توقع في الكاش كان بيبعت نفس الاستعلام (where userId ==) —
+           عشرين كارت ملهمش توقع = عشرين قراءة لنفس السجلات في الرسمة الواحدة. */
+        const PLH_PRED_ONCE = { pid: "", at: 0, promise: null };
+        function plhPredLoadOnce(pid) {
+            const now = Date.now();
+            if (PLH_PRED_ONCE.pid === pid && PLH_PRED_ONCE.promise && (now - PLH_PRED_ONCE.at) < 5 * 60 * 1000) return PLH_PRED_ONCE.promise;
+            const p = (async () => {
+                try {
+                    const s = await getDocs(query(collection(db, "predictions"), where("userId", "==", pid)));
+                    const rows = s.docs.map(d => ({ id: d.id, ...d.data() })).filter(x => x && x.matchId);
+                    if (!rows.length) return;
+                    predictionsCache = predictionsCache.filter(x => !(x && String(x.userId || "") === String(pid))).concat(rows);
+                    if (typeof scheduleFullRender === "function") scheduleFullRender();
+                    else if (typeof renderMatches === "function") renderMatches();
+                } catch (e) { console.warn("pred fetch", e); }
+            })();
+            PLH_PRED_ONCE.pid = pid; PLH_PRED_ONCE.at = now; PLH_PRED_ONCE.promise = p;
+            return p;
+        }
+        window.plhPredLoadOnce = plhPredLoadOnce;
         function predictionWidgetHTML(m) {
             if (!currentUser) return "";
             const _pid = String(currentUser.id || "");
@@ -7894,20 +7927,8 @@ window.renderRRAdmin = renderRRAdmin;
                 || predictionsCache.find(p => p && p.id === _docId);
             /* الكاش مفيهوش سطر للماتش ده؟ بنسأل عن توقعات اللاعب نفسه مرة واحدة (نفس استعلامه، مفيهوش فهرس مركّب)
                وبعدها بنعيد الرسم. لو رجع فاضي، الشكل بيفضل زي ما هو بالحرف. */
-            if (!myPred && _pid && !plhPredFetching[m.id]) {
-                plhPredFetching[m.id] = 1;
-                (async () => {
-                    try {
-                        const s = await getDocs(query(collection(db, "predictions"), where("userId", "==", _pid)));
-                        const row = s.docs.map(d => ({ id: d.id, ...d.data() })).find(p => p && p.matchId === m.id);
-                        if (row) {
-                            predictionsCache = predictionsCache.filter(p => p.id !== row.id).concat([row]);
-                            if (typeof renderMatches === "function") renderMatches();
-                        }
-                    } catch (e) { console.warn("pred fetch", e); }
-                    finally { delete plhPredFetching[m.id]; }
-                })();
-            }
+            /* مفيش سطر للماتش ده في الكاش؟ قراءة واحدة للاعب كله، مش واحدة لكل كارت */
+            if (!myPred && _pid) { try { plhPredLoadOnce(_pid); } catch (e) {} }
             if (!myPred) {
                 try {
                     const lp = localStorage.getItem("plh_pred_" + m.id);
@@ -11385,10 +11406,16 @@ window.renderRRAdmin = renderRRAdmin;
         };
 
         // Periodic refresh for expiring timed titles
-        /* إعادة رسم محلية بس، وكل 5 دقايق، ومش في الخلفية — مفيش أي قراءة هنا */
-        setInterval(() => {
-            if (currentUser && !document.hidden) { renderHome(); renderStandings(); renderMatches(); renderWallet(); }
-        }, 5 * 60 * 1000);
+        /* مفيش مؤقت إعادة رسم كل 5 دقايق: كان بيعيد رسم كل كارت ماتش، وكل كارت ملوش توقع
+           كان بيبعت استعلام توقعات — يعني قراءات كل 5 دقايق من غير ما حد يلمس حاجة.
+           الرجوع للتاب بيرسم مرة واحدة محلياً (مفيش قراءة زيادة)، والكؤوس المؤقتة
+           بتتحسب مع أي رسم أو أي تنقّل زي الأول. */
+        try {
+            document.addEventListener("visibilitychange", () => {
+                if (document.hidden || !currentUser) return;
+                try { renderHome(); renderStandings(); renderMatches(); renderWallet(); } catch (e) {}
+            });
+        } catch (e) {}
 
         // ===== قاعة الجوائز (TROPHY HALL) — كل كأس محسوب من بيانات التطبيق نفسها =====
         const TRH_LEVEL_STEP = 2; // كل كأسين = مستوى واحد
@@ -12677,8 +12704,28 @@ window.renderRRAdmin = renderRRAdmin;
 /* ===================== CLIPS FORUM (فوروم الكليبس) ===================== */
 /* Adapter: "inline" stores the clip inside Firestore (works with no Storage).
    "firebase" = Cloud Storage, "cloudinary" = unsigned upload preset. Same UI either way. */
-const CLIP_MEDIA_MODE = "inline";
-const CLIP_CLOUDINARY = { cloudName: "", uploadPreset: "" };
+/* ===== مفتاح واحد لوسائط الكليب =====
+   الوضع الافتراضي inline (الكليب جوه فايرستور). عشان تحوّل على Cloudinary:
+   سطر واحد في CLIP_MEDIA_SETTINGS.mode = "cloudinary" + بيانات الحساب تحت.
+   اللي محتاجينه من صاحب الحساب: cloud name + upload preset من نوع unsigned —
+   مفيش API secret ومفيش API key في المتصفح. لو البيانات فاضية بنرجع inline لوحدنا،
+   فالنشر عمره ما يقف. */
+const CLIP_MEDIA_SETTINGS = {
+    mode: "inline",                       /* "inline" | "cloudinary" | "firebase" */
+    cloudinary: { cloudName: "", uploadPreset: "" }
+};
+try { if (window.PLH_CLIP_SETTINGS && typeof window.PLH_CLIP_SETTINGS === "object") Object.assign(CLIP_MEDIA_SETTINGS, window.PLH_CLIP_SETTINGS); } catch (e) {}
+try {
+    const _cm = String(window.PLH_CLIP_MODE || localStorage.getItem("plh_clip_mode") || CLIP_MEDIA_SETTINGS.mode || "inline").toLowerCase();
+    if (_cm === "inline" || _cm === "cloudinary" || _cm === "firebase") CLIP_MEDIA_SETTINGS.mode = _cm;
+} catch (e) {}
+/* وضع مستضاف من غير بيانات = من غير رفع: بنرجع inline بدل ما النشر يفشل */
+try {
+    if (CLIP_MEDIA_SETTINGS.mode === "cloudinary" && !(CLIP_MEDIA_SETTINGS.cloudinary && CLIP_MEDIA_SETTINGS.cloudinary.cloudName && CLIP_MEDIA_SETTINGS.cloudinary.uploadPreset)) CLIP_MEDIA_SETTINGS.mode = "inline";
+} catch (e) {}
+const CLIP_MEDIA_MODE = CLIP_MEDIA_SETTINGS.mode;
+const CLIP_CLOUDINARY = CLIP_MEDIA_SETTINGS.cloudinary;
+window.PLH_CLIP_MEDIA_SETTINGS = CLIP_MEDIA_SETTINGS;
 const CLIP_MAX_SEC = 17;
 const CLIP_CHUNK_BYTES = 720 * 1024;              /* ~960 KB بعد base64 — تحت حد المستند 1 ميجا */
 const CLIP_INLINE_MAX_BYTES = 620 * 1024;         /* الطريق القديم: كليب صغير في مستند واحد */
@@ -17121,10 +17168,16 @@ async function mkPayDividend(compId, compName, sinceMs) {
     if (!S.loaded) { try { await mkLoad(true); } catch (e) {} }
     if (!S.loaded) return { paid: [], error: true };
     const from = Number(sinceMs) || 0;
+    /* دفتر النقاط (٤٠٠ سطر) بيتقرا مرة واحدة لكل مسابقة في الجلسة — القراءة دي أصلاً
+       مش على فتح السوق، هي جوه زرار «اعتماد النتائج النهائية» بس. */
     let rows = [];
+    try { const memo = window["__mkDivRows_" + compId]; if (Array.isArray(memo)) rows = memo; } catch (e) {}
     try {
-        const snap = await getDocs(query(collection(db, "points_log"), orderBy("createdAt", "desc"), limit(400)));
-        rows = snap.docs.map(d => d.data() || {});
+        if (!rows.length) {
+            const snap = await getDocs(query(collection(db, "points_log"), orderBy("createdAt", "desc"), limit(400)));
+            rows = snap.docs.map(d => d.data() || {});
+            try { window["__mkDivRows_" + compId] = rows; } catch (e) {}
+        }
     } catch (e) {
         console.warn("dividend read", e);
         B.showToast("مش قادرين نقرا دفتر النقاط — التوزيع اتقفل", true);
@@ -17235,10 +17288,45 @@ function mkHeldBy(playerId, investorId) {
 function mkHolders(playerId) { return S.holdings.filter(h => h.playerId === playerId && Number(h.pct) > 0); }
 
 /* ---------- قراءة السوق ---------- */
-const MK_LOAD_TTL = 10 * 60000;
+/* السوق ٨ مجموعات في قراءة واحدة — الكاش بقى ٣٠ دقيقة وبيتخزن على الجهاز،
+   ففتح السوق تاني مش بيقرا حاجة، وفيه زرار تحديث صريح في وش السوق. */
+const MK_LOAD_TTL = 30 * 60000;
+const MK_CACHE_KEY = "plh_market2";
+function mkCacheSave() {
+    try {
+        const payload = { at: Date.now(), prices: S.prices || {}, holdings: S.holdings || [], orders: S.orders || [], listings: S.listings || {},
+            trades: S.trades || [], requests: S.requests || [], auctions: S.auctions || [], settings: S.settings || { frozen: false } };
+        const raw = JSON.stringify(payload);
+        if (raw.length > 1800000) return;                 /* مش بنحشي ذاكرة المتصفح بحاجة كبيرة */
+        localStorage.setItem(MK_CACHE_KEY, raw);
+    } catch (e) {}
+}
+function mkCacheHydrate() {
+    try {
+        if (S.loaded) return true;
+        const raw = localStorage.getItem(MK_CACHE_KEY);
+        if (!raw) return false;
+        const o = JSON.parse(raw);
+        if (!o || !o.at || (Date.now() - Number(o.at)) > MK_LOAD_TTL) return false;
+        S.prices = o.prices || {};
+        S.holdings = Array.isArray(o.holdings) ? o.holdings : [];
+        S.orders = Array.isArray(o.orders) ? o.orders : [];
+        S.listings = o.listings || {};
+        S.trades = Array.isArray(o.trades) ? o.trades : [];
+        S.requests = Array.isArray(o.requests) ? o.requests : [];
+        S.auctions = Array.isArray(o.auctions) ? o.auctions : [];
+        S.settings = Object.assign({ frozen: false }, o.settings || {});
+        S.loaded = true;
+        S.loadedAt = Number(o.at);
+        return true;
+    } catch (e) { return false; }
+}
+window.mkMarketCacheClear = () => { try { localStorage.removeItem(MK_CACHE_KEY); } catch (e) {} };
 async function mkLoad(force) {
     if (S.loading) return;
     if (S.loaded && !force && Date.now() - (S.loadedAt || 0) < MK_LOAD_TTL) return;
+    /* نسخة محفوظة على الجهاز ولسه طازة: مفيش قراءة خالص */
+    if (!force && !S.loaded && mkCacheHydrate()) return;
     S.loading = true; S.loadErr = "";
     try {
         const [pSnap, hSnap, oSnap, lSnap, tSnap, sSnap, rSnap, aSnap] = await Promise.all([
@@ -17266,6 +17354,7 @@ async function mkLoad(force) {
         S.settings = setDocRow ? Object.assign({ frozen: false }, setDocRow.data() || {}) : { frozen: false };
         S.loaded = true;
         S.loadedAt = Date.now();
+        try { mkCacheSave(); } catch (e) {}
     } catch (e) {
         S.loadErr = "مش قادرين نقرا السوق دلوقتي";
         console.warn("market load", e);
@@ -18754,7 +18843,10 @@ function mkMarketHTML() {
                 <div class="mk-title">📈 سوق اللاعبين</div>
                 <div class="mk-sub">اشترِ حصة من لاعب، والسعر بيتحرك مع نتايجه وطلبه</div>
             </div>
-            <div class="mk-pill ${S.settings.frozen ? "off" : "on"}">${S.settings.frozen ? "⏸️ السوق متجمّد" : "● السوق مفتوح"}</div>
+            <div style="display:flex;align-items:center;gap:6px">
+                <div class="mk-pill ${S.settings.frozen ? "off" : "on"}">${S.settings.frozen ? "⏸️ السوق متجمّد" : "● السوق مفتوح"}</div>
+                <button class="mk-mini" type="button" onclick="mkRefreshMarket()" title="اقرا السوق من جديد">تحديث</button>
+            </div>
         </div>
         <div class="mk-card" style="padding:10px 12px;display:block;">
             <div style="font-size:12.5px;font-weight:900;color:#0f172a;">🪙 أرباح دورية لأصحاب الحصص</div>
@@ -18987,6 +19079,11 @@ function mkPlayerHTML() {
     </div>`;
 }
 
+window.mkRefreshMarket = async () => {
+    try { await mkLoad(true); await mkEnsureAll(); } catch (e) { console.warn("mk refresh", e); }
+    try { mkRender(); } catch (e) {}
+    try { B.showToast("السوق اتحدّث"); } catch (e) {}
+};
 function mkRender() {
     const root = document.getElementById("mkRoot");
     if (!root) return;
@@ -18997,12 +19094,18 @@ function mkRender() {
 async function mkOpenMarket() {
     try { B.go("marketSec"); } catch (e) {}
     /* السوق مفتوح على بيانات قديمة؟ بنقراه تاني عشان سعر اتحرك من شراء حد تاني يبان */
-    const stale = S.loaded && (Date.now() - Number(S.loadedAt || 0) > 60000);
-    if (!S.loaded || stale) {
-        if (!S.loaded) document.getElementById("mkRoot").innerHTML = `<div class="mk-empty">بنفتح السوق…</div>`;
-        await mkLoad(true);
-        await mkEnsureAll();
+    /* مفيش قراءة مع كل فتحة: الكاش ٣٠ دقيقة (وعلى الجهاز كمان)، والقراءة بتحصل لما يخلص بس.
+       زرار «تحديث» في وش السوق بيقرا فوراً لو هو عايز. */
+    if (!S.loaded) {
+        const el0 = document.getElementById("mkRoot");
+        if (el0) el0.innerHTML = `<div class="mk-empty">بنفتح السوق…</div>`;
+        await mkLoad(false);
+    } else if (Date.now() - Number(S.loadedAt || 0) > MK_LOAD_TTL) {
+        await mkLoad(false);
     }
+    /* ترتيب السوق اليومي بيتظبط مع كل فتحة زي الأول — ده كله من الداتا اللي في الإيد،
+       مفيش قراءة فيه، والكتابة بتحصل بس لو اليوم اتغيّر أو فيه طلب/مزاد مستحق */
+    try { await mkEnsureAll(); } catch (e) { console.warn("mk ensure", e); }
     try { await mkPayCycleDividend(); } catch (e) { console.warn("cycle dividend", e); }
     S.playerId = null;
     mkRender();

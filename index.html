@@ -5,7 +5,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.25.337">
+    <meta name="plh-build" content="2026.12.25.338">
 <script>
 /* الوضع محفوظ على الجهاز وبيتطبّق قبل أول رسم — مفيش وميض أبيض بعد اختياره */
 (function(){try{var t=localStorage.getItem("plh_theme");if(t!=="dark"&&t!=="light")t="light";document.documentElement.setAttribute("data-theme",t);if(t==="dark")document.documentElement.classList.add("plh-dark");}catch(e){}})();
@@ -4491,8 +4491,8 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
     <script type="module">
         import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js';
         import { getAuth, signInWithCustomToken, signOut } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js';
-        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.337';
-        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.337';
+        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.338';
+        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.338';
         /* ===== store switch: ?store=pg -> Supabase, ?store=firestore -> the old path ===== */
         const PLH_STORE = new URLSearchParams(location.search).get("store")
             || localStorage.getItem("plh_store") || "pg";
@@ -4707,7 +4707,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.25.337";
+        const PLH_APP_VERSION = "2026.12.25.338";
 
         /* ===== صور اللاعب والمدرب =====
            الصورة بتتحفظ في مستند اللاعب نفسه (avatar) بحجم صغير جداً، وصورة المدرب
@@ -5386,6 +5386,24 @@ window.plhDebugRole = () => {
             if (!currentUser) return null;
             return plhRealPlayerDoc(currentUser.id) || plhRealPlayerDoc(currentUser.name);
         }
+        /* v338: ده كان سبب قفل برو على الكل. موديول برو سكريبت عادي (مش module) فمش شايف
+           الدالة اللي فوق — النداء كان بيرمي ReferenceError، والـ catch كان بيحوّلها null،
+           وmeDoc() كانت بترجع null كل مرة، فـ plhProActive كانت false للكل. النسخة دي على window. */
+        window.plhGetCurrentPlayerDoc = function () { try { return getCurrentPlayerDoc(); } catch (e) { console.warn("plhGetCurrentPlayerDoc", e); return null; } };
+        /* v338: نفس الفئة كلها في مكان واحد. الموديول ده (type=module) عنده نطاق مقفول، فأي
+           سكريبت عادي أو inline handler بينادي esc/escJs/showToast/isAdminUser أو يقرا
+           playersCache/compsCache/matchesCache كان بياخد ReferenceError متبلوع.
+           الجسر ده بيخليهم متاحين للكل، والكاشات getter حيّ مش نسخة. */
+        try {
+            window.showToast = showToast;
+            window.esc = esc;
+            window.escJs = escJs;
+            window.isAdminUser = isAdminUser;
+            [["playersCache", () => playersCache], ["compsCache", () => compsCache],
+             ["matchesCache", () => matchesCache], ["packsCache", () => packsCache]].forEach(function (pair) {
+                try { Object.defineProperty(window, pair[0], { get: pair[1], configurable: true }); } catch (e) {}
+            });
+        } catch (e) { console.warn("plh bridge", e); }
 
         function isCurrentUserMuted() {
             if (isAdminUser()) return false;
@@ -26507,7 +26525,30 @@ Object.assign(window, {
     crown: function (n) { return svg('<path d="M3 8l4.5 3L12 5l4.5 6L21 8l-2 11H5L3 8z"/>', n || 11); }
   };
 
-  function meDoc() { try { return getCurrentPlayerDoc(); } catch (e) { return null; } }
+  /* v338: meDoc كانت بتنادي getCurrentPlayerDoc اللي في موديول تاني — ReferenceError متبلوع،
+     والنتيجة null دايمًا، فبرو كانت مقفولة على كل لاعب. القرار بقى من window، وفشل القراءة
+     مش بيتفسّر «مالوش خطة»: بيتسجّل بصوت عالي والبوابة بتفضل مفتوحة بدل ما تقفل ناس دافعة. */
+  function meDoc() {
+    try {
+      const f = window.plhGetCurrentPlayerDoc;
+      if (typeof f !== "function") { proResolveFail("resolver-missing"); return null; }
+      const d = f();
+      if (!d) { window.__PLH_PRO_RESOLVE_ERR = ""; return null; }   /* مفيش جلسة أو مفيش مستند — ده مش خطأ */
+      window.__PLH_PRO_RESOLVE_ERR = "";
+      return d;
+    } catch (e) {
+      proResolveFail((e && (e.message || e.name)) || e);
+      return null;
+    }
+  }
+  let proResolveTold = false;
+  function proResolveFail(why) {
+    window.__PLH_PRO_RESOLVE_ERR = String(why || "unknown");
+    try { console.error("[pro] current player doc unavailable:", why); } catch (e) {}
+    if (proResolveTold) return;
+    proResolveTold = true;
+    try { if (typeof showToast === "function") showToast("تعذر قراءة حسابك — حدّث الصفحة. (" + String(why || "") + ")", true); } catch (e) {}
+  }
   function nm(s) { return String(s == null ? "" : s).trim(); }
   function nk(s) { return nm(s).toLowerCase().replace(/\s+/g, " "); }
   function allMatches() { try { return Array.isArray(matchesCache) ? matchesCache : []; } catch (e) { return []; } }
@@ -26788,6 +26829,8 @@ Object.assign(window, {
      نفس فحص الخطة، ونفس مكوّن القفل اللي التقارير بتستخدمه. */
   window.plhProActive = function () {
     var p = meDoc();
+    /* مش قادرين نقرا حساب اللاعب؟ ده خطأ عندنا، مش «مالوش خطة» — البوابة بتفضل مفتوحة */
+    if (!p && window.__PLH_PRO_RESOLVE_ERR) return true;
     return !!(p && isProNow(p));
   };
   window.plhProLockBlock = function (previewHTML, line, btnLabel) {

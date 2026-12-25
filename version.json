@@ -1,5 +1,5 @@
 {
-  "version": "2026.12.25.304",
-  "built": "2026-12-25T12:01:00Z",
-  "note": "Safe areas: the page draws under the phone's status bar and camera cutout (viewport-fit=cover was set but nothing reserved the top inset), so the top bar and the drawer now pad by env(safe-area-inset-top) and the bar grows with it. The «مدير» chip is gone from the top bar; admin status still shows in the account line and the clips panel."
+  "version": "2026.12.25.305",
+  "built": "2026-12-25T12:15:47Z",
+  "note": "Pro League Hub now runs on the new database: the app reads and writes Supabase, with media and the coach's attachments still on Firebase and the coach's data mirrored for it. Same screens, same behaviour."
 }

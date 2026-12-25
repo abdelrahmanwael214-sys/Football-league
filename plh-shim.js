@@ -423,6 +423,12 @@ async function put(name, spec, id, docData, { merge }) {
   if (existing) {
     const resolved = resolveSentinels(row, existing);
     row = resolved.row;
+    /* v316: sentinels inside the stored document are resolved on UPDATE too, against the
+       document that is already there — an arrayUnion field was being stored as a raw object. */
+    if (spec.hasData && row.data && typeof row.data === 'object') {
+      const baseDoc = (existing && existing.data && typeof existing.data === 'object') ? revive(existing.data) : {};
+      row.data = resolveSentinels(row.data, baseDoc).row;
+    }
     /* v315: an UPDATE never sends a null timestamp — created_at is not ours to clear. */
     for (const k of Object.keys(row)) { if (row[k] == null && /(_at)$/.test(k)) delete row[k]; }
     await http('PATCH', '/rest/v1/' + spec.table + '?' + spec.id + '=eq.' + enc(id), { body: row, prefer: 'return=minimal' });

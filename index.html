@@ -5,7 +5,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.25.333">
+    <meta name="plh-build" content="2026.12.25.334">
 <script>
 /* الوضع محفوظ على الجهاز وبيتطبّق قبل أول رسم — مفيش وميض أبيض بعد اختياره */
 (function(){try{var t=localStorage.getItem("plh_theme");if(t!=="dark"&&t!=="light")t="light";document.documentElement.setAttribute("data-theme",t);if(t==="dark")document.documentElement.classList.add("plh-dark");}catch(e){}})();
@@ -1236,6 +1236,12 @@
         /* الشريط العلوي ثابت: أي قفزة لقسم لازم توقف تحته مش جواه */
         .sec, .panel, [data-sec] { scroll-margin-top: 84px; }
         /* منصة التتويج: كل ميدالية جوه صندوق مع اسمها — مفيش خلط بين الأسماء والميداليات */
+        .plh-pick-list{max-height:46vh;overflow:auto;border:1px solid rgba(255,255,255,.12);border-radius:12px;padding:6px}
+        .plh-pick-row{display:flex;align-items:center;gap:8px;padding:6px 8px;border-radius:9px;direction:rtl}
+        .plh-pick-row:nth-child(odd){background:rgba(255,255,255,.03)}
+        .plh-pick-nm{flex:1;font-size:12.5px;font-weight:800;color:#e5e7eb}
+        .plh-pick-pl{font-size:10.5px;font-weight:800;color:#111;background:linear-gradient(135deg,#f5c453,#e8a33d);border-radius:999px;padding:2px 8px}
+        .plh-pick-mode{display:flex;align-items:center;gap:5px;font-size:12px;font-weight:800;color:#e5e7eb}
         .plh-podium { display:flex; flex-wrap:wrap; align-items:center; gap:6px; direction:rtl; margin-top:3px; }
         .plh-podium-i { display:inline-flex; align-items:center; gap:5px; direction:rtl; unicode-bidi:isolate;
             font-size:14.5px; font-weight:900; line-height:1.25; padding:2px 7px; border-radius:999px; }
@@ -4485,8 +4491,8 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
     <script type="module">
         import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js';
         import { getAuth, signInWithCustomToken, signOut } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js';
-        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.333';
-        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.333';
+        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.334';
+        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.334';
         /* ===== store switch: ?store=pg -> Supabase, ?store=firestore -> the old path ===== */
         const PLH_STORE = new URLSearchParams(location.search).get("store")
             || localStorage.getItem("plh_store") || "pg";
@@ -4701,7 +4707,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.25.333";
+        const PLH_APP_VERSION = "2026.12.25.334";
 
         /* ===== صور اللاعب والمدرب =====
            الصورة بتتحفظ في مستند اللاعب نفسه (avatar) بحجم صغير جداً، وصورة المدرب
@@ -7898,6 +7904,7 @@ window.plhDebugRole = () => {
                                 ${(c.proOnly === true || c.proOnly === "true") ? `<span class="plh-pro-chip">PRO</span>` : ""}
                             </div>
                         </div>
+                        ${(currentUser && isAdminUser()) ? `<button class="btn btn-gold btn-sm" style="margin:4px 0" onclick="plhEntryListOpen('comp','${c.id}')">مين يدخل ${String(c.entryMode || "all") === "list" ? "(" + ((c.allowedIds || []).length) + ")" : ""}</button>` : ""}
                         ${c.prize ? `<div class="prize-box${(c.proOnly === true || c.proOnly === "true") ? " plh-prize-head" : ""}">الجائزة: ${esc(c.prize)}</div>` : ""}
                         <div class="comp-meta">
                             <span class="badge badge-gold">الاشتراك: ${fee === 0 ? "مجاني" : fee + " نقطة"}</span>
@@ -7917,6 +7924,67 @@ window.plhDebugRole = () => {
             }).join("");
         }
 
+        /* ===== v334: مين يدخل الباكدج/البطولة — قايمة يختار منها المدير، والخطة جنب كل اسم ===== */
+        window.plhEntryListOpen = (kind, id) => {
+            if (!isAdminUser()) return;
+            const isComp = kind === "comp";
+            const src = isComp ? compsCache : packsCache;
+            const obj = (src || []).find(x => x && String(x.id) === String(id));
+            if (!obj) return showToast("مش لاقي العنصر ده", true);
+            const mode = String(obj.entryMode || "all");
+            const allowed = Array.isArray(obj.allowedIds) ? obj.allowedIds.map(String) : [];
+            const planOf = (pl) => {
+                const c = (pl && pl.coach) || {};
+                const pn = c.plan || null;
+                if (pn && Number(pn.endsAt || 0) > Date.now()) return String(pn.label || pn.name || "برو");
+                return "مجاني";
+            };
+            const list = (playersCache || []).slice().sort((a, b) => String(a.name || "").localeCompare(String(b.name || ""), "ar"));
+            const rows = list.map(pl => `<label class="plh-pick-row">
+                <input type="checkbox" class="plh-pick-cb" value="${esc(pl.id)}" ${allowed.indexOf(String(pl.id)) >= 0 ? "checked" : ""}>
+                <span class="plh-pick-nm">${esc(pl.name || pl.id)}</span>
+                <span class="plh-pick-pl">${esc(planOf(pl))}</span>
+            </label>`).join("");
+            window.__plhEntryPick = { kind, id: String(id), allowed: allowed.slice() };
+            window.mkDialog(`<div class="mk-dlg-h">مين يدخل: ${esc(obj.name || obj.id)}</div>
+                <div class="mk-prev" style="font-size:12px;color:#cbd5e1;text-align:center;line-height:1.8">اختار الطريقة، ولو «ناس معيّنة» علّم على اللي مسموح لهم. الخطة جنب كل اسم.</div>
+                <div style="display:flex;gap:8px;justify-content:center;margin:10px 0">
+                  <label class="plh-pick-mode"><input type="radio" name="plhEntryMode" value="all" ${mode === "all" ? "checked" : ""}> الكل</label>
+                  <label class="plh-pick-mode"><input type="radio" name="plhEntryMode" value="list" ${mode === "list" ? "checked" : ""}> ناس معيّنة</label>
+                </div>
+                <div class="plh-pick-list">${rows || '<div class="mk-empty">مفيش لاعبين</div>'}</div>
+                <div class="mk-dlg-actions" style="display:flex;gap:8px">
+                  <button class="mk-btn mk-btn-gold" type="button" onclick="plhEntryListSave()">حفظ</button>
+                  <button class="mk-btn mk-btn-ghost" type="button" onclick="mkDialogClose()">إلغاء</button>
+                </div>`);
+        };
+        window.plhEntryListSave = async () => {
+            const st = window.__plhEntryPick; if (!st) return;
+            const modeEl = document.querySelector('input[name="plhEntryMode"]:checked');
+            const mode = modeEl ? modeEl.value : "all";
+            const picked = [...document.querySelectorAll(".plh-pick-cb")].filter(cb => cb.checked).map(cb => String(cb.value));
+            const col = st.kind === "comp" ? "competitions" : "packs";
+            try {
+                await updateDoc(doc(db, col, st.id), { entryMode: mode, allowedIds: mode === "list" ? picked : [] });
+                const src = st.kind === "comp" ? compsCache : packsCache;
+                const obj = (src || []).find(x => x && String(x.id) === String(st.id));
+                if (obj) { obj.entryMode = mode; obj.allowedIds = mode === "list" ? picked : []; }
+                try { plhWatchRefresh(col); } catch (e) {}
+                try { mkDialogClose(); } catch (e) {}
+                showToast(mode === "list" ? `مسموح ${picked.length} لاعب بس` : "مفتوح للكل");
+                try { renderPacks(); } catch (e) {}
+                try { renderComps && renderComps(); } catch (e) {}
+            } catch (e) { showToast("الحفظ ماحصلش — جرّب تاني", true); }
+        };
+        /* فحص الدخول — بيتنادى من نقطة الدخول نفسها، مش من الواجهة بس */
+        window.plhEntryAllowed = (obj, pid) => {
+            if (!obj) return true;
+            const mode = String(obj.entryMode || "all");
+            if (mode !== "list") return true;
+            const allow = Array.isArray(obj.allowedIds) ? obj.allowedIds.map(String) : [];
+            if (!allow.length) return true;            /* قايمة فاضية = زي الكل، مش قفل للجميع */
+            return allow.indexOf(String(pid)) >= 0;
+        };
         window.openComp = (compId) => { activeCompId = compId; scheduleFullRender(); switchSec("standingsSec"); };
 
         window.joinComp = async (compId) => {
@@ -7928,6 +7996,7 @@ window.plhDebugRole = () => {
                 if (window.plhProCompJoinLock) return window.plhProCompJoinLock(compId);
                 return showToast("المسابقة دي لبرو بس — اشترك في برو الأول", true);
             }
+            if (!isAdminUser() && window.plhEntryAllowed && !window.plhEntryAllowed(comp, me.id)) return showToast("البطولة دي مخصصة لناس معيّنة — كلّم المدير", true);
             if (isCompArchived(comp)) return showToast("هذه المسابقة منتهية!", true);
             if (comp.registrationPaused) return showToast("التسجيل متوقف مؤقتاً!", true);
             const parts = comp.participants || [];
@@ -9347,7 +9416,7 @@ window.renderRRAdmin = renderRRAdmin;
                                 <span class="badge badge-gold">${price === 0 ? "مجاني!" : price + " نقطة"}</span>
                                 <span class="badge ${reachedLimit ? "badge-red" : "badge-emerald"}">فتحاتك: ${myOpens}/${maxOpens}</span>
                             </div>
-                            ${admin ? `<button class="btn btn-danger btn-sm" onclick="delPack('${pk.id}')">حذف</button>` : ""}
+                            ${admin ? `<button class="btn btn-gold btn-sm" onclick="plhEntryListOpen('pack','${pk.id}')">مين يدخل</button><button class="btn btn-danger btn-sm" onclick="delPack('${pk.id}')">حذف</button>` : ""}
                         </div>
                         <div class="pack-icon-big"><svg width="46" height="46" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" style="color:#fcd34d;filter:drop-shadow(0 6px 14px rgba(0,0,0,.35))"><rect x="3" y="8" width="18" height="13" rx="2"/><path d="M3 12.5h18"/><path d="M12 8v13"/><path d="M12 8C10 4.2 5.5 4 5.5 6.4S10 8 12 8s6.5.4 6.5-1.6S14 4.2 12 8z"/></svg></div>
                         <div style="text-align:center;">
@@ -9420,6 +9489,10 @@ window.renderRRAdmin = renderRRAdmin;
             }
             /* مستند اللاعب الحقيقي — كل كتابة تحت بتستخدمه، مش الـ id اللي جاي من الجلسة */
             const meDocId = String(me.id);
+            /* v334: قايمة الدخول بتتحقق هنا — قبل أي خصم أو مطالبة، ومش من الواجهة بس */
+            if (!isAdminUser() && window.plhEntryAllowed && !window.plhEntryAllowed(pk, meDocId)) {
+                return showToast("الباكدج ده مخصص لناس معيّنة — كلّم المدير", true);
+            }
             const items = pk.items || [];
             if (!items.length) return showToast("هذا الباكدج فارغ حالياً!", true);
 
@@ -23319,6 +23392,8 @@ Object.assign(window, {
       }
       C.imgBusy = false;
       C.img = null;
+      /* v334: الصورة بتتحسب بعد ما تترفع فعلاً — قبل كده الحد كان بيتقري وما بيتخصمش */
+      try { if (window.plhUsageCharge) await window.plhUsageCharge("img"); } catch (e) { console.warn("img usage charge", e); }
     }
     C.thread.msgs.push({ r: "u", t: q || "شوف الصورة دي", at: Date.now(), img: img ? img.dataUrl : null, imgDoc: imageDoc });
     if (imgOwner) C.thread.msgs.push({ r: "c", t: "شفت تشكيلة " + imgOwner.name + " المحفوظة.", at: Date.now(), sys: true });
@@ -24388,6 +24463,8 @@ Object.assign(window, {
       try { const real = await blobDuration(blob); if (real > 0.3) dur = Math.round(real); } catch (e) {}
       C.busy = true; render();   /* المؤشر بيبدأ بعد ما الرسالة اتسجلت */
       const res = await voiceAsk(b64, mime, "");
+      /* v334: الفويس بيتحسب بعد ما السيرفر يستلمه فعلاً — الفشل مش بيحرق عدّاد اللاعب */
+      try { if (window.plhUsageCharge) await window.plhUsageCharge("voice"); } catch (e) { console.warn("voice usage charge", e); }
       const transcript = (res && (res.transcript || res.text || (res.data && (res.data.transcript || res.data.text)))) || "";
       /* الفويس المؤقت «بيتبعت…» بيتشال من الشات لو التسجيل ما اتبعتش كرسالة:
          إلغاء بالصوت، أو أمر للمدرب، أو فشل إرسال — ومعاه رابط الـ blob المحلي. */

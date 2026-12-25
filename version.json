@@ -1,5 +1,5 @@
 {
-  "version": "2026.12.25.333",
-  "built": "2026-12-25T15:34:00Z",
-  "note": "A plan request now always carries the signed-in player, a request without one can still be activated by its player name, and a successful request never reports failure. The admin can set any player's plan from the coach panel, including back to free, and activating a plan clears the per-player voice overrides so the plan's own limits apply."
+  "version": "2026.12.25.334",
+  "built": "2026-12-25T15:57:00Z",
+  "note": "Images and voice notes now count against the plan's limits, so those limits actually run out; quiz and clips already charged. A pack or a tournament can be limited to a chosen list of players, enforced at the moment of entry, and the picker shows each player's plan beside their name."
 }

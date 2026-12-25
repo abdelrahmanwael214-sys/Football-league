@@ -1,5 +1,5 @@
 {
-  "version": "2026.12.25.303",
-  "built": "2026-12-25T11:51:00Z",
-  "note": "Light theme: the points figure and the points chip were pale gold on pale gold and are now a dark amber with a matching border. The top bar no longer carries any fixed height: it grows with whatever is inside it."
+  "version": "2026.12.25.304",
+  "built": "2026-12-25T12:01:00Z",
+  "note": "Safe areas: the page draws under the phone's status bar and camera cutout (viewport-fit=cover was set but nothing reserved the top inset), so the top bar and the drawer now pad by env(safe-area-inset-top) and the bar grows with it. The «مدير» chip is gone from the top bar; admin status still shows in the account line and the clips panel."
 }

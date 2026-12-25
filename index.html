@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.25.303">
+    <meta name="plh-build" content="2026.12.25.304">
 <script>
 /* الوضع محفوظ على الجهاز وبيتطبّق قبل أول رسم — مفيش وميض أبيض بعد اختياره */
 (function(){try{var t=localStorage.getItem("plh_theme");if(t!=="dark"&&t!=="light")t="light";document.documentElement.setAttribute("data-theme",t);if(t==="dark")document.documentElement.classList.add("plh-dark");}catch(e){}})();
@@ -642,6 +642,17 @@
         .season-strip select, .active-comp-bar select { min-width: 0; flex: 0 1 auto; }
         /* الشريط العلوي معتم تمامًا: أي حاجة بتعدي تحته تتخفي مش تبان نصها */
         .plh-top { background: #ffffff !important; }
+        /* شارة «مدير» اتشالت من الشريط العلوي: هو عارف إنه مدير، ومكانها بيضيّق على التحكم */
+        #topAdminChip { display: none !important; }
+        /* ===== الحواف الآمنة: الصفحة بترسم تحت شريط الحالة والكاميرا =====
+           viewport-fit=cover موجود في الميتا، فلازم ندفع الشريط العلوي والدرج
+           بقيمة الحافة العلوية، وإلا المحتوى بيتغطى بالشريط والكاميرا. */
+        .plh-top { padding-top: calc(8px + env(safe-area-inset-top, 0px)) !important; }
+        .plh-drawer .drawer-head, .plh-drawer .plh-drawer-brand { padding-top: env(safe-area-inset-top, 0px); }
+        .plh-side { padding-top: env(safe-area-inset-top, 0px); }
+        @media (max-width: 768px) {
+            .plh-top { padding-top: calc(7px + env(safe-area-inset-top, 0px)) !important; }
+        }
         /* الشريط العلوي: مفيش ارتفاع ثابت — بيكبر مع اللي جواه، والتحكم كله في نصه */
         .plh-top { height: auto !important; min-height: 60px; align-items: center; }
         .plh-top > * { min-height: 0; }
@@ -2405,7 +2416,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
                 <button class="plh-iconbtn plh-hide-sm" type="button" title="حسابي والإعدادات" onclick="plhGo('profileSec')">
                     <i data-lucide="settings"></i>
                 </button>
-                <span id="topAdminChip" class="pts-chip admin-chip hidden" title="أنت داخل بحساب المدير">👑 مدير</span>
+                <span id="topAdminChip" class="pts-chip admin-chip hidden" style="display:none!important" title="أنت داخل بحساب المدير">👑 مدير</span>
                 <span id="topPtsChip" class="pts-chip" title="نقاطك الحالية"><i data-lucide="coins"></i><b id="topPtsNum">0</b><span>نقطة</span></span>
                 <div id="topAvatarHolder" class="plh-avatar-btn" title="حسابي وتشكيلتي"></div>
             </div>
@@ -4591,7 +4602,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.25.303";
+        const PLH_APP_VERSION = "2026.12.25.304";
 
         /* ===== صور اللاعب والمدرب =====
            الصورة بتتحفظ في مستند اللاعب نفسه (avatar) بحجم صغير جداً، وصورة المدرب

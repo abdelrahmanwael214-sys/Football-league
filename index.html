@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.25.275">
+    <meta name="plh-build" content="2026.12.25.276">
     <meta name="mobile-web-app-capable" content="yes">
     <title>دوري المحترفين | Pro League Hub</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -3401,6 +3401,10 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
                                 <div id="adminPinTargetLine" style="font-size:12px;font-weight:800;color:#526d8e;margin:2px 0 7px;">
                                     الرمز الحالي: <span id="adminCurrentPin" style="font-weight:900;">—</span>
                                 </div>
+                                <div id="adminRevealPinRow" style="display:flex;align-items:center;gap:8px;margin:0 0 7px;flex-wrap:wrap;">
+                                    <button id="adminRevealPinBtn" class="btn btn-purple btn-sm" type="button" style="white-space:nowrap;">👁️ إظهار الرمز</button>
+                                    <span id="adminRevealPinOut" style="font-weight:900;font-size:17px;letter-spacing:3px;color:#fcd34d;direction:ltr;font-family:monospace;"></span>
+                                </div>
                                 <div style="display:flex;gap:7px;">
                                     <input type="text" id="adminResetPinInput" inputmode="numeric" maxlength="6" placeholder="PIN جديد">
                                     <button id="adminResetPinBtn" class="btn btn-cyan btn-sm" type="button">تغيير PIN</button>
@@ -4401,7 +4405,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.25.275";
+        const PLH_APP_VERSION = "2026.12.25.276";
         try { window.PLH_APP_VERSION = PLH_APP_VERSION; } catch (e) {}
         function plhVerNum(v) { return String(v || "").split(/[^0-9]+/).filter(Boolean).map(Number); }
         function plhVerNewer(remote, local) {
@@ -10474,6 +10478,85 @@ window.renderRRAdmin = renderRRAdmin;
             el.textContent = "لا نعرض رموز PIN. استخدم حقل تغيير PIN لتعيين رمز جديد؛ سيُحفظ مشفرًا على الخادم.";
         }
         window.plhAdminShowCurrentPin = plhAdminShowCurrentPin;
+
+        /* ===== إظهار الرمز (admin_reveal_pin) =====
+           نداء واحد لكل ضغطة، والرمز بيعيش في الشاشة بس: مش بيتخزن، مش بيتكتب في
+           الـ console، مش بيتحفظ في localStorage ولا في أي cache، وبيتمسح أول ما
+           المدير يغيّر العضو أو يدوس إخفاء أو تعدّي دقيقتين. */
+        let plhRevealPinBusy = false, plhRevealPinTimer = null;
+        function plhRevealPinClear() {
+            try { if (plhRevealPinTimer) { clearTimeout(plhRevealPinTimer); plhRevealPinTimer = null; } } catch (e) {}
+            const out = $("adminRevealPinOut"), btn = $("adminRevealPinBtn");
+            if (out) { out.textContent = ""; out.dataset.shown = ""; }
+            if (btn) btn.textContent = "👁️ إظهار الرمز";
+        }
+        window.plhRevealPinClear = plhRevealPinClear;
+        function plhRevealPinWhy(code, serverText) {
+            const c = String(code || "").trim().toUpperCase();
+            const map = {
+                PIN_NOT_AVAILABLE: "الرمز ده قديم ومحفوظ باتجاه واحد — مينفعش يتعرض. عيّن رمز جديد للاعب.",
+                PIN_DECRYPT_FAILED: "السيرفر مش قادر يفك تشفير الرمز — عيّن رمز جديد للاعب.",
+                PIN_REVEAL_DISABLED: "خاصية إظهار الرمز مقفولة على السيرفر.",
+                RATE_LIMITED: "وصلت لحد الإظهار المسموح في الساعة — استنى شوية وجرّب تاني."
+            };
+            const head = map[c] || "";
+            const tail = String(serverText || "").trim();
+            if (head && tail) return head + " (" + tail.slice(0, 120) + ")";
+            return head || tail.slice(0, 120);
+        }
+        async function plhRevealPinRun() {
+            if (!isAdminUser()) return;
+            const sel = $("adminPinPlayerSel");
+            const pid = sel ? String(sel.value || "") : "";
+            if (!pid) { try { plhAdminPinTargetLine(true); } catch (e) {} return showToast("اختار العضو اللي عايز تشوف رمزه الأول!", true); }
+            if (plhRevealPinBusy) return;
+            const user = auth.currentUser;
+            if (!user) return showToast("الجلسة انتهت — سجّل الدخول مرة أخرى.", true);
+            plhRevealPinBusy = true;
+            const btn = $("adminRevealPinBtn");
+            if (btn) { btn.disabled = true; btn.textContent = "بيجيب…"; }
+            let out = null;
+            try {
+                let idToken = "";
+                try { idToken = await user.getIdToken(true); }
+                catch (e) { return showToast("تعذر تجديد جلسة الدخول — سجّل الدخول تاني.", true); }
+                let response = null;
+                try {
+                    response = await fetch("https://script.google.com/macros/s/AKfycby6lxtb0tiLfw9t5kVf7TZKZ2MYYQsNgENCDZGLf0hVKegxIWzgiwT4D_rUJ6yBCWXt/exec", {
+                        method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, credentials: "omit", cache: "no-store",
+                        body: JSON.stringify({ action: "admin_reveal_pin", playerId: user.uid, idToken, targetPlayerId: pid })
+                    });
+                } catch (e) {
+                    return showToast("مش قادرين نوصل لسيرفر الحساب — اتأكد من النت وجرّب تاني.", true);
+                }
+                let result = null;
+                try { result = await response.json(); } catch (e) { result = null; }
+                if (!response.ok || !result || result.ok !== true) {
+                    const why = plhRevealPinWhy(result && result.code, (result && (result.error || result.message)) || ("سيرفر الحساب رفض الطلب (HTTP " + response.status + ")."));
+                    plhRevealPinClear();
+                    return showToast(why || "الإظهار ما تمّش — جرّب تاني.", true);
+                }
+                const pin = String(result.pin || "").trim();
+                if (!/^\d{4,6}$/.test(pin)) {
+                    plhRevealPinClear();
+                    return showToast("السيرفر رد من غير رمز صالح — جرّب تاني.", true);
+                }
+                out = $("adminRevealPinOut");
+                if (out) { out.textContent = pin; out.dataset.shown = "1"; }
+                if (btn) btn.textContent = "🙈 إخفاء الرمز";
+                try { plhRevealPinTimer = setTimeout(() => { plhRevealPinClear(); }, 120000); } catch (e) {}
+            } finally {
+                plhRevealPinBusy = false;
+                if (btn) btn.disabled = false;
+            }
+        }
+        if ($("adminRevealPinBtn")) $("adminRevealPinBtn").onclick = async () => {
+            const out = $("adminRevealPinOut");
+            if (out && out.dataset.shown === "1") { plhRevealPinClear(); return; }
+            try { await plhRevealPinRun(); }
+            catch (e) { plhRevealPinClear(); showToast("الإظهار ما تمّش — جرّب تاني.", true); }
+        };
+        if ($("adminPinPlayerSel")) $("adminPinPlayerSel").addEventListener("change", () => { try { plhRevealPinClear(); } catch (e) {} });
         /* المسابقة اللي المدير بيديرها: اختيار مستقل عن "المسابقة النشطة" اللي بتظهر للاعبين */
         const PLH_ADMIN_COMP_KEY = "plh_admin_comp";
         let adminCompId = (() => { try { return String(localStorage.getItem(PLH_ADMIN_COMP_KEY) || ""); } catch (e) { return ""; } })();

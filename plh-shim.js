@@ -150,54 +150,6 @@ export function collection(_db, name) {
   return { type: 'collection', id: null, path: name, __col: name };
 }
 
-
-/* ---- fsOnly bridge -------------------------------------------------------
-   A fsOnly collection lives on the real Firestore. The real SDK only accepts
-   its own DocumentReference / Query / FieldValue instances, and the shim used
-   to hand it its own objects instead, which the SDK rejects with
-   "Expected type '…', but it was: a custom Object object" (the clip media and
-   clip chunk writes died there on the first chunk). Everything crossing into
-   CFG.fs is translated here. ---- */
-function fsDb() { try { return CFG.fs.getFirestore(); } catch (e) { return CFG.fs.getFirestore(null); } }
-function toFsRef(ref) {
-  const fs = CFG.fs;
-  if (!ref) return ref;
-  if (ref.type === 'doc' || (ref.id != null && ref.__col)) return fs.doc(fsDb(), String(ref.__col), String(ref.id));
-  if (ref.type === 'collection' || ref.__col) return fs.collection(fsDb(), String(ref.__col));
-  return ref;
-}
-function toFsQuery(ref) {
-  const fs = CFG.fs;
-  const cons = Array.isArray(ref && ref.__q) ? ref.__q : null;
-  if (!cons) return toFsRef(ref);
-  const parts = [];
-  cons.forEach((c) => {
-    if (!c) return;
-    if (c.__c === 'where') parts.push(fs.where(c.field, c.op, c.value));
-    else if (c.__c === 'orderBy') parts.push(fs.orderBy(c.field, c.dir || 'asc'));
-    else if (c.__c === 'limit') parts.push(fs.limit(c.n));
-  });
-  return fs.query(toFsRef({ type: 'collection', __col: ref.__col }), ...parts);
-}
-function toFsValue(v, depth) {
-  const fs = CFG.fs;
-  const d = Number(depth) || 0;
-  if (v === null || typeof v !== 'object') return v;
-  if (Array.isArray(v)) return v.map((x) => toFsValue(x, d + 1));
-  if (v._methodName) return v;                       /* already a real FieldValue */
-  if (v.__op === 'serverTimestamp') return fs.serverTimestamp();
-  if (v.__op === 'arrayUnion') return fs.arrayUnion(...(Array.isArray(v.a) ? v.a.map((x) => toFsValue(x, 1)) : []));
-  if (v.__op === 'arrayRemove') return typeof fs.arrayRemove === 'function' ? fs.arrayRemove(...(Array.isArray(v.a) ? v.a.map((x) => toFsValue(x, 1)) : [])) : [];
-  if (v.__op === 'increment') return fs.increment(Number(v.n || 0));
-  if (v.__op === 'delete') return typeof fs.deleteField === 'function' ? fs.deleteField() : null;
-  if (v instanceof Date) return v;
-  if (d > 8) return v;
-  const o = {};
-  Object.keys(v).forEach((k) => { o[k] = toFsValue(v[k], d + 1); });
-  return o;
-}
-function toFsData(data) { return data && typeof data === 'object' ? toFsValue(data, 0) : data; }
-
 export function doc(a, b, c) {
   if (a && a.type === 'collection') {           // doc(collectionRef[, id])
     const id = b != null ? String(b) : newId();
@@ -224,12 +176,12 @@ export const serverTimestamp = () => ({ __op: 'serverTimestamp' });
 // ---------------------------------------------------------------------------
 // http
 // ---------------------------------------------------------------------------
-async function token() {
-  try { return (await CFG.getToken()) || ''; } catch (e) { return ''; }
+async function token(force) {
+  try { return (await CFG.getToken(!!force)) || ''; } catch (e) { return ''; }
 }
 
-async function http(method, path, { body, prefer, retry = true } = {}) {
-  const tk = await token();
+async function http(method, path, { body, prefer, retry = true, forceToken = false } = {}) {
+  const tk = await token(forceToken);
   const headers = {
     apikey: CFG.key,
     Authorization: 'Bearer ' + (tk || CFG.key),
@@ -248,6 +200,11 @@ async function http(method, path, { body, prefer, retry = true } = {}) {
   if (!res.ok) {
     let msg = text;
     try { msg = JSON.parse(text).message || text; } catch (e) {}
+    /* v361: التوكن ساعات بيكو منتهي والسيرفر بيرد «unauthenticated» — بنجدد مرة ونعيد */
+    if (retry && /unauthenticated/i.test(String(msg))) {
+      try { await CFG.getToken(true); } catch (e) {}
+      return http(method, path, { body, prefer, retry: false, forceToken: true });
+    }
     const err = new Error('plh-shim ' + method + ' ' + path.split('?')[0] + ': ' + res.status + ' ' + msg);
     err.status = res.status;
     throw err;
@@ -378,7 +335,7 @@ const wrap = (name, d) => ({ id: d.id, data: () => d.data, exists: () => true, r
 
 export async function getDocs(ref) {
   const name = ref.__col;
-  if (CFG.fsOnly.includes(name) && CFG.fs) return CFG.fs.getDocs(toFsQuery(ref));
+  if (CFG.fsOnly.includes(name) && CFG.fs) return CFG.fs.getDocs(ref);
   const spec = specOf(name);
   if (!spec) { if (CFG.sinkUnmapped) return sinkRead(name); throw new Error('plh-shim: no table for collection ' + name); }
   const { parts, order, lim } = filtersFor(name, spec, ref);
@@ -392,7 +349,7 @@ export async function getDocs(ref) {
 
 export async function getDoc(ref) {
   const name = ref.__col;
-  if (CFG.fsOnly.includes(name) && CFG.fs) return CFG.fs.getDoc(toFsRef(ref));
+  if (CFG.fsOnly.includes(name) && CFG.fs) return CFG.fs.getDoc(ref);
   const spec = specOf(name);
   if (!spec) { if (CFG.sinkUnmapped) return sinkRead(name, ref.id); throw new Error('plh-shim: no table for collection ' + name); }
   const rows = await http('GET', '/rest/v1/' + spec.table + '?select=*&' + spec.id + '=eq.' + enc(ref.id) + '&limit=1');
@@ -508,7 +465,7 @@ function shadowWrite(name, fn) {
 export async function setDoc(ref, data, opts) {
   if (CFG.readOnly) refuseWrite('set', ref.__col);
   const name = ref.__col;
-  if (CFG.fsOnly.includes(name) && CFG.fs) return CFG.fs.setDoc(toFsRef(ref), toFsData(data), opts);
+  if (CFG.fsOnly.includes(name) && CFG.fs) return CFG.fs.setDoc(ref, data, opts);
   const spec = specOf(name);
   if (!spec) { if (CFG.sinkUnmapped) { CFG.log('write to ' + name + ' ignored (no table)'); return null; } throw new Error('plh-shim: no table for collection ' + name); }
   const r = await put(name, spec, ref.id, data || {}, { merge: !!(opts && opts.merge) });
@@ -519,7 +476,7 @@ export async function setDoc(ref, data, opts) {
 export async function updateDoc(ref, patch) {
   if (CFG.readOnly) refuseWrite('update', ref.__col);
   const name = ref.__col;
-  if (CFG.fsOnly.includes(name) && CFG.fs) return CFG.fs.updateDoc(toFsRef(ref), toFsData(patch));
+  if (CFG.fsOnly.includes(name) && CFG.fs) return CFG.fs.updateDoc(ref, patch);
   const spec = specOf(name);
   if (!spec) { if (CFG.sinkUnmapped) { CFG.log('write to ' + name + ' ignored (no table)'); return null; } throw new Error('plh-shim: no table for collection ' + name); }
   const r = await put(name, spec, ref.id, patch || {}, { merge: true });
@@ -530,7 +487,7 @@ export async function updateDoc(ref, patch) {
 export async function addDoc(ref, data) {
   if (CFG.readOnly) refuseWrite('add', ref.__col);
   const name = ref.__col;
-  if (CFG.fsOnly.includes(name) && CFG.fs) return CFG.fs.addDoc(toFsRef({ type: 'collection', __col: name }), toFsData(data));
+  if (CFG.fsOnly.includes(name) && CFG.fs) return CFG.fs.addDoc(ref, data);
   const spec = specOf(name);
   if (!spec) { if (CFG.sinkUnmapped) { CFG.log('write to ' + name + ' ignored (no table)'); return null; } throw new Error('plh-shim: no table for collection ' + name); }
   const id = newId();
@@ -542,7 +499,7 @@ export async function addDoc(ref, data) {
 export async function deleteDoc(ref) {
   if (CFG.readOnly) refuseWrite('delete', ref.__col);
   const name = ref.__col;
-  if (CFG.fsOnly.includes(name) && CFG.fs) return CFG.fs.deleteDoc(toFsRef(ref));
+  if (CFG.fsOnly.includes(name) && CFG.fs) return CFG.fs.deleteDoc(ref);
   const spec = specOf(name);
   if (!spec) { if (CFG.sinkUnmapped) { CFG.log('write to ' + name + ' ignored (no table)'); return null; } throw new Error('plh-shim: no table for collection ' + name); }
   await http('DELETE', '/rest/v1/' + spec.table + '?' + spec.id + '=eq.' + enc(ref.id), { prefer: 'return=minimal' });
@@ -592,7 +549,7 @@ async function tick() {
 
 export function onSnapshot(ref, cb, errCb) {
   const name = ref.__col;
-  if (CFG.fsOnly.includes(name) && CFG.fs) return CFG.fs.onSnapshot(toFsQuery(ref), cb, errCb);
+  if (CFG.fsOnly.includes(name) && CFG.fs) return CFG.fs.onSnapshot(ref, cb, errCb);
   const l = { ref, cb, err: errCb, name, last: null, isDoc: ref.type === 'doc' };
   listeners.add(l);
   const fetchOne = () => (l.isDoc ? getDoc(ref) : getDocs(ref));
@@ -611,5 +568,16 @@ export const __shim = { listeners, http, rowToDoc, docToRow, MAP };
 export async function rpc(fn, args) {
   if (CFG.readOnly) refuseWrite('rpc ' + fn, 'server');
   const body = args || {};
-  return await http('POST', '/rest/v1/rpc/' + fn, { body });
+  /* v361: دوال السيرفر لازم تعرف مين اللي بينادي. قبل كده، لو مفيش توكن Firebase
+     الطلب كان بيروح بالـ anon key، والدالة ترفضه بـ unauthenticated بعد ما التطبيق
+     يكون عرض للمستخدم إن العملية نجحت. دلوقتي بنجدد التوكن، ولو مفيش توكن خالص
+     بنرمي خطأ واضح بدل ما نبعت طلب مجهول. */
+  let tk = '';
+  try { tk = await token(true); } catch (e) { tk = ''; }
+  if (!tk) {
+    const err = new Error('محتاج تسجيل دخول من جديد');
+    err.code = 'auth_required';
+    throw err;
+  }
+  return await http('POST', '/rest/v1/rpc/' + fn, { body, forceToken: true });
 }

@@ -5,7 +5,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.25.360">
+    <meta name="plh-build" content="2026.12.25.361">
 <script>
 /* الوضع محفوظ على الجهاز وبيتطبّق قبل أول رسم — مفيش وميض أبيض بعد اختياره */
 (function(){try{var t=localStorage.getItem("plh_theme");if(t!=="dark"&&t!=="light")t="light";document.documentElement.setAttribute("data-theme",t);if(t==="dark")document.documentElement.classList.add("plh-dark");}catch(e){}})();
@@ -4612,8 +4612,8 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
     <script type="module">
         import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js';
         import { getAuth, signInWithCustomToken, signOut } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js';
-        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.360';
-        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.360';
+        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.361';
+        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.361';
         /* ===== store switch: ?store=pg -> Supabase, ?store=firestore -> the old path ===== */
         const PLH_STORE = new URLSearchParams(location.search).get("store")
             || localStorage.getItem("plh_store") || "pg";
@@ -4828,7 +4828,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.25.360";
+        const PLH_APP_VERSION = "2026.12.25.361";
 
         /* ===== صور اللاعب والمدرب =====
            الصورة بتتحفظ في مستند اللاعب نفسه (avatar) بحجم صغير جداً، وصورة المدرب
@@ -18270,6 +18270,7 @@ async function plhPgError(e) {
     if (m.includes('no_free_pack')) return "ليس لديك تذاكر باكدج مجانية!";
     if (m.includes('pack_empty')) return "هذا الباكدج فارغ حالياً!";
     if (m.includes('READ_ONLY')) return "نسخة تجريبية — الكتابة مقفولة هنا";
+    if (m.includes('محتاج تسجيل دخول') || m.includes('auth_required') || m.includes('unauthenticated')) return "جلسة الدخول خلصت — اقفل التطبيق وافتحه وسجّل دخول تاني";
     return "مش قادرين ننفذ العملية دلوقتي — جرّب تاني";
 }
 /* v336: الكشف بيظهر في نص الشاشة لكل فتحة — الكارت اللي طلع فعلًا، مش معاينة ولا توست */
@@ -22046,16 +22047,20 @@ function qzByDiff(salt) {
 }
 /* كل يوم: 5 سهل + 5 متوسط + 5 صعب، مرتبين من السهل للصعب.
    300 سؤال ÷ 15 = 20 يوم بالظبط من غير تكرار، وبعد كده الدورة تبدأ من الأول. */
-function qzDailySet(dayKey, seenSet, salt) {
+function qzDailySet(dayKey, seenSet, salt, round) {
     const buckets = qzByDiff(salt);
     const per = Math.floor(QZ.PER_DAY / 3);
     const extra = QZ.PER_DAY - per * 3;
     const d = Number(dayKey) || 0;
+    const r = Math.max(1, Number(round) || 1);
     const picks = [];
     ["easy", "medium", "hard"].forEach((k, ki) => {
         const list = buckets[k] || [];
         if (!list.length) return;
-        const start = (d * per) % list.length;
+        /* v361: نافذة جديدة كل جولة — الجولة ١ بتاخد أول take، الجولة ٢ اللي بعدهم،
+           وكل يوم بيزحف النافذة كلها بـ PER_DAY. قبل كده الجولة التانية كانت بتعيد
+           ترتيب نفس العشرين سؤال بدل ما تاخد أسئلة جديدة. */
+        const start = ((d * QZ.PER_DAY) + (r - 1) * QZ.PER_DAY) % list.length;
         const take = per + (ki === 2 ? extra : 0);
         for (let i = 0; i < take && i < list.length; i++) picks.push(list[(start + i) % list.length]);
     });
@@ -22200,7 +22205,7 @@ async function qzLoad() {
     }
     /* أسئلة الكويز الحالي: كل رقم كويز بياخد ترتيب مختلف من البنك */
     if (!qzState.qs || !qzState.qs.length) {
-        try { qzState.qs = qzDailySet(qzState.dayKey, qzState.seen, qzSetSalt(qzState.round)); } catch (e) { qzState.qs = []; }
+        try { qzState.qs = qzDailySet(qzState.dayKey, qzState.seen, qzSetSalt(qzState.round), qzState.round); } catch (e) { qzState.qs = []; }
     }
     if (qzState.attempt && qzState.attempt.status === "done") { qzState.phase = "done"; qzState.score = Number(qzState.attempt.score || 0); qzState.histOpen = true; }
     else if (qzState.attempt && qzState.attempt.status === "playing") {
@@ -22225,7 +22230,7 @@ async function qzStart() {
     /* البنك بيتولد من الداتا الحالية قبل ما نختار أسئلة النهاردة */
     try { qzRefreshBank(); } catch (e) {}
     /* ولو الاختيار اللي اتحسب وقت الفتح كان فاضي، بيتحسب تاني بعد توليد البنك */
-    if (!qzState.qs || !qzState.qs.length) qzState.qs = qzDailySet(qzState.dayKey, qzState.seen, qzSetSalt(qzState.round || 1));
+    if (!qzState.qs || !qzState.qs.length) qzState.qs = qzDailySet(qzState.dayKey, qzState.seen, qzSetSalt(qzState.round || 1), qzState.round || 1);
     /* مفيش أسئلة = مفيش محاولة ومفيش خصم من حد الاختبارات اليومي */
     if (!qzState.qs.length) return QB.showToast("الأسئلة لسه بتتحمّل — افتح الكويز تاني بعد لحظة", true);
     if (window.plhUsageGate && !(await window.plhUsageGate("quiz"))) return;
@@ -22331,15 +22336,34 @@ window.plhPgQuizFinish = async () => {
         qs: (qzState.qs || []).map(q => q.id)
     };
     const me = QB.user || {};
-    const r = await QB.rpc('submit_quiz', { p_attempt: payload });
-    if (!(r && r.already)) {
-        try { await QB.pushNotification("points", "🧠 كويز اليوم", `${me.name}: ${r.score}/${QZ.PER_DAY} — +${r.points} نقطة`); } catch (e) {}
-        try { QB.showToast(`خلصت الكويز: ${r.score}/${QZ.PER_DAY} — +${r.points} نقطة`); } catch (e) {}
-    } else {
-        try { QB.showToast(`الكويز ده محسوب قبل كده: ${r.score}/${QZ.PER_DAY}`); } catch (e) {}
+    try {
+        const r = await QB.rpc('submit_quiz', { p_attempt: payload });
+        qzState.serverConfirmed = true;
+        qzState.serverPoints = Number((r && r.points) || 0);
+        qzState.serverScore = Number((r && r.score) || 0);
+        if (r && r.already) {
+            try { QB.showToast(`الكويز ده محسوب قبل كده: ${r.score}/${QZ.PER_DAY}`); } catch (e) {}
+        } else {
+            try { await QB.pushNotification("points", "🧠 كويز اليوم", `${me.name}: ${r.score}/${QZ.PER_DAY} — +${r.points} نقطة`); } catch (e) {}
+            try { QB.showToast(`خلصت الكويز: ${r.score}/${QZ.PER_DAY} — +${r.points} نقطة`); } catch (e) {}
+        }
+        /* v361: قايمة اللي اتشاف بتتحفظ على السيرفر في نفس الخطوة — عشان مفيش أسئلة تعيد نفسها */
+        try { qzState.seenCount = (await qzSeenAdd(me.id, (qzState.qs || []).map(q => q.id))).length; } catch (e) { console.warn("quiz seen", e); }
+        try { window.plhWatchRefresh && window.plhWatchRefresh('players'); } catch (e) {}
+        return r;
+    } catch (e) {
+        qzState.serverConfirmed = false;
+        qzState.serverPoints = null;
+        console.warn("quiz submit failed", e);
+        let msg = "مش قادرين نسجل الكويز دلوقتي";
+        try { msg = await plhPgError(e); } catch (_) {}
+        try { QB.showToast(msg, true); } catch (_) {}
+        return null;
     }
-    try { window.plhWatchRefresh && window.plhWatchRefresh('players'); } catch (e) {}
-    return r;
+};
+window.qzRetryPay = async () => {
+    try { await window.plhPgQuizFinish(); } catch (e) {}
+    try { qzRender(); } catch (e) {}
 };
 async function qzFinish() {
     clearInterval(qzState.timer);
@@ -22356,9 +22380,11 @@ async function qzFinish() {
     qzState.phase = "done"; qzState.score = score;
     qzRender();
     if (PLH_STORE === "pg") {
-        try { await window.plhPgQuizFinish(); }
+        let _ok = false;
+        try { const _r = await window.plhPgQuizFinish(); _ok = !!_r; }
         catch (e) { console.warn("quiz finish pg", e); try { showToast(await plhPgError(e), true); } catch (_) {} }
-        qzState.attempt.status = "done";
+        /* v361: المحاولة ما بتتقفلش محليًا غير لما السيرفر يأكد — وإلا كانت بتظهر «اتحسبت» وهي مش محسوبة */
+        if (_ok) qzState.attempt.status = "done";
         qzState.histOpen = true;
         try { await qzHistRefresh(); } catch (e) {}
         qzRender();
@@ -22388,6 +22414,8 @@ async function qzFinish() {
                 if (qOk !== false) { try { await QB.setDoc(QB.doc(QB.db, "quiz_awards", String(qzState.attempt.id)), { attemptId: qzState.attempt.id, playerId: me.id, score, points: pts, paid: true, at: Date.now() }, { merge: true }); } catch (e) { console.warn("quiz award lock", e); } }
             }
         }
+        qzState.serverConfirmed = true;
+        qzState.serverPoints = pts;
         try { await QB.pushNotification("points", `🧠 كويز اليوم`, `${me.name}: ${score}/${QZ.PER_DAY} — +${pts} نقطة`); } catch (e) {}
         QB.showToast(`خلصت الكويز: ${score}/${QZ.PER_DAY} — +${pts} نقطة`);
         /* السجل بيفتح خلاص من دلوقتي ويفضل ظاهر باقي اليوم */
@@ -22556,14 +22584,19 @@ function qzRender() {
         return;
     }
     if (qzState.phase === "done") {
-        const score = Number(qzState.score || 0), pts = Number((qzState.attempt || {}).points || qzBand(score));
+        const score = Number(qzState.score || 0);
+        const confirmed = qzState.serverConfirmed === true;
+        const pts = confirmed ? Number(qzState.serverPoints || 0) : 0;
         const _r = Number((qzState.attempt || {}).round || qzState.round || 1), _l = Number(qzState.limit != null ? qzState.limit : qzQuizLimit());
         const _next = _r + 1, _canNext = (_l < 0) || (_next <= _l);
         const _unlimited = _l < 0;
         root.innerHTML = stage(`<div class="qz-card">
             <div class="qz-h">خلصت ${qzRoundName(_r)}</div>
             <div class="qz-score">${score}/${QZ.PER_DAY}</div>
-            <div class="qz-sub">+${pts} نقطة اتحسبت في حسابك</div>
+            ${confirmed
+                ? `<div class="qz-sub">+${pts} نقطة اتحسبت في حسابك</div>`
+                : `<div class="qz-sub" style="color:#fca5a5;font-weight:800;">النقط لسه ما اتسجلتش على السيرفر — المحاولة مفتوحة.</div>
+                   <button class="qz-btn" type="button" onclick="qzRetryPay()">حاول تاني</button>`}
             ${_canNext
                 ? `<div class="qz-sub" style="margin-top:8px;">${_unlimited ? "خطتك بتفتح كويزات بلا حد." : "خطتك بتفتح " + qzLimitText(_l) + " كويزات في اليوم — فاضل لك " + qzAr(Math.max(0, _l - _r)) + "."}</div>
                    <button class="qz-btn" type="button" onclick="qzNextQuiz()">ابدأ ${qzRoundName(_next)}</button>`

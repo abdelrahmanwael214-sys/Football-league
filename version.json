@@ -1,1 +1,1 @@
-{"version":"2026.12.25.272","built":"2026-12-25T01:09:00Z","note":"reset opens clears the pack's own per-player counter and sets its allowance; it no longer writes free tickets or a gift banner"}
+{"version":"2026.12.25.273","built":"2026-12-25T01:11:00Z","note":"PIN change retries the same request id on a transient server failure and shows the server's own message"}

@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.25.265">
+    <meta name="plh-build" content="2026.12.25.266">
     <meta name="mobile-web-app-capable" content="yes">
     <title>دوري المحترفين | Pro League Hub</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -4273,6 +4273,11 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
            كانت تحت دوال الرسم، وأي رسم بيحصل قبل سطر تعريفها كان بيرمي TDZ. */
         let plhNotifSeenAt = 0, plhNotifSeenLoaded = false;
 
+        /* حالات بتتكتب من مستمعي البيانات وبتتقرا من دوال الرسم:
+           لازم تتعرف قبل أي دالة بتقراها، وإلا أول رسم قبل سطر التعريف بيرمي TDZ. */
+        let customFramesLoaded = false;
+        let trhCustomAwards = []; // من app_settings/trophy_awards
+
         let playersCache = [];
         let compsCache = [];
         let matchesCache = [];
@@ -4396,7 +4401,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.25.265";
+        const PLH_APP_VERSION = "2026.12.25.266";
         try { window.PLH_APP_VERSION = PLH_APP_VERSION; } catch (e) {}
         function plhVerNum(v) { return String(v || "").split(/[^0-9]+/).filter(Boolean).map(Number); }
         function plhVerNewer(remote, local) {
@@ -5390,6 +5395,16 @@ window.plhDebugRole = () => {
            الدخول بقى من السيرفر و player_auth بس — مفيش أي مسار بيقرا PIN من مستند لاعب. */
 
 
+        let plhAuthRetryBusy = false;
+        /* محاولة تلقائية بعد فشل مؤقت في الدخول: ٣ محاولات في الخلفية بدل ما اللاعب يفضل بره */
+        function plhScheduleLoginRetry(rawName, enteredPin, failure) {
+            if (plhAuthRetryBusy) return;
+            plhAuthRetryBusy = true;
+            plhRetryAuthMigration(rawName, enteredPin, "").then((ok) => {
+                plhAuthRetryBusy = false;
+                if (!ok) { try { $("loginErr").textContent = `${failure.message} [${failure.code}] — المحاولة التلقائية ما نجحتش، جرّب تاني.`; } catch (e) {} }
+            }).catch(() => { plhAuthRetryBusy = false; });
+        }
         async function plhRetryAuthMigration(login, pin, expectedPlayerId) {
             const delays = [1500, 4000, 9000];
             for (const wait of delays) {
@@ -5398,14 +5413,22 @@ window.plhDebugRole = () => {
                     const response = await fetch("https://script.google.com/macros/s/AKfycby6lxtb0tiLfw9t5kVf7TZKZ2MYYQsNgENCDZGLf0hVKegxIWzgiwT4D_rUJ6yBCWXt/exec", { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify({ action: "auth_migrate", login, pin }), cache: "no-store", credentials: "omit" });
                     if (!response.ok) continue;
                     const result = await response.json();
-                    if (!result || !result.ok || !result.customToken || String(result.playerId || "") !== String(expectedPlayerId)) continue;
+                    if (!result || !result.ok || !result.customToken) continue;
+                    const pid = String(result.playerId || "");
+                    if (expectedPlayerId && pid !== String(expectedPlayerId)) continue;
                     const credential = await signInWithCustomToken(auth, result.customToken);
                     const claims = await credential.user.getIdTokenResult(true);
-                    if (credential.user.uid !== expectedPlayerId) { await signOut(auth); continue; }
-                    const snap = await getDoc(doc(db, "players", expectedPlayerId));
+                    if (expectedPlayerId && credential.user.uid !== expectedPlayerId) { await signOut(auth); continue; }
+                    const snap = await getDoc(doc(db, "players", pid || credential.user.uid));
                     if (!snap.exists()) continue;
                     const d = snap.data();
-                    completeLogin({ id: expectedPlayerId, name: d.name || d.username || login, role: claims.claims.admin === true ? "admin" : "player", k: "" }, true, true);
+                    /* مفيش معرّف متوقع (الدخول نفسه فشل مؤقتًا): لازم اسم المستند يطابق اللي اللاعب كتبه */
+                    if (!expectedPlayerId) {
+                        const want = String(login || "").trim().toLowerCase().replace(/^@/, "");
+                        const names = [d.name, d.username, snap.id].map(x => String(x == null ? "" : x).trim().toLowerCase().replace(/^@/, ""));
+                        if (!want || names.indexOf(want) === -1) { await signOut(auth); continue; }
+                    }
+                    completeLogin({ id: String(pid || credential.user.uid), name: d.name || d.username || login, role: claims.claims.admin === true ? "admin" : "player", k: "" }, true, true);
                     showToast("تم تأمين جلستك وتحديث تسجيل الدخول بنجاح.");
                     return true;
                 } catch (e) { console.warn("background auth migration retry", e); }
@@ -5463,6 +5486,12 @@ window.plhDebugRole = () => {
                         if (jd && jd.ok) { $("loginOk").textContent = "تم إرسال طلب انضمامك للمدير. لا ترسل رقمك السري في الطلب."; $("loginOk").classList.remove("hidden"); return; }
                     } catch (_) {}
                 }
+                /* فشل مؤقت (سيرفر/شبكة/قاعدة بيانات): محاولة تلقائية في الخلفية */
+                if (failure.kind === "server" || failure.kind === "network" || failure.kind === "database") {
+                    $("loginErr").textContent = `${failure.message} [${failure.code}] — بنحاول تاني في الخلفية…`;
+                    plhScheduleLoginRetry(rawName, enteredPin, failure);
+                    return;
+                }
                 /* مفيش دخول احتياطي من المتصفح: الدخول بيمشي على السيرفر و player_auth بس */
                 $("loginErr").textContent = `${failure.message} [${failure.code}]`;
             } catch (e) {
@@ -5471,6 +5500,11 @@ window.plhDebugRole = () => {
                 const failure = e && e.plhKind ? { kind: e.plhKind, code: e.plhCode, message: e.message } : plhClassifyLoginFailure(e && e.code, (e && e.message) || responseText, httpStatus);
                 if (failure.kind === "ratelimit") { $("loginErr").textContent = `${failure.message} [${failure.code}]`; return; }
                 if (failure.kind === "credentials") { $("loginErr").textContent = `${failure.message} [${failure.code}]`; return; }
+                if (failure.kind === "server" || failure.kind === "network" || failure.kind === "database") {
+                    $("loginErr").textContent = `${failure.message} [${failure.code}] — بنحاول تاني في الخلفية…`;
+                    plhScheduleLoginRetry(rawName, enteredPin, failure);
+                    return;
+                }
                 $("loginErr").textContent = `${failure.message} [${failure.code}]`;
             } finally { btn.disabled = false; btn.textContent = oldText; }
         };
@@ -9299,7 +9333,7 @@ window.renderRRAdmin = renderRRAdmin;
         }
 
         /* ===== self-heal: a frame that no longer exists must not keep his points ===== */
-        let plhHealBusy = false, plhHealScheduled = false, customFramesLoaded = false;
+        let plhHealBusy = false, plhHealScheduled = false;
         const plhHealSeen = new Set();
 
         function plhKnownFrameIds() {
@@ -11013,7 +11047,6 @@ window.renderRRAdmin = renderRRAdmin;
             /* منح يدوي من المدير: الكارت ده بيقرا players.trophyBonus.manual — نفس الرقم اللي بيتكتب في عدّاد البطولات */
             { id: "manual", label: "منح يدوي", shape: "star", color: "gold", mode: "manual", builtin: true }
         ];
-        let trhCustomAwards = []; // من app_settings/trophy_awards
         let trhPlayerId = null;   // null = صاحب الحساب الحالي
         let trhNewShape = "cup", trhNewColor = "gold";
         /* ===== admin control over trophies: overrides, per-competition awards, thresholds ===== */
@@ -11995,6 +12028,19 @@ window.renderRRAdmin = renderRRAdmin;
         window.cabOpenZoom = cabOpenZoom;
         window.cabCloseZoom = cabCloseZoom;
         window.cabCloseDetail = cabCloseDetail;
+        window.cabOpenDetail = cabOpenDetail;
+        /* لمسة على كأس مملوء بتفتح كارت التفاصيل — الدالة والكارت كانوا موجودين ومحدش بينادي عليهم */
+        document.addEventListener("click", (e) => {
+            const b = e.target && e.target.closest ? e.target.closest(".cab-cup.is-filled") : null;
+            if (!b) return;
+            const idx = Number(b.getAttribute("data-cab-idx"));
+            const src = b.getAttribute("data-cab-src");
+            const list = (src === "zoom") ? cabZoomList : cabInstances;
+            const it = list && list[idx];
+            if (!it) return;
+            e.preventDefault();
+            cabOpenDetail(it);
+        });
         window.renderCabinet = renderCabinet;
         window.openCabinet = (nameOrId) => {
             if (nameOrId === undefined || nameOrId === null || nameOrId === "") {
@@ -20272,6 +20318,7 @@ async function mkAdminRejectReq(id) {
 
 Object.assign(window, {
     mkAdminReverse, mkAdminApproveReq, mkAdminRejectReq,
+    mkAdminApplyValuations,
     mkAdminRender, mkAdminRefresh, mkAdminFreeze, mkAdminSaveSettings, mkAdminSaveWeights, mkAdminResetWeights, mkAdminSetPrice,
     mkAdminResetPrice, mkAdminPause, mkAdminCancelOrder, mkAdminBuyBack, mkAdminBuyBackGo, mkAdminOpenSection
 });
@@ -20568,6 +20615,22 @@ Object.assign(window, {
     const sec = pickSection(q);
     if (!sec) return null;
     return `**${sec.title}**\n${trimBody(sec.body, 950)}`;
+  }
+  /* إجابة من المحرّك المحلي على بيانات اللاعب نفسها — احتياطي لما خدمة المدرب ما تردش.
+     لما الخدمة ترد، ردها هو اللي بيظهر (ده مش بديل ليها، ده شبكة تحتها). */
+  function coachLocalAnswer(q) {
+    try {
+      const c = C.ctx || (typeof buildContext === "function" ? buildContext() : null);
+      if (!c) return "";
+      const intent = detectIntent(q);
+      if (intent === "market") return coachMarket(c) || "";
+      if (intent === "book") return coachBook(q) || "";
+      if (intent === "form" || intent === "team") {
+        const st = coachStats(c);
+        return (intent === "team" ? coachH2H(c, st) : coachForm(c, st)) || "";
+      }
+      return "";
+    } catch (e) { console.warn("coach local answer", e); return ""; }
   }
   const NEED_SMART = "السؤال ده محتاج النسخة الذكية من المدرب — مش هخمّن وأنا مش متأكد. أقدر أساعدك دلوقتي في: تشكيلتك وأرقامك، مستواك آخر 5 و10 مباريات، سعرك وحصصك في السوق، وقواعد اللعب من كتاب المدرب.";
   function detectIntent(q) {
@@ -21604,6 +21667,19 @@ Object.assign(window, {
           C.forceBottom = true;
           render();
           return;
+        }
+        /* الخدمة وقعت أو مردّتش: بنجاوب من المحرّك المحلي على نفس البيانات بدل ما نسيب اللاعب من غير رد.
+           مش مع الصور: المحلي مش بيشوف الصورة. */
+        if (!img) {
+          const _local = coachLocalAnswer(q);
+          if (_local) {
+            C.thread.msgs.push({ r: "c", t: _local, at: Date.now() });
+            try { await saveThread(); } catch (e3) {}
+            C.busy = false;
+            C.forceBottom = true;
+            render();
+            return;
+          }
         }
         const code = e && e.diag ? String(e.diag).split("|").map(x => x.split(":")[0]).join("+") : "";
         const m = e && e.proxyError ? String(e.message || "المدرب مش قادر يرد دلوقتي")

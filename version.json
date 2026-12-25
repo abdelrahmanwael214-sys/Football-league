@@ -1,1 +1,1 @@
-{"version":"2026.12.25.265","built":"2026-12-25T00:49:00Z","note":"quiz bank is built before the day's set is chosen (empty set fixed); plan expiry parsed strictly and the trial end derived from one start instant"}
+{"version":"2026.12.25.266","built":"2026-12-25T00:52:00Z","note":"admin valuation button wired; two boot-time TDZ bindings hoisted; auth migration retry on transient login failure; trophy cabinet detail opens on tap; local coach engine answers when the service fails"}

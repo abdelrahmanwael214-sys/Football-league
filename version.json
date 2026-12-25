@@ -1,5 +1,5 @@
 {
-  "version": "2026.12.25.320",
-  "built": "2026-12-25T14:15:00Z",
-  "note": "The coach now carries a clear policy: expert in eFootball itself, answers about the league come only from the app's data, the two are never mixed, and it says it is unsure rather than answering live in-game facts from memory."
+  "version": "2026.12.25.321",
+  "built": "2026-12-25T14:17:00Z",
+  "note": "First coach command: 'اعمل بطولة خروج مغلوب لكل اللاعبين ما عدا ...' now stages a confirmation card with the type, name, players and exclusions, and only creates the tournament and its first-round draw when he confirms. Admin accounts only."
 }

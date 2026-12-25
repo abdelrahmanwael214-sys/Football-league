@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.25.268">
+    <meta name="plh-build" content="2026.12.25.269">
     <meta name="mobile-web-app-capable" content="yes">
     <title>دوري المحترفين | Pro League Hub</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -4401,7 +4401,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.25.268";
+        const PLH_APP_VERSION = "2026.12.25.269";
         try { window.PLH_APP_VERSION = PLH_APP_VERSION; } catch (e) {}
         function plhVerNum(v) { return String(v || "").split(/[^0-9]+/).filter(Boolean).map(Number); }
         function plhVerNewer(remote, local) {
@@ -16249,10 +16249,22 @@ function mkApplyPct(state, deltaPct, kind) {
 }
 
 /* ---------- الفلوس ---------- */
+/* عمولة البيع: رقم واحد بيحدد اللي بيتخصم واللي بيتكتب على الشاشة.
+   MK.SELL_FEE هو الافتراضي (0.03 = 3%)، وإعدادات السوق (sellFee) بتغلب لو موجودة.
+   mkSellFeePct() بترجع النسبة الفعلية، وmkFeePartsPct() بتقسّمها لنصيب اللاعب والمحروق. */
+function mkSellFeePct() {
+    const v = Number((S.settings || {}).sellFee);
+    return (isFinite(v) && v >= 0) ? v : MK.SELL_FEE * 100;
+}
+function mkFeePartsPct() {
+    const f = mkSellFeePct();
+    const toPlayer = f * 2 / 3;
+    return { fee: r2(f), player: r2(toPlayer), burned: r2(f - toPlayer) };
+}
 function mkBuyCost(price, pct) { return r2(Number(price) * (Number(pct) / 100)); }
 function mkSellQuote(price, pct) {
     const gross = mkBuyCost(price, pct);
-    const feePct = Number((S.settings || {}).sellFee != null ? S.settings.sellFee : MK.SELL_FEE * 100) / 100;
+    const feePct = mkSellFeePct() / 100;
     const fee = r2(gross * feePct);
     const toPlayer = r2(fee * 2 / 3);
     const burned = r2(fee - toPlayer);
@@ -16554,16 +16566,16 @@ async function mkSettleAuction(auctionId) {
     const bal = await mkVerifyPoints(bid.bidderId);
     if (!bal.ok) { B.showToast("مش قادرين نتأكد من رصيد المزايد — التسليم اتقفل", true); return false; }
     if (bal.points < gross) { B.showToast("رصيد المزايد مش كفاية — المزاد لسه مفتوح", true); return false; }
-    const feePct = Number((S.settings || {}).sellFee != null ? S.settings.sellFee : MK.SELL_FEE * 100) / 100;
+    const feePct = mkSellFeePct() / 100;
     const fee = r2(gross * feePct);
     const net = r2(gross - fee);
     const toPlayer = r2(fee * 2 / 3);
     const burned = r2(fee - toPlayer);
     try {
         await B.adjustPoints(bid.bidderId, bid.bidderName, -gross, `مزاد ${a.playerName} — ${pct}%`, false);
-        await B.adjustPoints(a.investorId, a.investorName, net, `بيع ${pct}% من ${a.playerName} في مزاد (بعد عمولة 3%)`, false);
+        await B.adjustPoints(a.investorId, a.investorName, net, `بيع ${pct}% من ${a.playerName} في مزاد (بعد عمولة ${mkFeePartsPct().fee}%)`, false);
         const plObj = (B.players || []).find(p => p && p.id === a.playerId);
-        if (plObj && toPlayer > 0) await B.adjustPoints(plObj.id, plObj.name, toPlayer, `عمولة مزاد 2% — ${a.playerName}`, false);
+        if (plObj && toPlayer > 0) await B.adjustPoints(plObj.id, plObj.name, toPlayer, `عمولة مزاد ${mkFeePartsPct().player}% — ${a.playerName}`, false);
         /* لو الحصة كانت مقفولة فهي خرجت من المتاح خلاص — مفيش خصم تاني */
         if (!a.locked && !a.self) {
             const sH = S.holdings.find(h => h && h.id === `${a.playerId}__${a.investorId}`);
@@ -17397,8 +17409,8 @@ async function mkBuybackDecide(reqId, decision) {
     const pcBB = await mkPayPlayerProfitCut(req.playerId, req.playerName, req.investorName, pct, req.price, h.pct, h.cost);
     try {
         await B.adjustPoints(bbPlayerId, req.playerName, -q.gross, `شراء حصتك ${pct}% من ${req.investorName}`, false);
-        await B.adjustPoints(bbInvestorId, req.investorName, q.net, `بيع ${pct}% من ${req.playerName} للاعب (بعد عمولة 3%)`, false);
-        await B.adjustPoints(bbPlayerId, req.playerName, q.toPlayer, `عمولة بيع 2% — ${req.playerName}`, false);
+        await B.adjustPoints(bbInvestorId, req.investorName, q.net, `بيع ${pct}% من ${req.playerName} للاعب (بعد عمولة ${mkFeePartsPct().fee}%)`, false);
+        await B.adjustPoints(bbPlayerId, req.playerName, q.toPlayer, `عمولة بيع ${mkFeePartsPct().player}% — ${req.playerName}`, false);
         const left = r2(Math.max(0, Number(h.pct) - pct));
         h.pct = left;
         await setDoc(doc(db, "market_holdings", h.id), { pct: left, updatedAt: serverTimestamp() }, { merge: true });
@@ -17495,7 +17507,7 @@ async function mkCreateSell(playerId, pctWanted, opts) {
             gross: q.gross, fee: q.fee, net: q.net
         });
         S.orders = S.orders.concat([{ id: docRef.id, type: "sell", playerId, playerName: pl.name, investorId: me.id, investorName: me.name, pct, price: st.price, status: "open", at: Date.now(), expiresAt: Date.now() + MK.OFFER_MS, gross: q.gross, fee: q.fee, net: q.net }]);
-        B.showToast(`عرض بيع ${pct}% بـ ${money(q.gross)} — صافي ${money(q.net)} بعد عمولة 3%`);
+        B.showToast(`عرض بيع ${pct}% بـ ${money(q.gross)} — صافي ${money(q.net)} بعد عمولة ${mkFeePartsPct().fee}%`);
     } catch (e) { console.warn("sell order", e); B.showToast("العرض ماحصلش", true); }
     finally { S.busy = false; mkRender(); }
 }
@@ -17542,8 +17554,8 @@ async function mkFillSell(orderId) {
     S.busy = true;
     try {
         await B.adjustPoints(me.id, me.name, -q.gross, `شراء عرض ${o.pct}% من ${o.playerName}`, false);
-        await B.adjustPoints(o.investorId, o.investorName, q.net, `بيع ${o.pct}% من ${o.playerName} (بعد عمولة 3%)`, false);
-        if (pl) await B.adjustPoints(pl.id, pl.name, q.toPlayer, `عمولة بيع 2% من ${o.playerName}`, false, `sellfee_${o.id}_${pl.id}`);
+        await B.adjustPoints(o.investorId, o.investorName, q.net, `بيع ${o.pct}% من ${o.playerName} (بعد عمولة ${mkFeePartsPct().fee}%)`, false);
+        if (pl) await B.adjustPoints(pl.id, pl.name, q.toPlayer, `عمولة بيع ${mkFeePartsPct().player}% من ${o.playerName}`, false, `sellfee_${o.id}_${pl.id}`);
         const sH = S.holdings.find(h => h.playerId === o.playerId && h.investorId === o.investorId);
         const left = r2(Math.max(0, Number(sH ? sH.pct : 0) - pct));
         if (sH) { sH.pct = left; await setDoc(doc(db, "market_holdings", sH.id), { pct: left, updatedAt: serverTimestamp() }, { merge: true }); }
@@ -18125,7 +18137,7 @@ function mkAucLive(playerId, maxPct) {
     const value = r2(price * p / 100);
     if (startEl.dataset.auto !== "0") startEl.value = value;
     const start = r2(Number(startEl.value) || 0);
-    const feePct = Number((S.settings || {}).sellFee != null ? S.settings.sellFee : 3) / 100;
+    const feePct = mkSellFeePct() / 100;
     const big = document.getElementById("mkAucBig"), bigSub = document.getElementById("mkAucBigSub");
     if (big) big.textContent = mkMoney(value);
     if (bigSub) bigSub.textContent = `قيمة ${p}% من حصتك في السوق`;
@@ -18657,7 +18669,7 @@ function mkOpenSell() {
     if (!box || !pl) return;
     box.innerHTML = mkSheetHTML(`
         <div class="mk-sheet-h">بيع حصة من ${mkEsc(pl.name)}</div>
-        <div class="mk-sheet-sub">معاك ${held}% • السعر ${mkMoney(st.price)} • عمولة 3% (2% للاعب و1% بيتحرق)</div>
+        <div class="mk-sheet-sub">معاك ${held}% • السعر ${mkMoney(st.price)} • عمولة ${mkFeePartsPct().fee}% (${mkFeePartsPct().player}% للاعب و${mkFeePartsPct().burned}% بيتحرق)</div>
         <label class="mk-lbl">النسبة %</label>
         <input id="mkSellPct" class="mk-input" type="number" min="0.1" max="${held}" step="0.1" value="${Math.min(held, 10)}" oninput="mkSellPreview()">
         <div id="mkSellPrev" class="mk-prev"></div>
@@ -18692,7 +18704,7 @@ function mkConfirmSell() {
             <div class="mk-pos-row"><span>النسبة</span><b>${pct}%</b></div>
             <div class="mk-pos-row"><span>السعر</span><b>${mkMoney(st.price)} / نسبة</b></div>
             <div class="mk-pos-row"><span>الإجمالي</span><b>${mkMoney(q.gross)}</b></div>
-            <div class="mk-pos-row"><span>عمولة 3%</span><b>${mkMoney(q.fee)} (${mkMoney(q.toPlayer)} للاعب + ${mkMoney(q.burned)} محروق)</b></div>
+            <div class="mk-pos-row"><span>عمولة ${mkFeePartsPct().fee}%</span><b>${mkMoney(q.fee)} (${mkMoney(q.toPlayer)} للاعب + ${mkMoney(q.burned)} محروق)</b></div>
             <div class="mk-pos-row"><span>صافيك</span><b>${mkMoney(q.net)}</b></div>
         </div>
         <div class="mk-fine">لو محدش اشترى العرض في المدة، اللاعب بيشتريه تاني وترجع حصتك. وتقدر تلغي العرض في أي وقت من صفحة اللاعب.</div>
@@ -18904,7 +18916,7 @@ async function mkRecalcFromResults(opts) {
 }
 
 window.MKT = {
-    MK, S, r2, money: mkMoney,
+    MK, S, r2, money: mkMoney, sellFeePct: mkSellFeePct, feeParts: mkFeePartsPct,
     weights: mkWeights, wLabel: mkWLabel, W_DEFAULT: MK_W_DEFAULT, W_ORDER: MK_W_ORDER, W_LABEL: MK_W_LABEL,
     applyMatchToMatch: mkApplyMatchToMatch, recalcFromResults: mkRecalcFromResults, applyProgress: mkApplyProgress,
     base: mkBasePrice, matchPct: mkMatchPct, applyPct: mkApplyPct,
@@ -19913,6 +19925,7 @@ const MK_W_DEFAULT = M.W_DEFAULT, MK_W_ORDER = M.W_ORDER, MK_W_LABEL = M.W_LABEL
    مش من اسم متغير في موديول تاني — ده اللي كان بيرمي ReferenceError ويحوّل اللوحة
    كلها للنسخة المبسطة عند أي مدير. */
 const mkMoney = (M && M.money) ? M.money : (n) => String(Math.round(Number(n) || 0));
+const mkSellFeePct = (M && M.sellFeePct) ? M.sellFeePct : () => 3;
 const plhValuationOf = (M && M.valuationOf) ? M.valuationOf : function (name) { return { name: name, value: 0, price: 0, stats: {} }; };
 const PLH_VAL = (M && M.VAL) ? M.VAL : { base: 60, goal: 6, win: 8, draw: 2, loss: -2, gd: 1, trophy: 30, floor: 10, ceil: 700, version: "val-v2", priceFloor: 40, priceCap: 230, priceTop: 225, curve: 82 };
 
@@ -19936,7 +19949,7 @@ function mkAdminRenderInner() {
     const openOrders = (S.orders || []).filter(o => o.status === "open");
     const settings = S.settings || {};
     const maxInv = Number(settings.maxInvestor || 60);
-    const fee = Number(settings.sellFee != null ? settings.sellFee : 3);
+    const fee = mkSellFeePct();
     const hours = Number(settings.offerHours || 10);
     const profitShare = Number(settings.profitShare != null ? settings.profitShare : 10);
     const demandBonus = Number(settings.demandBonus != null ? settings.demandBonus : 20);

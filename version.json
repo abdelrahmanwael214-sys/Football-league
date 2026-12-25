@@ -1,1 +1,1 @@
-{"version":"2026.12.25.268","built":"2026-12-25T00:59:00Z","note":"admin market panel no longer falls back to the simplified view: the three market-module values it used are now in scope"}
+{"version":"2026.12.25.269","built":"2026-12-25T01:01:00Z","note":"one fee constant decides both the charge and every label; what sellers receive is unchanged"}

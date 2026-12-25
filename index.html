@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.25.270">
+    <meta name="plh-build" content="2026.12.25.271">
     <meta name="mobile-web-app-capable" content="yes">
     <title>دوري المحترفين | Pro League Hub</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -4401,7 +4401,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.25.270";
+        const PLH_APP_VERSION = "2026.12.25.271";
         try { window.PLH_APP_VERSION = PLH_APP_VERSION; } catch (e) {}
         function plhVerNum(v) { return String(v || "").split(/[^0-9]+/).filter(Boolean).map(Number); }
         function plhVerNewer(remote, local) {
@@ -8652,8 +8652,19 @@ window.renderRRAdmin = renderRRAdmin;
                 let claimSnap = null;
                 try { claimSnap = await getDoc(claimRef); } catch (ce) { console.warn("pack claim read", ce); }
                 if (claimSnap && claimSnap.exists()) {
-                    isOpeningPack = false; plhPackBusy(packId, false);
-                    return showToast("الفتحة دي اتسجلت خلاص — اعمل تحديث للصفحة", true);
+                    /* المطالبة موجودة — بس هل الفتحة نفسها اتمت؟ لو عدّاد الفتحات في الباكدج لسه
+                       واقف عند نفس الرقم، دي مطالبة يتيمة من محاولة ما كملتش، وبنمسحها ونكمل.
+                       ولو العدّاد زاد فعلاً، الفتحة حصلت، وبنقولها بصراحة. */
+                    let liveOpens = opensSoFar;
+                    try {
+                        const livePack = await getDoc(doc(db, "packs", pk.id));
+                        liveOpens = Number(livePack.data()?.openedCounts?.[meDocId] ?? opensSoFar);
+                    } catch (ce) { console.warn("pack claim verify", ce); }
+                    if (liveOpens > opensSoFar) {
+                        isOpeningPack = false; plhPackBusy(packId, false);
+                        return showToast("الفتحة دي اتسجلت خلاص — اعمل تحديث للصفحة", true);
+                    }
+                    try { await deleteDoc(claimRef); } catch (de) { console.warn("pack claim clear", de); }
                 }
                 try {
                     await setDoc(claimRef, { packId: pk.id, playerId: meDocId, openIndex: opensSoFar, usedFree: Boolean(useFree), at: Date.now(), createdAt: serverTimestamp() }, { merge: false });
@@ -8979,12 +8990,25 @@ window.renderRRAdmin = renderRRAdmin;
         };
         /* إيصال تغيير الـ PIN: بنعتمد على رد الخادم بس. مفيش قراءة لـ player_auth من المتصفح
            (المستودع ده بيتقفل على العميل لما القواعد تتشدّد)، ومفيش هاش ولا سولت ولا رمز في الإيصال. */
+        /* إيصال الخادم: admin_set_pin بيرجع {ok:true, duplicate, playerId, message} في مسار النجاح،
+           و{ok:false, error} في كل مسار فشل. الإيصال هو ok:true — مش قراءة player_auth.
+           ok ممكن ترجع Boolean أو نص "true"، ورقم اللاعب ممكن ييجي تحت اسم من الأسماء دي،
+           أو جوه data. لو الخادم قال تمام وما بعتش رقم لاعب، ده مش فشل: التغيير اتحفظ.
+           ولو بعت رقم لاعب مختلف، ده تناقض وبنعتبره فشل. */
+        function plhPinOkFlag(v) {
+            if (v === true) return true;
+            if (typeof v === "string") return v.trim().toLowerCase() === "true";
+            return false;
+        }
         function plhPinReceipt(result, expectedPid) {
             try {
-                if (!result || result.ok !== true) return { ok: false, why: (result && result.error) || "الخادم ما أكدش تغيير الرمز." };
-                const rp = result.playerId != null ? String(result.playerId) : "";
+                if (!result) return { ok: false, why: "الخادم ما رجعش أي رد — الرمز ما اتأكدش." };
+                const body = (result && result.data && typeof result.data === "object") ? result.data : result;
+                const okFlag = plhPinOkFlag(body.ok) || plhPinOkFlag(result.ok);
+                if (!okFlag) return { ok: false, why: (body && body.error) || (result && result.error) || "الخادم ما أكدش تغيير الرمز." };
+                const raw = [body.playerId, body.pid, body.targetPlayerId, body.id, result.playerId].find(v => v != null && String(v) !== "");
+                const rp = raw == null ? "" : String(raw);
                 if (expectedPid && rp && normId(rp) !== normId(expectedPid)) return { ok: false, why: "الخادم أكد لاعب تاني — الرمز ما اتغيرش للاعب ده." };
-                if (!rp) return { ok: false, why: "رد الخادم مش فيه رقم اللاعب — مش قادرين نتأكد إن الرمز اتغير." };
                 return { ok: true };
             } catch (e) { return { ok: false, why: "مش قادرين نقرا رد الخادم." }; }
         }

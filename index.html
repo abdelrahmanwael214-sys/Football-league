@@ -5,7 +5,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.25.334">
+    <meta name="plh-build" content="2026.12.25.335">
 <script>
 /* الوضع محفوظ على الجهاز وبيتطبّق قبل أول رسم — مفيش وميض أبيض بعد اختياره */
 (function(){try{var t=localStorage.getItem("plh_theme");if(t!=="dark"&&t!=="light")t="light";document.documentElement.setAttribute("data-theme",t);if(t==="dark")document.documentElement.classList.add("plh-dark");}catch(e){}})();
@@ -4491,8 +4491,8 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
     <script type="module">
         import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js';
         import { getAuth, signInWithCustomToken, signOut } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js';
-        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.334';
-        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.334';
+        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.335';
+        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.335';
         /* ===== store switch: ?store=pg -> Supabase, ?store=firestore -> the old path ===== */
         const PLH_STORE = new URLSearchParams(location.search).get("store")
             || localStorage.getItem("plh_store") || "pg";
@@ -4707,7 +4707,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.25.334";
+        const PLH_APP_VERSION = "2026.12.25.335";
 
         /* ===== صور اللاعب والمدرب =====
            الصورة بتتحفظ في مستند اللاعب نفسه (avatar) بحجم صغير جداً، وصورة المدرب
@@ -6564,6 +6564,43 @@ window.plhDebugRole = () => {
             return window.__PLH_DV_FRESH;
         }
         window.plhDataVCheck = plhDataVCheck;
+        /* ===== v335: تغيير من جهاز المدير يوصل لباقي الأجهزة فورًا بدل ما تستنى صلاحية الكاش =====
+           بنقرا مستند صغير (نسخة الداتا) كل دقيقتين، ولو اتغيّر بنجبر قراءة المجموعات المتأثرة. */
+        let PLH_DV_LAST_CHECK = 0, PLH_DV_SYNC_BUSY = false;
+        async function plhDataVSync(force) {
+            if (PLH_DV_SYNC_BUSY) return;
+            const now = Date.now();
+            if (!force && now - PLH_DV_LAST_CHECK < 120000) return;
+            PLH_DV_LAST_CHECK = now;
+            PLH_DV_SYNC_BUSY = true;
+            try {
+                const snap = await getDoc(doc(db, PLH_DATA_V_DOC[0], PLH_DATA_V_DOC[1]));
+                const remote = snap && snap.exists() ? String((snap.data() || {}).v || "") : "";
+                const seen = String(localStorage.getItem("plh_data_v") || "");
+                if (remote && remote !== seen) {
+                    window.__PLH_DV = remote;
+                    try { localStorage.setItem("plh_data_v", remote); } catch (e) {}
+                    window.__PLH_DV_FRESH = true;
+                    /* النسخة اتغيّرت على جهاز تاني — المجموعات دي بتتقرا من جديد فورًا */
+                    PLH_DATA_V_COLS.forEach(col => { try { plhWatchRefresh(col, true); } catch (e) {} });
+                    try { if (typeof playersCache !== "undefined" && Array.isArray(playersCache)) { /* القراءة الحيّة بتحدّث الكاش */ } } catch (e) {}
+                } else if (remote) {
+                    window.__PLH_DV = remote;
+                    window.__PLH_DV_FRESH = true;
+                }
+            } catch (e) { /* الشبكة وقعت: منسيبش الكاش للأبد، بس مش بنعلن فشل */ }
+            finally { PLH_DV_SYNC_BUSY = false; }
+        }
+        window.plhDataVSync = plhDataVSync;
+        /* كتابة إدارية على لاعب/بطولة: نرفع النسخة المشتركة ونحدّث عندنا في نفس اللحظة */
+        window.plhDataVBumpNow = (cols) => {
+            try { plhDataVBump(); } catch (e) {}
+            const list = Array.isArray(cols) && cols.length ? cols : ["players"];
+            list.forEach(c => { try { plhWatchRefresh(c, true); } catch (e) {} });
+            PLH_DV_LAST_CHECK = Date.now();
+        };
+        try { setInterval(() => { if (!document.hidden) plhDataVSync(false); }, 120000); } catch (e) {}
+        try { document.addEventListener("visibilitychange", () => { if (!document.hidden) plhDataVSync(false); }); } catch (e) {}
         function plhDataVSave() {
             try { if (window.__PLH_DV) localStorage.setItem("plh_data_v", String(window.__PLH_DV)); } catch (e) {}
         }
@@ -25349,6 +25386,8 @@ Object.assign(window, {
     };
     try {
       await saveCoachField(pid, patch);
+      /* v335: أي تعديل إداري على لاعب بيرفع النسخة المشتركة — باقي الأجهزة مش بتستنى الكاش */
+      try { if (window.plhDataVBumpNow) window.plhDataVBumpNow(["players"]); } catch (e) {}
       B.showToast("اتحفظ ✅");
       coachAdminRender();
       if (pid === C.pid) { const st = cState(myPlayerDoc()); C.liveLeft = st.left; render(); }
@@ -25398,6 +25437,8 @@ Object.assign(window, {
     try { proSync(); } catch (e) {}
     try { p.coach = Object.assign({}, p.coach || {}, { plan: { id: plan.id, name: plan.name || "", label: plan.label, min: Number(plan.min) || 0, voice: Number(plan.voice), img: Number(plan.img), quiz: Number(plan.quiz), clips: Number(plan.clips), price: Number(plan.price) || 0, pro: true, deep: !!plan.deep, startedAt: now, endsAt } }); } catch (e) {}
     if (reqId) { try { await B.updateDoc(B.doc(B.db, "coach_sub_requests", reqId), { status: "active", activatedAt: now }); } catch (e) {} }
+    /* v335: الخطة اتغيّرت — باقي الأجهزة تعرف فورًا مش بعد صلاحية الكاش */
+    try { if (window.plhDataVBumpNow) window.plhDataVBumpNow(["players"]); } catch (e) {}
     try { await B.pushNotification("coach", "✅ اشتراكك اتفعّل", `${plan.label} اتفعّل على حسابك لحد ${plhCairoDayText(endsAt)}.`, pid); } catch (e) {}
     B.showToast("الاشتراك اتفعّل");
     await coachSubsLoad();

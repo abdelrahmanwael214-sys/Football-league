@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.25.288">
+    <meta name="plh-build" content="2026.12.25.290">
     <meta name="mobile-web-app-capable" content="yes">
     <title>دوري المحترفين | Pro League Hub</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -2366,6 +2366,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
                     <span class="plh-refresh-v" id="plhVerBeside">· <b></b></span>
                 </div>
             </div>
+            <div id="proWinsStrip" class="hidden"></div>
             <div id="homeFinalSpotlight" class="hidden"></div>
             <div class="home-comps-entry">
                 <div class="hce-main">
@@ -4042,7 +4043,6 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
     .plh-ps-dur{display:inline-flex;align-items:center;gap:3px;font-size:9.5px;font-weight:800;color:#dbeafe}
     .plh-ps-buy{margin-top:4px;padding:3px 9px;border-radius:999px;border:1px solid #ffe9a8;background:linear-gradient(180deg,#f5c453,#d99a24);color:#2a1c00;font-size:9.5px;font-weight:900;cursor:pointer;white-space:nowrap;line-height:1.5}
     .plh-ps-buy[disabled]{opacity:.5}
-    .plh-ps-trial{background:linear-gradient(180deg,#c084fc,#7c3aed);color:#fff;border-color:#e9d5ff}
     .plh-ps-grid{flex:1 1 auto;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:1px;min-width:0}
     .plh-ps-col{display:flex;flex-direction:column;align-items:center;gap:1px;min-width:0}
     .plh-ps-ico{line-height:0;opacity:.95}
@@ -4052,7 +4052,6 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
     .plh-ps-inf{font-size:22px;font-weight:900;color:#c084fc;line-height:1}
     .plh-ps-ribbon{position:absolute;left:8%;right:8%;bottom:-7px;padding:2px 6px;border-radius:8px;background:linear-gradient(90deg,#c98a1d,#f5c453,#c98a1d);color:#2a1c00;font-size:8px;font-weight:900;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;box-shadow:0 2px 8px rgba(0,0,0,.4)}
     .plh-ps-free{background:linear-gradient(180deg,#1f2937,#111827);border-color:#64748b;box-shadow:0 0 8px rgba(100,116,139,.25);flex-wrap:wrap}
-    .plh-ps-trial-wide{flex:0 0 100%;width:100%;margin-top:7px;padding:5px 9px;font-size:10px;line-height:1.5}
     .plh-ps-gift{background:linear-gradient(180deg,#334155,#1e293b);gap:2px;color:#e2e8f0;clip-path:none;border-radius:12px;width:46px;height:54px}
     .plh-ps-gift .plh-ps-en{margin-top:0;font-size:9px}
     .plh-ps-grid-free .plh-ps-num{color:#cbd5e1}
@@ -4127,6 +4126,15 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
     .plh-refresh-v b{color:#0f172a;font-variant-numeric:tabular-nums}
     .plh-refresh-b{border:0;border-radius:10px;padding:7px 14px;background:#0f172a;color:#fff;font-size:12px;font-weight:900;font-family:'Cairo',sans-serif;cursor:pointer;touch-action:manipulation}
     .plh-refresh-b:active{transform:scale(.95);opacity:.85}
+    /* كسبوا من برو: أرباح حقيقية متسجلة، من غير أي رقم مزوّر */
+    .plh-pw{margin:8px 2px 10px;border-radius:14px;border:1px solid rgba(245,196,83,.45);background:linear-gradient(180deg,rgba(245,158,11,.12),rgba(245,158,11,.05));padding:9px 10px 6px}
+    .plh-pw-h{display:flex;align-items:center;gap:6px;font-size:12px;font-weight:900;color:#8a5a00;margin-bottom:6px}
+    .plh-pw-h svg{width:14px;height:14px;color:#b45309;flex:0 0 14px}
+    .plh-pw-row{display:flex;align-items:center;gap:6px;width:100%;border:0;background:rgba(255,255,255,.75);border-radius:10px;padding:7px 9px;margin-bottom:5px;font-family:'Cairo',sans-serif;font-size:11.5px;font-weight:800;color:#1f2937;cursor:pointer;text-align:right}
+    .plh-pw-row:active{transform:scale(.99);opacity:.9}
+    .plh-pw-n{color:#0f172a;font-weight:900;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:34%}
+    .plh-pw-w{color:#b45309;font-weight:900;flex:1 1 auto;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    .plh-pw-where{color:#64748b;font-size:10.5px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:32%}
     .plh-reddot{position:absolute;top:6px;right:6px;width:9px;height:9px;border-radius:50%;background:#ef4444;box-shadow:0 0 0 2px rgba(255,255,255,.9)}
     .plh-reddot.hidden{display:none}
     #plhDhikr{position:fixed;left:12px;right:12px;bottom:calc(84px + env(safe-area-inset-bottom,0px));z-index:900;background:#0f172a;color:#f8fafc;border:1px solid rgba(255,255,255,.16);border-radius:14px;padding:12px 14px;font-size:13.5px;font-weight:800;line-height:1.8;text-align:center;box-shadow:0 10px 30px rgba(0,0,0,.28);font-family:'Cairo',sans-serif;cursor:pointer;opacity:0;transform:translateY(10px);transition:opacity .3s ease,transform .3s ease}
@@ -4455,7 +4463,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.25.288";
+        const PLH_APP_VERSION = "2026.12.25.290";
         /* اسم المدرب من أي شكل بيتخزن بيه: نص قديم، أو كائن المدرب، أو حقل اسم صريح.
            أي مكان بيعرض اسم المدرب لازم يمر من هنا — الكائن مايتعرضش كنص أبداً. */
         function coachNameOf(p) {
@@ -7067,7 +7075,50 @@ window.plhDebugRole = () => {
         }
 
         // ===== 1. HOME DASHBOARD =====
+        /* ===== كسبوا من برو: استعلام واحد صغير (٥ سجلات) وبيتخزن للجلسة كلها ===== */
+        let PLH_PRO_WINS = null, PLH_PRO_WINS_BUSY = false;
+        function plhProWinsLoad() {
+            if (PLH_PRO_WINS !== null) return Promise.resolve(PLH_PRO_WINS);
+            if (PLH_PRO_WINS_BUSY) return Promise.resolve([]);
+            PLH_PRO_WINS_BUSY = true;
+            return getDocs(query(collection(db, "pack_history"), orderBy("createdAt", "desc"), limit(5)))
+                .then(snap => {
+                    const rows = snap.docs.map(d => ({ id: d.id, ...(d.data() || {}) }));
+                    PLH_PRO_WINS = rows.filter(r => r && r.proOnly === true && r.playerName && r.rewardLabel && r.packName);
+                    PLH_PRO_WINS_BUSY = false;
+                    return PLH_PRO_WINS;
+                })
+                .catch(e => { console.warn("pro wins query", e); PLH_PRO_WINS = []; PLH_PRO_WINS_BUSY = false; return []; });
+        }
+        window.plhProWinOpen = (packName) => {
+            try { if (window.PLH_BRIDGE && PLH_BRIDGE.go) PLH_BRIDGE.go("packsSec"); } catch (e) {}
+            setTimeout(() => {
+                try {
+                    const pk = (packsCache || []).find(x => x && x.name === packName);
+                    const el = pk ? document.getElementById("pkCard_" + pk.id) : null;
+                    if (el && el.scrollIntoView) el.scrollIntoView({ behavior: "smooth", block: "center" });
+                } catch (e) {}
+            }, 300);
+        };
+        function plhProWinsRender() {
+            const box = document.getElementById("proWinsStrip");
+            if (!box) return;
+            plhProWinsLoad().then(rows => {
+                if (!rows || !rows.length) { box.innerHTML = ""; box.classList.add("hidden"); return; }
+                box.classList.remove("hidden");
+                box.innerHTML = '<div class="plh-pw"><div class="plh-pw-h">'
+                    + '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M3 8l4 3 5-6 5 6 4-3-2 11H5L3 8z"/></svg>'
+                    + '<span>كسبوا من برو</span></div>'
+                    + rows.map(r => '<button class="plh-pw-row" type="button" onclick="plhProWinOpen(\'' + escJs(String(r.packName)) + '\')">'
+                        + '<span class="plh-pw-n">' + esc(String(r.playerName)) + '</span>'
+                        + '<span class="plh-pw-w">' + esc(String(r.rewardLabel)) + '</span>'
+                        + '<span class="plh-pw-where">' + esc(String(r.packName)) + '</span>'
+                        + '</button>').join("")
+                    + '</div>';
+            });
+        }
         function renderHome() {
+            try { plhProWinsRender(); } catch (e) {}
             // ===== استعراض نهائي الأبطال المفتوح (نفس المنطق القديم) =====
             const openFinal = finalsCache.find(f => f.status !== "completed");
             const spot = $("homeFinalSpotlight");
@@ -8629,12 +8680,15 @@ window.renderRRAdmin = renderRRAdmin;
                             ${!items.length ? `<div style="color:var(--muted);">لم تُضف جوائز بعد</div>` : items.map(it => {
                                 const pct = Math.round((Math.max(1, Number(it.weight || 1)) / totalW) * 100);
                                 const isBad = it.type === "deduct_points" || it.type === "nothing";
-                                const durTxt = (it.type === "timed_title" && Number(it.hours || 0) > 0) ? ` (${it.hours}س)` : "";
+                                /* لو الأدمن كتب المدة جوه اسم البند، مش بنضيفها تاني */
+                                const _h = Number(it.hours || 0);
+                                const _dupDur = _h > 0 && new RegExp("\\(\\s*" + _h + "\\s*س\\s*\\)\\s*$").test(String(it.label || ""));
+                                const durTxt = (it.type === "timed_title" && _h > 0 && !_dupDur) ? ` (${_h}س)` : "";
                                 return `<div><span style="color:${isBad ? "#fca5a5" : "#f1f5f9"};">• ${esc(it.label)}${durTxt}</span><span style="color:${isBad ? "#f87171" : "#6ee7b7"};font-weight:800;">${pct}%</span></div>`;
                             }).join("")}`;
 
                 return `
-                    <div class="pack-card theme-${esc(pk.theme || "gold")}${pkProOnly ? " plh-pack-pro" : ""}">
+                    <div class="pack-card theme-${esc(pk.theme || "gold")}${pkProOnly ? " plh-pack-pro" : ""}" id="pkCard_${esc(pk.id)}">
                         <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;">
                             <div style="display:flex;gap:5px;flex-wrap:wrap;align-items:center;">
                                 ${pkProOnly ? `<span class="plh-pro-chip">PRO</span>` : ""}
@@ -8652,8 +8706,7 @@ window.renderRRAdmin = renderRRAdmin;
                         <div class="pack-odds">${oddsHTML}</div>
                         <div style="display:flex;flex-direction:column;gap:7px;margin-top:auto;">
                             ${pkLocked
-                                ? `<button class="btn btn-gold btn-full btn-sm" type="button" onclick="coachPlansOpen()">اشترك في برو للفتح</button>
-                                   ${(window.plhTrialAvailable && window.plhTrialAvailable()) ? `<button class="btn btn-purple btn-full btn-sm" type="button" onclick="coachTrialStart()">جرّب برو مجانًا ليوم واحد</button>` : ""}`
+                                ? `<button class="btn btn-gold btn-full btn-sm" type="button" onclick="coachPlansOpen()">اشترك في برو للفتح</button>`
                                 : (reachedLimit
                                 ? `<button class="btn btn-ghost btn-full btn-sm" disabled>تم استخدام جميع فتحاتك (${myOpens}/${maxOpens})</button>`
                                 : `
@@ -8866,7 +8919,7 @@ window.renderRRAdmin = renderRRAdmin;
                 /* سجل الفتحة بنفس مفتاح المطالبة: إعادة المحاولة ما بتعملش سطرين */
                 await setDoc(doc(db, "pack_history", claimId), {
                     playerId: meDocId, playerName: me.name, packName: pk.name, icon: pk.icon || "🎁",
-                    rewardLabel: won.label, itemType: won.type, usedFree: Boolean(useFree), at: Date.now(), createdAt: serverTimestamp()
+                    rewardLabel: won.label, itemType: won.type, usedFree: Boolean(useFree), proOnly: pkProOnly, at: Date.now(), createdAt: serverTimestamp()
                 }, { merge: true });
                 } catch (awErr) {
                     console.warn("pack award", awErr);
@@ -21300,12 +21353,6 @@ Object.assign(window, {
     if (!isFinite(n) || n <= 0) return 0;
     return n;
   }
-  /* نهاية التجربة: 24 ساعة بالظبط من لحظة البداية، والرقم بيتحسب في مكان واحد بس
-     علشان plan.endsAt و trialEndsAt يستحيل يختلفوا. */
-  function plhTrialEndMs(startMs) {
-    const s = Number(startMs) || Date.now();
-    return s + 24 * 60 * 60 * 1000;
-  }
   /* تاريخ بالتقويم المصري للعرض بس (مش للحساب) */
   function plhCairoDayText(ms) {
     try { return new Intl.DateTimeFormat("ar-EG", { timeZone: "Africa/Cairo", day: "numeric", month: "numeric" }).format(new Date(Number(ms) || 0)); }
@@ -21321,18 +21368,6 @@ Object.assign(window, {
     return pl;
   }
   /* ===== حدود الخطة: فويس / صور / اختبارات / كليبات — الصوت واحد مشترك بين اللاعب والمدرب ===== */
-  const TRIAL_PLAN = { id: "trial", label: "تجربة برو — يوم", price: 0, days: 1, min: 8, voice: 10, img: 5, quiz: 5, clips: 4, trial: true, pro: true };
-  /* التجربة المجانية مرة واحدة في العمر: العلامة على مستند اللاعب نفسه، مش على الجهاز */
-  function coachTrialUsed(p) {
-    const c = (p && p.coach) || {};
-    return !!(c.trialUsedAt || c.trialUsed);
-  }
-  function coachTrialActive(p) {
-    const c = (p && p.coach) || {};
-    /* نفس مصدر الحقيقة اللي الحدود بتقرا منه: موعد نهاية التجربة، ولو مش مكتوب نهاية الخطة */
-    const e = planEndMs({ endsAt: c.trialEndsAt }) || planEndMs(c.plan);
-    return e > Date.now();
-  }
   function coachPlanOf(p) {
     const act = coachActivePlan(p);
     if (act) return act;
@@ -21341,7 +21376,7 @@ Object.assign(window, {
   function coachIsDeep(p) {
     const act = coachActivePlan(p);
     if (!act) return false;
-    if (act.deep === true || act.trial === true) return true;
+    if (act.deep === true) return true;
     return ["p15", "p20", "p30"].indexOf(String(act.id)) >= 0;
   }
   function coachPlanName(p) {
@@ -21352,23 +21387,61 @@ Object.assign(window, {
   function coachIsPro(p) {
     const act = coachActivePlan(p);
     if (!act) return false;
-    return !!(act.pro || act.trial || Number(act.price) > 0);
+    return !!(act.pro || Number(act.price) > 0);
   }
   /* علامة برو للجميع: إطار الاسم ولونه في كل القوايم — بيتحسب محليًا من غير أي قراءة */
-  /* سطر واحد بس لما التجربة تخلص، وبيتسجل على المستند عشان ما يتكررش */
-  function coachTrialEndNotice() {
+  /* إلغاء برو التجربة: أي حساب خد برو من التجربة بيرجع مجاني لوحده أول ما بياناته تحمّل.
+     مش بنلمس حساب المدير، ومفيش قراءة زيادة — بنستخدم مستند اللاعب المتخزن أصلاً. */
+  let plhTrialPurgeDone = "";
+  async function plhTrialPurge() {
     try {
-      const p = myPlayerDoc(); if (!p) return;
+      const p = myPlayerDoc();
+      if (!p || !p.id) return;
+      const pid = String(p.id);
+      if (plhTrialPurgeDone === pid) return;
+      const role = String(p.role || p.rank || p.type || "").toLowerCase();
+      if (role === "admin") { plhTrialPurgeDone = pid; return; }
+      try { if (B.isAdmin && B.isAdmin()) { plhTrialPurgeDone = pid; return; } } catch (e) {}
       const c = p.coach || {};
-      if (!c.trialEndsAt || !c.trialUsedAt) return;
-      if (Number(c.trialEndsAt) > Date.now()) return;
-      if (c.trialEndNoticeAt) return;
-      saveCoachField(C.pid || p.id, { trialEndNoticeAt: Date.now() }).catch(() => {});
-      try { B.showToast("خلصت تجربتك المجانية لبرو — رجعت للخطة المجانية"); } catch (e) {}
-    } catch (e) {}
+      const pl = c.plan;
+      plhTrialPurgeDone = pid;
+      if (!pl) return;
+      const fromTrial = (pl.trial === true) || String(pl.id || "") === "trial";
+      if (!fromTrial) return;
+      await saveCoachField(pid, { plan: null });
+      try { B.showToast("التجربة اتلغت — رجعت للخطة المجانية"); } catch (e) {}
+      try { proSync(); } catch (e) {}
+      try { render(); } catch (e) {}
+    } catch (e) { console.warn("trial purge", e); }
   }
+  window.plhTrialPurge = plhTrialPurge;
+  /* زرار المدير: لو أي حساب لسه عليه برو تجربة وما اتحلّش لوحده */
+  window.plhTrialPurgeAll = async () => {
+    try {
+      if (B.isAdmin && !B.isAdmin()) return;
+      const ask = window.plhAsk ? await window.plhAsk("إلغاء برو التجربة عن كل اللاعبين اللي واخدينه من التجربة؟ الخطط المدفوعة واشتراكات المدير مش بتتلمس.") : confirm("إلغاء برو التجربة عن كل اللاعبين؟");
+      if (!ask) return;
+      const list = (B.players || []).slice();
+      let n = 0, fail = 0;
+      for (const pl of list) {
+        try {
+          if (!pl || !pl.id) continue;
+          const role = String(pl.role || pl.rank || pl.type || "").toLowerCase();
+          if (role === "admin") continue;
+          const plan = (pl.coach || {}).plan;
+          if (!plan) continue;
+          if (!((plan.trial === true) || String(plan.id || "") === "trial")) continue;
+          await saveCoachField(pl.id, { plan: null });
+          n++;
+        } catch (e) { fail++; }
+      }
+      try { proSync(); } catch (e) {}
+      try { B.showToast("اتشال برو التجربة عن " + n + " حساب" + (fail ? " — فشل " + fail : "")); } catch (e) {}
+      try { coachAdminRender(); } catch (e) {}
+    } catch (e) { console.warn("trial purge all", e); }
+  };
   function proSync() {
-    try { coachTrialEndNotice(); } catch (e) {}
+    try { plhTrialPurge(); } catch (e) {}
     const set = { ids: {}, names: {}, labels: {} };
     const adm = { ids: {}, names: {} };
     try {
@@ -21476,38 +21549,6 @@ Object.assign(window, {
     window.coachUsageBlock(kind);
     return false;
   }
-  window.coachTrialStart = async () => {
-    const me = B.user;
-    if (!me) return;
-    const pid = String(C.pid || me.id || "");
-    if (!pid) return;
-    /* المستند نفسه لازم يكون متحمّل: علامة «التجربة اتاخدت» وموعد النهاية عليهم.
-       الكاش المحلي ممكن يكون فاضي وقت الضغط، وساعتها كانت التجربة تفتح تاني كل مرة. */
-    let p = (B.players || []).find(x => x && nid(x.id) === nid(pid));
-    if (!p) {
-      try {
-        const snap = await getDoc(doc(db, "players", pid));
-        if (snap.exists()) p = Object.assign({ id: snap.id }, snap.data() || {});
-      } catch (e) { p = null; }
-    }
-    if (!p) return B.showToast("بيانات حسابك لسه بتحمّل — جرّب تاني بعد لحظة", true);
-    if (coachTrialUsed(p)) return B.showToast("جربت البرو قبل كده — التجربة مرة واحدة بس", true);
-    if (coachActivePlan(p)) return B.showToast("عندك خطة شغالة خلاص", true);
-    /* بداية واحدة ونهاية واحدة: 24 ساعة بالظبط من نفس اللحظة، والرقم واحد في كل الحقول */
-    const start = Date.now();
-    const end = plhTrialEndMs(start);
-    try {
-      await saveCoachField(pid, {
-        trialUsed: true, trialAt: start, trialUsedAt: start, trialEndsAt: end,
-        plan: { id: "trial", name: "برو بلس (تجربة)", label: TRIAL_PLAN.label, price: 0, days: 1, min: TRIAL_PLAN.min, voice: TRIAL_PLAN.voice, img: TRIAL_PLAN.img, quiz: TRIAL_PLAN.quiz, clips: TRIAL_PLAN.clips, trial: true, pro: true, deep: true, startedAt: start, endsAt: end }
-      });
-      try { window.mkDialogClose(); } catch (e) {}
-      try { proSync(); } catch (e) {}
-      B.showToast("اتفتحت تجربة برو لمدة يوم — استخدمها ✅");
-      const st = cState(myPlayerDoc()); C.liveLeft = st.left;
-      try { render(); } catch (e) {}
-    } catch (e) { B.showToast("التجربة مافتحتش — جرّب تاني", true); }
-  };
   async function loadCoachSettings() {
     try {
       const snap = await getDoc(doc(db, "app_settings", "coach"));
@@ -23835,7 +23876,7 @@ Object.assign(window, {
         <div class="co-adm-h">حدود الخطط</div>
         <div class="co-adm-note">الصوت عدّاد واحد مشترك بين رسايل اللاعب الصوتية وردود المدرب. الصور والاختبارات يومية، والكليبات أسبوعية. -1 يعني بلا حد.</div>
         ${coachPlans().map(pl => `<div class="co-adm-row co-adm-p">
-            <div class="co-adm-name">${esc(pl.label)}<small>${Number(pl.price) > 0 ? Number(pl.price) + " جنيه • " + Number(pl.days) + " يوم" : "مجاني"}${pl.trial ? " • تجربة" : ""}</small></div>
+            <div class="co-adm-name">${esc(pl.label)}<small>${Number(pl.price) > 0 ? Number(pl.price) + " جنيه • " + Number(pl.days) + " يوم" : "مجاني"}</small></div>
             <div class="co-adm-fields" style="flex-wrap:wrap">
               <label>دقايق<input type="number" min="1" max="120" value="${Number(pl.min) || 0}" data-plan="${esc(pl.id)}" data-pf="min"></label>
               <label>فويس<input type="number" min="-1" max="99" value="${Number(pl.voice)}" data-plan="${esc(pl.id)}" data-pf="voice"></label>
@@ -23845,6 +23886,7 @@ Object.assign(window, {
             </div>
           </div>`).join("")}
         <button class="co-mini gold" type="button" style="margin:6px 0 14px" onclick="coachPlansSave()">حفظ حدود الخطط</button>
+        <button class="co-mini" type="button" style="margin:0 6px 14px 0;background:#7f1d1d;color:#fecaca;border:1px solid #b91c1c" onclick="plhTrialPurgeAll()">إلغاء برو عن كل اللاعبين</button>
         <div class="co-adm-h">مدرب اللاعبين — الوقت</div>
         <div class="co-adm-note">كل لاعب عنده ميزانية وقت يومية للمدرب. الوقت بيعد بس وهو بيتكلم، وبيقف لوحده بعد دقيقة سكوت.</div>
         <div class="co-adm-set">
@@ -24083,6 +24125,7 @@ Object.assign(window, {
     C.pinBottom = true;          /* أول رسم للشاشة ينزل على آخر رسالة */
     try { voiceLoad(); } catch (e) {}
     if (!C.pid) { render(); return; }
+    try { plhTrialPurge(); } catch (e) {}
     try { await loadPlaybook(); } catch (e) {}
     try { await loadThread(); } catch (e) {}
     if (!C.settings) { try { await loadCoachSettings(); } catch (e) {} }   /* إعدادات الخطط مرة واحدة في الجلسة */
@@ -24180,15 +24223,7 @@ Object.assign(window, {
     const paid = plans.filter(p => Number(p.price) > 0);
     const free = plans.find(p => String(p.id) === "free") || { min: 2, voice: 2, img: 1, quiz: 1, clips: 2 };
     const me = myPlayerDoc();
-    const trialUsed = coachTrialUsed(me);
     const onPaid = !!(coachActivePlan(me) && Number((coachActivePlan(me) || {}).price) > 0);
-    const trialActive = coachTrialActive(me);
-    const trialLeftTxt = trialActive ? (() => {
-      const _cc = (me.coach || {});
-      const ms = (planEndMs({ endsAt: _cc.trialEndsAt }) || planEndMs(_cc.plan)) - Date.now();
-      const h = Math.floor(ms / 3600000), m = Math.max(0, Math.floor((ms % 3600000) / 60000));
-      return `${h} ساعة ${m} دقيقة`;
-    })() : "";
     const rows = paid.map(pl => {
       const m = PRO_META[pl.id] || { en: pl.name || "Pro", a: "#6d28d9", b: "#a855f7", dur: (Number(pl.days) || 0) + " يوم" };
       const deep = ["p15", "p20"].indexOf(String(pl.id)) >= 0;
@@ -24222,7 +24257,6 @@ Object.assign(window, {
       <div class="plh-ps-price">
         <b class="plh-ps-amt plh-ps-amt-free">مجاني</b>
         <span class="plh-ps-dur">دايم</span>
-        ${trialActive ? `<span class="plh-ps-dur" style="color:#c4b5fd;font-weight:900;">التجربة شغالة — فاضل ${esc(trialLeftTxt)}</span>` : ""}
       </div>
       <div class="plh-ps-grid plh-ps-grid-free">
         ${proStatCol("min", free.min, "دقايق", "#94a3b8")}
@@ -24231,7 +24265,6 @@ Object.assign(window, {
         ${proStatCol("quiz", free.quiz, "كويز", "#94a3b8")}
         ${proStatCol("clips", free.clips, "كليبس", "#94a3b8")}
       </div>
-      ${(!trialActive && !trialUsed && !onPaid) ? `<button class="plh-ps-buy plh-ps-trial plh-ps-trial-wide" type="button" onclick="coachTrialStart()">جرّب برو مجانًا ليوم واحد</button>` : ""}
     </div>`;
     return `<div class="plh-prosheet">
       <div class="plh-ps-head">
@@ -24913,7 +24946,6 @@ Object.assign(window, {
 .plh-lk-lock{color:#c4b5fd;line-height:0}
 .plh-lk-txt{font-size:11.5px;font-weight:900;color:#e9d5ff;text-align:center}
 .plh-lk-btn{background:linear-gradient(180deg,#a855f7,#7c3aed);color:#fff;border:none;border-radius:11px;padding:10px 16px;font-size:13px;font-weight:900;box-shadow:0 8px 18px rgba(124,58,237,.4)}
-.plh-lk-trial{background:rgba(255,255,255,.10);color:#e9d5ff;border:1px solid rgba(168,85,247,.5);border-radius:11px;padding:8px 14px;font-size:12px;font-weight:900}
 .plh-rep-btn{margin-top:8px;display:flex;justify-content:center}
 .plh-rep-btn button{display:inline-flex;align-items:center;gap:5px;background:linear-gradient(180deg,#a855f7,#7c3aed);border:none;color:#fff;border-radius:10px;padding:7px 12px;font-size:12px;font-weight:900;box-shadow:0 6px 14px rgba(124,58,237,.35)}
 .plh-opp-btn{display:inline-flex;align-items:center;gap:3px;background:#bfdbfe;border:1px solid #60a5fa;color:#0b1220;border-radius:8px;padding:2px 6px;font-size:11px;font-weight:900;margin-inline-start:5px;line-height:1.5}
@@ -24959,7 +24991,7 @@ Object.assign(window, {
     }
     return 0;
   }
-  /* نفس قاعدة isPro بتاعة باقي التطبيق: خطة سارية + (برو أو تجربة أو مدفوعة) */
+  /* نفس قاعدة isPro بتاعة باقي التطبيق: خطة سارية وبرو أو مدفوعة */
   function isProNow(p) {
     try {
       var set = window.__PLH_PRO;
@@ -24968,18 +25000,10 @@ Object.assign(window, {
     try {
       var c = (p && p.coach) || {}, pl = c.plan;
       if (!pl) return false;
-      var end = msOf(pl.endsAt) || msOf(c.trialEndsAt);
+      var end = msOf(pl.endsAt);
       if (!end || end <= Date.now()) return false;
-      return !!(pl.pro || pl.trial || Number(pl.price) > 0);
+      return !!(pl.pro || Number(pl.price) > 0);
     } catch (e) { return false; }
-  }
-  function trialUsedNow(p) {
-    var c = (p && p.coach) || {};
-    return !!(c.trialUsedAt || c.trialUsed);
-  }
-  function trialBtnHTML(p) {
-    if (!p || trialUsedNow(p) || isProNow(p)) return "";
-    return '<button class="plh-lk-trial" type="button" onclick="coachTrialStart()">جرّب برو مجانًا ليوم واحد</button>';
   }
   function proBadge() { return '<span class="plh-ir-badge">' + ICO.crown(10) + 'PRO</span>'; }
   function lockHTML(previewHTML, p, line, btnLabel, clear) {
@@ -24989,7 +25013,6 @@ Object.assign(window, {
         '<div class="plh-lk-lock">' + ICO.lock(20) + '</div>' +
         '<div class="plh-lk-txt">' + esc(line || "الباقي لبرو") + '</div>' +
         '<button class="plh-lk-btn" type="button" onclick="coachPlansOpen()">' + esc(btnLabel || "افتح التقرير — عروض برو") + '</button>' +
-        trialBtnHTML(p) +
       '</div></div>';
   }
   function dateTxt(m) {
@@ -25232,15 +25255,6 @@ Object.assign(window, {
   window.plhProActive = function () {
     var p = meDoc();
     return !!(p && isProNow(p));
-  };
-  /* هل التجربة المجانية لسه متاحة؟ نفس الداتا المتخزنة — مفيش قراءة زيادة */
-  window.plhTrialAvailable = function () {
-    var p = meDoc();
-    if (!p) return false;
-    try { if (coachTrialUsed(p)) return false; } catch (e) {}
-    try { if (coachTrialActive(p)) return false; } catch (e) {}
-    try { var ap = coachActivePlan(p); if (ap && Number(ap.price) > 0) return false; } catch (e) {}
-    return true;
   };
   window.plhProLockBlock = function (previewHTML, line, btnLabel) {
     var p = meDoc();

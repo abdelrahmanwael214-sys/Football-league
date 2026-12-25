@@ -1,5 +1,5 @@
 {
-  "version": "2026.12.25.279",
-  "built": "2026-12-25T02:35:01Z",
-  "note": "PRO hooks: post-match report card and opponent analysis, computed on open from stored data, free shows the first line with the rest locked"
+  "version": "2026.12.25.280",
+  "built": "2026-12-25T02:38:06Z",
+  "note": "no emoji anywhere in the PRO cards (inline SVG icons), coach lines tied to the real numbers, locked preview shows the real text blurred behind the lock"
 }

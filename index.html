@@ -5,7 +5,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.25.330">
+    <meta name="plh-build" content="2026.12.25.331">
 <script>
 /* الوضع محفوظ على الجهاز وبيتطبّق قبل أول رسم — مفيش وميض أبيض بعد اختياره */
 (function(){try{var t=localStorage.getItem("plh_theme");if(t!=="dark"&&t!=="light")t="light";document.documentElement.setAttribute("data-theme",t);if(t==="dark")document.documentElement.classList.add("plh-dark");}catch(e){}})();
@@ -1913,6 +1913,37 @@ table{color:#263e59!important}th{background:#edf5ff!important;color:#24527f!impo
 
 .plh-verline{margin:14px 4px 6px;padding:9px 12px;border-radius:12px;text-align:center;font-size:11.5px;font-weight:900;
  color:#7f8ea8;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.08)}
+
+/* ===== v331: كشف الباكدج — كارت بيتقلب، التوهج واللون والوقفة على حسب قيمة الجايزة ===== */
+.pk-fx{position:relative;display:flex;flex-direction:column;align-items:center;gap:10px;padding:6px 0 2px}
+.pk-fx-card{width:min(66vw,258px);aspect-ratio:5/7;perspective:900px;transform-style:preserve-3d}
+.pk-fx-in{position:relative;width:100%;height:100%}
+.pk-fx-face{position:absolute;inset:0;border-radius:18px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;overflow:hidden;border:1px solid rgba(255,255,255,.16);transition:opacity .26s ease, transform .42s cubic-bezier(.2,.8,.2,1)}
+.pk-fx-card .pk-fx-front{opacity:0;transform:scale(.9)}
+.pk-fx-card.on .pk-fx-front{opacity:1;transform:scale(1)}
+.pk-fx-card.on .pk-fx-back{opacity:0;transform:scale(1.05)}
+.pk-fx-back{background:linear-gradient(160deg,#1b2440,#0d1326 60%,#141c33)}
+.pk-fx-back::after{content:"";position:absolute;inset:-40% -120%;background:linear-gradient(75deg,transparent 40%,rgba(255,255,255,.28) 50%,transparent 60%);transform:translateX(-40%);animation:pkFxShine 1.5s ease-in-out infinite}
+@keyframes pkFxShine{0%{transform:translateX(-60%)}60%,100%{transform:translateX(60%)}}
+.pk-fx-front{background:linear-gradient(160deg,#101830,#0a1020 70%)}
+.pk-fx-num{font-weight:900;font-size:23px;line-height:1.25;text-align:center;padding:0 10px}
+.pk-fx-eye{font-size:11px;opacity:.72}
+.pk-fx-sub{font-size:11.5px;color:#cbd5e1;text-align:center;padding:0 12px}
+.pk-fx-tag{font-size:10.5px;font-weight:800;letter-spacing:.4px;opacity:.9;border-radius:999px;padding:2px 9px;border:1px solid rgba(255,255,255,.22)}
+/* الطبقات: التوهج واللون والوقفة */
+.pk-fx.tier-legendary .pk-fx-front{background:linear-gradient(160deg,#3a2a06,#12100a 62%);box-shadow:0 0 0 2px rgba(245,196,83,.75),0 0 34px rgba(245,196,83,.55),inset 0 0 26px rgba(245,196,83,.28)}
+.pk-fx.tier-legendary .pk-fx-num{color:#ffe6a8;text-shadow:0 0 16px rgba(245,196,83,.85)}
+.pk-fx.tier-epic .pk-fx-front{background:linear-gradient(160deg,#2a1450,#0d0b1c 64%);box-shadow:0 0 0 2px rgba(167,139,250,.7),0 0 26px rgba(139,92,246,.5)}
+.pk-fx.tier-epic .pk-fx-num{color:#e6dcff;text-shadow:0 0 12px rgba(167,139,250,.8)}
+.pk-fx.tier-rare .pk-fx-front{background:linear-gradient(160deg,#0f2d3d,#08131c 66%);box-shadow:0 0 0 1px rgba(56,189,248,.6),0 0 18px rgba(56,189,248,.35)}
+.pk-fx.tier-rare .pk-fx-num{color:#cbeaff}
+.pk-fx.tier-bad .pk-fx-front{background:linear-gradient(160deg,#3a0f14,#150709 66%);box-shadow:0 0 0 1px rgba(248,113,113,.6),0 0 18px rgba(248,113,113,.35)}
+.pk-fx.tier-bad .pk-fx-num{color:#ffd0d0}
+.pk-fx.tier-flat .pk-fx-front{background:linear-gradient(160deg,#1a2130,#0c1119 70%)}
+.pk-fx.beat .pk-fx-card{transform:scale(1.04)}
+.pk-fx-card{transition:transform .5s ease}
+.pk-fx-sound{align-self:center;font-size:11px;font-weight:800;border-radius:999px;padding:5px 12px;border:1px solid rgba(255,255,255,.22);background:rgba(255,255,255,.06);color:#e5e7eb}
+@media (prefers-reduced-motion: reduce){.pk-fx-in{transition:none}.pk-fx-back::after{animation:none}.pk-fx-card{transition:none}}
 </style>
 
 <style id="plh-contrast-fix">
@@ -4441,8 +4472,8 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
     <script type="module">
         import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js';
         import { getAuth, signInWithCustomToken, signOut } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js';
-        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.330';
-        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.330';
+        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.331';
+        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.331';
         /* ===== store switch: ?store=pg -> Supabase, ?store=firestore -> the old path ===== */
         const PLH_STORE = new URLSearchParams(location.search).get("store")
             || localStorage.getItem("plh_store") || "pg";
@@ -4657,7 +4688,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.25.330";
+        const PLH_APP_VERSION = "2026.12.25.331";
 
         /* ===== صور اللاعب والمدرب =====
            الصورة بتتحفظ في مستند اللاعب نفسه (avatar) بحجم صغير جداً، وصورة المدرب
@@ -9140,6 +9171,87 @@ window.renderRRAdmin = renderRRAdmin;
         }
         /* الأرقام بالإشارة بتتعزل LTR جو نص عربي عشان "+4" ما تطلعش "4+" */
         function plhBidiNums(escaped) { return String(escaped || "").replace(/([+-]?\d+(?:\.\d+)?)/g, '<bdi dir="ltr">$1</bdi>'); }
+
+        /* ===== v331: كشف الباكدج — طبقة عرض بس، مفيش أي تغيير في الجايزة أو الخصم ===== */
+        function plhPackFxTier(won, isNegative) {
+            if (isNegative) return "bad";
+            if (!won || won.type === "nothing") return "flat";
+            const val = Math.abs(parseInt(won.value, 10) || 0);
+            const label = String(won.label || "");
+            if (/أسطور|اسطور|ذهبي|بريميوم|legend/i.test(label)) return "legendary";
+            if (val >= 300) return "legendary";
+            if (val >= 100) return "epic";
+            if (val >= 25) return "rare";
+            return "flat";
+        }
+        function plhPackSoundOn() { try { return localStorage.getItem("plh_pack_sound") !== "0"; } catch (e) { return true; } }
+        function plhPackSoundSet(on) { try { localStorage.setItem("plh_pack_sound", on ? "1" : "0"); } catch (e) {} }
+        window.plhPackToggleSound = (btn) => {
+            const on = !plhPackSoundOn();
+            plhPackSoundSet(on);
+            if (btn) btn.textContent = on ? "🔊 الصوت" : "🔇 مكتوم";
+        };
+        let PK_FX_AC = null;
+        function plhPackStopFx() {
+            try { if (PK_FX_AC) { PK_FX_AC.close(); PK_FX_AC = null; } } catch (e) {}
+        }
+        /* نغمة قصيرة متولدة — مفيش ملفات صوت، ومفيش حاجة شغالة بعد الكشف */
+        function plhPackTone(tier) {
+            if (!plhPackSoundOn()) return;
+            const notes = tier === "legendary" ? [523.25, 659.25, 783.99, 1046.5]
+                : tier === "epic" ? [523.25, 659.25, 783.99]
+                : tier === "rare" ? [523.25, 659.25]
+                : tier === "bad" ? [220, 174.61]
+                : [392];
+            try {
+                const AC = window.AudioContext || window.webkitAudioContext;
+                if (!AC) return;
+                plhPackStopFx();
+                PK_FX_AC = new AC();
+                const ac = PK_FX_AC;
+                notes.forEach((f, i) => {
+                    const o = ac.createOscillator(), g = ac.createGain();
+                    o.type = tier === "bad" ? "sawtooth" : "triangle";
+                    o.frequency.value = f;
+                    const t0 = ac.currentTime + i * 0.11;
+                    g.gain.setValueAtTime(0.0001, t0);
+                    g.gain.exponentialRampToValueAtTime(tier === "bad" ? 0.06 : 0.1, t0 + 0.02);
+                    g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.22);
+                    o.connect(g); g.connect(ac.destination);
+                    o.start(t0); o.stop(t0 + 0.24);
+                });
+                setTimeout(() => { try { ac.close(); if (PK_FX_AC === ac) PK_FX_AC = null; } catch (e) {} }, 900);
+            } catch (e) { console.warn("pack tone", e); }
+        }
+        /* الكشف: كارت مقفول بيتقلب، الطبقة بتحدد اللون والتوهج والوقفة */
+        function plhPackFxRun(host, pk, won, subDesc, isNegative) {
+            if (!host) return;
+            const tier = plhPackFxTier(won, isNegative);
+            const reduce = (function () { try { return window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches; } catch (e) { return false; } })();
+            const label = plhBidiNums(esc(plhStripEmoji((won && won.label) || "جائزة")));
+            const tierName = { legendary: "أسطوري", epic: "ملحمي", rare: "نادر", bad: "فخ", flat: "عادي" }[tier];
+            host.innerHTML = `<div class="pk-fx tier-${tier}">
+                <div class="pk-fx-card"><div class="pk-fx-in">
+                  <div class="pk-fx-face pk-fx-back"><div style="font-size:40px;line-height:1">${pk && pk.icon ? pk.icon : "🎁"}</div><div class="pk-fx-eye">${esc(pk && pk.name ? pk.name : "")}</div></div>
+                  <div class="pk-fx-face pk-fx-front">
+                    <div class="pk-fx-tag">${tierName}</div>
+                    <div class="pk-fx-num">${label}</div>
+                    ${subDesc ? `<div class="pk-fx-sub">${plhBidiNums(esc(plhStripEmoji(subDesc)))}</div>` : ""}
+                  </div>
+                </div></div>
+                <button class="pk-fx-sound" type="button" onclick="plhPackToggleSound(this)">${plhPackSoundOn() ? "🔊 الصوت" : "🔇 مكتوم"}</button>
+            </div>`;
+            const card = host.querySelector(".pk-fx-card");
+            const wrap = host.querySelector(".pk-fx");
+            if (reduce) { card.classList.add("on"); return; }
+            /* الطبقة الأعلى بتاخد وقفة أطول قبل ما تستقر */
+            const hold = tier === "legendary" ? 720 : tier === "epic" ? 460 : 240;
+            setTimeout(() => { try { card.classList.add("on"); plhPackTone(tier); } catch (e) {} }, 260);
+            if (tier === "legendary" || tier === "epic") {
+                setTimeout(() => { try { wrap.classList.add("beat"); } catch (e) {} }, 260 + 620);
+                setTimeout(() => { try { wrap.classList.remove("beat"); } catch (e) {} }, 260 + 620 + hold);
+            }
+        }
         function plhPackRevealHTML(pkName, won, subDesc, isNegative) {
             const label = plhStripEmoji(won && won.label);
             const kind = isNegative ? "bad" : (won && won.type === "nothing" ? "flat" : "win");
@@ -9474,7 +9586,8 @@ window.renderRRAdmin = renderRRAdmin;
                     $("packFlashEl").classList.add("boom");
                     $("packAnimState").classList.add("hidden");
                     const rev = $("packRevealState");
-                    rev.innerHTML = plhPackRevealHTML(pk.name, won, subDesc, isNegative);
+                    try { plhPackFxRun(rev, pk, won, subDesc, isNegative); }
+                    catch (fxErr) { console.warn("pack fx", fxErr); rev.innerHTML = plhPackRevealHTML(pk.name, won, subDesc, isNegative); }
                     rev.classList.remove("hidden");
                     $("closePackModalBtn").classList.remove("hidden");
                     isOpeningPack = false;
@@ -9491,7 +9604,12 @@ window.renderRRAdmin = renderRRAdmin;
                 showToast("حدث خطأ أثناء فتح الباكدج!", true);
             }
         };
-        $("closePackModalBtn").onclick = () => $("packOpenModal").classList.add("hidden");
+        $("closePackModalBtn").onclick = () => {
+            plhPackStopFx();
+            const rev = $("packRevealState");
+            if (rev) rev.innerHTML = "";
+            $("packOpenModal").classList.add("hidden");
+        };
 
         // ===== 6. STATS, FUNNY TITLES & COMPARISON =====
         function renderStats() {

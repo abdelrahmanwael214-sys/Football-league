@@ -1,5 +1,5 @@
 {
-  "version": "2026.12.25.330",
-  "built": "2026-12-25T15:03:00Z",
-  "note": "Coach history and coach images now write to the new database with the document column every table expects, which was the real reason a signed-in phone could not save. A failed write now names the class on screen: data shape, permission, session or connection."
+  "version": "2026.12.25.331",
+  "built": "2026-12-25T15:18:00Z",
+  "note": "Pack openings reveal with an animated card instead of a flat panel: the card turns over, its colour and glow and the pause scale with the prize, a big prize gets a beat of light before it settles, and a short tone plays with a remembered mute. Presentation only; the prize is written and confirmed before anything animates."
 }

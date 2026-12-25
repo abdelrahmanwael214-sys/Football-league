@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.25.280">
+    <meta name="plh-build" content="2026.12.25.281">
     <meta name="mobile-web-app-capable" content="yes">
     <title>دوري المحترفين | Pro League Hub</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -3121,6 +3121,10 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
                         <div class="field" id="cSeasonWrap"><label>ربط بموسم</label><select id="cSeasonSel"></select></div>
                         <div class="field"><label>الكأس المرتبط بالفائز 🏆 (اختياري)</label><select id="cTrophySel"></select></div>
                         <div class="field"><label>وصف الجائزة</label><textarea id="cPrize" placeholder="وصف الجوائز..."></textarea></div>
+                        <div class="field" style="display:flex;align-items:center;justify-content:space-between;gap:10px;background:rgba(245,158,11,.10);border:1px solid rgba(245,158,11,.45);border-radius:11px;padding:10px 12px;">
+                            <label style="margin:0;font-weight:900;color:#fcd34d;font-size:13px;">مسابقة برو فقط</label>
+                            <input type="checkbox" id="cProOnly" style="width:22px;height:22px;accent-color:#f59e0b;">
+                        </div>
                         <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
                             <div class="field"><label>الحد الأقصى للفرق</label><input type="number" id="cMaxTeams" min="2" value="8"></div>
                             <div class="field"><label>رسوم الدخول</label><input type="number" id="cFee" min="0" value="0"></div>
@@ -3231,6 +3235,11 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
                             </div>
                         </div>
                         <div class="field"><label>وصف الباكدج</label><input id="pkDesc" placeholder="فتحة واحدة لكل عضو — جوائز نادرة ومفاجآت!"></div>
+                        <div class="field" style="display:flex;align-items:center;justify-content:space-between;gap:10px;background:rgba(245,158,11,.10);border:1px solid rgba(245,158,11,.45);border-radius:11px;padding:10px 12px;">
+                            <label style="margin:0;font-weight:900;color:#fcd34d;font-size:13px;">باكدج برو فقط</label>
+                            <input type="checkbox" id="pkProOnly" style="width:22px;height:22px;accent-color:#f59e0b;">
+                        </div>
+                        <div class="field"><label>سطر الجايزة (بيظهر بارز على الكارت)</label><input id="pkPrizeLine" placeholder="مثال: جايزة ٥٠ نقطة + إطار أسطوري"></div>
                         <button id="createPackBtn" class="btn btn-gold btn-full btn-sm" type="button" style="margin-bottom:14px;">إنشاء الباكدج الآن 🎁</button>
 
                         <hr style="border:0;border-top:1px solid var(--border);margin:12px 0;">
@@ -3238,6 +3247,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
                         <div style="display:flex;gap:7px;margin-bottom:10px;">
                             <select id="pkEditSel" style="flex:1;"></select>
                             <button id="resetPackOpensBtn" class="btn btn-ghost btn-sm" type="button" title="تصفير الفتحات للجميع" style="white-space:nowrap;">تصفير الفتحات 🔄</button>
+                            <button id="savePackMetaBtn" class="btn btn-cyan btn-sm" type="button" title="حفظ باكدج برو وسطر الجايزة على الباكدج المختار" style="white-space:nowrap;">حفظ إعدادات الباكدج</button>
                         </div>
 
                         <div style="display:grid;grid-template-columns:1.3fr 1fr;gap:8px;">
@@ -4216,6 +4226,10 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
             <div class="field"><label>التصنيف</label><select id="editCompScopeIn"><option value="seasonal">🏆 محسوبة ضمن الموسم</option><option value="special">✨ بطولة خاصة (خارج الموسم)</option></select></div>
             <div class="field"><label>الموسم المرتبط (للبطولات الموسمية)</label><select id="editCompSeasonIn"></select></div>
             <div class="field"><label>وصف الجائزة</label><textarea id="editCompPrizeIn"></textarea></div>
+            <div class="field" style="display:flex;align-items:center;justify-content:space-between;gap:10px;background:rgba(245,158,11,.10);border:1px solid rgba(245,158,11,.45);border-radius:11px;padding:10px 12px;">
+                <label style="margin:0;font-weight:900;color:#fcd34d;font-size:13px;">مسابقة برو فقط</label>
+                <input type="checkbox" id="editCompProOnly" style="width:22px;height:22px;accent-color:#f59e0b;">
+            </div>
             <div class="field"><label>الكأس المرتبط بالفائز 🏆 (اختياري)</label><select id="editCompTrophySel"></select></div>
             <button id="saveEditCompBtn" class="btn btn-emerald btn-full" type="button">حفظ وتحديث الجداول فوراً ✓</button>
         </div>
@@ -4409,7 +4423,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.25.280";
+        const PLH_APP_VERSION = "2026.12.25.281";
         try { window.PLH_APP_VERSION = PLH_APP_VERSION; } catch (e) {}
         function plhVerNum(v) { return String(v || "").split(/[^0-9]+/).filter(Boolean).map(Number); }
         function plhVerNewer(remote, local) {
@@ -7234,9 +7248,10 @@ window.plhDebugRole = () => {
                             <div style="display:flex;gap:4px;flex-wrap:wrap;justify-content:flex-end;">
                                 <span class="badge ${isCompSpecial(c) ? "badge-purple" : "badge-gold"}">${isCompSpecial(c) ? "✨ خاصة" : (sObj ? `🏆 ${esc(sObj.name)}` : "🏆 موسم")}</span>
                                 <span class="badge">${typeLabels[c.type] || c.type}</span>
+                                ${(c.proOnly === true || c.proOnly === "true") ? `<span class="plh-pro-chip">PRO</span>` : ""}
                             </div>
                         </div>
-                        ${c.prize ? `<div class="prize-box">🎁 ${esc(c.prize)}</div>` : ""}
+                        ${c.prize ? `<div class="prize-box${(c.proOnly === true || c.proOnly === "true") ? " plh-prize-head" : ""}">${(c.proOnly === true || c.proOnly === "true") ? "الجائزة: " : "🎁 "}${esc(c.prize)}</div>` : ""}
                         <div class="comp-meta">
                             <span class="badge badge-gold">الاشتراك: ${fee === 0 ? "مجاني" : fee + " نقطة"}</span>
                             <span class="badge badge-emerald">جوائز: 🥇+${r1}${r2 ? ` 🥈+${r2}` : ""}${r3 ? ` 🥉+${r3}` : ""}</span>
@@ -7249,7 +7264,7 @@ window.plhDebugRole = () => {
                             <button class="btn btn-cyan btn-sm" style="flex:1;" onclick="openComp('${c.id}')">فتح</button>
                             <button class="btn btn-gold btn-sm" onclick="openCupModal('${c.id}')">الكأس 🏆</button>
                             ${admin ? `<button class="btn btn-ghost btn-sm" onclick="openEditCompModal('${c.id}')">تعديل ✏️</button>` : ""}
-                            ${!isCompArchived(c) ? (joined ? `<button class="btn btn-ghost btn-sm" disabled>✓ مشارك</button>` : regPaused ? `<button class="btn btn-ghost btn-sm" disabled>موقوف</button>` : isFull ? `<button class="btn btn-ghost btn-sm" disabled>مكتمل</button>` : `<button class="btn ${myPts >= fee ? "btn-emerald" : "btn-danger"} btn-sm" onclick="joinComp('${c.id}')">انضمام (${fee})</button>`) : ""}
+                            ${!isCompArchived(c) ? (joined ? `<button class="btn btn-ghost btn-sm" disabled>✓ مشارك</button>` : ((c.proOnly === true || c.proOnly === "true") && !admin && !(window.plhProActive && window.plhProActive())) ? `<button class="btn btn-gold btn-sm" onclick="plhProCompJoinLock('${c.id}')">اشترك في برو للدخول</button>` : regPaused ? `<button class="btn btn-ghost btn-sm" disabled>موقوف</button>` : isFull ? `<button class="btn btn-ghost btn-sm" disabled>مكتمل</button>` : `<button class="btn ${myPts >= fee ? "btn-emerald" : "btn-danger"} btn-sm" onclick="joinComp('${c.id}')">انضمام (${fee})</button>`) : ""}
                         </div>
                     </div>`;
             }).join("");
@@ -7260,6 +7275,10 @@ window.plhDebugRole = () => {
         window.joinComp = async (compId) => {
             const comp = compsCache.find(c => c.id === compId), me = getCurrentPlayerDoc();
             if (!comp || !me) return;
+            /* مسابقة برو: غير المشترك بيشوف البطولة والجايزة، والانضمام بيفتحله بوابة برو */
+            if ((comp.proOnly === true || comp.proOnly === "true") && !isAdminUser() && !(window.plhProActive && window.plhProActive())) {
+                if (window.plhProCompJoinLock) return window.plhProCompJoinLock(compId);
+            }
             if (isCompArchived(comp)) return showToast("هذه المسابقة منتهية!", true);
             if (comp.registrationPaused) return showToast("التسجيل متوقف مؤقتاً!", true);
             const parts = comp.participants || [];
@@ -8552,11 +8571,25 @@ window.renderRRAdmin = renderRRAdmin;
                 const maxOpens = Math.max(1, Number(pk.maxOpens ?? 1));
                 const myOpens = me ? Number(pk.openedCounts?.[me.id] || 0) : 0;
                 const reachedLimit = myOpens >= maxOpens;
+                /* باكدج برو: العلم على مستند الباكدج نفسه، والفحص هو نفس فحص الخطة
+                   اللي التقارير بتستخدمه — مفيش قراءة زيادة ومفيش منطق تاني. */
+                const pkProOnly = pk.proOnly === true || pk.proOnly === "true";
+                let mePro = false; try { mePro = !!(window.plhProActive && window.plhProActive()); } catch (e) { mePro = false; }
+                const pkLocked = pkProOnly && !mePro && !admin;
+                const oddsHTML = `
+                            <div style="color:#fcd34d;font-weight:800;margin-bottom:3px;">محتويات الباكدج (${items.length}):</div>
+                            ${!items.length ? `<div style="color:var(--muted);">لم تُضف جوائز بعد</div>` : items.map(it => {
+                                const pct = Math.round((Math.max(1, Number(it.weight || 1)) / totalW) * 100);
+                                const isBad = it.type === "deduct_points" || it.type === "nothing";
+                                const durTxt = (it.type === "timed_title" && Number(it.hours || 0) > 0) ? ` (${it.hours}س)` : "";
+                                return `<div><span style="color:${isBad ? "#fca5a5" : "#f1f5f9"};">• ${esc(it.label)}${durTxt}</span><span style="color:${isBad ? "#f87171" : "#6ee7b7"};font-weight:800;">${pct}%</span></div>`;
+                            }).join("")}`;
 
                 return `
-                    <div class="pack-card theme-${esc(pk.theme || "gold")}">
+                    <div class="pack-card theme-${esc(pk.theme || "gold")}${pkProOnly ? " plh-pack-pro" : ""}">
                         <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;">
-                            <div style="display:flex;gap:5px;flex-wrap:wrap;">
+                            <div style="display:flex;gap:5px;flex-wrap:wrap;align-items:center;">
+                                ${pkProOnly ? `<span class="plh-pro-chip">PRO</span>` : ""}
                                 <span class="badge badge-gold">${price === 0 ? "مجاني!" : price + " نقطة"}</span>
                                 <span class="badge ${reachedLimit ? "badge-red" : "badge-emerald"}">فتحاتك: ${myOpens}/${maxOpens}</span>
                             </div>
@@ -8566,29 +8599,25 @@ window.renderRRAdmin = renderRRAdmin;
                         <div style="text-align:center;">
                             <h3 style="font-size:17px;font-weight:900;color:#fff;">${esc(pk.name)}</h3>
                             ${pk.desc ? `<p style="font-size:12px;color:#cbd5e1;margin-top:3px;">${esc(pk.desc)}</p>` : ""}
+                            ${(pkProOnly && pk.prizeLine) ? `<div class="plh-prize-line">${esc(pk.prizeLine)}</div>` : ""}
                         </div>
-                        <div class="pack-odds">
-                            <div style="color:#fcd34d;font-weight:800;margin-bottom:3px;">محتويات الباكدج (${items.length}):</div>
-                            ${!items.length ? `<div style="color:var(--muted);">لم تُضف جوائز بعد</div>` : items.map(it => {
-                                const pct = Math.round((Math.max(1, Number(it.weight || 1)) / totalW) * 100);
-                                const isBad = it.type === "deduct_points" || it.type === "nothing";
-                                const durTxt = (it.type === "timed_title" && Number(it.hours || 0) > 0) ? ` (${it.hours}س)` : "";
-                                return `<div><span style="color:${isBad ? "#fca5a5" : "#f1f5f9"};">• ${esc(it.label)}${durTxt}</span><span style="color:${isBad ? "#f87171" : "#6ee7b7"};font-weight:800;">${pct}%</span></div>`;
-                            }).join("")}
-                        </div>
+                        ${pkLocked
+                            ? (window.plhProLockBlock
+                                ? window.plhProLockBlock(`<div class="pack-odds">${oddsHTML}</div>`, "محتوى الباكدج وجوايزه لبرو", "افتح ببرو")
+                                : `<div class="pack-odds">${oddsHTML}</div>`)
+                            : `<div class="pack-odds">${oddsHTML}</div>`}
                         <div style="display:flex;flex-direction:column;gap:7px;margin-top:auto;">
-                            ${reachedLimit
+                            ${pkLocked ? "" : (reachedLimit
                                 ? `<button class="btn btn-ghost btn-full btn-sm" disabled>✓ تم استخدام جميع فتحاتك (${myOpens}/${maxOpens})</button>`
                                 : `
                                     ${(myFree > 0 && price > 0) ? `<button id="pkOpenF_${pk.id}" class="btn btn-gold btn-full btn-sm" onclick="openPackWithAnimation('${pk.id}', true)">🎁 فتح بتذكرة مجانية (متبقي ${myFree})</button>` : ""}
                                     <button id="pkOpenP_${pk.id}" class="btn ${myPts >= price ? "btn-emerald" : "btn-danger"} btn-full btn-sm" onclick="openPackWithAnimation('${pk.id}', false)">
                                         ${price === 0 ? `فتح الباكدج مجاناً (متبقي ${Math.max(0, maxOpens - myOpens)}) ✨` : `فتح الباكدج (${price} نقطة) ✨`}
-                                    </button>`}
+                                    </button>`)}
                         </div>
                     </div>`;
             }).join("");
         }
-
         function renderPackHistory() {
             const box = $("packHistoryList");
             if (!packHistoryCache.length) { box.innerHTML = `<div class="empty" style="padding:14px;">لم يفتح أحد باكدج بعد.. كن أول من يجرب حظه! 🎲</div>`; return; }
@@ -9980,6 +10009,7 @@ window.renderRRAdmin = renderRRAdmin;
             $("editCompNameIn").value = c.name || "";
             $("editCompScopeIn").value = isCompSpecial(c) ? "special" : "seasonal";
             $("editCompPrizeIn").value = c.prize || "";
+            if ($("editCompProOnly")) $("editCompProOnly").checked = (c.proOnly === true || c.proOnly === "true");
             $("editCompSeasonIn").innerHTML = `<option value="">بدون موسم محدد</option>` +
                 seasonsCache.map(s => `<option value="${s.id}" ${s.id === c.seasonId ? "selected" : ""}>${esc(s.name)}</option>`).join("");
             trhFillEditCompTrophy(c.id);
@@ -9993,7 +10023,7 @@ window.renderRRAdmin = renderRRAdmin;
             if (!cid || !name) return showToast("اكتب اسم المسابقة!", true);
             const scope = $("editCompScopeIn").value || "seasonal";
             const seasonId = scope === "seasonal" ? ($("editCompSeasonIn").value || "") : "";
-            await updateDoc(doc(db, "competitions", cid), { name, scope, seasonId, prize: $("editCompPrizeIn").value.trim() });
+            await updateDoc(doc(db, "competitions", cid), { name, scope, seasonId, prize: $("editCompPrizeIn").value.trim(), proOnly: !!($("editCompProOnly") && $("editCompProOnly").checked) });
             await trhSetCompAward(cid, ($("editCompTrophySel") || {}).value || "");
             $("editCompModal").classList.add("hidden");
             showToast("تم تعديل المسابقة وإعادة حساب الجداول أوتوماتيك ✅");
@@ -10039,9 +10069,30 @@ window.renderRRAdmin = renderRRAdmin;
             renderSelectedPackItems();
         }
         $("pkEditSel").onchange = renderSelectedPackItems;
+        if ($("savePackMetaBtn")) $("savePackMetaBtn").onclick = async () => {
+            if (!isAdminUser()) return;
+            const pk = packsCache.find(p => p.id === $("pkEditSel").value);
+            if (!pk) return showToast("اختار الباكدج الأول من القايمة", true);
+            const proOnly = !!($("pkProOnly") && $("pkProOnly").checked);
+            const prizeLine = (($("pkPrizeLine") || {}).value || "").trim();
+            try {
+                await updateDoc(doc(db, "packs", pk.id), { proOnly, prizeLine });
+                pk.proOnly = proOnly; pk.prizeLine = prizeLine;
+                try { renderPacks(); } catch (e) {}
+                showToast(proOnly ? "تم: الباكدج بقى لبرو بس" : "تم: الباكدج متاح للجميع");
+            } catch (e) {
+                console.warn("pack meta save", e);
+                showToast("الحفظ ما تمّش — الباكدج ما اتغيّرش", true);
+            }
+        };
 
         function renderSelectedPackItems() {
             const box = $("pkCurrentItemsList"), pk = packsCache.find(p => p.id === $("pkEditSel").value);
+            /* اختيار باكدج موجود بيحمّل إعداداته (برو / سطر الجايزة) في الخانات فوق */
+            try {
+                if (pk && $("pkProOnly")) $("pkProOnly").checked = (pk.proOnly === true || pk.proOnly === "true");
+                if (pk && $("pkPrizeLine")) $("pkPrizeLine").value = String(pk.prizeLine || "");
+            } catch (e) {}
             if (!pk) { box.innerHTML = ""; return; }
             const items = pk.items || [];
             const typeNames = { points: "+نقاط", deduct_points: "خصم فوري", timed_title: "لقب مؤقت", title: "لقب", store_item: "جائزة متجر مجانية", frame: "إطار مجاني", gold_frame: "إطار ذهبي", free_pack: "تذكرة باكدج", custom: "مخصص", nothing: "فارغ" };
@@ -10067,7 +10118,9 @@ window.renderRRAdmin = renderRRAdmin;
                 { type: "deduct_points", label: "💣 فخ: خصم 2 نقطة", value: "2", weight: 20 },
                 { type: "nothing", label: "حظ أوفر المرة الجاية 😅", value: "", weight: 35 }
             ];
-            await addDoc(collection(db, "packs"), { name, price, maxOpens, openedCounts: {}, icon, theme, desc, items: starterItems, createdAt: serverTimestamp() });
+            const proOnly = !!($("pkProOnly") && $("pkProOnly").checked);
+            const prizeLine = (($("pkPrizeLine") || {}).value || "").trim();
+            await addDoc(collection(db, "packs"), { name, price, maxOpens, openedCounts: {}, icon, theme, desc, proOnly, prizeLine, items: starterItems, createdAt: serverTimestamp() });
             await pushNotification("comp", `🎁 باكدج جديد في الساحة: ${name}`, `${price === 0 ? "مجاني!" : price + " نقطة"} • حد الفتح: ${maxOpens} لكل حساب`);
             $("pkName").value = ""; $("pkDesc").value = "";
             showToast(`تم إنشاء "${name}" بحد (${maxOpens} فتحة لكل حساب)!`);
@@ -10832,7 +10885,7 @@ window.renderRRAdmin = renderRRAdmin;
             const reward1 = Math.max(0, parseInt($("cReward1").value, 10) || 0), reward2 = Math.max(0, parseInt($("cReward2").value, 10) || 0), reward3 = Math.max(0, parseInt($("cReward3").value, 10) || 0);
             const legs = parseInt($("cLegs").value, 10) || 1, groupsCount = parseInt($("cGroupsCount").value, 10) || 2;
             const ref = await addDoc(collection(db, "competitions"), {
-                name, type, scope, seasonId, prize, maxTeams, entryFee, winnerPoints: reward1, reward1, reward2, reward3,
+                name, type, scope, seasonId, prize, proOnly: !!($("cProOnly") && $("cProOnly").checked), maxTeams, entryFee, winnerPoints: reward1, reward1, reward2, reward3,
                 legs, groupsCount, registrationPaused: false, status: "active", participants: [],
                 championName: "", secondName: "", thirdName: "", createdAt: serverTimestamp()
             });
@@ -24726,6 +24779,10 @@ Object.assign(window, {
 .plh-rep-btn button{display:inline-flex;align-items:center;gap:5px;background:linear-gradient(180deg,#a855f7,#7c3aed);border:none;color:#fff;border-radius:10px;padding:7px 12px;font-size:12px;font-weight:900;box-shadow:0 6px 14px rgba(124,58,237,.35)}
 .plh-opp-btn{display:inline-flex;align-items:center;gap:3px;background:#bfdbfe;border:1px solid #60a5fa;color:#0b1220;border-radius:8px;padding:2px 6px;font-size:11px;font-weight:900;margin-inline-start:5px;line-height:1.5}
 .plh-ico{display:inline-block;vertical-align:-2px}
+.plh-pro-chip{display:inline-flex;align-items:center;gap:3px;background:linear-gradient(180deg,#fcd34d,#f59e0b);color:#3b1d00;border-radius:7px;padding:1px 8px;font-size:10.5px;font-weight:900;letter-spacing:.5px;box-shadow:0 3px 10px rgba(245,158,11,.35)}
+.plh-prize-line{margin-top:7px;background:rgba(8,13,24,.55);border:1px solid rgba(252,211,77,.7);border-radius:11px;padding:8px 10px;font-size:12.5px;font-weight:900;color:#fde68a;line-height:1.6;box-shadow:0 4px 12px rgba(0,0,0,.25)}
+.plh-pack-pro{box-shadow:0 0 0 1.5px rgba(252,211,77,.55),0 14px 30px rgba(0,0,0,.35)}
+.plh-prize-head{font-size:13.5px!important;font-weight:900!important;border-width:2px!important;border-style:solid!important;letter-spacing:.1px}
 </style>
 <script>
 /* ===== برو: تقرير الماتش وتحليل الخصم =====
@@ -24786,13 +24843,13 @@ Object.assign(window, {
     return '<button class="plh-lk-trial" type="button" onclick="coachTrialStart()">جرّب برو مجانًا ليوم واحد</button>';
   }
   function proBadge() { return '<span class="plh-ir-badge">' + ICO.crown(10) + 'PRO</span>'; }
-  function lockHTML(previewHTML, p, line) {
+  function lockHTML(previewHTML, p, line, btnLabel) {
     return '<div class="plh-lk">' +
       '<div class="plh-lk-prev" aria-hidden="true">' + previewHTML + '</div>' +
       '<div class="plh-lk-cta">' +
         '<div class="plh-lk-lock">' + ICO.lock(20) + '</div>' +
         '<div class="plh-lk-txt">' + esc(line || "الباقي لبرو") + '</div>' +
-        '<button class="plh-lk-btn" type="button" onclick="coachPlansOpen()">افتح التقرير — عروض برو</button>' +
+        '<button class="plh-lk-btn" type="button" onclick="coachPlansOpen()">' + esc(btnLabel || "افتح التقرير — عروض برو") + '</button>' +
         trialBtnHTML(p) +
       '</div></div>';
   }
@@ -25030,5 +25087,41 @@ Object.assign(window, {
     window.mkDialog(body +
       '<div class="mk-dlg-actions"><button class="mk-btn mk-btn-ghost" type="button" onclick="mkDialogClose()">إغلاق</button></div>');
   };
+
+  /* ===== بوابة برو المشتركة: الباكدجات والبطولات =====
+     نفس فحص الخطة، ونفس مكوّن القفل اللي التقارير بتستخدمه. */
+  window.plhProActive = function () {
+    var p = meDoc();
+    return !!(p && isProNow(p));
+  };
+  window.plhProLockBlock = function (previewHTML, line, btnLabel) {
+    var p = meDoc();
+    return lockHTML(previewHTML || "", p, line, btnLabel);
+  };
+  window.plhProCompJoinLock = function (compId) {
+    var p = meDoc();
+    if (!p) return showToast("سجّل دخول الأول.", true);
+    var c = null;
+    try { c = (compsCache || []).find(function (x) { return x && x.id === compId; }); } catch (e) {}
+    if (!c) return showToast("المسابقة مش متحمّلة دلوقتي — جرّب تاني.", true);
+    var r1 = Number(c.reward1 != null ? c.reward1 : c.winnerPoints) || 0;
+    var r2 = Number(c.reward2) || 0, r3 = Number(c.reward3) || 0, fee = Number(c.entryFee) || 0;
+    var parts = (c.participants || []).length;
+    var preview =
+      (r1 || r2 || r3 ? lineRow("جوائز المراكز", [r1 ? "الأول +" + r1 : "", r2 ? "الثاني +" + r2 : "", r3 ? "الثالث +" + r3 : ""].filter(Boolean).join(" • ")) : "") +
+      lineRow("الاشتراك", fee === 0 ? "مجاني" : fee + " نقطة") +
+      lineRow("الفرق المشاركة", String(parts) + (c.maxTeams ? "/" + Number(c.maxTeams) : "")) +
+      (c.type ? lineRow("النظام", String(typeLabelSafe(c.type))) : "");
+    var visible = (c.prize ? lineRow("الجائزة", esc(nm(c.prize))) : "") +
+      '<div class="plh-ir-note">البطولة دي لبرو — تقدر تشوف الجايزة، والدخول بيتفتح مع الاشتراك.</div>';
+    window.mkDialog('<div class="plh-ir"><div class="plh-ir-h">مسابقة برو ' + proBadge() + '</div>' +
+      '<div class="plh-ir-sub">' + esc(nm(c.name)) + '</div>' + visible +
+      lockHTML(preview, p, "اشترك في برو للدخول", "اشترك في برو") + '</div>' +
+      '<div class="mk-dlg-actions"><button class="mk-btn mk-btn-ghost" type="button" onclick="mkDialogClose()">إغلاق</button></div>');
+  };
+  function typeLabelSafe(t) {
+    var m = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
+    return m[String(t)] || String(t || "");
+  }
 })();
 </script>

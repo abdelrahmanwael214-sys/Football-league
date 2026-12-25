@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.25.284">
+    <meta name="plh-build" content="2026.12.25.286">
     <meta name="mobile-web-app-capable" content="yes">
     <title>دوري المحترفين | Pro League Hub</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -2361,7 +2361,10 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         <!-- ===== 1. HOME / DASHBOARD (v2) ===== -->
         <section id="homeSec" class="sec">
             <div class="plh-refresh">
-                <button class="plh-refresh-b" type="button" onclick="try{plhForceRefresh()}catch(e){}">تحديث</button>
+                <div class="plh-refresh-l">
+                    <button class="plh-refresh-b" type="button" onclick="try{plhForceRefresh()}catch(e){}">تحديث</button>
+                    <span class="plh-refresh-v" id="plhVerBeside">· <b></b></span>
+                </div>
             </div>
             <div id="homeFinalSpotlight" class="hidden"></div>
             <div class="home-comps-entry">
@@ -4057,6 +4060,23 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
     .plh-ps-note{flex:0 0 auto;width:46px;padding:5px 3px;border-radius:9px;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.14);font-size:7.5px;font-weight:800;color:#cbd5e1;text-align:center;line-height:1.35}
     .plh-ps-foot{margin-top:6px;padding:5px 10px;border-radius:9px;background:linear-gradient(90deg,#7c3aed,#a855f7,#7c3aed);color:#fff;font-size:10px;font-weight:900;text-align:center;box-shadow:0 0 12px rgba(168,85,247,.4)}
     .plh-ps-hint{margin-top:6px;font-size:8.5px;color:#a78bfa;text-align:center}
+    /* صورة عروض برو — مساحة لوحدها، من غير أي رسم فوقها، بنفس أبعاد الصورة عشان مفيش قفزة */
+    .plh-poster{position:relative;width:100%;aspect-ratio:1024 / 1840;border-radius:14px;overflow:hidden;background:rgba(10,4,20,.55);border:1px solid rgba(168,85,247,.35);margin:2px 0 10px;cursor:zoom-in}
+    .plh-poster img{display:block;width:100%;height:100%;object-fit:contain}
+    /* الصورة لوحدها على الشاشة كلها: عرض كامل، طولها الطبيعي، بتسكرول لو أطول من الشاشة، ومفيش قص */
+    .plh-poster-full{position:fixed;inset:0;z-index:100060;background:#07030f;overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch}
+    .plh-poster-full img{display:block;width:100%;height:auto;max-width:none}
+    .plh-poster-bar{position:sticky;top:0;z-index:2;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 10px;background:rgba(7,3,15,.94);border-bottom:1px solid rgba(168,85,247,.35)}
+    .plh-poster-bar b{font-size:12.5px;font-weight:900;color:#f5c453}
+    .plh-poster-bar button{border:1px solid rgba(252,211,77,.55);background:rgba(245,158,11,.18);color:#fde68a;border-radius:9px;padding:5px 11px;font-size:11.5px;font-weight:900;font-family:'Cairo',sans-serif;cursor:pointer}
+    .plh-poster-bar button.x{background:rgba(255,255,255,.08);border-color:rgba(255,255,255,.22);color:#e2e8f0}
+    .plh-poster-full .plh-poster-fail{position:static;display:none;padding:26px 18px;text-align:center;font-size:13px;font-weight:800;color:#e9d5ff}
+    .plh-poster-full.failed .plh-poster-fail{display:block}
+    .plh-poster-full.failed img{display:none}
+    .plh-poster-fail{display:none;position:absolute;inset:0;align-items:center;justify-content:center;text-align:center;padding:18px;font-size:12px;font-weight:800;color:#e9d5ff;line-height:1.9}
+    .plh-poster-fail a{color:#f5c453;font-weight:900}
+    .plh-poster.failed .plh-poster-fail{display:flex}
+    .plh-poster.failed{cursor:default;aspect-ratio:1024 / 1840}
     /* شريط «كل خطط برو بتفتح» — جوه الشيت نفسه، تحت كروت الخطط */
     .plh-ps-unlock{margin:1px 0 10px;padding:9px 10px 10px;border-radius:13px;border:1.5px solid rgba(252,211,77,.6);background:linear-gradient(180deg,rgba(245,158,11,.22),rgba(245,158,11,.10));box-shadow:0 6px 16px rgba(0,0,0,.28),inset 0 0 16px rgba(245,196,83,.10)}
     .plh-ps-unlock-h{display:flex;align-items:center;gap:6px;font-size:12.5px;font-weight:900;color:#f5c453;margin-bottom:7px;line-height:1.3}
@@ -4102,6 +4122,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
     .co-top button, .co-plus, .co-mic, .co-send-round{touch-action:manipulation;-webkit-tap-highlight-color:transparent;transition:transform .07s ease, opacity .07s ease}
     .co-top button:active, .co-plus:active, .co-mic:active, .co-send-round:active{transform:scale(.93);opacity:.82}
     .plh-refresh{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:6px 2px 8px;padding:7px 10px;border-radius:12px;background:rgba(15,23,42,.06);border:1px solid rgba(15,23,42,.10)}
+    .plh-refresh-l{display:flex;align-items:center;gap:8px}
     .plh-refresh-v{font-size:11.5px;color:#475569;font-weight:800}
     .plh-refresh-v b{color:#0f172a;font-variant-numeric:tabular-nums}
     .plh-refresh-b{border:0;border-radius:10px;padding:7px 14px;background:#0f172a;color:#fff;font-size:12px;font-weight:900;font-family:'Cairo',sans-serif;cursor:pointer;touch-action:manipulation}
@@ -4434,7 +4455,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.25.284";
+        const PLH_APP_VERSION = "2026.12.25.286";
         /* اسم المدرب من أي شكل بيتخزن بيه: نص قديم، أو كائن المدرب، أو حقل اسم صريح.
            أي مكان بيعرض اسم المدرب لازم يمر من هنا — الكائن مايتعرضش كنص أبداً. */
         function coachNameOf(p) {
@@ -4444,6 +4465,11 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
             return str(p.coachName) || str(p.managerName) || str(c) || str(c && c.name) || str(c && c.coachName) || "";
         }
         try { window.coachNameOf = coachNameOf; } catch (e) {}
+        /* رقم الإصدار جانب كلمة «تحديث» — من نفس الثابت، مفيش رقم مكتوب مرتين */
+        try {
+            const _verEl = document.getElementById("plhVerBeside");
+            if (_verEl) { const _vb = _verEl.querySelector("b"); if (_vb) _vb.textContent = PLH_APP_VERSION; }
+        } catch (e) {}
         try { window.PLH_APP_VERSION = PLH_APP_VERSION; } catch (e) {}
         function plhVerNum(v) { return String(v || "").split(/[^0-9]+/).filter(Boolean).map(Number); }
         function plhVerNewer(remote, local) {
@@ -7297,7 +7323,9 @@ window.plhDebugRole = () => {
             if (!comp || !me) return;
             /* مسابقة برو: غير المشترك بيشوف البطولة والجايزة، والانضمام بيفتحله بوابة برو */
             if ((comp.proOnly === true || comp.proOnly === "true") && !isAdminUser() && !(window.plhProActive && window.plhProActive())) {
+                /* مفيش سقوط للتسجيل لو مكوّن القفل مش موجود — الرفض أولاً */
                 if (window.plhProCompJoinLock) return window.plhProCompJoinLock(compId);
+                return showToast("المسابقة دي لبرو بس — اشترك في برو الأول", true);
             }
             if (isCompArchived(comp)) return showToast("هذه المسابقة منتهية!", true);
             if (comp.registrationPaused) return showToast("التسجيل متوقف مؤقتاً!", true);
@@ -8673,6 +8701,18 @@ window.renderRRAdmin = renderRRAdmin;
             if (!currentUser || isOpeningPack) return;
             const pk = packsCache.find(p => p.id === packId), me = getCurrentPlayerDoc();
             if (!pk || !me) return;
+            /* بوابة برو جوه الفتح نفسه، مش في الزرار: أي نداء مباشر للدالة بيترفض هنا،
+               قبل أي مطالبة (pack_claims) وقبل أي خصم نقط وقبل أي جائزة. المدير بيفتح أي باكدج. */
+            const pkProOnly = (pk.proOnly === true || pk.proOnly === "true");
+            if (pkProOnly && !isAdminUser() && !(window.plhProActive && window.plhProActive())) {
+                try {
+                    window.mkDialog('<div class="mk-dlg-h">باكدج برو</div>'
+                        + (window.plhProLockBlock ? window.plhProLockBlock('', 'محتوى الباكدج وجوايزه لبرو', 'افتح ببرو')
+                                                  : '<div class="mk-prev">الباكدج ده لبرو بس — اشترك في برو الأول.</div>')
+                        + '<div class="mk-dlg-actions"><button class="mk-btn mk-btn-ghost" type="button" onclick="mkDialogClose()">إغلاق</button></div>');
+                } catch (e) {}
+                return showToast("الباكدج ده لبرو بس — اشترك في برو الأول", true);
+            }
             /* مستند اللاعب الحقيقي — كل كتابة تحت بتستخدمه، مش الـ id اللي جاي من الجلسة */
             const meDocId = String(me.id);
             const items = pk.items || [];
@@ -23650,6 +23690,7 @@ Object.assign(window, {
           ${pauseBtn}
           ${B.isAdmin() ? `<button class="co-iconbtn co-admbtn${C.adminMode ? " on" : ""}" type="button" onclick="coachAdminToggle()">أوامر</button>` : ""}
           ${TTS_OK ? `<button class="co-iconbtn co-voice${C.voiceOn ? " on" : ""}" type="button" onclick="toggleVoice()" title="سماع ردود المدرب">الصوت</button>` : ""}
+          <button class="co-iconbtn" type="button" onclick="coachPosterOpen()" title="صورة عروض برو">صورة العروض</button>
           <button class="co-iconbtn" type="button" onclick="coachToggleForm()" title="صورة تشكيلتك"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg></button>
         </div>
       </div>
@@ -24110,6 +24151,31 @@ Object.assign(window, {
     const v = Number(val);
     return `<div class="plh-ps-col"><span class="plh-ps-ico" style="color:${color}">${proIco(kind)}</span><b class="plh-ps-num">${v < 0 ? "∞" : v}</b><span class="plh-ps-lab" style="color:${color}">${esc(label)}</span></div>`;
   }
+  /* صورة عروض برو: بتتحمل بس لما الشيت أو نافذتها تفتح، والأبعاد ثابتة قبل التحميل */
+  function proPosterHTML() {
+    return `<div class="plh-poster" onclick="try{openLightbox('pro-plans.png')}catch(e){}">
+        <img src="pro-plans.png" alt="عروض برو" loading="lazy" decoding="async" onerror="this.parentNode.classList.add('failed');this.remove()">
+        <div class="plh-poster-fail">الصورة مش راضية تتحمل — <a href="pro-plans.png" target="_blank" rel="noopener">افتح صورة العروض</a></div>
+      </div>`;
+  }
+  window.coachPosterOpen = () => {
+    try {
+      const old = document.getElementById("plhPosterFull");
+      if (old) old.remove();
+      const box = document.createElement("div");
+      box.className = "plh-poster-full";
+      box.id = "plhPosterFull";
+      box.innerHTML = `<div class="plh-poster-bar">
+          <button class="x" type="button" onclick="try{document.getElementById('plhPosterFull').remove()}catch(e){}">✕ إغلاق</button>
+          <b>عروض برو</b>
+          <button type="button" onclick="try{document.getElementById('plhPosterFull').remove()}catch(e){};coachPlansOpen()">خطط الاشتراك</button>
+        </div>
+        <img src="pro-plans.png" alt="عروض برو" decoding="async" onclick="try{openLightbox('pro-plans.png')}catch(e){}" onerror="this.parentNode.classList.add('failed')">
+        <div class="plh-poster-fail">الصورة مش راضية تتحمل — <a href="pro-plans.png" target="_blank" rel="noopener" style="color:#f5c453">افتح صورة العروض</a></div>`;
+      document.body.appendChild(box);
+      box.scrollTop = 0;
+    } catch (e) {}
+  };
   function proSheetHTML() {
     const plans = coachPlans();
     const paid = plans.filter(p => Number(p.price) > 0);
@@ -24174,6 +24240,7 @@ Object.assign(window, {
         <div class="plh-ps-pill"><b>مدير التطبيق</b><span>إدارة التطبيق وتطويره</span></div>
         <div class="plh-ps-logo"><b>كورة عربي</b><span>أكثر من مجرد لعبة</span></div>
       </div>
+      ${proPosterHTML()}
       <div class="plh-ps-title">خطط الاشتراك</div>
       ${freeRow}
       ${rows}

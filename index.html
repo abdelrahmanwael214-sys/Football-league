@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.25.296">
+    <meta name="plh-build" content="2026.12.25.297">
 <script>
 /* الوضع محفوظ على الجهاز وبيتطبّق قبل أول رسم — مفيش وميض أبيض بعد اختياره */
 (function(){try{var t=localStorage.getItem("plh_theme");if(t!=="dark"&&t!=="light")t="light";document.documentElement.setAttribute("data-theme",t);if(t==="dark")document.documentElement.classList.add("plh-dark");}catch(e){}})();
@@ -3482,6 +3482,18 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
                             <input type="file" id="plhMemberPhotoInput" accept="image/*" style="display:none">
                             <div class="plh-photo-hint" id="plhMemberPhotoWho">اختار العضو من «اختر عضواً» تحت.</div>
                         </div>
+                        <div class="plh-photo-card">
+                            <div class="plh-photo-card-h">لوجو التطبيق (لكل التطبيق)</div>
+                            <div class="plh-photo-row">
+                                <div id="plhBrandPrev" class="plh-photo-prev">🛡️</div>
+                                <div class="plh-photo-btns">
+                                    <label class="btn btn-emerald btn-sm" for="plhBrandLogoInput" style="text-align:center;cursor:pointer;margin:0">📷 غيّر اللوجو</label>
+                                    <button class="btn btn-ghost btn-sm" type="button" onclick="plhBrandLogoClear()">رجّع الأصلي</button>
+                                </div>
+                            </div>
+                            <input type="file" id="plhBrandLogoInput" accept="image/*" style="display:none">
+                            <div class="plh-photo-hint">مربّع وخلفية شفافة أفضل. بنصغّرها 512px قبل الحفظ.</div>
+                        </div>
                     </div>
                 </div>
                 <div class="grid-2">
@@ -4562,7 +4574,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.25.296";
+        const PLH_APP_VERSION = "2026.12.25.297";
 
         /* ===== صور اللاعب والمدرب =====
            الصورة بتتحفظ في مستند اللاعب نفسه (avatar) بحجم صغير جداً، وصورة المدرب
@@ -4607,6 +4619,35 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
             } catch (e) {}
         }
         window.plhCoachPhotoApply = plhCoachPhotoApply;
+        /* ===== لوجو التطبيق (app_settings/brand_logo) =====
+           نفس نمط صورة المدرب: data URL مضغوط في مستند واحد، المدير بس بيكتبه،
+           وكل الأجهزة بتشوفه من نفس الـ watch على app_settings. */
+        window.PLH_BRAND_LOGO = window.PLH_BRAND_LOGO || "";
+        function plhBrandLogoApply() {
+            try {
+                const url = window.PLH_BRAND_LOGO || "";
+                document.querySelectorAll(".plh-brand-mark, .plh-drawer-mark").forEach((el) => {
+                    if (!el.dataset.origBg) el.dataset.origBg = el.style.backgroundImage || "";
+                    el.style.backgroundImage = url ? 'url("' + url + '")' : (el.dataset.origBg || "");
+                    el.style.backgroundSize = "contain";
+                    el.style.backgroundRepeat = "no-repeat";
+                    el.style.backgroundPosition = "center";
+                });
+                const prev = document.getElementById("plhBrandPrev");
+                if (prev) plhPhotoPaint(prev, url, "🛡️");
+            } catch (e) {}
+        }
+        window.plhBrandLogoApply = plhBrandLogoApply;
+        window.plhBrandLogoClear = async () => {
+            if (!isAdminUser()) return;
+            if (!await plhAsk("ترجّع لوجو التطبيق الأصلي لكل اللاعبين؟")) return;
+            try {
+                await setDoc(doc(db, "app_settings", "brand_logo"), { data: "", at: Date.now() }, { merge: true });
+                window.PLH_BRAND_LOGO = "";
+                plhBrandLogoApply();
+                showToast("رجعت اللوجو الأصلي");
+            } catch (e) { showToast("مش قادر أرجّعه دلوقتي", true); }
+        };
         window.plhCoachPhotoClear = async () => {
             if (!isAdminUser()) return;
             if (!await plhAsk("ترجّع صورة المدرب الأصلية لكل اللاعبين؟")) return;
@@ -4679,6 +4720,22 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
                     } catch (err) { showToast("فشل رفع صورة العضو", true); }
                 };
             }
+            const brandIn = document.getElementById("plhBrandLogoInput");
+            if (brandIn && !brandIn.dataset.bound) {
+                brandIn.dataset.bound = "1";
+                brandIn.onchange = async (e) => {
+                    const f = e.target.files && e.target.files[0];
+                    e.target.value = "";
+                    if (!f || !isAdminUser()) return;
+                    try {
+                        const dataUrl = await compressImageFile(f, 512, 512, 0.9, true);
+                        await setDoc(doc(db, "app_settings", "brand_logo"), { data: dataUrl, at: Date.now() }, { merge: true });
+                        window.PLH_BRAND_LOGO = dataUrl;
+                        plhBrandLogoApply();
+                        showToast("اللوجو اتغيّر لكل اللاعبين ✅");
+                    } catch (err) { showToast("فشل رفع اللوجو", true); }
+                };
+            }
             const sel = document.getElementById("ptsPlayerSel");
             if (sel && !sel.dataset.photoBound) {
                 sel.dataset.photoBound = "1";
@@ -4697,6 +4754,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
                     try { plhCoachPhotoApply(); } catch (e) {}
                     try { plhBindPhotoInputs(); } catch (e) {}
                     try { plhMemberPhotoPaint(); } catch (e) {}
+                    try { plhBrandLogoApply(); } catch (e) {}
                     try { plhMyPhotoPaint(); } catch (e) {}
                     _photoBusy = false;
                 }, 180);
@@ -6826,6 +6884,8 @@ window.plhDebugRole = () => {
 
         /* ===== إعدادات التطبيق: قراءة واحدة مخزّنة بدل ٥ مشتركين منفصلين ===== */
         const PLH_SETTINGS_APPLY = {
+            /* لوجو التطبيق: نفس نمط صورة المدرب — مستند واحد في app_settings وكل الأجهزة بتشوفه */
+            brand_logo: (d) => { window.PLH_BRAND_LOGO = (d && d.data) || ""; try { plhBrandLogoApply(); } catch (e) {} },
             freePacks: (d) => {
                 freePackSettings.perPlayer = Math.max(1, parseInt((d || {}).perPlayer, 10) || 1);
                 freePackSettings.saved = Boolean(d && d.savedAtMs);

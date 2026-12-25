@@ -5,7 +5,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.25.359">
+    <meta name="plh-build" content="2026.12.25.360">
 <script>
 /* الوضع محفوظ على الجهاز وبيتطبّق قبل أول رسم — مفيش وميض أبيض بعد اختياره */
 (function(){try{var t=localStorage.getItem("plh_theme");if(t!=="dark"&&t!=="light")t="light";document.documentElement.setAttribute("data-theme",t);if(t==="dark")document.documentElement.classList.add("plh-dark");}catch(e){}})();
@@ -4612,8 +4612,8 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
     <script type="module">
         import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js';
         import { getAuth, signInWithCustomToken, signOut } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js';
-        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.359';
-        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.359';
+        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.360';
+        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.360';
         /* ===== store switch: ?store=pg -> Supabase, ?store=firestore -> the old path ===== */
         const PLH_STORE = new URLSearchParams(location.search).get("store")
             || localStorage.getItem("plh_store") || "pg";
@@ -4828,7 +4828,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.25.359";
+        const PLH_APP_VERSION = "2026.12.25.360";
 
         /* ===== صور اللاعب والمدرب =====
            الصورة بتتحفظ في مستند اللاعب نفسه (avatar) بحجم صغير جداً، وصورة المدرب
@@ -9264,10 +9264,9 @@ window.renderRRAdmin = renderRRAdmin;
             } catch (e) { console.warn("live play", e); }
         };
         /* v347: اللي بيلعب الماتش هو اللي بيفتح غرفته — مش المدير بس */
-        /* v359: اللي بيلعب الماتش (أي واحد من الطرفين) بيدير غرفته زي المدير —
-           المدير بيفضل زي ما هو، وأي حد تاني ممنوع. المقارنة بتتجاهل التشكيل
-           والهمزات والألف والياء والتاء المربوطة والمسافات، عشان «عبدالرحمن»
-           و«Abdelrahman» و«بلال» و«BELAL» يتطابقوا. */
+        /* v360: غرفة البث بيشغّلها حسابين بس — المدير، واللاعب اللي اسمه Hamza بالإنجليزي.
+           أي حد تاني (بما فيهم حمزة بالعربي) بيشوف الغرفة للقراءة بس، وكل دوال الكتابة بترفضه.
+           المقارنة بعد تطبيع التشكيل والهمزات والياء والتاء المربوطة والمسافات والحالة. */
         function plhLiveNormName(v) {
             return String(v || "").trim().toLowerCase()
                 .replace(/^@+/, "")
@@ -9277,38 +9276,24 @@ window.renderRRAdmin = renderRRAdmin;
                 .replace(/\u0629/g, "\u0647")
                 .replace(/[^\p{L}\p{N}]+/gu, "");
         }
-        function plhLiveKeysOf(values) {
-            const out = [];
-            values.forEach(v => { const k = plhLiveNormName(v); if (k && out.indexOf(k) < 0) out.push(k); });
-            return out;
-        }
-        function plhLiveMyKeys() {
-            if (!currentUser) return [];
-            const vals = [currentUser.id, currentUser.name];
+        const PLH_LIVE_HOST = "hamza";
+        function plhLiveIsHost() {
+            if (!currentUser) return false;
+            const myId = plhLiveNormName(currentUser.id);
+            const myName = plhLiveNormName(currentUser.name);
+            if (myName === PLH_LIVE_HOST || myId === PLH_LIVE_HOST) return true;
+            /* سجل اللاعب نفسه: الاسم الإنجليزي بالظبط هو اللي بيفتح، مش أي اسم فيه hamza */
             try {
-                const me = plhLiveNormName(currentUser.id), mn = plhLiveNormName(currentUser.name);
-                const pl = (typeof playersCache !== "undefined" ? playersCache : []).find(p => p && (plhLiveNormName(p.id) === me || (mn && plhLiveNormName(p.name) === mn)));
-                if (pl) { vals.push(pl.id, pl.name); if (Array.isArray(pl.aliases)) vals.push.apply(vals, pl.aliases); if (Array.isArray(pl.names)) vals.push.apply(vals, pl.names); }
+                const pl = (typeof playersCache !== "undefined" ? playersCache : []).find(p => p && plhLiveNormName(p.name) === PLH_LIVE_HOST);
+                if (pl && myId && plhLiveNormName(pl.id) === myId) return true;
             } catch (e) {}
-            return plhLiveKeysOf(vals);
+            return false;
         }
-        function plhLiveMatchKeys(m) {
-            if (!m) return [];
-            return plhLiveKeysOf([m.homeName, m.awayName, m.homeId, m.awayId, m.homePlayerId, m.awayPlayerId]);
-        }
+        window.plhLiveIsHost = plhLiveIsHost;
         function plhLiveCanSet(m) {
             if (!currentUser) return false;
             try { if (isAdminUser()) return true; } catch (e) {}
-            if (!m) return false;
-            const mine = plhLiveMyKeys();
-            if (!mine.length) return false;
-            const sides = plhLiveMatchKeys(m);
-            if (sides.length) return mine.some(k => sides.indexOf(k) >= 0);
-            /* ماتش من غير أسماء أطراف (حالة نادرة): بنرجع لليستة المشاركين في البطولة */
-            try {
-                const comp = (typeof compsCache !== "undefined" ? compsCache : []).find(c => c && c.id === (m && m.compId));
-                return !!(comp && plhArr(comp.participants).some(p => p && mine.indexOf(plhLiveNormName(p.id)) >= 0));
-            } catch (e) { return false; }
+            return plhLiveIsHost();
         }
         window.plhLiveCanSet = plhLiveCanSet;
         window.plhLiveSet = async (id, on) => {

@@ -1,5 +1,5 @@
 {
-  "version": "2026.12.25.297",
-  "built": "2026-12-25T11:30:00Z",
-  "note": "In-app logo: an admin can upload the app logo from the admin panel (app_settings/brand_logo, compressed 512px data URL, no new collection or rules change) and every device picks it up on next open; «رجّع الأصلي» restores the built-in cup. Everything from .296 stays: honest PIN reveal, strip badges wrapping inside their cards, sticky top bar flush with scroll margin."
+  "version": "2026.12.25.299",
+  "built": "2026-12-25T11:40:00Z",
+  "note": "Layout that holds at any text size: strip headings and pills wrap onto their own lines instead of overlapping, flex items cannot shrink below their text, long pills and buttons wrap inside the card, and the top bar is fully opaque so nothing shows through it. Also publishes the Android 2.5 self-update files."
 }

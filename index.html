@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.25.297">
+    <meta name="plh-build" content="2026.12.25.298">
 <script>
 /* الوضع محفوظ على الجهاز وبيتطبّق قبل أول رسم — مفيش وميض أبيض بعد اختياره */
 (function(){try{var t=localStorage.getItem("plh_theme");if(t!=="dark"&&t!=="light")t="light";document.documentElement.setAttribute("data-theme",t);if(t==="dark")document.documentElement.classList.add("plh-dark");}catch(e){}})();
@@ -633,6 +633,15 @@
         .season-strip, .active-comp-bar { align-items: stretch; }
         .season-strip > div, .active-comp-bar > div { flex: 1 1 100%; min-width: 0; align-items: center; justify-content: flex-start; }
         .season-strip .badge, .active-comp-bar .badge { white-space: normal; max-width: 100%; text-align: center; line-height: 1.55; overflow-wrap: anywhere; }
+        /* الأهم: عناصر صف الشريط ما تتقلّصش. كانت بتتقلّص تحت عرض نصها فيتراكب
+           النص فوق بعضه (اللافتة فوق العنوان) والزرار يطلع بره الكارت. */
+        .season-strip > div, .active-comp-bar > div { flex-wrap: wrap; }
+        .season-strip > div > *, .active-comp-bar > div > * { flex: 0 0 auto; min-width: 0; max-width: 100%; }
+        .season-strip .btn, .active-comp-bar .btn { white-space: normal; max-width: 100%; text-align: center; }
+        .season-strip > div > span, .active-comp-bar > div > span { white-space: normal; overflow-wrap: anywhere; }
+        .season-strip select, .active-comp-bar select { min-width: 0; flex: 0 1 auto; }
+        /* الشريط العلوي معتم تمامًا: أي حاجة بتعدي تحته تتخفي مش تبان نصها */
+        .plh-top { background: #ffffff !important; }
         .season-strip select, .active-comp-bar select { max-width: 100%; }
         .season-strip > div > span:first-child, .active-comp-bar > div > span:first-child { flex-shrink: 0; }
 
@@ -4574,7 +4583,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.25.297";
+        const PLH_APP_VERSION = "2026.12.25.298";
 
         /* ===== صور اللاعب والمدرب =====
            الصورة بتتحفظ في مستند اللاعب نفسه (avatar) بحجم صغير جداً، وصورة المدرب

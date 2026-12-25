@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.25.262">
+    <meta name="plh-build" content="2026.12.25.263">
     <meta name="mobile-web-app-capable" content="yes">
     <title>دوري المحترفين | Pro League Hub</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -4392,7 +4392,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.25.262";
+        const PLH_APP_VERSION = "2026.12.25.263";
         try { window.PLH_APP_VERSION = PLH_APP_VERSION; } catch (e) {}
         function plhVerNum(v) { return String(v || "").split(/[^0-9]+/).filter(Boolean).map(Number); }
         function plhVerNewer(remote, local) {
@@ -4544,8 +4544,26 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
                 el.appendChild(txt);
                 el.addEventListener("click", (e) => { e.preventDefault(); show(); });
                 document.body.appendChild(el);
+                /* تذكير واحد بعد دقيقة من فتح التطبيق، ويختفي تلقائيًا */
+                const reminder = document.createElement("div");
+                reminder.id = "plhDhikr";
+                reminder.textContent = "تذكير: خُد دقيقة للذكر والاستغفار والصلاة على النبي ﷺ.";
+                reminder.style.pointerEvents = "none";
+                document.body.appendChild(reminder);
+                const hideReminder = () => {
+                    reminder.classList.remove("show");
+                    reminder.style.pointerEvents = "none";
+                    setTimeout(() => { try { reminder.remove(); } catch (e) {} }, 350);
+                };
+                reminder.addEventListener("click", hideReminder);
+                setTimeout(() => {
+                    if (!document.body.contains(reminder)) return;
+                    reminder.style.pointerEvents = "auto";
+                    reminder.classList.add("show");
+                    setTimeout(hideReminder, 12000);
+                }, 60000);
                 if (iv) clearInterval(iv);
-                iv = setInterval(show, 15000);
+                iv = setInterval(show, 20000);
             }
             if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", build);
             else build();
@@ -4876,15 +4894,18 @@ window.plhDebugRole = () => {
             return d.toLocaleString("ar-EG", { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
         }
 
-        function getTodayStr() {
-            const d = new Date();
-            return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
+        function plhCairoDateStr(ms = Date.now(), dayOffset = 0) {
+            const parts = new Intl.DateTimeFormat("en-US", {
+                timeZone: "Africa/Cairo", year: "numeric", month: "2-digit", day: "2-digit"
+            }).formatToParts(new Date(ms));
+            const part = (type) => Number((parts.find(x => x.type === type) || {}).value || 0);
+            const day = new Date(Date.UTC(part("year"), part("month") - 1, part("day")) + dayOffset * 86400000);
+            return `${day.getUTCFullYear()}-${String(day.getUTCMonth()+1).padStart(2,"0")}-${String(day.getUTCDate()).padStart(2,"0")}`;
         }
 
-        function getYesterdayStr() {
-            const d = new Date(Date.now() - 86400000);
-            return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
-        }
+        function getTodayStr() { return plhCairoDateStr(); }
+
+        function getYesterdayStr() { return plhCairoDateStr(Date.now(), -1); }
 
         function compressImageFile(file, maxW, maxH, quality = 0.74, squareCrop = false) {
             return new Promise((resolve, reject) => {
@@ -6713,7 +6734,7 @@ window.plhDebugRole = () => {
                     homeName: m.homeName, awayName: m.awayName,
                     homeGoals: Number(m.homeGoals || 0), awayGoals: Number(m.awayGoals || 0),
                     penHome: m.penHome, penAway: m.penAway,
-                    ts: m.createdAt?.seconds || 0
+                    ts: m.completedAt?.seconds || m.createdAt?.seconds || 0
                 }));
 
             finalsCache.forEach(f => {
@@ -8215,7 +8236,8 @@ window.renderRRAdmin = renderRRAdmin;
 
             const mkPrev = matchObj ? { homeGoals: matchObj.homeGoals, awayGoals: matchObj.awayGoals, penHome: matchObj.penHome, penAway: matchObj.penAway, status: matchObj.status } : null;
             await updateDoc(doc(db, "comp_matches", matchId), {
-                homeGoals: hg, awayGoals: ag, htHome, htAway, penHome, penAway, isWalkover: false, status: "completed"
+                homeGoals: hg, awayGoals: ag, htHome, htAway, penHome, penAway, isWalkover: false, status: "completed",
+                completedAt: (matchObj && matchObj.completedAt) ? matchObj.completedAt : serverTimestamp()
             });
 
             /* النتيجة بتحرّك سعر الطرفين في السوق فوراً */
@@ -8238,6 +8260,7 @@ window.renderRRAdmin = renderRRAdmin;
                 await pushNotification("result", isEdit ? `تعديل نتيجة (${cName})` : `نتيجة مباراة (${cName})`, `${matchObj.homeName} (${hg}) - (${ag}) ${matchObj.awayName}${penTxt}`);
                 if (!isEdit) await settleBountyAndWager(matchObj, winnerName, loserName);
                 matchObj.status = "completed"; matchObj.homeGoals = hg; matchObj.awayGoals = ag; matchObj.penHome = penHome; matchObj.penAway = penAway;
+                if (!matchObj.completedAt) matchObj.completedAt = { seconds: Math.floor(Date.now() / 1000) };
                 await settleMatchPredictions(matchObj, hg, ag);
                 if (winnerName) await checkAndGrantWinBonus(winnerName);
             }
@@ -16763,7 +16786,7 @@ function mkHolders(playerId) { return S.holdings.filter(h => h.playerId === play
 const MK_LOAD_TTL = 10 * 60000;
 async function mkLoad(force) {
     if (S.loading) return;
-    if (S.loaded && (!force || Date.now() - (S.loadedAt || 0) < MK_LOAD_TTL)) return;
+    if (S.loaded && !force && Date.now() - (S.loadedAt || 0) < MK_LOAD_TTL) return;
     S.loading = true; S.loadErr = "";
     try {
         const [pSnap, hSnap, oSnap, lSnap, tSnap, sSnap, rSnap, aSnap] = await Promise.all([
@@ -19150,6 +19173,16 @@ function qzBuildBank() {
         if (!so) return;
         out.push({ id: id, diff: diff, q: text, opts: so.opts, a: so.a, why: why });
     };
+    /* 0) أكتر لاعب شارك في ماتشات معتمدة */
+    const appearances = tally((m, t) => {
+        const h = qzClean(m.homeName), a = qzClean(m.awayName);
+        if (h) t[h] = (t[h] || 0) + 1;
+        if (a && a !== h) t[a] = (t[a] || 0) + 1;
+    });
+    if (appearances.length >= 4 && appearances[0][1] > 0 && appearances[1][1] < appearances[0][1]) {
+        q("d_appearances_top", "easy", "مين أكتر لاعب شارك في ماتشات معتمدة؟", appearances[0][0], appearances.slice(1, 5).map(x => x[0]),
+          appearances[0][0] + " شارك في " + appearances[0][1] + " ماتش معتمد.");
+    }
     /* 1) أكتر لاعب سجل */
     const goals = tally((m, t) => {
         const h = qzClean(m.homeName), a = qzClean(m.awayName);
@@ -19253,7 +19286,7 @@ function qzBuildBank() {
           tr[0][0] + " عنده " + tr[0][1] + " بطولة.");
     }
     /* 11) أطول سلسلة فوز متتالية — بترتيب تاريخ الماتش */
-    const seq = done.slice().sort((a, b) => Number((a.createdAt && a.createdAt.seconds) || 0) - Number((b.createdAt && b.createdAt.seconds) || 0));
+    const seq = done.slice().sort((a, b) => Number((a.completedAt && a.completedAt.seconds) || (a.createdAt && a.createdAt.seconds) || 0) - Number((b.completedAt && b.completedAt.seconds) || (b.createdAt && b.createdAt.seconds) || 0));
     const streak = {}; const best = {};
     seq.forEach(m => {
         const h = qzClean(m.homeName), a = qzClean(m.awayName);
@@ -19379,7 +19412,11 @@ let qzSetId = QZ_SET_DEFAULT;
 /* يوم الكويز بيبدأ بعد نص الليل بالتوقيت المحلي — مش 10 بالليل */
 const qzDayKey = (ms) => {
     const t = ms == null ? Date.now() : Number(ms);
-    return Math.floor((t - new Date(t).getTimezoneOffset() * 60000) / 86400000);
+    const parts = new Intl.DateTimeFormat("en-US", {
+        timeZone: "Africa/Cairo", year: "numeric", month: "2-digit", day: "2-digit"
+    }).formatToParts(new Date(t));
+    const part = (type) => Number((parts.find(x => x.type === type) || {}).value || 0);
+    return Math.floor(Date.UTC(part("year"), part("month") - 1, part("day")) / 86400000);
 };
 
 
@@ -20283,9 +20320,9 @@ Object.assign(window, {
     const rank = sorted.findIndex(p => p && nid(p.id) === nid(me.id)) + 1;
     const name = mine.name || me.name || "اللاعب";
     const matches = (B.matches || []).filter(m => m && m.status === "completed" && (m.homeName === name || m.awayName === name));
-    const allAsc = matches.slice().sort((a,b) => Number((a.createdAt&&a.createdAt.seconds)||0)-Number((b.createdAt&&b.createdAt.seconds)||0)).map(m => {
+    const allAsc = matches.slice().sort((a,b) => Number((a.completedAt&&a.completedAt.seconds)||(a.createdAt&&a.createdAt.seconds)||0)-Number((b.completedAt&&b.completedAt.seconds)||(b.createdAt&&b.createdAt.seconds)||0)).map(m => {
       const home=m.homeName===name, gf=Number(home?m.homeGoals:m.awayGoals)||0, ga=Number(home?m.awayGoals:m.homeGoals)||0;
-      return {opp:home?m.awayName:m.homeName,gf,ga,res:gf>ga?"فوز":gf<ga?"خسارة":"تعادل",comp:m.roundName||"",compId:m.compId||"",at:Number((m.createdAt&&m.createdAt.seconds)||0)*1000};
+      return {opp:home?m.awayName:m.homeName,gf,ga,res:gf>ga?"فوز":gf<ga?"خسارة":"تعادل",comp:m.roundName||"",compId:m.compId||"",at:Number((m.completedAt&&m.completedAt.seconds)||(m.createdAt&&m.createdAt.seconds)||0)*1000};
     });
     const all=allAsc.slice(-100), last=all.slice(-5).reverse(), last10=all.slice(-10), last20=all.slice(-20);
     const count=a=>({n:a.length,w:a.filter(x=>x.res==="فوز").length,d:a.filter(x=>x.res==="تعادل").length,l:a.filter(x=>x.res==="خسارة").length,gf:a.reduce((v,x)=>v+x.gf,0),ga:a.reduce((v,x)=>v+x.ga,0)});
@@ -21133,11 +21170,12 @@ Object.assign(window, {
         L.push(`${i + 1}. ${n} — ${Number(p.points || 0)} نقطة (${r.w || 0} فوز، ${r.d || 0} تعادل، ${r.l || 0} خسارة، له ${r.gf || 0}، عليه ${r.ga || 0}، فرق ${diff >= 0 ? "+" : ""}${diff}، شباك نظيفة ${r.cs || 0}، ${Number(p.trophies || 0)} بطولة)`);
       });
       const compName = (id) => { try { const c = (B.comps || []).find(x => x && String(x.id) === String(id)); return c ? (c.name || "") : ""; } catch (e) { return ""; } };
-      const allSorted = matches.slice().sort((a, b) => Number((b.createdAt && b.createdAt.seconds) || 0) - Number((a.createdAt && a.createdAt.seconds) || 0));
+      const allSorted = matches.slice().sort((a, b) => Number((b.completedAt && b.completedAt.seconds) || (b.createdAt && b.createdAt.seconds) || 0) - Number((a.completedAt && a.completedAt.seconds) || (a.createdAt && a.createdAt.seconds) || 0));
       if (allSorted.length) {
         L.push(`[كل المباريات المكتملة — ${allSorted.length} مباراة، بدون حدّ مختصر]`);
         allSorted.forEach(m => {
-          const dt = m.createdAt && m.createdAt.seconds ? new Date(Number(m.createdAt.seconds) * 1000).toLocaleDateString("ar-EG") : "";
+          const matchDate = m.completedAt || m.createdAt;
+          const dt = matchDate && matchDate.seconds ? new Date(Number(matchDate.seconds) * 1000).toLocaleDateString("ar-EG") : "";
           const cn = compName(m.compId);
           L.push(`- ${m.homeName} ${Number(m.homeGoals) || 0}-${Number(m.awayGoals) || 0} ${m.awayName}${cn ? " • " + cn : ""}${m.roundName ? " • " + m.roundName : ""}${dt ? " • " + dt : ""} • ${m.status === "completed" ? "معتمد" : (m.status || "مفتوح")}`);
         });
@@ -21181,7 +21219,7 @@ Object.assign(window, {
           const done = cm.filter(m => m.status === "completed");
           const playersIn = new Set();
           done.forEach(m => { if (m.homeName) playersIn.add(String(m.homeName).trim()); if (m.awayName) playersIn.add(String(m.awayName).trim()); });
-          const lastRes = done.slice().sort((a, b) => Number((b.createdAt && b.createdAt.seconds) || 0) - Number((a.createdAt && a.createdAt.seconds) || 0))[0];
+          const lastRes = done.slice().sort((a, b) => Number((b.completedAt && b.completedAt.seconds) || (b.createdAt && b.createdAt.seconds) || 0) - Number((a.completedAt && a.completedAt.seconds) || (a.createdAt && a.createdAt.seconds) || 0))[0];
           const lastTxt = lastRes ? ` • آخر نتيجة ${lastRes.homeName} ${Number(lastRes.homeGoals) || 0}-${Number(lastRes.awayGoals) || 0} ${lastRes.awayName}` : "";
           L.push(`- ${nm}: ${typ} • ${st} • ${playersIn.size} لاعب • ${done.length} ماتش معتمد${lastTxt}`);
         });

@@ -1,5 +1,5 @@
 {
-  "version": "2026.12.25.319",
-  "built": "2026-12-25T14:13:00Z",
-  "note": "The coach now receives the market in full: every price with today's move, and who holds what share of whom, on top of standings, every match, head-to-heads and every competition."
+  "version": "2026.12.25.320",
+  "built": "2026-12-25T14:15:00Z",
+  "note": "The coach now carries a clear policy: expert in eFootball itself, answers about the league come only from the app's data, the two are never mixed, and it says it is unsure rather than answering live in-game facts from memory."
 }

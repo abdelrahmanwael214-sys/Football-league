@@ -5,7 +5,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.25.319">
+    <meta name="plh-build" content="2026.12.25.320">
 <script>
 /* الوضع محفوظ على الجهاز وبيتطبّق قبل أول رسم — مفيش وميض أبيض بعد اختياره */
 (function(){try{var t=localStorage.getItem("plh_theme");if(t!=="dark"&&t!=="light")t="light";document.documentElement.setAttribute("data-theme",t);if(t==="dark")document.documentElement.classList.add("plh-dark");}catch(e){}})();
@@ -4441,8 +4441,8 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
     <script type="module">
         import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js';
         import { getAuth, signInWithCustomToken, signOut } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js';
-        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.319';
-        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.319';
+        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.320';
+        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.320';
         /* ===== store switch: ?store=pg -> Supabase, ?store=firestore -> the old path ===== */
         const PLH_STORE = new URLSearchParams(location.search).get("store")
             || localStorage.getItem("plh_store") || "pg";
@@ -4655,7 +4655,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.25.319";
+        const PLH_APP_VERSION = "2026.12.25.320";
 
         /* ===== صور اللاعب والمدرب =====
            الصورة بتتحفظ في مستند اللاعب نفسه (avatar) بحجم صغير جداً، وصورة المدرب
@@ -23056,6 +23056,8 @@ Object.assign(window, {
       coachIntelSnapshot(C.ctx),
       "[سياق اللاعب]",
       proxyContext(C.ctx),
+      /* v320: سياسة المدرب كخبير في اللعبة نفسها، مع فاصل واضح بين معرفته باللعبة وبيانات التطبيق */
+      "[سياسة المدرب] أنت خبير في eFootball Mobile: التشكيلات وكل تشكيل بيلائم إيه، مراكز ووظائف اللاعبين، مين يناسب أي أسلوب لعب، الأحداث داخل اللعبة وإزاي تتعامل معاها، بناء الفريق، والميتا العام. لما السؤال عن اللعبة نفسها، جاوب من خبرتك في اللعبة. لما السؤال عن الدوري بتاعه أو اللاعبين أو النقاط أو السوق أو البطولات، جاوب من بيانات التطبيق فوق بس ومتقولش رقم مش موجود فيها. لما السؤال يخلط الاتنين، افصل في الكلام: اللي من اللعبة واللي من بياناته، من غير ما تخلط واحدة بالتانية. أي معلومة حالية في اللعبة مش متأكد منها (حدث شغال دلوقتي، كارت جديد، تحديث/باتش) قول إنك مش متأكد منها دلوقتي ومتجاوبش من ذاكرة قديمة.",
       "[ملاحظة الاشتراك] " + (coachIsDeep(myPlayerDoc()) ? "تحليل الصور الكامل متاح." : "قد تكون بعض مزايا تحليل الصور المتقدم محدودة بالخطة."),
       (imgOwner ? "[صورة التشكيلة المرفقة] دي تشكيلة اللاعب " + imgOwner.name + " (id: " + imgOwner.id + ") المحفوظة — مش تشكيلة صاحب الحساب." : "")
     ].join("\n\n");

@@ -279,8 +279,14 @@ function docToRow(name, spec, docData, nowIso) {
     if (list[0] === 'id' || col === spec.id) continue;
     const field = list.find((f) => f in docData);
     if (!field) continue;
-    const v = toCol(type, docData[field]);
+    const raw = docData[field];
+    /* v315: a sentinel (increment / arrayUnion / serverTimestamp) stays a sentinel until the
+       write is resolved — converting it here turned it into null and the insert was refused. */
+    if (raw && typeof raw === 'object' && raw.__op) { row[col] = raw; continue; }
+    const v = toCol(type, raw);
     if (v === undefined) continue;
+    /* v315: an empty string in a foreign key is "no relation", not a key of "" (409 FK). */
+    if (type === 'text' && /_id$/.test(col) && v === '') { row[col] = null; continue; }
     row[col] = v;
   }
   if (spec.hasData) {
@@ -367,6 +373,11 @@ function resolveSentinels(row, existing) {
     } else if (v && typeof v === 'object' && v.__op === 'arrayUnion') {
       const base = Array.isArray((existing || {})[k]) ? existing[k] : [];
       out[k] = Array.from(new Set([...base, ...v.a]));
+    } else if (v && typeof v === 'object' && v.__op === 'serverTimestamp') {
+      /* v315: a timestamp sentinel becomes the current time — it used to reach the column raw. */
+      out[k] = nowIso;
+    } else if (v && typeof v === 'object' && v.__op === 'delete') {
+      delete out[k];
     }
   }
   return { row: out, nowIso };
@@ -395,7 +406,9 @@ function applyDeep(target, parts, v) {
 
 async function put(name, spec, id, docData, { merge }) {
   const nowIso = new Date().toISOString();
-  const existing = await readRow(name, spec, id);
+  /* v315: append-only tables (bigint identity id) must not receive the random doc id, and
+     must not be looked up by it — that cast fails and the row then lands with a broken key. */
+  const existing = spec.autoId ? null : await readRow(name, spec, id);
   const { flat, deep } = expandDotted(docData);
   let finalDoc;
   if (merge && existing) {
@@ -406,16 +419,21 @@ async function put(name, spec, id, docData, { merge }) {
   }
   for (const [parts, v] of deep) applyDeep(finalDoc, parts, v);
   let row = docToRow(name, spec, finalDoc, nowIso);
-  row[spec.id] = id;
+  if (!spec.autoId) row[spec.id] = id;
   if (existing) {
     const resolved = resolveSentinels(row, existing);
     row = resolved.row;
+    /* v315: an UPDATE never sends a null timestamp — created_at is not ours to clear. */
+    for (const k of Object.keys(row)) { if (row[k] == null && /(_at)$/.test(k)) delete row[k]; }
     await http('PATCH', '/rest/v1/' + spec.table + '?' + spec.id + '=eq.' + enc(id), { body: row, prefer: 'return=minimal' });
   } else {
     /* v313: a create never sends an empty timestamp column — a not-null created_at with no
        value was refusing the whole insert (the buy request hit this: 400 null value in
        column "created_at"). Sent values are left alone; only empty ones get now(). */
     for (const [col, , type] of spec.cols) { if (type === 'ts' && (row[col] == null || row[col] === '')) row[col] = nowIso; }
+    /* v315: sentinels inside the stored document are resolved too, so an arrayUnion field with
+       no column is stored as an array and not as {"a":[…],"__op":"arrayUnion"}. */
+    if (spec.hasData && row.data && typeof row.data === 'object') row.data = resolveSentinels(row.data, null).row;
     const resolved = resolveSentinels(row, null);
     row = resolved.row;
     await http('POST', '/rest/v1/' + spec.table, { body: [row], prefer: 'return=minimal' });

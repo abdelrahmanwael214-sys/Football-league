@@ -5,7 +5,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.25.332">
+    <meta name="plh-build" content="2026.12.25.333">
 <script>
 /* الوضع محفوظ على الجهاز وبيتطبّق قبل أول رسم — مفيش وميض أبيض بعد اختياره */
 (function(){try{var t=localStorage.getItem("plh_theme");if(t!=="dark"&&t!=="light")t="light";document.documentElement.setAttribute("data-theme",t);if(t==="dark")document.documentElement.classList.add("plh-dark");}catch(e){}})();
@@ -4485,8 +4485,8 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
     <script type="module">
         import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js';
         import { getAuth, signInWithCustomToken, signOut } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js';
-        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.332';
-        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.332';
+        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.333';
+        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.333';
         /* ===== store switch: ?store=pg -> Supabase, ?store=firestore -> the old path ===== */
         const PLH_STORE = new URLSearchParams(location.search).get("store")
             || localStorage.getItem("plh_store") || "pg";
@@ -4701,7 +4701,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.25.332";
+        const PLH_APP_VERSION = "2026.12.25.333";
 
         /* ===== صور اللاعب والمدرب =====
            الصورة بتتحفظ في مستند اللاعب نفسه (avatar) بحجم صغير جداً، وصورة المدرب
@@ -25227,8 +25227,9 @@ Object.assign(window, {
                   + row("voice", "فويس") + row("img", "صور") + row("quiz", "كويز") + row("clips", "كليبس");
               })()}</div></div>
             <div class="co-adm-fields" style="flex-wrap:wrap">
-              ${(() => { const role = String(p.role || p.rank || p.type || "").toLowerCase(); if (role === "admin") return `<span class="co-adm-note" style="margin:0">مدير — مفتوح دايماً</span>`; return `<select class="co-adm-sel" onchange="if(this.value){coachSubConfirm('${esc(p.id)}', this.value, '');this.value='';}">
+              ${(() => { const role = String(p.role || p.rank || p.type || "").toLowerCase(); if (role === "admin") return `<span class="co-adm-note" style="margin:0">مدير — مفتوح دايماً</span>`; return `<select class="co-adm-sel" onchange="if(this.value==='__free'){coachSubCancelConfirm('${esc(p.id)}');this.value='';}else if(this.value){coachSubConfirm('${esc(p.id)}', this.value, '');this.value='';}">
                 <option value="">فعّل خطة…</option>
+                <option value="__free">مجاني (من غير خطة)</option>
                 ${coachPlans().filter(x => Number(x.price) > 0).map(x => `<option value="${esc(x.id)}">${esc(x.label)}</option>`).join("")}
               </select>`; })()}
               ${coachActivePlan(p) ? `<button class="co-mini" type="button" onclick="coachSubCancelConfirm('${esc(p.id)}')">رجّع حساب عادي</button>` : ""}
@@ -25283,6 +25284,21 @@ Object.assign(window, {
     } catch (e) { C.subReqs = C.subReqs || []; }
     return C.subReqs;
   }
+  /* v333: طلب من غير playerId — بنربطه باللاعب عن طريق الاسم اللي في الطلب، ومفيش فشل صامت */
+  async function coachResolveSubTarget(pid, reqId) {
+    const byId = String(pid || "").trim();
+    if (byId && (B.players || []).some(x => x && String(x.id) === byId)) return { id: byId, name: ((B.players || []).find(x => x && String(x.id) === byId) || {}).name || byId };
+    let req = null;
+    try { const snap = await B.getDoc(B.doc(B.db, "coach_sub_requests", String(reqId || ""))); req = snap && snap.exists() ? (snap.data() || {}) : null; } catch (e) { req = null; }
+    const nm = String((req && req.playerName) || "").trim();
+    if (nm) {
+      const hits = (B.players || []).filter(x => x && String(x.name || "").trim() === nm);
+      if (hits.length === 1) return { id: String(hits[0].id), name: hits[0].name || nm, fromName: true };
+      if (hits.length > 1) return { error: "فيه أكتر من لاعب بالاسم ده (" + nm + ") — اربط الطلب من قائمة اللاعبين.", name: nm };
+      return { error: "الطلب مش مربوط بحساب، والاسم «" + nm + "» مش مطابق لأي لاعب — اربطه من قائمة اللاعبين.", name: nm };
+    }
+    return { error: "الطلب مش مربوط بحساب — اربطه من قائمة اللاعبين.", name: "" };
+  }
   window.coachSubActivate = async (pid, planId, reqId) => {
     if (!B.isAdmin()) return B.showToast("الأمر ده للمدير بس", true);
     /* المدير مفتوح دايماً: ممنوع يتحط على خطة */
@@ -25291,13 +25307,17 @@ Object.assign(window, {
     if (_trole === "admin" || String(pid) === String((B.user && B.user.id) || "")) return B.showToast("المدير مفتوح دايماً — مينفعش يتحط على خطة", true);
     const plan = coachPlans().find(p => String(p.id) === String(planId));
     if (!plan) return B.showToast("الخطة مش موجودة", true);
+    const _t = await coachResolveSubTarget(pid, reqId);
+    if (_t && _t.error) return B.showToast(_t.error, true);
+    pid = String((_t && _t.id) || pid || "");
     const p = (B.players || []).find(x => x && String(x.id) === String(pid));
     if (!p) return B.showToast("اللاعب مش موجود", true);
     const cur = coachActivePlan(p);
     const now = Date.now();
     const base = cur && String(cur.id) === String(plan.id) ? Number(cur.endsAt) : now;
     const endsAt = base + (Number(plan.days) || 0) * 86400000;
-    await saveCoachField(pid, { plan: { id: plan.id, name: plan.name || "", label: plan.label, min: Number(plan.min) || 0, voice: Number(plan.voice), img: Number(plan.img), quiz: Number(plan.quiz), clips: Number(plan.clips), price: Number(plan.price) || 0, pro: true, deep: !!plan.deep, startedAt: now, endsAt } });
+    /* v333: الخطة هي اللي بتحدد سقف الفويس — بنشيل أي تخصيص قديم (voiceLimit 0 كان بيسكّت اللاعب) */
+    await saveCoachField(pid, { voiceLimit: null, voiceOff: false, plan: { id: plan.id, name: plan.name || "", label: plan.label, min: Number(plan.min) || 0, voice: Number(plan.voice), img: Number(plan.img), quiz: Number(plan.quiz), clips: Number(plan.clips), price: Number(plan.price) || 0, pro: true, deep: !!plan.deep, startedAt: now, endsAt } });
     try { proSync(); } catch (e) {}
     try { p.coach = Object.assign({}, p.coach || {}, { plan: { id: plan.id, name: plan.name || "", label: plan.label, min: Number(plan.min) || 0, voice: Number(plan.voice), img: Number(plan.img), quiz: Number(plan.quiz), clips: Number(plan.clips), price: Number(plan.price) || 0, pro: true, deep: !!plan.deep, startedAt: now, endsAt } }); } catch (e) {}
     if (reqId) { try { await B.updateDoc(B.doc(B.db, "coach_sub_requests", reqId), { status: "active", activatedAt: now }); } catch (e) {} }
@@ -25306,10 +25326,13 @@ Object.assign(window, {
     await coachSubsLoad();
     coachAdminRender();
   };
-  window.coachSubConfirm = (pid, planId, reqId) => {
+  window.coachSubConfirm = async (pid, planId, reqId) => {
     if (!B.isAdmin()) return;
     const plan = coachPlans().find(x => String(x.id) === String(planId));
     if (!plan) return;
+    const _t = await coachResolveSubTarget(pid, reqId);
+    if (_t && _t.error) return B.showToast(_t.error, true);
+    pid = String((_t && _t.id) || pid || "");
     const p = (B.players || []).find(x => x && String(x.id) === String(pid)) || {};
     const endsAt = Date.now() + (Number(plan.days) || 0) * 86400000;
     const endTxt = plhCairoDayText(endsAt);
@@ -25466,7 +25489,7 @@ Object.assign(window, {
     render();
   }
   window.__coach = C;
-  try { window.__coachSaveThread = saveThread; window.__coachLoadThread = loadThread; } catch (e) {}
+  try { window.__coachSaveThread = saveThread; window.__coachLoadThread = loadThread; window.__coachAdminRender = coachAdminRender; } catch (e) {}
   window.coachOpen = coachOpen;
   try {
     const _cs = document.getElementById("coachSec");
@@ -25616,7 +25639,10 @@ Object.assign(window, {
       if (!plan) return;
       try { window.mkDialogClose(); } catch (e) {}
       /* مستند واحد لكل لاعب+خطة: الضغط مرتين بيكتب على نفس المستند ومش بيبعت إشعار تاني */
-      const _rid = "sub_" + String(C.pid || "anon") + "_" + String(plan.id);
+      /* v333: الطلب لازم يتحمل حساب حقيقي — لو الشيت اتفتح بره جلسة المدرب، بنجيب الهوية من الحساب المسجّل */
+      const _pid = String(C.pid || (B.user && B.user.id) || "").trim();
+      if (!_pid) { try { B.showToast("سجّل دخول الأول عشان نعرف حسابك", true); } catch (e) {} return; }
+      const _rid = "sub_" + _pid + "_" + String(plan.id);
       const ref = B.doc(B.db, "coach_sub_requests", _rid);
       let _prev = null;
       try { const _snap = await B.getDoc(ref); _prev = _snap && _snap.exists() ? (_snap.data() || {}) : null; } catch (e) { _prev = null; }
@@ -25624,19 +25650,18 @@ Object.assign(window, {
       if (_pending) {
         try { await B.setDoc(ref, { lastAskAt: Date.now() }, { merge: true }); } catch (e) {}
         try { B.showToast("طلبك لـ " + plan.label + " لسه عند المدير — مش محتاج تبعته تاني"); } catch (e) {}
-        C.thread.msgs.push({ r: "c", t: `طلبك لـ ${plan.label} لسه عند المدير — أول ما يفعّله، حدودك بتزيد على طول.`, at: Date.now() });
-        render();
+        try { if (C.thread && Array.isArray(C.thread.msgs)) { C.thread.msgs.push({ r: "c", t: `طلبك لـ ${plan.label} لسه عند المدير — أول ما يفعّله، حدودك بتزيد على طول.`, at: Date.now() }); render(); } } catch (e) {}
         return;
       }
       await B.setDoc(ref, {
-        id: ref.id, playerId: C.pid || "", playerName: (B.user && B.user.name) || "",
+        id: ref.id, playerId: _pid, playerName: (B.user && B.user.name) || "",
         planId: plan.id, planLabel: plan.label, price: Number(plan.price) || 0,
         status: "pending", at: Date.now(), lastAskAt: Date.now(), createdAt: B.serverTimestamp()
       }, { merge: true });
-      try { await B.pushNotification("coach", "💳 طلب اشتراك برو", `${(B.user && B.user.name) || "لاعب"} طلب ${plan.label} — ${plan.price} جنيه. فعّله من لوحة المدير.`); } catch (e) {}
+      /* v333: الكتابة نجحت — النجاح بيتقال الأول، وأي حاجة بعد كده مش بتتحوّل لرسالة فشل */
       try { B.showToast("طلبك راح للمدير — هيتفعّل لما يستلم المبلغ"); } catch (e) {}
-      C.thread.msgs.push({ r: "c", t: `طلبك لـ ${plan.label} وصل للمدير. أول ما يفعّله، حدودك بتزيد على طول.`, at: Date.now() });
-      render();
+      try { await B.pushNotification("coach", "💳 طلب اشتراك برو", `${(B.user && B.user.name) || "لاعب"} طلب ${plan.label} — ${plan.price} جنيه. فعّله من لوحة المدير.`); } catch (e) { console.warn("plan notify", e); }
+      try { if (C.thread && Array.isArray(C.thread.msgs)) { C.thread.msgs.push({ r: "c", t: `طلبك لـ ${plan.label} وصل للمدير. أول ما يفعّله، حدودك بتزيد على طول.`, at: Date.now() }); render(); } } catch (e) { console.warn("plan thread note", e); }
     } catch (e) { try { B.showToast("الطلب ماحصلش — جرّب تاني", true); } catch (x) {} }
   };
   window.coachToggleVoice = () => toggleVoice();

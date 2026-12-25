@@ -1,5 +1,5 @@
 {
-  "version": "2026.12.25.306",
-  "built": "2026-12-25T12:25:00Z",
-  "note": "Session restore keeps the admin role: the role comes from the Firebase token claims (cached token first) and from the saved session, never from a hardcoded \"player\". A missing player row in the new store no longer logs out an account whose token carries the admin claim."
+  "version": "2026.12.25.307",
+  "built": "2026-12-25T12:33:00Z",
+  "note": "Admin gate decided by the player id (fixed list, his id included), not by a claim that can arrive late: every admin button works again for a restored session. The switch layer's read-only flag is now opt-in (?ro=1) instead of on by default, so writes reach the new database again. Delete player reports the real result and confirms by reading the row back instead of claiming success."
 }

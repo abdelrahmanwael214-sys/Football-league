@@ -4437,7 +4437,12 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
             getToken: async (force) => {
                 try { const u = auth.currentUser; return u ? await u.getIdToken(!!force) : ""; } catch (e) { return ""; }
             },
-            readOnly: (new URLSearchParams(location.search).get("ro") !== "0"),
+            /* v307: read-only is OPT-IN (?ro=1). The cutover build defaulted to read-only,
+               so every write on the new store was refused client-side before it reached
+               Supabase (delete player, points, matches all silently did nothing).
+               To put the old behaviour back in one step: replace this line with
+               readOnly: (new URLSearchParams(location.search).get("ro") !== "0"), */
+            readOnly: (new URLSearchParams(location.search).get("ro") === "1"),
             /* CUTOVER BUILD: media and coach attachments stay on Firestore, as today;
                the coach also reads these six collections there, so they are mirrored */
             fs: PLH_FS,
@@ -4471,6 +4476,10 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         // ===== CORE CONFIG & GLOBAL STATE =====
         const ADMIN_NAME_LOWER = "abdelrahman";
         const ADMIN_ID = "abdelrahman";
+        /* v307: قايمة المديرين الثابتة. البوابة اللي بتقرر لو زراير المدير شغالة بتتقرر من الـ id
+           اللي احنا بنتحكم فيه، مش من claim ممكن يوصل متأخر أو ميوصلش في refresh ورا الكواليس.
+           الـ claim لسه بيتفحص، بس مبقاش هو اللي بيقفل التطبيق على المدير. */
+        const PLH_ADMIN_IDS = [ADMIN_ID, "abdelrahman"];
         const SESSION_KEY = "pro_league_hub_auth";
         const LEGACY_SESSION_KEYS = ["pro_league_session_v5", "pro_league_session_v4"];
         /* إصدار شكل الجلسة: أي جلسة من غير الرقم ده قديمة وبتتمسح عند أول فتح */
@@ -4627,7 +4636,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.25.306";
+        const PLH_APP_VERSION = "2026.12.25.307";
 
         /* ===== صور اللاعب والمدرب =====
            الصورة بتتحفظ في مستند اللاعب نفسه (avatar) بحجم صغير جداً، وصورة المدرب
@@ -5272,9 +5281,14 @@ window.plhDebugRole = () => {
     return { me: currentUser ? currentUser.id : null, found: !!p, role: p ? p.role : null, isAdmin: isAdminUser(), players: (playersCache || []).length };
 };
         function isAdminUser() {
-            // Role is copied from a server-signed Firebase custom claim at sign-in,
-            // never inferred from editable local profile data.
-            return !!(currentUser && currentUser.role === "admin");
+            /* v307: الـ id الأول — قايمة ثابتة جوانا ومفيش حاجة async بتوقفها.
+               لو الـ id مش في القايمة، بنرجع للـ claim/الدور اللي جه من السيرفر. */
+            if (!currentUser) return false;
+            try {
+                const me = normId(currentUser.id);
+                if (me && PLH_ADMIN_IDS.some(function (x) { return normId(x) === me; })) return true;
+            } catch (e) {}
+            return currentUser.role === "admin";
         }
 
         /* مستند اللاعب الحقيقي: بنطابق بالـ id، وبعد كده بالـ username، وبعد كده بالاسم — كلهم بـ normId */
@@ -10160,18 +10174,33 @@ window.renderRRAdmin = renderRRAdmin;
         }
 
         window.deletePlayerForever = async (pid) => {
-            if (!isAdminUser() || !pid) return;
+            /* v307: مفيش return صامت ومفيش "تم الحذف" من غير تأكيد بالقراءة */
+            if (!isAdminUser()) return showToast("الحذف للمدير بس — الجلسة مش متعرفة كمدير.", true);
+            if (!pid) return showToast("اختر العضو الأول.", true);
             if (pid === ADMIN_ID) return showToast("لا يمكن حذف حساب المدير!", true);
             const pl = playersCache.find(p => p.id === pid), name = pl ? pl.name : pid;
             if (!await plhAsk(`حذف "${name}" نهائياً من قاعدة البيانات؟`)) return;
-            await deleteDoc(doc(db, "players", pid));
+            try {
+                await deleteDoc(doc(db, "players", pid));
+            } catch (e) {
+                console.error("delete player", e);
+                return showToast("الحذف فشل: " + ((e && (e.message || e.code)) || "خطأ غير معروف"), true);
+            }
+            /* بنتأكد بالقراءة إن الصف مشي فعلاً قبل ما نقول إنه اتحذف */
+            let still = false;
+            try { const after = await getDoc(doc(db, "players", pid)); still = !!(after && after.exists && after.exists()); }
+            catch (e) { console.warn("verify delete", e); }
+            if (still) return showToast("الحذف ماوصلش لقاعدة البيانات — الصف لسه موجود. جرّب تاني.", true);
             try { await deleteDoc(doc(db, "join_requests", pid)); } catch (_) {}
             for (const c of compsCache) {
                 const parts = c.participants || [];
                 if (parts.some(p => p.id === pid || p.name === name)) {
-                    await updateDoc(doc(db, "competitions", c.id), { participants: parts.filter(p => p.id !== pid && p.name !== name) });
+                    try { await updateDoc(doc(db, "competitions", c.id), { participants: parts.filter(p => p.id !== pid && p.name !== name) }); }
+                    catch (e) { console.warn("comp cleanup", e); }
                 }
             }
+            try { playersCache = playersCache.filter(p => p.id !== pid); } catch (e) {}
+            try { scheduleFullRender(); } catch (e) {}
             showToast(`تم حذف "${name}" نهائياً.`);
         };
 
@@ -11457,6 +11486,8 @@ window.renderRRAdmin = renderRRAdmin;
             if (!pid) { try { plhAdminPinTargetLine(true); } catch (e) {} return showToast("اختار العضو اللي عايز تغيّر رمزه الأول!", true); }
             if (!/^\d{4,6}$/.test(np)) return showToast("PIN من 4 إلى 6 أرقام!", true);
             if (!await plhAsk("تأكيد تعيين PIN جديد؟ سيتم حفظ بصمته المشفرة على الخادم وحذف أي PIN قديم مكشوف.")) return;
+            /* v307: رد فعل فوري على الضغط — الطلب بياخد ثواني، ومفيش سكوت */
+            try { showToast("بيتم تحديث الـ PIN على الخادم…"); } catch (e) {}
             const user = auth.currentUser;
             if (!user) return showToast("الجلسة انتهت — سجّل الدخول مرة أخرى.", true);
             if (!plhPendingPinRequest || plhPendingPinRequest.pid !== pid || plhPendingPinRequest.pin !== np) plhPendingPinRequest = { pid, pin: np, requestId: plhNewAdminRequestId("pin") };

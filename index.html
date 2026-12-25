@@ -4636,7 +4636,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.25.312";
+        const PLH_APP_VERSION = "2026.12.25.313";
 
         /* ===== صور اللاعب والمدرب =====
            الصورة بتتحفظ في مستند اللاعب نفسه (avatar) بحجم صغير جداً، وصورة المدرب
@@ -18924,7 +18924,11 @@ function mkWhyMovedHTML(playerId) {
         <div class="mk-mine-h">ليه السعر اتحرك</div>
         ${rows.map(x => {
             const d = x.delta == null || isNaN(Number(x.delta)) ? null : Number(x.delta);
-            const dTxt = d == null ? "" : (d > 0 ? "+" : "") + (Math.round(d * 10000) / 100) + "%";
+            /* v313: النسبة بقت من السعر اللي قبله. قبل كده كانت delta (فرق بالنقاط) بتتضرب ×100،
+               فطلعت أرقام زي +12763% و-1100% على حركة 20% سقفها. */
+            const prevPx = Number(x.price) - (d || 0);
+            const pctMove = (d != null && prevPx > 0) ? (d / prevPx) * 100 : 0;
+            const dTxt = d == null ? "" : (pctMove > 0 ? "+" : (pctMove < 0 ? "−" : "")) + (Math.round(Math.abs(pctMove) * 100) / 100) + "%";
             const col = d == null || Math.abs(d) < 0.00005 ? "#94a3b8" : (d > 0 ? "#6ee7b7" : "#fca5a5");
             const when = new Date(Number(x.ts) || 0).toLocaleString("ar-EG", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
             return `<div class="mk-mine-row">
@@ -26746,6 +26750,44 @@ html[data-theme="dark"] [style*="background: #fcd34d"]{background:#243146!import
     target = el; var c = ensureChip(); c.style.display = "flex";
     clearTimeout(hideT); hideT = setTimeout(function () { if (chip) chip.style.display = "none"; }, 7000);
   }, true);
+})();
+</script>
+
+<script type="module">
+/* v313: التطبيق بيحدّث نفسه. بيفحص version.json بدون كاش بعد أول رسم، ولو النسخة اللي على
+   السيرفر أحدث بيريلود مرة واحدة بنفس الصفحة مع ?v=<build>. علم واحد لكل نسخة يمنع أي لوب. */
+(function(){
+  var KEY = "plh_auto_reloaded_v";
+  var last = 0, busy = false;
+  function newer(a, b) {
+    var pa = String(a).split(/[^0-9]+/).filter(Boolean).map(Number);
+    var pb = String(b).split(/[^0-9]+/).filter(Boolean).map(Number);
+    for (var i = 0; i < Math.max(pa.length, pb.length); i++) { var x = pa[i] || 0, y = pb[i] || 0; if (x !== y) return x > y; }
+    return false;
+  }
+  async function check(force) {
+    if (busy) return;
+    if (!force && Date.now() - last < 60000) return;
+    last = Date.now(); busy = true;
+    var remote = "";
+    try {
+      var r = await fetch("./version.json?ts=" + Date.now(), { cache: "no-store" });
+      if (r && r.ok) { var d = await r.json(); remote = String((d && d.version) || ""); }
+    } catch (e) { busy = false; return; }
+    busy = false;
+    var local = String(window.PLH_APP_VERSION || "");
+    if (!remote || !local || remote === local) return;
+    if (!newer(remote, local)) return;
+    try { if (sessionStorage.getItem(KEY) === remote) return; sessionStorage.setItem(KEY, remote); } catch (e) {}
+    try {
+      var u = new URL(location.href); u.searchParams.set("v", remote);
+      location.replace(u.toString());
+    } catch (e) { location.reload(); }
+  }
+  setTimeout(function () { check(true); }, 2500);
+  document.addEventListener("visibilitychange", function () { if (document.visibilityState === "visible") check(false); });
+  window.addEventListener("pageshow", function () { check(false); });
+  window.plhAutoUpdateCheck = check;
 })();
 </script>
 </body>

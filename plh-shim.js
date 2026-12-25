@@ -412,6 +412,10 @@ async function put(name, spec, id, docData, { merge }) {
     row = resolved.row;
     await http('PATCH', '/rest/v1/' + spec.table + '?' + spec.id + '=eq.' + enc(id), { body: row, prefer: 'return=minimal' });
   } else {
+    /* v313: a create never sends an empty timestamp column — a not-null created_at with no
+       value was refusing the whole insert (the buy request hit this: 400 null value in
+       column "created_at"). Sent values are left alone; only empty ones get now(). */
+    for (const [col, , type] of spec.cols) { if (type === 'ts' && (row[col] == null || row[col] === '')) row[col] = nowIso; }
     const resolved = resolveSentinels(row, null);
     row = resolved.row;
     await http('POST', '/rest/v1/' + spec.table, { body: [row], prefer: 'return=minimal' });

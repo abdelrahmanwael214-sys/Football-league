@@ -4,7 +4,12 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.25.292">
+    <meta name="plh-build" content="2026.12.25.293">
+<script>
+/* الوضع محفوظ على الجهاز وبيتطبّق قبل أول رسم — مفيش وميض أبيض بعد اختياره */
+(function(){try{var t=localStorage.getItem("plh_theme");if(t!=="dark"&&t!=="light")t="light";document.documentElement.setAttribute("data-theme",t);if(t==="dark")document.documentElement.classList.add("plh-dark");}catch(e){}})();
+</script>
+
     <meta name="mobile-web-app-capable" content="yes">
     <title>دوري المحترفين | Pro League Hub</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -1192,6 +1197,22 @@
             max-height: 60vh; overflow-y: auto; margin-top: 0 !important;
         }
         .plh-top-actions { display: flex; align-items: center; gap: 7px; flex-shrink: 0; }
+        /* ===== صور اللاعب والمدرب ===== */
+        .plh-photo-row { display:flex; align-items:center; gap:12px; margin-top:6px; }
+        .plh-photo-prev { width:72px; height:72px; border-radius:18px; flex:0 0 72px; display:flex; align-items:center; justify-content:center;
+            font-size:26px; background:#eef4fc; border:1px solid #d7e4f2; overflow:hidden; color:#7c8aa0; }
+        .plh-photo-prev img { width:100%; height:100%; object-fit:cover; display:block; }
+        .plh-photo-btns { display:flex; flex-direction:column; gap:7px; flex:1 1 auto; min-width:0; }
+        .plh-photo-btns .btn { width:100%; }
+        .plh-photo-hint { font-size:10.5px; color:#64758d; margin-top:6px; line-height:1.6; }
+        .plh-photo-grid { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+        .plh-photo-card { background:#fff; border:1px solid #dce7f5; border-radius:16px; padding:12px; }
+        .plh-photo-card-h { font-size:12px; font-weight:900; color:#173452; margin-bottom:2px; }
+        @media (max-width:640px){ .plh-photo-grid { grid-template-columns:1fr; } }
+        html[data-theme="dark"] .plh-photo-prev { background:#131b2a; border-color:#2c3a51; color:#9fb0c6; }
+        html[data-theme="dark"] .plh-photo-hint { color:#9fb0c6; }
+        html[data-theme="dark"] .plh-photo-card { background:#161f30; border-color:#2c3a51; }
+        html[data-theme="dark"] .plh-photo-card-h { color:#e4ecf7; }
         .plh-iconbtn {
             position: relative; width: 40px; height: 40px; border-radius: 11px; display: grid; place-items: center;
             color: #c7d2fe; cursor: pointer;
@@ -2320,6 +2341,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
             <div class="plh-head-grow"></div>
 
             <div class="plh-top-actions">
+                <button id="plhThemeBtn" class="plh-iconbtn" type="button" title="الوضع الليلي" onclick="plhToggleTheme()"></button>
                 <button class="plh-iconbtn" type="button" title="الإشعارات والتحديات" onclick="plhGo('notifsSec')">
                     <i data-lucide="bell"></i><span id="deskNotifBadge" class="notif-count hidden">0</span><span id="notifBellDot" class="plh-reddot hidden"></span>
                 </button>
@@ -2674,7 +2696,18 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
 
                 <div class="grid-2">
                     <div>
-                        <div class="field"><label>تغيير صورتك الشخصية (الأفاتار)</label><input type="file" id="profileAvatarInput" accept="image/*"></div>
+                        <div class="field">
+                            <label>صورتك الشخصية</label>
+                            <div class="plh-photo-row">
+                                <div id="plhMyPhotoPrev" class="plh-photo-prev">📷</div>
+                                <div class="plh-photo-btns">
+                                    <label class="btn btn-emerald btn-sm" for="profileAvatarInput" style="text-align:center;cursor:pointer;margin:0">📷 غيّر الصورة</label>
+                                    <button class="btn btn-ghost btn-sm" type="button" onclick="plhRemoveMyPhoto()">شيل الصورة</button>
+                                </div>
+                            </div>
+                            <input type="file" id="profileAvatarInput" accept="image/*" style="display:none">
+                            <div class="plh-photo-hint">أي صورة من التليفون — بنقصّها مربعة وبنصغّرها تلقائياً قبل الحفظ.</div>
+                        </div>
                         <div class="field">
                             <label>اسم مستخدم خاص (@username)</label>
                             <div style="display:flex;gap:7px;">
@@ -3386,6 +3419,34 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
 
             <!-- ADMIN TAB 6: MEMBERS, POINTS, PINS & SQUADS -->
             <div id="aTabMembers" class="admin-tab-pane hidden">
+                <div class="panel">
+                    <div class="sec-head"><div class="sec-title"><i data-lucide="image" style="color:#8b5cf6;"></i><span>الصور: المدرب وأي لاعب</span></div></div>
+                    <div class="plh-photo-grid">
+                        <div class="plh-photo-card">
+                            <div class="plh-photo-card-h">صورة المدرب (لكل التطبيق)</div>
+                            <div class="plh-photo-row">
+                                <div id="plhCoachPrev" class="plh-photo-prev">🤖</div>
+                                <div class="plh-photo-btns">
+                                    <label class="btn btn-emerald btn-sm" for="plhCoachPhotoInput" style="text-align:center;cursor:pointer;margin:0">📷 غيّر صورة المدرب</label>
+                                    <button class="btn btn-ghost btn-sm" type="button" onclick="plhCoachPhotoClear()">رجّع الأصلية</button>
+                                </div>
+                            </div>
+                            <input type="file" id="plhCoachPhotoInput" accept="image/*" style="display:none">
+                        </div>
+                        <div class="plh-photo-card">
+                            <div class="plh-photo-card-h">صورة عضو (من القائمة اللي فوق)</div>
+                            <div class="plh-photo-row">
+                                <div id="plhMemberPrev" class="plh-photo-prev">👤</div>
+                                <div class="plh-photo-btns">
+                                    <label class="btn btn-emerald btn-sm" for="plhMemberPhotoInput" style="text-align:center;cursor:pointer;margin:0">📷 غيّر صورة العضو</label>
+                                    <button class="btn btn-ghost btn-sm" type="button" onclick="plhRemoveMemberPhoto()">شيل الصورة</button>
+                                </div>
+                            </div>
+                            <input type="file" id="plhMemberPhotoInput" accept="image/*" style="display:none">
+                            <div class="plh-photo-hint" id="plhMemberPhotoWho">اختار العضو من «اختر عضواً» تحت.</div>
+                        </div>
+                    </div>
+                </div>
                 <div class="grid-2">
                     <div class="panel">
                         <div class="sec-head"><div class="sec-title"><i data-lucide="coins" style="color:#f59e0b;"></i><span>النقاط والـ PIN والألقاب والحذف</span></div></div>
@@ -4463,7 +4524,187 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.25.292";
+        const PLH_APP_VERSION = "2026.12.25.293";
+
+        /* ===== صور اللاعب والمدرب =====
+           الصورة بتتحفظ في مستند اللاعب نفسه (avatar) بحجم صغير جداً، وصورة المدرب
+           في app_settings/coach_photo. مفيش Storage على الخطة الحالية، فالتصغير هو اللي
+           بيخلي الحجم آمن (تحت ١ ميجا بكتير). */
+        const PLH_PHOTO_MAX = 220, PLH_PHOTO_Q = 0.72;
+        function plhPhotoDataUrl(file) { return compressImageFile(file, PLH_PHOTO_MAX, PLH_PHOTO_MAX, PLH_PHOTO_Q, true); }
+        function plhPhotoPaint(el, url, fallback) {
+            if (!el) return;
+            el.innerHTML = url ? `<img src="${esc(url)}" alt="">` : (fallback || "📷");
+        }
+        window.plhMyPhotoPaint = () => {
+            try {
+                const me = getCurrentPlayerDoc();
+                plhPhotoPaint(document.getElementById("plhMyPhotoPrev"), me && me.avatar, "📷");
+            } catch (e) {}
+        };
+        window.plhRemoveMyPhoto = async () => {
+            const me = getCurrentPlayerDoc();
+            if (!me) return;
+            if (!await plhAsk("تشيل صورتك وترجع لحروف اسمك؟")) return;
+            try {
+                await updateDoc(doc(db, "players", me.id), { avatar: "" });
+                try { me.avatar = ""; } catch (e) {}
+                window.plhMyPhotoPaint();
+                showToast("اتشالت — رجعت لحروف اسمك");
+            } catch (e) { showToast("مش قادر أشيلها دلوقتي", true); }
+        };
+        /* صورة المدرب */
+        window.PLH_COACH_PHOTO = window.PLH_COACH_PHOTO || "";
+        function plhCoachPhotoApply() {
+            try {
+                const url = window.PLH_COACH_PHOTO || "";
+                document.querySelectorAll("#coachSec .co-ava-coach img").forEach(img => {
+                    const want = url || img.getAttribute("data-orig") || img.getAttribute("src");
+                    if (!img.getAttribute("data-orig")) img.setAttribute("data-orig", img.getAttribute("src") || "coach_avatar.png");
+                    if (url && img.getAttribute("src") !== url) { img.src = url; img.parentNode.classList.add("on"); }
+                    else if (!url && img.getAttribute("data-orig") && img.getAttribute("src") === url) { img.src = img.getAttribute("data-orig"); }
+                });
+                const prev = document.getElementById("plhCoachPrev");
+                if (prev) plhPhotoPaint(prev, url, "🤖");
+            } catch (e) {}
+        }
+        window.plhCoachPhotoApply = plhCoachPhotoApply;
+        window.plhCoachPhotoClear = async () => {
+            if (!isAdminUser()) return;
+            if (!await plhAsk("ترجّع صورة المدرب الأصلية لكل اللاعبين؟")) return;
+            try {
+                await setDoc(doc(db, "app_settings", "coach_photo"), { data: "", at: Date.now() }, { merge: true });
+                window.PLH_COACH_PHOTO = "";
+                plhCoachPhotoApply();
+                showToast("رجعت صورة المدرب الأصلية");
+            } catch (e) { showToast("مش قادر أرجّعها دلوقتي", true); }
+        };
+        function plhMemberSelId() {
+            try { const s = document.getElementById("ptsPlayerSel"); return s ? s.value : ""; } catch (e) { return ""; }
+        }
+        function plhMemberPhotoPaint() {
+            try {
+                const id = plhMemberSelId();
+                const pl = (playersCache || []).find(p => p && String(p.id) === String(id));
+                plhPhotoPaint(document.getElementById("plhMemberPrev"), pl && pl.avatar, "👤");
+                const who = document.getElementById("plhMemberPhotoWho");
+                if (who) who.textContent = pl ? ("العضو المختار: " + pl.name) : "اختار العضو من «اختر عضواً» تحت.";
+            } catch (e) {}
+        }
+        window.plhMemberPhotoPaint = plhMemberPhotoPaint;
+        window.plhRemoveMemberPhoto = async () => {
+            if (!isAdminUser()) return;
+            const id = plhMemberSelId();
+            if (!id) return showToast("اختار عضو الأول", true);
+            if (!await plhAsk("تشيل صورة العضو دي؟")) return;
+            try {
+                await updateDoc(doc(db, "players", id), { avatar: "" });
+                const pl = (playersCache || []).find(p => p && String(p.id) === String(id));
+                if (pl) pl.avatar = "";
+                plhMemberPhotoPaint();
+                showToast("اتشالت");
+            } catch (e) { showToast("مش قادر أشيلها دلوقتي", true); }
+        };
+        function plhBindPhotoInputs() {
+            const coachIn = document.getElementById("plhCoachPhotoInput");
+            if (coachIn && !coachIn.dataset.bound) {
+                coachIn.dataset.bound = "1";
+                coachIn.onchange = async (e) => {
+                    const f = e.target.files && e.target.files[0];
+                    e.target.value = "";
+                    if (!f || !isAdminUser()) return;
+                    try {
+                        const dataUrl = await plhPhotoDataUrl(f);
+                        await setDoc(doc(db, "app_settings", "coach_photo"), { data: dataUrl, at: Date.now() }, { merge: true });
+                        window.PLH_COACH_PHOTO = dataUrl;
+                        plhCoachPhotoApply();
+                        showToast("صورة المدرب اتغيّرت لكل اللاعبين ✅");
+                    } catch (err) { showToast("فشل رفع صورة المدرب", true); }
+                };
+            }
+            const memIn = document.getElementById("plhMemberPhotoInput");
+            if (memIn && !memIn.dataset.bound) {
+                memIn.dataset.bound = "1";
+                memIn.onchange = async (e) => {
+                    const f = e.target.files && e.target.files[0];
+                    e.target.value = "";
+                    const id = plhMemberSelId();
+                    if (!f || !isAdminUser()) return;
+                    if (!id) return showToast("اختار عضو الأول", true);
+                    try {
+                        const dataUrl = await plhPhotoDataUrl(f);
+                        await updateDoc(doc(db, "players", id), { avatar: dataUrl });
+                        const pl = (playersCache || []).find(p => p && String(p.id) === String(id));
+                        if (pl) pl.avatar = dataUrl;
+                        plhMemberPhotoPaint();
+                        showToast("صورة العضو اتغيّرت ✅");
+                    } catch (err) { showToast("فشل رفع صورة العضو", true); }
+                };
+            }
+            const sel = document.getElementById("ptsPlayerSel");
+            if (sel && !sel.dataset.photoBound) {
+                sel.dataset.photoBound = "1";
+                sel.addEventListener("change", plhMemberPhotoPaint);
+            }
+        }
+        window.plhBindPhotoInputs = plhBindPhotoInputs;
+        /* الصورة بتتطبق على شاشة المدرب أول ما ترسم */
+        try {
+            let _photoT = 0;
+            const _photoSync = () => {
+                clearTimeout(_photoT);
+                _photoT = setTimeout(() => {
+                    try { plhCoachPhotoApply(); } catch (e) {}
+                    try { plhBindPhotoInputs(); } catch (e) {}
+                    try { plhMemberPhotoPaint(); } catch (e) {}
+                    try { plhMyPhotoPaint(); } catch (e) {}
+                }, 180);
+            };
+            const _mo = new MutationObserver(_photoSync);
+            document.addEventListener("DOMContentLoaded", () => {
+                try { _mo.observe(document.body, { childList: true, subtree: true }); } catch (e) {}
+                _photoSync();
+            });
+        } catch (e) {}
+
+        /* ===== الوضع الليلي/الفاتح ===== */
+        window.plhThemeGet = () => {
+            try { return document.documentElement.getAttribute("data-theme") === "dark" ? "dark" : "light"; } catch (e) { return "light"; }
+        };
+        window.plhThemePaint = () => {
+            const t = window.plhThemeGet();
+            const b = document.getElementById("plhThemeBtn");
+            if (!b) return;
+            const moon = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>';
+            const sun = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.2v2.2M12 19.6v2.2M2.2 12h2.2M19.6 12h2.2M4.9 4.9l1.6 1.6M17.5 17.5l1.6 1.6M19.1 4.9l-1.6 1.6M6.5 17.5l-1.6 1.6"/></svg>';
+            b.innerHTML = t === "dark" ? sun : moon;
+            b.className = "plh-iconbtn " + (t === "dark" ? "moon" : "sun");
+            b.title = t === "dark" ? "رجّع الوضع الفاتح" : "الوضع الليلي";
+        };
+        window.plhSetTheme = (t) => {
+            const mode = t === "dark" ? "dark" : "light";
+            try {
+                document.documentElement.setAttribute("data-theme", mode);
+                document.documentElement.classList.toggle("plh-dark", mode === "dark");
+                document.body.classList.toggle("dark", mode === "dark");
+                localStorage.setItem("plh_theme", mode);
+            } catch (e) {}
+            try { window.plhThemePaint(); } catch (e) {}
+            try { if (window.lucide && lucide.createIcons) lucide.createIcons(); } catch (e) {}
+        };
+        window.plhToggleTheme = () => {
+            const next = window.plhThemeGet() === "dark" ? "light" : "dark";
+            window.plhSetTheme(next);
+            try { showToast(next === "dark" ? "الوضع الليلي 🌙" : "الوضع الفاتح ☀️"); } catch (e) {}
+        };
+        try {
+            document.body.classList.toggle("dark", window.plhThemeGet() === "dark");
+            window.plhThemePaint();
+            const _paintOnReady = () => { try { window.plhThemePaint(); } catch (e) {} };
+            if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", _paintOnReady);
+            setTimeout(_paintOnReady, 400); setTimeout(_paintOnReady, 1800);
+        } catch (e) {}
+
         /* اسم المدرب من أي شكل بيتخزن بيه: نص قديم، أو كائن المدرب، أو حقل اسم صريح.
            أي مكان بيعرض اسم المدرب لازم يمر من هنا — الكائن مايتعرضش كنص أبداً. */
         function coachNameOf(p) {
@@ -6570,6 +6811,10 @@ window.plhDebugRole = () => {
                 if (d) chatSettings = { commentsLocked: Boolean(d.commentsLocked) };
                 $("adminCommentsLockBtn").textContent = chatSettings.commentsLocked ? "🎙️ فتح تعليقات الماتشات" : "🎙️ قفل تعليقات الماتشات";
                 if (typeof renderMatches === "function") renderMatches();
+            },
+            coach_photo: (d) => {
+                window.PLH_COACH_PHOTO = (d && d.data) ? String(d.data) : "";
+                try { plhCoachPhotoApply(); } catch (e) {}
             },
             trophy_awards: (d) => {
                 trhCustomAwards = (d && Array.isArray(d.list)) ? d.list : [];
@@ -9138,8 +9383,14 @@ window.renderRRAdmin = renderRRAdmin;
         // ===== 7. MEMBER PROFILE, SQUADS & PIN =====
         $("profileAvatarInput").onchange = async (e) => {
             if (!currentUser || !e.target.files?.[0]) return;
-            try { await updateDoc(doc(db, "players", currentUser.id), { avatar: await compressImageFile(e.target.files[0], 180, 180, 0.75, true) }); showToast("تم تحديث صورتك الشخصية!"); }
-            catch { showToast("فشل رفع الصورة!", true); }
+            try {
+                const dataUrl = await plhPhotoDataUrl(e.target.files[0]);
+                await updateDoc(doc(db, "players", currentUser.id), { avatar: dataUrl });
+                try { const me = getCurrentPlayerDoc(); if (me) me.avatar = dataUrl; } catch (_) {}
+                try { window.plhMyPhotoPaint(); } catch (_) {}
+                showToast("تم تحديث صورتك الشخصية!");
+            } catch { showToast("فشل رفع الصورة!", true); }
+            try { e.target.value = ""; } catch (_) {}
         };
         $("profileSquadInput").onchange = async (e) => {
             if (!currentUser || !e.target.files?.[0]) return;
@@ -19911,8 +20162,14 @@ function qzBuildBank() {
         const so = qzOpts(String(d0), [d0 + 1, d0 - 1, d0 + 2].filter(v => v > 0).map(String), "d_margin");
         if (so) out.push({ id: "d_margin", diff: "hard", q: "إيه أكبر فرق أهداف في ماتش واحد؟", opts: so.opts, a: so.a, why: qzClean(margins[0].m.homeName) + " ضد " + qzClean(margins[0].m.awayName) + " بفرق " + d0 + " هدف." });
     }
-    /* 13) أكتر لاعب لعب ماتشات */
-    const played = tally((m, t) => addName(m, t));
+    /* 13) أكتر لاعب لعب ماتشات — كل الماتشات، الودية كمان
+       (addName بتفتح الخانة بصفر ومابتعدّش، فالسؤال ده عمره ما اتولّد؛ بقى بيعدّ بنفسه
+        وبيختلف عن سؤال «الماتشات المعتمدة» اللي فوق) */
+    const played = tally((m, t) => {
+        const h = qzClean(m.homeName), a = qzClean(m.awayName);
+        if (h) t[h] = (t[h] || 0) + 1;
+        if (a && a !== h) t[a] = (t[a] || 0) + 1;
+    });
     if (played.length >= 4 && played[0][1] > 0 && played[1][1] < played[0][1]) {
         q("d_played_top", "easy", "مين أكتر لاعب لعب ماتشات؟", played[0][0], played.slice(1, 5).map(x => x[0]),
           played[0][0] + " لعب " + played[0][1] + " ماتش.");
@@ -25396,3 +25653,600 @@ Object.assign(window, {
   }
 })();
 </script>
+<style id="plh-theme-dark">
+/* ===== الوضع الليلي =====
+   الوضع الفاتح هو اللي هو دلوقتي بالحرف. الوضع الليلي مبني على نفس قواعد الواجهة
+   اللي شغالة فعلاً، قاعدة بقاعدة، عشان مفيش شاشة تفضل فاتحة في وسط الوضع الليلي. */
+html[data-theme="dark"]{
+  --bg-dark:#0e1626; --bg-card:#161f30; --bg-solid:#182234;
+  --text:#e8eef7; --muted:#9fb0c6; --border:rgba(255,255,255,.13);
+  --plh-line:rgba(255,255,255,.12); --plh-shadow:0 12px 32px rgba(0,0,0,.45);
+  --plh-rim:inset 0 1px 0 rgba(255,255,255,.06);
+  --emerald:#3b9bf5; --emerald-glow:rgba(59,155,245,.28); --cyan:#38bdf8;
+  --gold:#f0b545; --gold-glow:rgba(240,181,69,.26); --red:#f87171; --purple:#8b9cf0;
+  color-scheme:dark;
+}
+html[data-theme="dark"], html[data-theme="dark"] body{background:#0e1626!important;color:#e8eef7!important}
+html[data-theme="dark"] body::before{
+  background:
+    radial-gradient(ellipse 70% 30% at 50% 0%, rgba(59,155,245,.16), transparent 70%),
+    radial-gradient(circle at 88% 12%, rgba(240,181,69,.10), transparent 42%),
+    radial-gradient(circle at 10% 86%, rgba(56,189,248,.10), transparent 46%),
+    linear-gradient(180deg,#0e1626,#0b1220 60%,#090f1b)!important;
+}
+html[data-theme="dark"] .plh-side{background:linear-gradient(180deg,#131c2c 0%,#101828 100%)!important}
+html[data-theme="dark"] .plh-top{background:rgba(22,31,48,.94)!important}
+html[data-theme="dark"] #mainApp,html[data-theme="dark"] .plh-main{background:transparent!important}
+html[data-theme="dark"] img,html[data-theme="dark"] video,html[data-theme="dark"] canvas{filter:none}
+/* عناصر لونها براند في الفاتح: في الليلي بتفضل براند بس بدرجة أهدى */
+html[data-theme="dark"] .plh-nav .nav-tab{color:#a7b8cd!important}
+html[data-theme="dark"] .plh-nav .nav-tab:hover{background:#1a2536!important;color:#8fc4ff!important}
+html[data-theme="dark"] .plh-nav .nav-tab.active{background:linear-gradient(100deg,#1b2b45,#16233a)!important;color:#9cc8ff!important;border:1px solid #2c3a51!important;box-shadow:inset 3px 0 #3b9bf5!important}
+html[data-theme="dark"] .plh-nav .nav-tab.active svg{color:#9cc8ff!important}
+html[data-theme="dark"] .plh-side-wallet{background:linear-gradient(135deg,#1d2230,#161f30)!important;border:1px solid #3a3324!important}
+html[data-theme="dark"] .plh-side-wallet .plh-wallet-top b,html[data-theme="dark"] .plh-side-wallet .plh-wallet-hint{color:#e6c483!important}
+html[data-theme="dark"] .plh-side-wallet .wallet-pill{background:#131b2a!important;color:#f0c976!important;border-color:#4a3d22!important}
+html[data-theme="dark"] .plh-brand-name{background:linear-gradient(90deg,#8fc4ff,#4fd0f7)!important;-webkit-background-clip:text!important;background-clip:text!important}
+/* الزرار اللي بيقلب بين الوضعين */
+#plhThemeBtn svg{width:19px;height:19px;display:block}
+#plhThemeBtn.sun{color:#b45309!important;background:#fff6e3!important;border-color:#f0dfbb!important}
+html[data-theme="dark"] #plhThemeBtn.moon{color:#c7d6ee!important;background:#1e2a3d!important;border-color:#2c3a51!important}
+html[data-theme="dark"] .live-banner{box-shadow:0 14px 35px rgba(0,0,0,0.600)!important}
+html[data-theme="dark"] .login-card{box-shadow:0 25px 50px rgba(0,0,0,0.600)!important}
+html[data-theme="dark"] .hero-icon{border:1px solid rgba(255,255,255,0.200)!important}
+html[data-theme="dark"] ::placeholder{color:#a9bad0!important}
+html[data-theme="dark"] .btn-gold{color:#e8eef7!important}
+html[data-theme="dark"] .ok-msg{border:1px solid rgba(255,255,255,0.200)!important}
+html[data-theme="dark"] .topbar{box-shadow:0 8px 24px rgba(0,0,0,0.600)!important}
+html[data-theme="dark"] .menu-btn{border:1px solid rgba(255,255,255,0.200)!important}
+html[data-theme="dark"] .drawer-item.active{border-color:rgba(255,255,255,0.200)!important}
+html[data-theme="dark"] .active-comp-bar{border:1px solid rgba(255,255,255,0.200)!important}
+html[data-theme="dark"] .panel{box-shadow:0 12px 28px rgba(0,0,0,0.600)!important}
+html[data-theme="dark"] .badge-emerald{border-color:rgba(255,255,255,0.200)!important}
+html[data-theme="dark"] .badge-clasico{border:1px solid #2c3a51!important}
+html[data-theme="dark"] .badge-peak{border:1px solid #2c3a51!important}
+html[data-theme="dark"] .tab-pill.active{color:#e8eef7!important}
+html[data-theme="dark"] .pack-card{box-shadow:0 12px 26px rgba(0,0,0,0.600)!important}
+html[data-theme="dark"] .pack-card.theme-emerald{border-color:rgba(255,255,255,0.200)!important}
+html[data-theme="dark"] .pack-flash{background:radial-gradient(circle, #141d2c 0%, #fcd34d 40%, transparent 75%)!important}
+html[data-theme="dark"] .pk-rev{border:2px solid #2c3a51!important}
+html[data-theme="dark"] .pk-rev.bad{box-shadow:0 0 32px rgba(0,0,0,0.600)!important}
+html[data-theme="dark"] .checkin-card{border:1px solid rgba(255,255,255,0.200)!important}
+html[data-theme="dark"] .c-day.done{color:#e8eef7!important;border-color:#2c3a51!important}
+html[data-theme="dark"] .squad-preview-box{border:1.5px solid rgba(255,255,255,0.200)!important}
+html[data-theme="dark"] .notif-card.points{border-right-color:#2c3a51!important}
+html[data-theme="dark"] .podium-box.p3{border-color:rgba(255,255,255,0.200)!important}
+html[data-theme="dark"] .rank-1{color:#e8eef7!important}
+html[data-theme="dark"] .rank-2{background:linear-gradient(135deg, #1b2637, #64748b)!important;color:#e8eef7!important}
+html[data-theme="dark"] .pts-pill{border:1px solid rgba(255,255,255,0.200)!important}
+html[data-theme="dark"] .press-comment{background:rgba(255,255,255,0.011)!important}
+html[data-theme="dark"] .modal-card{box-shadow:0 25px 60px rgba(0,0,0,0.600)!important}
+html[data-theme="dark"] #lightboxImg{box-shadow:0 20px 50px rgba(0,0,0,0.600)!important}
+html[data-theme="dark"] .toast{box-shadow:0 14px 30px rgba(0,0,0,0.600)!important}
+html[data-theme="dark"] .trh-museum{box-shadow:0 20px 42px -22px rgba(0,0,0,0.600), 0 0 26px -12px rgba(245,158,11,0.4), inset 0 1px 0 rgba(255,255,255,0.06)!important}
+html[data-theme="dark"] .trh-name{text-shadow:0 2px 14px rgba(0,0,0,0.600)!important}
+html[data-theme="dark"] .trh-types{border:1px solid rgba(255,255,255,0.200)!important}
+html[data-theme="dark"] .trh-x{color:#e8eef7!important;box-shadow:0 3px 9px rgba(0,0,0,0.600), inset 0 1px 0 rgba(255,255,255,0.65)!important}
+html[data-theme="dark"] .trh-slot.is-empty .trh-lbl{color:#a9bad0!important}
+html[data-theme="dark"] .trh-cta{color:#e8eef7!important}
+html[data-theme="dark"] .trh-shape-btn.active{border-color:#2c3a51!important}
+html[data-theme="dark"] .trh-card:not(.is-empty)::after{background:linear-gradient(90deg, rgba(255,255,255,0.000), rgba(255,255,255,0.062), rgba(255,255,255,0.000))!important}
+html[data-theme="dark"] .trh-museum::after{background:linear-gradient(105deg, rgba(255,255,255,0.000), rgba(253,224,71,.055) 48%, rgba(255,255,255,0.000) 92%)!important}
+html[data-theme="dark"] .plh-brand-name{background:linear-gradient(180deg, #141d2c 20%, #1f2b3d 100%)!important}
+html[data-theme="dark"] .plh-brand-sub{color:#a9bad0!important}
+html[data-theme="dark"] .plh-nav .nav-tab.active{box-shadow:inset 0 1px 0 rgba(255,255,255,.22), 0 0 26px -12px rgba(0,0,0,0.600)!important}
+html[data-theme="dark"] .plh-top{box-shadow:0 10px 30px -18px rgba(0,0,0,0.600), inset 0 1px 0 rgba(255,255,255,.07)!important}
+html[data-theme="dark"] .plh-search input::placeholder{color:#a9bad0!important}
+html[data-theme="dark"] .plh-iconbtn:hover{box-shadow:var(--plh-rim), 0 0 22px -10px rgba(0,0,0,0.600)!important}
+html[data-theme="dark"] .plh-iconbtn .notif-count{box-shadow:0 0 12px rgba(0,0,0,0.600)!important}
+html[data-theme="dark"] .plh-hero{box-shadow:var(--plh-rim), 0 26px 60px -30px rgba(0,0,0,0.600), 0 0 70px -26px rgba(0,0,0,0.600)!important}
+html[data-theme="dark"] .plh-eyebrow{box-shadow:inset 0 1px 0 rgba(255,255,255,.28), 0 0 20px -10px rgba(0,0,0,0.600)!important}
+html[data-theme="dark"] .plh-hero h1{text-shadow:0 2px 20px rgba(0,0,0,0.600), 0 0 34px rgba(0,0,0,0.600)!important}
+html[data-theme="dark"] .plh-wordmark{background:linear-gradient(180deg, #182233 0%, #ffd66b 40%, #e8a233 72%, #1b2637 100%)!important}
+html[data-theme="dark"] .plh-hero p{text-shadow:0 1px 10px rgba(0,0,0,0.600)!important}
+html[data-theme="dark"] .plh-btn{box-shadow:inset 0 0 0 1px rgba(255,255,255,.16), inset 0 1px 0 rgba(255,255,255,.34), inset 0 -3px 10px rgba(0,0,0,0.600), 0 12px 24px -14px rgba(0,0,0,0.600)!important}
+html[data-theme="dark"] .plh-btn::after{background:linear-gradient(90deg, rgba(255,255,255,0.000), rgba(255,255,255,0.100), rgba(255,255,255,0.000))!important}
+html[data-theme="dark"] .plh-btn-primary{box-shadow:inset 0 0 0 1px rgba(196,181,253,.55), inset 0 1px 0 rgba(255,255,255,.45), 0 16px 30px -14px rgba(0,0,0,0.600), 0 0 34px -10px rgba(0,0,0,0.600)!important}
+html[data-theme="dark"] .plh-btn-ghost{box-shadow:inset 0 0 0 1px rgba(255,255,255,.14), inset 0 1px 0 rgba(255,255,255,.18), 0 12px 24px -16px rgba(0,0,0,0.600)!important}
+html[data-theme="dark"] .plh-tile .plh-ti{box-shadow:inset 0 1px 0 rgba(255,255,255,.3), 0 0 20px -10px var(--tc, rgba(0,0,0,0.600))!important}
+html[data-theme="dark"] .plh-tile .plh-num{background:linear-gradient(180deg, #182233, #ffd66b 42%, #e8a233 70%, #1b2637)!important}
+html[data-theme="dark"] .plh-hl{box-shadow:var(--plh-rim), var(--plh-shadow), 0 0 40px -22px var(--hc, rgba(0,0,0,0.600))!important}
+html[data-theme="dark"] .plh-checkin{border:1px solid rgba(255,255,255,0.200)!important}
+html[data-theme="dark"] .plh-comp::after{background:linear-gradient(90deg, rgba(255,255,255,0.000), rgba(255,255,255,0.045), rgba(255,255,255,0.000))!important}
+html[data-theme="dark"] .plh-comp-prize{background:linear-gradient(180deg, #182233, #ffd66b 45%, #e8a233 72%, #1b2637)!important}
+html[data-theme="dark"] .plh-rk.r1{background:linear-gradient(180deg, #1b2637, #ffd66b 50%, #c98a1b)!important}
+html[data-theme="dark"] .plh-rk.r2{color:#e8eef7!important;background:linear-gradient(180deg, #182233, #243146 50%, #6b768f)!important}
+html[data-theme="dark"] .plh-rk.r3{color:#e8eef7!important;background:linear-gradient(180deg, #1f2b3d, #d98a4b 50%, #8a4a1c)!important}
+html[data-theme="dark"] .plh-news-thumb{box-shadow:inset 0 0 0 1px rgba(255,255,255,.08), 0 0 22px -12px rgba(0,0,0,0.600)!important}
+html[data-theme="dark"] .plh-frow em{color:#a9bad0!important}
+html[data-theme="dark"] .plh-drawer .plh-drawer-name{background:linear-gradient(180deg, #141d2c 20%, #1f2b3d 100%)!important}
+html[data-theme="dark"] .plh-drawer .plh-drawer-sub{color:#a9bad0!important}
+html[data-theme="dark"] .plh-drawer .drawer-item.active{box-shadow:inset 0 1px 0 rgba(255,255,255,.22), 0 0 26px -12px rgba(0,0,0,0.600)!important}
+html[data-theme="dark"] .plh-hero::after{background:linear-gradient(90deg, rgba(255,255,255,0.000), rgba(255,255,255,0.056) 45%, rgba(255,255,255,0.017) 62%, rgba(255,255,255,0.000))!important}
+html[data-theme="dark"] html,html[data-theme="dark"] body{background:#182233!important;color:#e8eef7!important}
+html[data-theme="dark"] body::before{background:radial-gradient(ellipse 70% 30% at 50% 0%,rgba(61,145,238,.13),transparent 70%),linear-gradient(180deg,#182233,#182233)!important}
+html[data-theme="dark"] .plh-side{background:linear-gradient(180deg,#141d2c 0%,#182233 100%)!important;border-right:1px solid #2c3a51!important;box-shadow:8px 0 34px rgba(0,0,0,0.220)!important}
+html[data-theme="dark"] .plh-brand{border-bottom-color:#2c3a51!important;color:#93a6bd!important}
+html[data-theme="dark"] .plh-nav .nav-tab{color:#a7b8cd!important}
+html[data-theme="dark"] .plh-nav .nav-tab:hover{background:#182233!important;color:#8fc4ff!important;background:linear-gradient(100deg,#1b2637,#182233)!important;color:#8fc4ff!important;border:1px solid #2c3a51!important;box-shadow:inset 3px 0 #2688e8,0 5px 15px rgba(0,0,0,0.220)!important}
+html[data-theme="dark"] .plh-nav .nav-tab.active svg{color:#a9bad0!important}
+html[data-theme="dark"] .plh-side-wallet{background:linear-gradient(135deg,#182233,#141d2c)!important;border:1px solid #2c3a51!important;box-shadow:0 8px 22px rgba(0,0,0,0.220)!important}
+html[data-theme="dark"] .plh-side-wallet .plh-wallet-top b,html[data-theme="dark"] .plh-side-wallet .plh-wallet-hint{color:#f0c976!important}
+html[data-theme="dark"] .plh-side-wallet .wallet-pill{background:#141d2c!important;color:#f0c976!important;border-color:#2c3a51!important}
+html[data-theme="dark"] .plh-side-user{border-top-color:#2c3a51!important}
+html[data-theme="dark"] .plh-side-user .plh-who #topUserName{color:#e4ecf7!important;background:rgba(255,255,255,0.100)!important;border:1px solid #2c3a51!important;box-shadow:0 9px 28px rgba(0,0,0,0.220)!important}
+html[data-theme="dark"] .plh-search{background:#182233!important;border:1px solid #2c3a51!important}
+html[data-theme="dark"] .plh-search>svg,html[data-theme="dark"] .plh-search>i{color:#8fc4ff!important}
+html[data-theme="dark"] .plh-search input{color:#e4ecf7!important;color:#8fa2ba!important}
+html[data-theme="dark"] .plh-iconbtn{background:#182233!important;color:#bfd2e8!important;border:1px solid #2c3a51!important}
+html[data-theme="dark"] .plh-iconbtn.gold{color:#f2c46a!important;background:#182233!important;border-color:#2c3a51!important;border:1px solid #2c3a51!important;box-shadow:0 18px 42px rgba(0,0,0,0.286)!important;text-shadow:0 3px 20px rgba(0,0,0,0.528)!important}
+html[data-theme="dark"] .sec-head{border-bottom-color:#2c3a51!important}
+html[data-theme="dark"] .sec-title{color:#e4ecf7!important}
+html[data-theme="dark"] .card,html[data-theme="dark"] .plh-card,html[data-theme="dark"] .stat-card,html[data-theme="dark"] .panel,html[data-theme="dark"] .match-card,html[data-theme="dark"] .player-card,html[data-theme="dark"] .comp-card,html[data-theme="dark"] .admin-card{background:#141d2c!important;color:#e8eef7!important;border:1px solid #2c3a51!important;box-shadow:0 8px 24px rgba(0,0,0,0.220)!important}
+html[data-theme="dark"] .card p,html[data-theme="dark"] .plh-card p,html[data-theme="dark"] .muted,html[data-theme="dark"] .small-muted{color:#9fb0c6!important}
+html[data-theme="dark"] input,html[data-theme="dark"] select,html[data-theme="dark"] textarea{background:#182233!important;color:#e8eef7!important;border:1px solid #2c3a51!important}
+html[data-theme="dark"] label{color:#cbd5e1!important}
+html[data-theme="dark"] .btn-emerald,html[data-theme="dark"] .btn-primary{box-shadow:0 7px 18px rgba(0,0,0,0.440)!important}
+html[data-theme="dark"] .btn-ghost{color:#cbd5e1!important;background:#182233!important;border:1px solid #2c3a51!important}
+html[data-theme="dark"] .drawer,html[data-theme="dark"] .chat-drawer{background:#141d2c!important;color:#e8eef7!important;border-color:#2c3a51!important;box-shadow:0 20px 55px rgba(0,0,0,0.396)!important}
+html[data-theme="dark"] .drawer-head,html[data-theme="dark"] .chat-head{border-bottom:1px solid #2c3a51!important}
+html[data-theme="dark"] .drawer-item{color:#cbd5e1!important;background:#182233!important;color:#cbd5e1!important}
+html[data-theme="dark"] #globalSearchResults{background:#141d2c!important;border:1px solid #2c3a51!important;color:#e8eef7!important;box-shadow:0 18px 40px rgba(0,0,0,0.308)!important;background:#141d2c!important;color:#e8eef7!important;border:1px solid #2c3a51!important;box-shadow:0 24px 70px rgba(0,0,0,0.484)!important}
+html[data-theme="dark"] hr{border-color:#2c3a51!important}
+html[data-theme="dark"] table{color:#cbd5e1!important}
+html[data-theme="dark"] th{background:#182233!important;color:#cbd5e1!important}
+html[data-theme="dark"] td{border-color:#2c3a51!important}
+html[data-theme="dark"] .plh-gate-prog .bar{background:rgba(255,255,255,0.036)!important}
+html[data-theme="dark"] .plh-gate-chip{background:rgba(255,255,255,0.020)!important}
+html[data-theme="dark"] .plh-gate-chip.on{border-color:rgba(255,255,255,0.200)!important}
+html[data-theme="dark"] .plh-newsx-box{box-shadow:0 24px 60px -24px rgba(0,0,0,0.600)!important}
+html[data-theme="dark"] .plh-newsx-x{background:rgba(255,255,255,0.020)!important}
+html[data-theme="dark"] .plh-newsx-item{background:rgba(255,255,255,0.013)!important}
+html[data-theme="dark"] .plh-newsx-btn{color:#e8eef7!important}
+html[data-theme="dark"] .plh-newsx-btn.ghost{background:rgba(255,255,255,0.022)!important}
+html[data-theme="dark"] .plh-newsx-pick{background:rgba(255,255,255,0.014)!important}
+html[data-theme="dark"] .plh-gate-box{box-shadow:0 24px 60px -24px rgba(0,0,0,0.600)!important}
+html[data-theme="dark"] .plh-gate-sec{background:rgba(255,255,255,0.006)!important}
+html[data-theme="dark"] .plh-gate-sec-h span{background:rgba(255,255,255,0.020)!important}
+html[data-theme="dark"] .plh-gate-group{background:rgba(255,255,255,0.008)!important}
+html[data-theme="dark"] .plh-gate-clip{background:rgba(255,255,255,0.011)!important}
+html[data-theme="dark"] .vg-adm-set label{color:#a9bad0!important}
+html[data-theme="dark"] .vg-adm-set input[type=number]{border:1px solid #2c3a51!important}
+html[data-theme="dark"] .vg-adm-hint{color:#a9bad0!important}
+html[data-theme="dark"] .vg-adm-h{color:#e8eef7!important}
+html[data-theme="dark"] .vg-adm-row{background:#182233!important;border:1px solid #2c3a51!important}
+html[data-theme="dark"] .vg-adm-nm{color:#e8eef7!important}
+html[data-theme="dark"] .vg-adm-nm span{color:#a9bad0!important}
+html[data-theme="dark"] #presenceBox .plh-pres-row{background:#182233!important;border:1px solid #2c3a51!important}
+html[data-theme="dark"] #presenceBox .plh-pres-nm b{color:#eaf0f8!important}
+html[data-theme="dark"] #presenceBox .plh-pres-nm span{color:#a9bad0!important}
+html[data-theme="dark"] #presenceBox .plh-pres-tags .badge-red{color:#cbd5e1!important}
+html[data-theme="dark"] #presenceBox .plh-pres-tags .badge-gold{color:#a9bad0!important}
+html[data-theme="dark"] #presenceBox .plh-pres-tags .badge-emerald{color:#cbd5e1!important}
+html[data-theme="dark"] .plh-gate-retry{background:rgba(255,255,255,0.022)!important}
+html[data-theme="dark"] .plh-quota-banner{box-shadow:0 10px 30px rgba(0,0,0,0.600)!important}
+html[data-theme="dark"] .plh-verline{background:rgba(255,255,255,0.011)!important}
+html[data-theme="dark"] #statsSec table > #statsTableBody > tr > td{color:#a9bad0!important}
+html[data-theme="dark"] #legendsSec div.team-cell > div > div > span{color:#cbd5e1!important}
+html[data-theme="dark"] #packsSec div.notif-card.comp > div > div > span{color:#a9bad0!important}
+html[data-theme="dark"] #statsSec #cmpResultBox > div.grid-2 > div > div{color:#a9bad0!important}
+html[data-theme="dark"] #profileSec div > div.field > div > #saveMyPinBtn{color:#cbd5e1!important}
+html[data-theme="dark"] #storeSec div.notif-card.result > div > div > span{color:#a9bad0!important}
+html[data-theme="dark"] #packsSec div.notif-card.request > div > div > span{color:#e8eef7!important}
+html[data-theme="dark"] #statsSec div.plh-main > #statsSec > div.panel > h4{color:#a9bad0!important}
+html[data-theme="dark"] #storeSec div.notif-card.request > div > div > span{color:#e8eef7!important}
+html[data-theme="dark"] #profileSec #memberRecordContent > div > div > strong{color:#a9bad0!important}
+html[data-theme="dark"] #profileSec div > div > div > span.badge.badge-emerald{color:#cbd5e1!important}
+html[data-theme="dark"] #legendsSec div.team-cell > div > div > span.title-chip{color:#cbd5e1!important}
+html[data-theme="dark"] #profileSec div.grid-2 > div > #myOwnedFramesWrap > div{color:#a9bad0!important}
+html[data-theme="dark"] #storeSec #walletBody > tr > td > span.badge.badge-gold{color:#a9bad0!important}
+html[data-theme="dark"] #legendsSec div.team-cell > div > div > span.bounty-chip{color:#e8eef7!important}
+html[data-theme="dark"] #notifsSec #notifsList > div.notif-card.comp > div > div{color:#a9bad0!important}
+html[data-theme="dark"] #storeSec #storeItemsGrid > div.comp-card > div > strong{color:#a9bad0!important}
+html[data-theme="dark"] #notifsSec #notifsList > div.notif-card.match > div > div{color:#a9bad0!important}
+html[data-theme="dark"] #legendsSec div.comp-card.seasonal-scope > div > div > div{color:#a9bad0!important}
+html[data-theme="dark"] #notifsSec #notifsList > div.notif-card.points > div > div{color:#a9bad0!important}
+html[data-theme="dark"] #notifsSec #notifsList > div.notif-card.result > div > div{color:#a9bad0!important}
+html[data-theme="dark"] #notifsSec #notifsList > div.notif-card.request > div > div{color:#a9bad0!important}
+html[data-theme="dark"] #notifsSec div.panel > div.sec-head > div > #clearNotifsBtn{color:#e8eef7!important}
+html[data-theme="dark"] #matchesSec div.panel > div > div.tabs-inline > #mTabCompBtn{color:#e8eef7!important}
+html[data-theme="dark"] #storeSec #pointsLogList > div.notif-card.result > div > div{color:#a9bad0!important}
+html[data-theme="dark"] #storeSec #pointsLogList > div.notif-card.request > div > div{color:#a9bad0!important}
+html[data-theme="dark"] #adminSec #adminOrdersList > div.notif-card.result > div > div{color:#a9bad0!important}
+html[data-theme="dark"] #storeSec #storeSec > div.panel > div.sec-head > #playersCount{color:#cbd5e1!important}
+html[data-theme="dark"] #legendsSec div.plh-main > #legendsSec > div.legends-hero > div{color:#a9bad0!important}
+html[data-theme="dark"] #matchesSec #matchesSec > div.panel > div > #openFriendlyReqBtn{color:#e8eef7!important}
+html[data-theme="dark"] #adminSec #aTabInbox > div.panel > div.sec-head > #reqCountBadge{color:#e8eef7!important}
+html[data-theme="dark"] #compsSec div.panel > #compsGrid > div.comp-card > div.prize-box{color:#a9bad0!important}
+html[data-theme="dark"] #homeSec div.plh-main > #activeCompBar > div > #openActiveCupBtn{color:#cbd5e1!important}
+html[data-theme="dark"] #adminSec div.plh-main > #activeCompBar > div > #openActiveCupBtn{color:#cbd5e1!important}
+html[data-theme="dark"] #compsSec div.plh-main > #activeCompBar > div > #openActiveCupBtn{color:#cbd5e1!important}
+html[data-theme="dark"] #packsSec #packsSec > div.panel > div.sec-head > #packsCountBadge{color:#cbd5e1!important}
+html[data-theme="dark"] #packsSec div.plh-main > #activeCompBar > div > #openActiveCupBtn{color:#cbd5e1!important}
+html[data-theme="dark"] #statsSec div.plh-main > #activeCompBar > div > #openActiveCupBtn{color:#cbd5e1!important}
+html[data-theme="dark"] #storeSec div.panel > #framesShopGrid > div.frame-shop-card > div{color:#a9bad0!important}
+html[data-theme="dark"] #storeSec div.plh-main > #activeCompBar > div > #openActiveCupBtn{color:#cbd5e1!important}
+html[data-theme="dark"] #compsSec div.sec-head > div > div.tabs-inline > #compsScopeAllBtn{color:#e8eef7!important}
+html[data-theme="dark"] #homeSec section.plh-panel > div.plh-phead > div.plh-ptitle > span{color:#e8eef7!important}
+html[data-theme="dark"] #notifsSec div.plh-main > #activeCompBar > div > #openActiveCupBtn{color:#cbd5e1!important}
+html[data-theme="dark"] #profileSec #memberRecordContent > div > div > button.btn.btn-gold{color:#cbd5e1!important}
+html[data-theme="dark"] #trophySec div.plh-main > #activeCompBar > div > #openActiveCupBtn{color:#cbd5e1!important}
+html[data-theme="dark"] #trophySec div.trh-grid > div.trh-slot > div.trh-card > span.trh-x{color:#cbd5e1!important}
+html[data-theme="dark"] #legendsSec div.plh-main > #activeCompBar > div > #openActiveCupBtn{color:#cbd5e1!important}
+html[data-theme="dark"] #matchesSec div.plh-main > #activeCompBar > div > #openActiveCupBtn{color:#cbd5e1!important}
+html[data-theme="dark"] #profileSec div.plh-main > #activeCompBar > div > #openActiveCupBtn{color:#cbd5e1!important}
+html[data-theme="dark"] #adminSec #aTabInbox > div.panel > div.sec-head > #orderPendingBadge{color:#cbd5e1!important}
+html[data-theme="dark"] #matchesSec #compMatchesView > div.panel > div.sec-head > #doneCount{color:#cbd5e1!important}
+html[data-theme="dark"] #standingsSec div.plh-main > #activeCompBar > div > #openActiveCupBtn{color:#cbd5e1!important}
+html[data-theme="dark"] #trophySec div.plh-main > #trophySec > div.trh-head > #trhTopCupCount{color:#cbd5e1!important}
+html[data-theme="dark"] #compsSec div.sec-head > div > div.tabs-inline > #compsFilterActiveBtn{color:#e8eef7!important}
+html[data-theme="dark"] #notifsSec #notifsList > div.notif-card.request > div > div.notif-time{color:#a9bad0!important}
+html[data-theme="dark"] #profileSec #myProfileEditBox > div.grid-2 > div > #saveMySquadInfoBtn{color:#e8eef7!important}
+html[data-theme="dark"] #storeSec #storeSec > div.panel > div.sec-head > span.badge.badge-gold{color:#cbd5e1!important}
+html[data-theme="dark"] #packsSec #packHistoryList > div.notif-card.comp > div > div.notif-time{color:#a9bad0!important}
+html[data-theme="dark"] #storeSec #storeItemsGrid > div.comp-card > div > button.btn.btn-danger{color:#e8eef7!important}
+html[data-theme="dark"] #storeSec #storeItemsGrid > div.comp-card > div > span.badge.badge-gold{color:#cbd5e1!important}
+html[data-theme="dark"] #legendsSec #legendsSec > #legendsRecordsGrid > div.legends-throne > div{color:#a9bad0!important}
+html[data-theme="dark"] #legendsSec #legendsSec > div.panel > div.sec-head > #closedSeasonsCount{color:#cbd5e1!important}
+html[data-theme="dark"] #notifsSec div.plh-main > #notifsSec > #adminAnnouncePanel > #sendAnnBtn{color:#cbd5e1!important}
+html[data-theme="dark"] #profileSec #profileSec > #memberRecordPanel > #memberRecordContent > h4{color:#a9bad0!important}
+html[data-theme="dark"] #storeSec #pointsLogList > div.notif-card.request > div > div.notif-time{color:#a9bad0!important}
+html[data-theme="dark"] #storeSec #storeItemsGrid > div.comp-card > div > button.btn.btn-emerald{color:#e8eef7!important}
+html[data-theme="dark"] #homeSec div.plh-row-hero > div.plh-tiles > div.plh-tile.v3 > div.plh-lbl{color:#a9bad0!important}
+html[data-theme="dark"] #homeSec div.plh-row-hero > div.plh-tiles > div.plh-tile.v4 > div.plh-lbl{color:#a9bad0!important}
+html[data-theme="dark"] #homeSec div.plh-row-hl > div.plh-hl.c-emerald > #checkinDots > div.c-day{color:#e8eef7!important}
+html[data-theme="dark"] #storeSec #storeSec > div.panel > div.sec-head > span.badge.badge-emerald{color:#cbd5e1!important}
+html[data-theme="dark"] #packsSec #packHistoryList > div.notif-card.request > div > div.notif-time{color:#a9bad0!important}
+html[data-theme="dark"] #storeSec div.panel > #framesShopGrid > div.frame-shop-card.equipped > div{color:#cbd5e1!important}
+html[data-theme="dark"] #storeSec div.panel > #storeItemsGrid > div.comp-card > button.btn.btn-gold{color:#cbd5e1!important}
+html[data-theme="dark"] #compsSec #compsGrid > div.comp-card > div.comp-meta > span.badge.badge-gold{color:#cbd5e1!important}
+html[data-theme="dark"] #homeSec #homeSec > div.plh-row-hl > div.plh-hl.c-emerald > div.plh-hl-label{color:#e8eef7!important}
+html[data-theme="dark"] #statsSec div.panel > #statsHeroGrid > div.stat-hero.red > div.stat-hero-val{color:#a9bad0!important}
+html[data-theme="dark"] #compsSec #compsGrid > div.comp-card > div.comp-actions > button.btn.btn-cyan{color:#cbd5e1!important}
+html[data-theme="dark"] #compsSec #compsGrid > div.comp-card > div.comp-actions > button.btn.btn-gold{color:#cbd5e1!important}
+html[data-theme="dark"] #legendsSec #legendsSec > div.panel > div.sec-head > span.badge.badge-emerald{color:#cbd5e1!important}
+html[data-theme="dark"] #legendsSec #seasonsArchiveList > div.comp-card.seasonal-scope > div > strong{color:#a9bad0!important}
+html[data-theme="dark"] #compsSec #compsGrid > div.comp-card > div.comp-actions > button.btn.btn-ghost{color:#a9bad0!important}
+html[data-theme="dark"] #homeSec div.plh-row-bot > section.plh-panel > div.plh-phead > button.plh-link{color:#e8eef7!important}
+html[data-theme="dark"] #homeSec div.plh-row-mid > section.plh-panel > div.plh-phead > button.plh-link{color:#e8eef7!important}
+html[data-theme="dark"] #statsSec div.panel > #statsHeroGrid > div.stat-hero.clean > div.stat-hero-val{color:#a9bad0!important}
+html[data-theme="dark"] #compsSec #compsGrid > div.comp-card > div.comp-meta > span.badge.badge-emerald{color:#cbd5e1!important}
+html[data-theme="dark"] #profileSec div > #myOwnedFramesWrap > #myOwnedFramesList > button.btn.btn-gold{color:#cbd5e1!important}
+html[data-theme="dark"] #statsSec div.panel > #statsHeroGrid > div.stat-hero.attack > div.stat-hero-val{color:#a9bad0!important}
+html[data-theme="dark"] #statsSec div.panel > #statsHeroGrid > div.stat-hero.purple > div.stat-hero-val{color:#a9bad0!important}
+html[data-theme="dark"] #notifsSec div.panel > #notifsList > div.notif-card.comp > button.btn.btn-danger{color:#e8eef7!important}
+html[data-theme="dark"] #statsSec div.panel > #statsHeroGrid > div.stat-hero.defense > div.stat-hero-val{color:#a9bad0!important}
+html[data-theme="dark"] #notifsSec div.panel > #notifsList > div.notif-card.match > button.btn.btn-danger{color:#e8eef7!important}
+html[data-theme="dark"] #storeSec div.panel > #framesShopGrid > div.frame-shop-card > button.btn.btn-gold{color:#e8eef7!important}
+html[data-theme="dark"] #homeSec div.plh-row-mid > section.plh-panel > div.plh-phead > #homeTop5ScopeBadge{color:#e8eef7!important}
+html[data-theme="dark"] #notifsSec div.panel > #notifsList > div.notif-card.points > button.btn.btn-danger{color:#e8eef7!important}
+html[data-theme="dark"] #notifsSec div.panel > #notifsList > div.notif-card.result > button.btn.btn-danger{color:#e8eef7!important}
+html[data-theme="dark"] #notifsSec div.panel > #notifsList > div.notif-card.request > button.btn.btn-danger{color:#e8eef7!important}
+html[data-theme="dark"] #profileSec #memberRecordPanel > #memberRecordContent > div > span.badge.badge-gold{color:#cbd5e1!important}
+html[data-theme="dark"] #storeSec div.panel > #framesShopGrid > div.frame-shop-card > span.badge.badge-gold{color:#cbd5e1!important}
+html[data-theme="dark"] #legendsSec #legendsFinalsArena > div.final-arena-card > div > button.btn.btn-emerald{color:#e8eef7!important}
+html[data-theme="dark"] #profileSec #profileSec > #myProfileEditBox > div.sec-head > span.badge.badge-emerald{color:#cbd5e1!important}
+html[data-theme="dark"] #legendsSec #legendsPlayersGrid > div.legend-player-card > div > span.badge.badge-gold{color:#cbd5e1!important}
+html[data-theme="dark"] #legendsSec #legendsFinalsArena > div.final-arena-card > div > span.badge.badge-emerald{color:#a9bad0!important}
+html[data-theme="dark"] #legendsSec #seasonsArchiveList > div.comp-card.seasonal-scope > div.prize-box > strong{color:#a9bad0!important}
+html[data-theme="dark"] #profileSec #memberRecordContent > div.match-card > div.match-top > span.badge.badge-red{color:#e8eef7!important}
+html[data-theme="dark"] #profileSec #memberRecordContent > div.match-card > div.match-top > span.badge.badge-gold{color:#cbd5e1!important}
+html[data-theme="dark"] #legendsSec div.panel > #seasonsArchiveList > div.comp-card.seasonal-scope > div.prize-box{color:#a9bad0!important}
+html[data-theme="dark"] #profileSec #memberRecordContent > div.match-card > div.match-top > span.badge.badge-emerald{color:#cbd5e1!important}
+html[data-theme="dark"] #storeSec div.panel > #framesShopGrid > div.frame-shop-card.equipped > button.btn.btn-emerald{color:#cbd5e1!important}
+html[data-theme="dark"] #storeSec div.panel > #framesShopGrid > div.frame-shop-card.equipped > span.badge.badge-emerald{color:#cbd5e1!important}
+html[data-theme="dark"] #storeSec .btn-danger,html[data-theme="dark"] .frame-shop-card .btn-danger{color:#e8eef7!important}
+html[data-theme="dark"] #legendsSec #closedSeasonsCount{color:#cbd5e1!important}
+html[data-theme="dark"] #legendsSec div.prize-box{color:#cbd5e1!important}
+html[data-theme="dark"] #legendsSec div.prize-box strong{color:#cbd5e1!important}
+html[data-theme="dark"] #notifsSec .notif-card > div > div{color:#a9bad0!important}
+html[data-theme="dark"] #cupModal .badge-purple{color:#cbd5e1!important}
+html[data-theme="dark"] #cupModal .badge-emerald{color:#cbd5e1!important}
+html[data-theme="dark"] #cupModal .badge-gold{color:#cbd5e1!important}
+html[data-theme="dark"] #cupModal .badge-red{color:#e8eef7!important}
+html[data-theme="dark"] #cupModal .prize-box{color:#cbd5e1!important}
+html[data-theme="dark"] #profileSec .badge-purple,html[data-theme="dark"] #memberRecordPanel .badge-purple{color:#cbd5e1!important}
+html[data-theme="dark"] #profileSec .badge-gold,html[data-theme="dark"] #memberRecordPanel .badge-gold{color:#cbd5e1!important}
+html[data-theme="dark"] #cupModal .podium-box.p1 .badge{color:#cbd5e1!important}
+html[data-theme="dark"] #cupModal .podium-box.p1 strong{color:#e8eef7!important}
+html[data-theme="dark"] #cupModal .podium-box.p1{border-color:rgba(255,255,255,0.200)!important}
+html[data-theme="dark"] #cupModal .podium-box.p1 span[style*="6b5302"]{color:#cbd5e1!important}
+html[data-theme="dark"] #drawer .plh-drawer-wallet #drawerName{color:#e8eef7!important}
+html[data-theme="dark"] #drawer .plh-drawer-wallet .wallet-pill{background:#182233!important;color:#cbd5e1!important;border-color:#2c3a51!important}
+html[data-theme="dark"] #drawer .btn-danger{color:#cbd5e1!important}
+html[data-theme="dark"] #trophySec .trh-head-title{color:#e8eef7!important}
+html[data-theme="dark"] #trophySec .trh-cupcount{color:#cbd5e1!important}
+html[data-theme="dark"] input::placeholder,html[data-theme="dark"] textarea::placeholder{color:#a9bad0!important}
+html[data-theme="dark"] #cupModal .tabs-inline .tab-pill{color:#e6edf7!important}
+html[data-theme="dark"] #cupModal .btn.btn-gold{color:#3a2700!important}
+html[data-theme="dark"] .trh-head-title{color:#e6edf7!important}
+html[data-theme="dark"] .plh-drawer-name{color:#a9bad0!important}
+html[data-theme="dark"] #profileSec [style*="color:#6ee7b7"],html[data-theme="dark"] #profileSec [style*="color:#34d399"]{color:#cbd5e1!important}
+html[data-theme="dark"] .btn.btn-danger{background:#1b2637!important;color:#ff9aa4!important;border:1px solid #2c3a51!important}
+html[data-theme="dark"] .btn.btn-ghost{background:#182233!important;color:#c3d3e6!important;border:1px solid #2c3a51!important}
+html[data-theme="dark"] .match-card{color:#e6edf7!important}
+html[data-theme="dark"] .match-top,html[data-theme="dark"] .ht-tag,html[data-theme="dark"] .agg-bar,html[data-theme="dark"] .pen-row{color:#a9bad0!important}
+html[data-theme="dark"] .match-top .badge{color:#cbd5e1!important}
+html[data-theme="dark"] .match-top .badge.badge-gold{color:#cbd5e1!important}
+html[data-theme="dark"] .match-top .badge.badge-emerald{border-color:rgba(255,255,255,0.200)!important;color:#cbd5e1!important}
+html[data-theme="dark"] .match-top .badge.badge-clasico{border-color:#2c3a51!important;color:#cbd5e1!important}
+html[data-theme="dark"] .match-top .badge.badge-peak{border-color:#2c3a51!important;color:#cbd5e1!important}
+html[data-theme="dark"] .sec-head .badge{color:#cbd5e1!important}
+html[data-theme="dark"] .sec-head .badge.badge-emerald{border-color:rgba(255,255,255,0.200)!important;color:#cbd5e1!important}
+html[data-theme="dark"] .sec-head .badge.badge-gold{color:#cbd5e1!important}
+html[data-theme="dark"] .sec-head .badge.badge-purple{color:#cbd5e1!important}
+html[data-theme="dark"] td,html[data-theme="dark"] th{border-color:#2c3a51!important}
+html[data-theme="dark"] .notif-card{color:#e6edf7!important}
+html[data-theme="dark"] .notif-card [style*="color:#34d399"]{color:#cbd5e1!important}
+html[data-theme="dark"] .notif-card [style*="color:#fca5a5"]{color:#cbd5e1!important}
+html[data-theme="dark"] .notif-card [style*="color:#fcd34d"]{color:#cbd5e1!important}
+html[data-theme="dark"] .notif-card [style*="color:#38bdf8"]{color:#cbd5e1!important}
+html[data-theme="dark"] .notif-time{color:#a9bad0!important}
+html[data-theme="dark"] input::placeholder,html[data-theme="dark"] textarea::placeholder{color:#a9bad0!important;color:#a9bad0!important}
+html[data-theme="dark"] #profileSec.sec{box-shadow:inset 0 1px 0 rgba(255,255,255,.07), 0 18px 40px -26px rgba(0,0,0,0.600)!important}
+html[data-theme="dark"] .cab-head-title{color:#e8eef7!important}
+html[data-theme="dark"] .cab-head-title svg{color:#cbd5e1!important}
+html[data-theme="dark"] .cab-count{color:#cbd5e1!important;border:1px solid rgba(255,255,255,0.200)!important}
+html[data-theme="dark"] #cabinetSec .cab-zoombtn{color:#cbd5e1!important;background:linear-gradient(180deg, #141d2c, #1b2637)!important;border:1px solid rgba(255,255,255,0.200)!important;box-shadow:0 4px 12px -6px rgba(0,0,0,0.600)!important}
+html[data-theme="dark"] .cab-who{color:#cbd5e1!important}
+html[data-theme="dark"] .cab-who b{color:#e8eef7!important}
+html[data-theme="dark"] .cab-room{box-shadow:0 22px 46px -24px rgba(0,0,0,0.600), inset 0 1px 0 rgba(255,255,255,0.07), inset 0 0 70px rgba(245,158,11,0.07)!important}
+html[data-theme="dark"] .cab-board{background:linear-gradient(180deg, #1f2b3d, #e3a92f 44%, #a9741a 100%)!important;box-shadow:0 7px 16px rgba(0,0,0,0.600), 0 0 14px rgba(245,158,11,0.32), inset 0 1px 0 rgba(255,255,255,0.75)!important}
+html[data-theme="dark"] .cab-empty-note{color:#a9bad0!important}
+html[data-theme="dark"] .cab-openbtn{box-shadow:0 14px 30px -18px rgba(0,0,0,0.600), inset 0 1px 0 rgba(255,255,255,0.06)!important}
+html[data-theme="dark"] .cab-zoom-close{background:rgba(255,255,255,0.025)!important}
+html[data-theme="dark"] .cab-detail-card{box-shadow:0 30px 70px rgba(0,0,0,0.600)!important}
+html[data-theme="dark"] .cab-detail-rule{background:rgba(255,255,255,0.014)!important}
+html[data-theme="dark"] #cabinetSec .cab-detail-close{color:#e8eef7!important}
+html[data-theme="dark"] .plh-brow .title-chip{box-shadow:0 1px 6px rgba(0,0,0,0.600), inset 0 1px 0 rgba(255,255,255,.5)!important}
+html[data-theme="dark"] #legendsSec div.team-cell > div > div > span.plh-nm-line > span.title-chip{color:#cbd5e1!important}
+html[data-theme="dark"] #legendsSec div.team-cell > div > div > span.plh-nm-line > span.bounty-chip{color:#e8eef7!important}
+html[data-theme="dark"] .plh-nm-line > .title-chip{box-shadow:0 1px 6px rgba(0,0,0,0.600), inset 0 1px 0 rgba(255,255,255,.5)!important}
+html[data-theme="dark"] .plh-nm-line > .bounty-chip{background:linear-gradient(135deg,#1f2b3d 0%,#f79b6b 45%,#ef4444 100%)!important;color:#e8eef7!important;box-shadow:0 1px 6px rgba(0,0,0,0.600), inset 0 1px 0 rgba(255,255,255,.55)!important;background:linear-gradient(135deg,#1f2b3d 0%,#f79b6b 45%,#ef4444 100%)!important;color:#e8eef7!important;box-shadow:0 1px 6px rgba(0,0,0,0.600), inset 0 1px 0 rgba(255,255,255,.55)!important}
+html[data-theme="dark"] .cl-hero{border:1px solid #2c3a51!important;box-shadow:0 16px 36px rgba(0,0,0,0.396)!important}
+html[data-theme="dark"] .cl-eyebrow{background:rgba(255,255,255,0.045)!important}
+html[data-theme="dark"] .cl-hero h2{text-shadow:0 3px 16px rgba(0,0,0,0.600)!important}
+html[data-theme="dark"] .cl-pill{background:rgba(255,255,255,0.039)!important}
+html[data-theme="dark"] .cl-pill.open{border-color:#2c3a51!important;color:#e8eef7!important}
+html[data-theme="dark"] .cl-pill.closed{border-color:#2c3a51!important;color:#e8eef7!important}
+html[data-theme="dark"] .cl-pill.done{border-color:#2c3a51!important;color:#e8eef7!important}
+html[data-theme="dark"] .cl-btn-ghost{background:rgba(255,255,255,0.045)!important}
+html[data-theme="dark"] .cl-btn-blue{box-shadow:0 8px 20px rgba(0,0,0,0.528)!important}
+html[data-theme="dark"] .cl-btn-soft{background:#182233!important;color:#c3d3e6!important;border:1px solid #2c3a51!important}
+html[data-theme="dark"] .cl-btn-red{background:#1b2637!important;color:#ff9aa4!important;border:1px solid #2c3a51!important}
+html[data-theme="dark"] .cl-tab{background:#141d2c!important;border:1px solid #2c3a51!important;color:#cbd5e1!important;box-shadow:0 6px 16px rgba(0,0,0,0.220)!important}
+html[data-theme="dark"] .cl-tab.active{background:linear-gradient(160deg,#141d2c,#182233)!important;border-color:#2c3a51!important;color:#cbd5e1!important;box-shadow:0 10px 24px rgba(0,0,0,0.308),inset 0 0 0 1px #cbe4fb!important}
+html[data-theme="dark"] .cl-tab.active b{color:#cbd5e1!important}
+html[data-theme="dark"] .cl-tab .cl-tab-ico{color:#a9bad0!important}
+html[data-theme="dark"] .cl-tab.active .cl-tab-ico{color:#cbd5e1!important}
+html[data-theme="dark"] .cl-winner{background:linear-gradient(150deg,#182233,#182233)!important;border:1px solid #2c3a51!important;box-shadow:0 10px 26px rgba(0,0,0,0.220)!important}
+html[data-theme="dark"] .cl-winner-top{color:#cbd5e1!important}
+html[data-theme="dark"] .cl-winner-item{background:#141d2c!important;border:1px solid #2c3a51!important}
+html[data-theme="dark"] .cl-winner-item .cl-wname{color:#e8eef7!important}
+html[data-theme="dark"] .cl-winner-item .cl-wsub{color:#cbd5e1!important}
+html[data-theme="dark"] .cl-card{background:#141d2c!important;border:1px solid #2c3a51!important;box-shadow:0 9px 24px rgba(0,0,0,0.220)!important}
+html[data-theme="dark"] .cl-thumb .clp-ic{background:rgba(255,255,255,0.039)!important}
+html[data-theme="dark"] .clp-ic{background:rgba(255,255,255,0.045)!important}
+html[data-theme="dark"] .clp-seek::-webkit-slider-runnable-track{background:linear-gradient(to left,#fbbf24 var(--p,0%),rgba(255,255,255,0.084) var(--p,0%))!important}
+html[data-theme="dark"] .clp-seek::-moz-range-track{background:linear-gradient(to left,#fbbf24 var(--p,0%),rgba(255,255,255,0.084) var(--p,0%))!important}
+html[data-theme="dark"] .clp-seek::-webkit-slider-thumb{box-shadow:0 1px 3px rgba(0,0,0,0.600)!important}
+html[data-theme="dark"] .clp-menu{box-shadow:0 14px 34px rgba(0,0,0,0.600)!important}
+html[data-theme="dark"] .clp-menu button:active{background:rgba(255,255,255,0.028)!important}
+html[data-theme="dark"] .cl-play span{background:rgba(255,255,255,0.100)!important;color:#cbd5e1!important;box-shadow:0 8px 22px rgba(0,0,0,0.600)!important}
+html[data-theme="dark"] .cl-type.goal{color:#e8eef7!important}
+html[data-theme="dark"] .cl-av{color:#e8eef7!important;background:linear-gradient(150deg,#1b2637,#243146)!important;border:1px solid #2c3a51!important}
+html[data-theme="dark"] .cl-nm{color:#e8eef7!important}
+html[data-theme="dark"] .cl-sub{color:#a9bad0!important}
+html[data-theme="dark"] .cl-cap{color:#cbd5e1!important}
+html[data-theme="dark"] .cl-votecount{color:#cbd5e1!important;background:#182233!important;border:1px solid #2c3a51!important}
+html[data-theme="dark"] .cl-vote{box-shadow:0 7px 18px rgba(0,0,0,0.484)!important}
+html[data-theme="dark"] .cl-vote.voted{box-shadow:0 7px 18px rgba(0,0,0,0.484)!important}
+html[data-theme="dark"] .cl-vote.mine{background:#1b2637!important;color:#a9bad0!important}
+html[data-theme="dark"] .cl-empty{background:#141d2c!important;border:1px dashed #2c3a51!important;color:#a9bad0!important}
+html[data-theme="dark"] .cl-empty b{color:#e8eef7!important}
+html[data-theme="dark"] .cl-note{color:#a9bad0!important;background:#182233!important;border:1px solid #2c3a51!important}
+html[data-theme="dark"] .cl-note.warn{background:#182233!important;border-color:#2c3a51!important;color:#cbd5e1!important}
+html[data-theme="dark"] .cl-home{border:1px solid #2c3a51!important;box-shadow:0 12px 30px rgba(0,0,0,0.396)!important}
+html[data-theme="dark"] .cl-home-ico{background:rgba(255,255,255,0.045)!important}
+html[data-theme="dark"] .cl-modal{background:#141d2c!important;border:1px solid #2c3a51!important;box-shadow:0 -12px 40px rgba(0,0,0,0.600)!important}
+html[data-theme="dark"] .cl-modal-head h3{color:#e8eef7!important}
+html[data-theme="dark"] .cl-x{background:#182233!important;color:#c3d3e6!important}
+html[data-theme="dark"] .cl-field>label{color:#cbd5e1!important}
+html[data-theme="dark"] .cl-field select,html[data-theme="dark"] .cl-field input[type=text],html[data-theme="dark"] .cl-field input[type=number]{border:1px solid #2c3a51!important;background:#182233!important;color:#e8eef7!important}
+html[data-theme="dark"] .cl-seg button{border:1px solid #2c3a51!important;background:#182233!important;color:#cbd5e1!important}
+html[data-theme="dark"] .cl-seg button.active{background:linear-gradient(135deg,#1b2637,#1b2637)!important;border-color:#2c3a51!important;color:#cbd5e1!important}
+html[data-theme="dark"] .cl-drop{border:2px dashed #2c3a51!important;background:#182233!important}
+html[data-theme="dark"] .cl-drop b{color:#8fc4ff!important}
+html[data-theme="dark"] .cl-drop span{color:#a9bad0!important}
+html[data-theme="dark"] .cl-fileinfo{color:#a9bad0!important}
+html[data-theme="dark"] .cl-prog{background:#1b2637!important}
+html[data-theme="dark"] .cl-tally th{color:#a9bad0!important;border-bottom:1px solid #2c3a51!important}
+html[data-theme="dark"] .cl-tally td{border-bottom:1px solid #2c3a51!important;color:#e8eef7!important}
+html[data-theme="dark"] .cl-tally tr.top td{background:#182233!important}
+html[data-theme="dark"] .cl-round-row{border:1px solid #2c3a51!important;background:#141d2c!important;color:#e8eef7!important}
+html[data-theme="dark"] .cl-round-row .cl-rr-t small{color:#a9bad0!important}
+html[data-theme="dark"] .cl-tally tbody tr,html[data-theme="dark"] .cl-tally tbody tr:nth-child(even),html[data-theme="dark"] .cl-tally tbody tr:nth-child(odd){background:#141d2c!important}
+html[data-theme="dark"] .cl-tally tbody tr.top,html[data-theme="dark"] .cl-tally tbody tr.top:nth-child(even){background:#182233!important}
+html[data-theme="dark"] .cl-tally tbody td{color:#e8eef7!important}
+html[data-theme="dark"] .cl-tally thead th{background:#182233!important;color:#cbd5e1!important}
+html[data-theme="dark"] .cl-tally{border:1px solid #2c3a51!important}
+html[data-theme="dark"] .cl-post-text{color:#e8eef7!important}
+html[data-theme="dark"] .cl-post-img{border:1px solid #2c3a51!important;background:#182233!important}
+html[data-theme="dark"] .cl-react{border:1px solid #2c3a51!important;background:#182233!important}
+html[data-theme="dark"] .cl-react b{color:#c3d3e6!important}
+html[data-theme="dark"] .cl-react.on{background:#1b2637!important;border-color:#2c3a51!important}
+html[data-theme="dark"] .cl-cm-toggle{color:#8fc4ff!important}
+html[data-theme="dark"] .cl-thread{border-top:1px solid #2c3a51!important}
+html[data-theme="dark"] .cl-cm-name{color:#e8eef7!important}
+html[data-theme="dark"] .cl-cm-text{color:#cbd5e1!important}
+html[data-theme="dark"] .cl-cm-form input{border:1px solid #2c3a51!important;background:#182233!important;color:#e8eef7!important}
+html[data-theme="dark"] #clPostText{border:1px solid #2c3a51!important;background:#182233!important;color:#e8eef7!important}
+html[data-theme="dark"] .cl-react2{border:1px solid #2c3a51!important;background:#182233!important}
+html[data-theme="dark"] .cl-react2 b{color:#cbd5e1!important}
+html[data-theme="dark"] .cl-react2.on{background:#182233!important;border-color:#2c3a51!important;background:#141d2c!important;border:1px solid #2c3a51!important;box-shadow:0 10px 24px -12px rgba(0,0,0,0.600)!important}
+html[data-theme="dark"] .gsr-head{border-bottom:1px solid #2c3a51!important;color:#a9bad0!important;background:#182233!important}
+html[data-theme="dark"] .gsr-x{border:1px solid #2c3a51!important;background:#141d2c!important;color:#a9bad0!important}
+html[data-theme="dark"] .gsr-row{border:1px solid #2c3a51!important;background:#141d2c!important}
+html[data-theme="dark"] .gsr-row:active{background:#182233!important}
+html[data-theme="dark"] .gsr-main b{color:#e8eef7!important}
+html[data-theme="dark"] .gsr-main small{color:#a9bad0!important}
+html[data-theme="dark"] .gsr-empty{color:#cbd5e1!important}
+html[data-theme="dark"] .gsr-empty b{color:#e8eef7!important}
+html[data-theme="dark"] .pts-chip.admin-chip{background:linear-gradient(135deg,#1b2637,#1f2b3d)!important;border:1px solid #2c3a51!important;color:#e8eef7!important;box-shadow:0 2px 10px -4px rgba(0,0,0,0.600),inset 0 1px 0 rgba(255,255,255,.7)!important}
+html[data-theme="dark"] .cl-more{box-shadow:0 3px 10px rgba(0,0,0,0.600)!important}
+html[data-theme="dark"] .plh-sheet{box-shadow:0 -18px 50px rgba(0,0,0,0.600)!important}
+html[data-theme="dark"] .plh-sheet li::before{color:#a9bad0!important}
+html[data-theme="dark"] .plh-sheet-ok{box-shadow:0 10px 24px -12px rgba(0,0,0,0.600)!important}
+html[data-theme="dark"] .plh-dhikr .plh-dhikr-t{color:#eaf0f8!important;background:rgba(255,255,255,0.100)!important;border:1px solid rgba(255,255,255,0.160)!important;box-shadow:0 4px 14px rgba(0,0,0,0.220)!important}
+html[data-theme="dark"] .plh-refresh{border:1px solid rgba(255,255,255,0.160)!important}
+html[data-theme="dark"] .plh-refresh-v{color:#cbd5e1!important}
+html[data-theme="dark"] .plh-refresh-v b{color:#eaf0f8!important}
+html[data-theme="dark"] .plh-pw-h{color:#cbd5e1!important}
+html[data-theme="dark"] .plh-pw-h svg{color:#cbd5e1!important}
+html[data-theme="dark"] .plh-pw-row{background:rgba(255,255,255,0.100)!important;color:#e8eef7!important}
+html[data-theme="dark"] .plh-pw-n{color:#eaf0f8!important}
+html[data-theme="dark"] .plh-pw-w{color:#cbd5e1!important}
+html[data-theme="dark"] .plh-pw-where{color:#a9bad0!important}
+html[data-theme="dark"] #plhDhikr{box-shadow:0 10px 30px rgba(0,0,0,0.600)!important}
+html[data-theme="dark"] .plh-ir-res{border:1px solid rgba(255,255,255,0.200)!important}
+html[data-theme="dark"] .plh-lk-btn{box-shadow:0 8px 18px rgba(0,0,0,0.600)!important}
+html[data-theme="dark"] .plh-rep-btn button{box-shadow:0 6px 14px rgba(0,0,0,0.600)!important}
+html[data-theme="dark"] .plh-opp-btn{background:#1f2b3d!important;border:1px solid #2c3a51!important;color:#e8eef7!important}
+html[data-theme="dark"] .plh-prize-line{box-shadow:0 4px 12px rgba(0,0,0,0.550)!important}
+html[data-theme="dark"] .plh-pack-pro{box-shadow:0 0 0 1.5px rgba(252,211,77,.55),0 14px 30px rgba(0,0,0,0.600)!important}
+html[data-theme="dark"] [style*="color:#64748b"]{color:#e6edf7!important}
+html[data-theme="dark"] [style*="color: #64748b"]{color:#e6edf7!important}
+html[data-theme="dark"] [style*="color:#64748B"]{color:#e6edf7!important}
+html[data-theme="dark"] [style*="color:#78716c"]{color:#e6edf7!important}
+html[data-theme="dark"] [style*="color: #78716c"]{color:#e6edf7!important}
+html[data-theme="dark"] [style*="color:#78716C"]{color:#e6edf7!important}
+html[data-theme="dark"] [style*="color:#8b5cf6"]{color:#e6edf7!important}
+html[data-theme="dark"] [style*="color: #8b5cf6"]{color:#e6edf7!important}
+html[data-theme="dark"] [style*="color:#8B5CF6"]{color:#e6edf7!important}
+html[data-theme="dark"] [style*="color:#5b7288"]{color:#e6edf7!important}
+html[data-theme="dark"] [style*="color: #5b7288"]{color:#e6edf7!important}
+html[data-theme="dark"] [style*="color:#5B7288"]{color:#e6edf7!important}
+html[data-theme="dark"] [style*="color:#526d8e"]{color:#e6edf7!important}
+html[data-theme="dark"] [style*="color: #526d8e"]{color:#e6edf7!important}
+html[data-theme="dark"] [style*="color:#526D8E"]{color:#e6edf7!important}
+html[data-theme="dark"] [style*="color:#8a6a00"]{color:#e6edf7!important}
+html[data-theme="dark"] [style*="color: #8a6a00"]{color:#e6edf7!important}
+html[data-theme="dark"] [style*="color:#8A6A00"]{color:#e6edf7!important}
+html[data-theme="dark"] [style*="color:#5c6a7d"]{color:#e6edf7!important}
+html[data-theme="dark"] [style*="color: #5c6a7d"]{color:#e6edf7!important}
+html[data-theme="dark"] [style*="color:#5C6A7D"]{color:#e6edf7!important}
+html[data-theme="dark"] [style*="color:#ef4444"]{color:#e6edf7!important}
+html[data-theme="dark"] [style*="color: #ef4444"]{color:#e6edf7!important}
+html[data-theme="dark"] [style*="color:#EF4444"]{color:#e6edf7!important}
+html[data-theme="dark"] [style*="color:#b45309"]{color:#e6edf7!important}
+html[data-theme="dark"] [style*="color: #b45309"]{color:#e6edf7!important}
+html[data-theme="dark"] [style*="color:#B45309"]{color:#e6edf7!important}
+html[data-theme="dark"] [style*="color:#0f7a4f"]{color:#e6edf7!important}
+html[data-theme="dark"] [style*="color: #0f7a4f"]{color:#e6edf7!important}
+html[data-theme="dark"] [style*="color:#0F7A4F"]{color:#e6edf7!important}
+html[data-theme="dark"] [style*="color:#2563eb"]{color:#e6edf7!important}
+html[data-theme="dark"] [style*="color: #2563eb"]{color:#e6edf7!important}
+html[data-theme="dark"] [style*="color:#2563EB"]{color:#e6edf7!important}
+html[data-theme="dark"] [style*="color:#0f766e"]{color:#e6edf7!important}
+html[data-theme="dark"] [style*="color: #0f766e"]{color:#e6edf7!important}
+html[data-theme="dark"] [style*="color:#0F766E"]{color:#e6edf7!important}
+html[data-theme="dark"] [style*="color:#0b6f9c"]{color:#e6edf7!important}
+html[data-theme="dark"] [style*="color: #0b6f9c"]{color:#e6edf7!important}
+html[data-theme="dark"] [style*="color:#0B6F9C"]{color:#e6edf7!important}
+html[data-theme="dark"] [style*="color:#0a6b4a"]{color:#e6edf7!important}
+html[data-theme="dark"] [style*="color: #0a6b4a"]{color:#e6edf7!important}
+html[data-theme="dark"] [style*="color:#0A6B4A"]{color:#e6edf7!important}
+html[data-theme="dark"] [style*="color:#475569"]{color:#e6edf7!important}
+html[data-theme="dark"] [style*="color: #475569"]{color:#e6edf7!important}
+html[data-theme="dark"] [style*="color:#475569"]{color:#e6edf7!important}
+html[data-theme="dark"] [style*="color:#6b5302"]{color:#e6edf7!important}
+html[data-theme="dark"] [style*="color: #6b5302"]{color:#e6edf7!important}
+html[data-theme="dark"] [style*="color:#6B5302"]{color:#e6edf7!important}
+html[data-theme="dark"] [style*="color:#92400e"]{color:#e6edf7!important}
+html[data-theme="dark"] [style*="color: #92400e"]{color:#e6edf7!important}
+html[data-theme="dark"] [style*="color:#92400E"]{color:#e6edf7!important}
+html[data-theme="dark"] [style*="color:#9a3412"]{color:#e6edf7!important}
+html[data-theme="dark"] [style*="color: #9a3412"]{color:#e6edf7!important}
+html[data-theme="dark"] [style*="color:#9A3412"]{color:#e6edf7!important}
+html[data-theme="dark"] [style*="color:#6d28d9"]{color:#e6edf7!important}
+html[data-theme="dark"] [style*="color: #6d28d9"]{color:#e6edf7!important}
+html[data-theme="dark"] [style*="color:#6D28D9"]{color:#e6edf7!important}
+html[data-theme="dark"] [style*="color:#334155"]{color:#e6edf7!important}
+html[data-theme="dark"] [style*="color: #334155"]{color:#e6edf7!important}
+html[data-theme="dark"] [style*="color:#334155"]{color:#e6edf7!important}
+html[data-theme="dark"] [style*="color:#b91c1c"]{color:#e6edf7!important}
+html[data-theme="dark"] [style*="color: #b91c1c"]{color:#e6edf7!important}
+html[data-theme="dark"] [style*="color:#B91C1C"]{color:#e6edf7!important}
+html[data-theme="dark"] [style*="color:#7c2d12"]{color:#e6edf7!important}
+html[data-theme="dark"] [style*="color: #7c2d12"]{color:#e6edf7!important}
+html[data-theme="dark"] [style*="color:#7C2D12"]{color:#e6edf7!important}
+html[data-theme="dark"] [style*="color:#a31d2b"]{color:#e6edf7!important}
+html[data-theme="dark"] [style*="color: #a31d2b"]{color:#e6edf7!important}
+html[data-theme="dark"] [style*="color:#A31D2B"]{color:#e6edf7!important}
+html[data-theme="dark"] [style*="color:#1f3350"]{color:#e6edf7!important}
+html[data-theme="dark"] [style*="color: #1f3350"]{color:#e6edf7!important}
+html[data-theme="dark"] [style*="color:#1F3350"]{color:#e6edf7!important}
+html[data-theme="dark"] [style*="color:#19324f"]{color:#e6edf7!important}
+html[data-theme="dark"] [style*="color: #19324f"]{color:#e6edf7!important}
+html[data-theme="dark"] [style*="color:#19324F"]{color:#e6edf7!important}
+html[data-theme="dark"] [style*="color:#1e293b"]{color:#e6edf7!important}
+html[data-theme="dark"] [style*="color: #1e293b"]{color:#e6edf7!important}
+html[data-theme="dark"] [style*="color:#1E293B"]{color:#e6edf7!important}
+html[data-theme="dark"] [style*="color:#172943"]{color:#e6edf7!important}
+html[data-theme="dark"] [style*="color: #172943"]{color:#e6edf7!important}
+html[data-theme="dark"] [style*="color:#172943"]{color:#e6edf7!important}
+html[data-theme="dark"] [style*="color:#052e1b"]{color:#e6edf7!important}
+html[data-theme="dark"] [style*="color: #052e1b"]{color:#e6edf7!important}
+html[data-theme="dark"] [style*="color:#052E1B"]{color:#e6edf7!important}
+html[data-theme="dark"] [style*="color:#16233b"]{color:#e6edf7!important}
+html[data-theme="dark"] [style*="color: #16233b"]{color:#e6edf7!important}
+html[data-theme="dark"] [style*="color:#16233B"]{color:#e6edf7!important}
+html[data-theme="dark"] [style*="color:#111827"]{color:#e6edf7!important}
+html[data-theme="dark"] [style*="color: #111827"]{color:#e6edf7!important}
+html[data-theme="dark"] [style*="color:#111827"]{color:#e6edf7!important}
+html[data-theme="dark"] [style*="color:#0f172a"]{color:#e6edf7!important}
+html[data-theme="dark"] [style*="color: #0f172a"]{color:#e6edf7!important}
+html[data-theme="dark"] [style*="color:#0F172A"]{color:#e6edf7!important}
+html[data-theme="dark"] [style*="color:#0b1220"]{color:#e6edf7!important}
+html[data-theme="dark"] [style*="color: #0b1220"]{color:#e6edf7!important}
+html[data-theme="dark"] [style*="color:#0B1220"]{color:#e6edf7!important}
+html[data-theme="dark"] [style*="color:#111"]{color:#e6edf7!important}
+html[data-theme="dark"] [style*="color: #111"]{color:#e6edf7!important}
+html[data-theme="dark"] [style*="color:#111"]{color:#e6edf7!important}
+html[data-theme="dark"] [style*="color:#04140f"]{color:#e6edf7!important}
+html[data-theme="dark"] [style*="color: #04140f"]{color:#e6edf7!important}
+html[data-theme="dark"] [style*="color:#04140F"]{color:#e6edf7!important}
+html[data-theme="dark"] [style*="color:#04120c"]{color:#e6edf7!important}
+html[data-theme="dark"] [style*="color: #04120c"]{color:#e6edf7!important}
+html[data-theme="dark"] [style*="color:#04120C"]{color:#e6edf7!important}
+html[data-theme="dark"] [style*="color:#070d17"]{color:#e6edf7!important}
+html[data-theme="dark"] [style*="color: #070d17"]{color:#e6edf7!important}
+html[data-theme="dark"] [style*="color:#070D17"]{color:#e6edf7!important}
+html[data-theme="dark"] [style*="color:#1a0709"]{color:#e6edf7!important}
+html[data-theme="dark"] [style*="color: #1a0709"]{color:#e6edf7!important}
+html[data-theme="dark"] [style*="color:#1A0709"]{color:#e6edf7!important}
+html[data-theme="dark"] [style*="background:#fff"]{background:#141d2c!important}
+html[data-theme="dark"] [style*="background: #fff"]{background:#141d2c!important}
+html[data-theme="dark"] [style*="background:#ffffff"]{background:#141d2c!important}
+html[data-theme="dark"] [style*="background: #ffffff"]{background:#141d2c!important}
+html[data-theme="dark"] [style*="background:#f0fdf9"]{background:#182233!important}
+html[data-theme="dark"] [style*="background: #f0fdf9"]{background:#182233!important}
+html[data-theme="dark"] [style*="background:#f7faff"]{background:#182233!important}
+html[data-theme="dark"] [style*="background: #f7faff"]{background:#182233!important}
+html[data-theme="dark"] [style*="background:#f8fafc"]{background:#182233!important}
+html[data-theme="dark"] [style*="background: #f8fafc"]{background:#182233!important}
+html[data-theme="dark"] [style*="background:#fef3c7"]{background:#1b2637!important}
+html[data-theme="dark"] [style*="background: #fef3c7"]{background:#1b2637!important}
+html[data-theme="dark"] [style*="background:#e9eef7"]{background:#1b2637!important}
+html[data-theme="dark"] [style*="background: #e9eef7"]{background:#1b2637!important}
+html[data-theme="dark"] [style*="background:#e6eef8"]{background:#1b2637!important}
+html[data-theme="dark"] [style*="background: #e6eef8"]{background:#1b2637!important}
+html[data-theme="dark"] [style*="background:#e2e8f0"]{background:#1b2637!important}
+html[data-theme="dark"] [style*="background: #e2e8f0"]{background:#1b2637!important}
+html[data-theme="dark"] [style*="background:#bfdbfe"]{background:#1f2b3d!important}
+html[data-theme="dark"] [style*="background: #bfdbfe"]{background:#1f2b3d!important}
+html[data-theme="dark"] [style*="background:#fcd34d"]{background:#243146!important}
+html[data-theme="dark"] [style*="background: #fcd34d"]{background:#243146!important}
+</style>
+</body>
+</html>

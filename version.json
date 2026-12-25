@@ -1,5 +1,5 @@
 {
-  "version": "2026.12.25.292",
-  "built": "2026-12-25T08:22:15Z",
-  "note": "Read reduction: predictions read once per player instead of per match card, the 5-minute re-render timer removed, only five collections stay live, matches live read capped at the newest 60 with the archive on demand, clip media mode behind one switch, market cache 30 minutes plus on-device copy, dividend log read memoised"
+  "version": "2026.12.25.293",
+  "built": "2026-12-25T08:33:09Z",
+  "note": "Dark/light theme with a remembered choice and a toggle in the top bar; player photo change from the profile and admin control of any member's photo plus the coach photo; quiz question 'most matches played' now generates"
 }

@@ -5,7 +5,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.25.317">
+    <meta name="plh-build" content="2026.12.25.318">
 <script>
 /* الوضع محفوظ على الجهاز وبيتطبّق قبل أول رسم — مفيش وميض أبيض بعد اختياره */
 (function(){try{var t=localStorage.getItem("plh_theme");if(t!=="dark"&&t!=="light")t="light";document.documentElement.setAttribute("data-theme",t);if(t==="dark")document.documentElement.classList.add("plh-dark");}catch(e){}})();
@@ -4441,8 +4441,8 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
     <script type="module">
         import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js';
         import { getAuth, signInWithCustomToken, signOut } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js';
-        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.317';
-        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.317';
+        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.318';
+        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.318';
         /* ===== store switch: ?store=pg -> Supabase, ?store=firestore -> the old path ===== */
         const PLH_STORE = new URLSearchParams(location.search).get("store")
             || localStorage.getItem("plh_store") || "pg";
@@ -4655,7 +4655,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.25.317";
+        const PLH_APP_VERSION = "2026.12.25.318";
 
         /* ===== صور اللاعب والمدرب =====
            الصورة بتتحفظ في مستند اللاعب نفسه (avatar) بحجم صغير جداً، وصورة المدرب
@@ -10221,15 +10221,27 @@ window.renderRRAdmin = renderRRAdmin;
                 });
             }
             const pv = sel ? sel.value : "", tv = tsel ? tsel.value : "";
-            const rows = (pointsLogCache || [])
+            /* v318: طلبات الانضمام بقت سطور في السجل كمان — مش حركات نقاط بس */
+            const joinRows = (typeof requestsCache !== "undefined" ? requestsCache : []).map(r => {
+                const st = String(r && r.status || "pending");
+                const stTxt = st === "approved" ? "تمت الموافقة" : st === "rejected" ? "مرفوض" : "مستني قرار";
+                return {
+                    _join: true, playerId: String(r && (r.id || "")), playerName: String((r && (r.name || r.playerName || r.id)) || ""),
+                    delta: 0, reason: `طلب انضمام — ${stTxt}`,
+                    actorName: String((r && (r.decidedBy || r.reviewedBy || "")) || ""),
+                    createdAt: (r && (r.createdAt || r.at)) || 0
+                };
+            });
+            const all = (pointsLogCache || []).concat(joinRows);
+            const rows = all
                 .filter(l => l && (!pv || String(l.playerId) === pv))
-                .filter(l => !tv || logTypeOf(l.reason).key === tv)
+                .filter(l => !tv || (l._join ? tv === "admin" : logTypeOf(l.reason).key === tv))
                 .slice()
                 .sort((a, b) => plhTsMs(b && b.createdAt) - plhTsMs(a && a.createdAt))
                 .slice(0, 120);
             if (!rows.length) { box.innerHTML = `<div class="empty">مفيش حركات في السجل للفلتر ده.</div>`; return; }
             box.innerHTML = rows.map(l => {
-                const t = logTypeOf(l.reason);
+                const t = l._join ? { key: "admin", label: "طلب انضمام", col: "#c4b5fd" } : logTypeOf(l.reason);
                 const d = Number(l.delta) || 0;
                 const dTxt = d === 0 ? "" : `<span style="color:${d > 0 ? "#34d399" : "#fca5a5"};font-weight:900;">(${d > 0 ? "+" : ""}${d})</span>`;
                 return `<div class="notif-card" style="padding:10px 12px;">

@@ -1,0 +1,537 @@
+// plh-shim.js - the Firestore-shaped API the app already uses, backed by Supabase Postgres.
+//
+// The app talks to Firestore through one write layer (addDoc/setDoc/updateDoc/deleteDoc
+// wrappers) and one read layer (plhWatch -> onSnapshot), so this module only has to
+// provide the same names with the same shapes. Screens do not change.
+//
+// Design notes that matter when reading this file:
+//  * A row holds the document twice: `data` jsonb is the document exactly as Firestore
+//    held it, the columns are a projection used by indexes, RLS and the SQL functions.
+//    Reads come from `data`; writes keep both in step.
+//  * Timestamps travel as {"__type":"timestamp","iso":...} in jsonb and are turned back
+//    into Timestamp-shaped objects ({seconds, nanoseconds, toDate()}) on the way out,
+//    because the app calls .seconds and .toDate() on them.
+//  * Realtime is polling. Twelve players do not need websockets, and a poll cannot
+//    desynchronise a mirror the way a delta stream can.
+
+import { MAP } from './map.js';
+
+// ---------------------------------------------------------------------------
+// config
+// ---------------------------------------------------------------------------
+export const CFG = {
+  url: '',                  // https://<ref>.supabase.co
+  key: '',                  // publishable/anon key
+  getToken: async () => '', // returns the Firebase ID token, or '' when signed out
+  pollMs: 5000,
+  readOnly: false,          // true = refuse every write (a demo or a rehearsal against real data)
+  fs: null,                 // the real Firestore module, for the collections that stay there
+  fsOnly: [],               // collections the shim sends to Firestore instead of Postgres
+  shadow: [],               // collections written to both (the coach reads them from Firestore)
+  sinkUnmapped: false,      // true = a collection with no table reads empty and swallows writes
+                            //        instead of throwing (a rehearsal build touches one database only)
+  log: (...a) => { try { console.warn('[shim]', ...a); } catch (e) {} },
+};
+
+export function configure(cfg) { Object.assign(CFG, cfg); return CFG; }
+
+// Columns the SQL functions own. They are read from the column, not from `data`,
+// so a server-side points change shows up even before `data` is patched.
+const OWNED = {
+  players: ['points', 'free_packs', 'owned_frames', 'active_frame_id', 'gold_frame',
+            'custom_title', 'custom_title_expires_at', 'certificates', 'trophies'],
+  packs: ['opened_counts'],
+  market_prices: ['price', 'prev_close', 'day_open', 'day_key', 'day_match_pct', 'day_demand_pct', 'series'],
+  quiz_attempts: ['status', 'score', 'points', 'paid'],
+  predictions: ['status', 'won', 'points_paid'],
+};
+
+const specOf = (name) => MAP[name] || null;
+
+// ---------------------------------------------------------------------------
+// value conversion
+// ---------------------------------------------------------------------------
+function makeTimestamp(iso) {
+  const ms = Date.parse(iso);
+  const t = {
+    seconds: Math.floor(ms / 1000),
+    nanoseconds: (ms % 1000) * 1e6,
+    toDate: () => new Date(ms),
+    toMillis: () => ms,
+    toJSON: () => ({ __type: 'timestamp', iso }),
+    isEqual: (o) => !!o && o.toMillis && o.toMillis() === ms,
+  };
+  return t;
+}
+
+function isTimestampLike(v) {
+  return !!v && typeof v === 'object' && typeof v.toMillis === 'function';
+}
+
+function toIso(v) {
+  if (v == null || v === '') return null;
+  if (v instanceof Date) return isNaN(v.getTime()) ? null : v.toISOString();
+  if (typeof v.getTime === 'function' && typeof v.getTime() === 'function' && typeof v.getSeconds === 'function') {
+    const d = v.getTime(); return isNaN(d) ? null : new Date(d).toISOString();
+  }
+  if (isTimestampLike(v)) return new Date(v.toMillis()).toISOString();
+  if (typeof v === 'number') return new Date(v).toISOString();
+  if (typeof v === 'string') {
+    const d = Date.parse(v);
+    return isNaN(d) ? null : new Date(d).toISOString();
+  }
+  if (v && v.__type === 'timestamp' && v.iso) return v.iso;
+  if (v && typeof v.seconds === 'number') return new Date(v.seconds * 1000).toISOString();
+  return null;
+}
+
+function toCol(type, v) {
+  if (v === undefined) return undefined;
+  if (v === null) return null;
+  switch (type) {
+    case 'num': { const n = Number(v); return isNaN(n) ? null : n; }
+    case 'int': { const n = Math.trunc(Number(v)); return isNaN(n) ? null : n; }
+    case 'bool': return !!v && v !== 'false';
+    case 'json': return v;
+    case 'ts': return toIso(v);
+    default: return typeof v === 'string' ? v : (v == null ? null : String(v));
+  }
+}
+
+// document -> jsonb-safe value (timestamps become markers, sentinels resolve)
+function normalise(v, nowIso) {
+  if (v && v.__op === 'serverTimestamp') return { __type: 'timestamp', iso: nowIso };
+  if (v && v.__op === 'increment') return { __op: 'increment', n: Number(v.n) || 0 };
+  if (v && v.__op === 'arrayUnion') return { __op: 'arrayUnion', a: v.a };
+  if (isTimestampLike(v)) return { __type: 'timestamp', iso: new Date(v.toMillis()).toISOString() };
+  if (v instanceof Date) return { __type: 'timestamp', iso: isNaN(v.getTime()) ? null : v.toISOString() };
+  if (v && typeof v === 'object' && typeof v.getTime === 'function') {
+    const ms = v.getTime();
+    if (!isNaN(ms)) return { __type: 'timestamp', iso: new Date(ms).toISOString() };
+  }
+  if (Array.isArray(v)) return v.map((x) => normalise(x, nowIso));
+  if (v && typeof v === 'object') {
+    const out = {};
+    for (const k of Object.keys(v)) out[k] = normalise(v[k], nowIso);
+    return out;
+  }
+  return v;
+}
+
+// jsonb -> document value (markers become Timestamp-shaped objects)
+function revive(v) {
+  if (Array.isArray(v)) return v.map(revive);
+  if (v && typeof v === 'object') {
+    if (v.__type === 'timestamp' && v.iso) return makeTimestamp(v.iso);
+    const out = {};
+    for (const k of Object.keys(v)) out[k] = revive(v[k]);
+    return out;
+  }
+  return v;
+}
+
+// ---------------------------------------------------------------------------
+// refs
+// ---------------------------------------------------------------------------
+let idCounter = 0;
+function newId() {
+  idCounter += 1;
+  const rnd = (globalThis.crypto && crypto.randomUUID)
+    ? crypto.randomUUID().replace(/-/g, '').slice(0, 20)
+    : Math.random().toString(36).slice(2, 12) + Date.now().toString(36);
+  return rnd;
+}
+
+export function getFirestore() { return { __pg: true }; }
+
+export function collection(_db, name) {
+  return { type: 'collection', id: null, path: name, __col: name };
+}
+
+export function doc(a, b, c) {
+  if (a && a.type === 'collection') {           // doc(collectionRef[, id])
+    const id = b != null ? String(b) : newId();
+    return { type: 'doc', id, path: a.__col + '/' + id, __col: a.__col };
+  }
+  const name = String(b);                        // doc(db, 'players'[, id])
+  const id = c != null ? String(c) : newId();
+  return { type: 'doc', id, path: name + '/' + id, __col: name };
+}
+
+export function query(ref, ...constraints) {
+  return { ...ref, __q: constraints.filter(Boolean) };
+}
+export const where = (field, op, value) => ({ __c: 'where', field, op, value });
+export const orderBy = (field, dir) => ({ __c: 'orderBy', field, dir: dir || 'asc' });
+export const limit = (n) => ({ __c: 'limit', n });
+export const startAt = () => null;
+export const startAfter = () => null;
+
+export const increment = (n) => ({ __op: 'increment', n });
+export const arrayUnion = (a) => ({ __op: 'arrayUnion', a: Array.isArray(a) ? a : [a] });
+export const serverTimestamp = () => ({ __op: 'serverTimestamp' });
+
+// ---------------------------------------------------------------------------
+// http
+// ---------------------------------------------------------------------------
+async function token() {
+  try { return (await CFG.getToken()) || ''; } catch (e) { return ''; }
+}
+
+async function http(method, path, { body, prefer, retry = true } = {}) {
+  const tk = await token();
+  const headers = {
+    apikey: CFG.key,
+    Authorization: 'Bearer ' + (tk || CFG.key),
+    'Content-Type': 'application/json',
+  };
+  if (prefer) headers.Prefer = prefer;
+  const res = await fetch(CFG.url + path, {
+    method, headers, body: body === undefined ? undefined : JSON.stringify(body),
+  });
+  if (res.status === 401 && retry) {
+    // the ID token expires hourly; ask for a fresh one once
+    try { await CFG.getToken(true); } catch (e) {}
+    return http(method, path, { body, prefer, retry: false });
+  }
+  const text = await res.text();
+  if (!res.ok) {
+    let msg = text;
+    try { msg = JSON.parse(text).message || text; } catch (e) {}
+    const err = new Error('plh-shim ' + method + ' ' + path.split('?')[0] + ': ' + res.status + ' ' + msg);
+    err.status = res.status;
+    throw err;
+  }
+  return text ? JSON.parse(text) : null;
+}
+
+function colOf(spec, field) {
+  const hit = spec && spec.cols.find((c) => Array.isArray(c[1]) ? c[1].includes(field) : c[1] === field);
+  return hit ? hit[0] : null;
+}
+
+function typeOf(spec, col) {
+  const hit = spec && spec.cols.find((c) => c[0] === col);
+  return hit ? hit[2] : 'text';
+}
+
+function filtersFor(name, spec, ref) {
+  const parts = [];
+  const order = [];
+  let lim = null;
+  for (const c of (ref && ref.__q) || []) {
+    if (!c) continue;
+    if (c.__c === 'where') {
+      const col = colOf(spec, c.field);
+      const key = col || ('data->>' + c.field);
+      const v = c.value;
+      if (c.op === '==') parts.push(key + '=eq.' + enc(v));
+      else if (c.op === '!=') parts.push(key + '=neq.' + enc(v));
+      else if (c.op === '>') parts.push(key + '=gt.' + enc(v));
+      else if (c.op === '>=') parts.push(key + '=gte.' + enc(v));
+      else if (c.op === '<') parts.push(key + '=lt.' + enc(v));
+      else if (c.op === '<=') parts.push(key + '=lte.' + enc(v));
+      else if (c.op === 'in') parts.push(key + '=in.(' + (v || []).map(enc).join(',') + ')');
+      else if (c.op === 'array-contains') parts.push('data->' + c.field + '=cs.' + enc(JSON.stringify([v])));
+      else CFG.log('unsupported where op', c.op, c.field);
+    } else if (c.__c === 'orderBy') {
+      const col = colOf(spec, c.field);
+      order.push((col || ('data->>' + c.field)) + '.' + (c.dir === 'desc' ? 'desc' : 'asc'));
+    } else if (c.__c === 'limit') {
+      lim = c.n;
+    }
+  }
+  return { parts, order, lim };
+}
+
+function enc(v) {
+  if (v === null || v === undefined) return 'null';
+  if (typeof v === 'boolean') return String(v);
+  return encodeURIComponent(String(v));
+}
+
+// ---------------------------------------------------------------------------
+// row <-> document
+// ---------------------------------------------------------------------------
+function rowToDoc(name, spec, row) {
+  const data = spec.hasData && row.data && typeof row.data === 'object' ? revive(row.data) : {};
+  const docOut = { ...data };
+  const owned = OWNED[name] || [];
+  for (const [col, fields, type] of spec.cols) {
+    const list = Array.isArray(fields) ? fields : [fields];
+    const field = list[0];
+    if (field === 'id' || col === spec.id) continue;
+    const raw = row[col];
+    if (raw === undefined) continue;
+    const present = list.find((f) => f in docOut);
+    if (present && !owned.includes(col)) continue; // data wins unless the column owns it
+    if (raw === null) { if (!present) continue; docOut[present] = null; continue; }
+    docOut[present || field] = type === 'ts' ? makeTimestamp(raw) : raw;
+  }
+  docOut.id = row[spec.id];
+  return { id: String(row[spec.id]), data: docOut };
+}
+
+function docToRow(name, spec, docData, nowIso) {
+  const row = {};
+  for (const [col, fields, type] of spec.cols) {
+    const list = Array.isArray(fields) ? fields : [fields];
+    if (list[0] === 'id' || col === spec.id) continue;
+    const field = list.find((f) => f in docData);
+    if (!field) continue;
+    const v = toCol(type, docData[field]);
+    if (v === undefined) continue;
+    row[col] = v;
+  }
+  if (spec.hasData) {
+    const full = normalise(docData, nowIso);
+    delete full.id;
+    row.data = full;
+  }
+  return row;
+}
+
+function refuseWrite(what, name) {
+  const e = new Error('plh-shim: read-only build, ' + what + ' on ' + name + ' was blocked');
+  e.code = 'READ_ONLY';
+  CFG.log(e.message);
+  throw e;
+}
+
+// ---------------------------------------------------------------------------
+// reads
+// ---------------------------------------------------------------------------
+function snapOf(docs) {
+  return {
+    docs,
+    size: docs.length,
+    empty: docs.length === 0,
+    forEach: (fn) => docs.forEach(fn),
+    docChanges: () => [],
+    metadata: { fromCache: false, hasPendingWrites: false },
+  };
+}
+
+function sinkRead(name, id) {
+  CFG.log('no table for ' + name + ' — treated as empty');
+  if (id != null) return { id, exists: () => false, data: () => undefined, ref: { id, path: name + '/' + id } };
+  return snapOf([]);
+}
+
+const wrap = (name, d) => ({ id: d.id, data: () => d.data, exists: () => true, ref: { id: d.id, path: name + '/' + d.id } });
+
+export async function getDocs(ref) {
+  const name = ref.__col;
+  if (CFG.fsOnly.includes(name) && CFG.fs) return CFG.fs.getDocs(ref);
+  const spec = specOf(name);
+  if (!spec) { if (CFG.sinkUnmapped) return sinkRead(name); throw new Error('plh-shim: no table for collection ' + name); }
+  const { parts, order, lim } = filtersFor(name, spec, ref);
+  let path = '/rest/v1/' + spec.table + '?select=*';
+  for (const p of parts) path += '&' + p;
+  if (order.length) path += '&order=' + order.join(',');
+  if (lim) path += '&limit=' + lim;
+  const rows = await http('GET', path);
+  return snapOf((rows || []).map((r) => wrap(name, rowToDoc(name, spec, r))));
+}
+
+export async function getDoc(ref) {
+  const name = ref.__col;
+  if (CFG.fsOnly.includes(name) && CFG.fs) return CFG.fs.getDoc(ref);
+  const spec = specOf(name);
+  if (!spec) { if (CFG.sinkUnmapped) return sinkRead(name, ref.id); throw new Error('plh-shim: no table for collection ' + name); }
+  const rows = await http('GET', '/rest/v1/' + spec.table + '?select=*&' + spec.id + '=eq.' + enc(ref.id) + '&limit=1');
+  const row = (rows || [])[0];
+  if (!row) {
+    return { id: ref.id, exists: () => false, data: () => undefined, ref };
+  }
+  const d = rowToDoc(name, spec, row);
+  return wrap(name, d);
+}
+
+// ---------------------------------------------------------------------------
+// writes
+// ---------------------------------------------------------------------------
+async function readRow(name, spec, id) {
+  const rows = await http('GET', '/rest/v1/' + spec.table + '?select=*&' + spec.id + '=eq.' + enc(id) + '&limit=1');
+  return (rows || [])[0] || null;
+}
+
+function resolveSentinels(row, existing) {
+  const nowIso = new Date().toISOString();
+  const out = { ...row };
+  for (const k of Object.keys(out)) {
+    const v = out[k];
+    if (v && typeof v === 'object' && v.__op === 'increment') {
+      const base = Number((existing || {})[k] || 0);
+      out[k] = base + Number(v.n || 0);
+    } else if (v && typeof v === 'object' && v.__op === 'arrayUnion') {
+      const base = Array.isArray((existing || {})[k]) ? existing[k] : [];
+      out[k] = Array.from(new Set([...base, ...v.a]));
+    }
+  }
+  return { row: out, nowIso };
+}
+
+/* Firestore writes may use dotted field paths ("trophyBonus.manual"); expand them
+   into nested maps so the row keeps the same shape Firestore would have written. */
+function expandDotted(obj) {
+  const flat = {}; const deep = [];
+  for (const k of Object.keys(obj || {})) {
+    if (k.includes('.')) deep.push([k.split('.'), obj[k]]);
+    else flat[k] = obj[k];
+  }
+  return { flat, deep };
+}
+function applyDeep(target, parts, v) {
+  let cur = target;
+  for (let i = 0; i < parts.length - 1; i++) {
+    const p = parts[i];
+    if (!cur[p] || typeof cur[p] !== 'object' || Array.isArray(cur[p])) cur[p] = {};
+    cur = cur[p];
+  }
+  cur[parts[parts.length - 1]] = v;
+  return target;
+}
+
+async function put(name, spec, id, docData, { merge }) {
+  const nowIso = new Date().toISOString();
+  const existing = await readRow(name, spec, id);
+  const { flat, deep } = expandDotted(docData);
+  let finalDoc;
+  if (merge && existing) {
+    const base = rowToDoc(name, spec, existing).data;
+    finalDoc = { ...base, ...flat };
+  } else {
+    finalDoc = { ...flat };
+  }
+  for (const [parts, v] of deep) applyDeep(finalDoc, parts, v);
+  let row = docToRow(name, spec, finalDoc, nowIso);
+  row[spec.id] = id;
+  if (existing) {
+    const resolved = resolveSentinels(row, existing);
+    row = resolved.row;
+    await http('PATCH', '/rest/v1/' + spec.table + '?' + spec.id + '=eq.' + enc(id), { body: row, prefer: 'return=minimal' });
+  } else {
+    const resolved = resolveSentinels(row, null);
+    row = resolved.row;
+    await http('POST', '/rest/v1/' + spec.table, { body: [row], prefer: 'return=minimal' });
+  }
+  return { id, path: name + '/' + id };
+}
+
+function shadowWrite(name, fn) {
+  if (!CFG.fs || !CFG.shadow.includes(name)) return;
+  try {
+    const p = fn(CFG.fs);
+    if (p && p.catch) p.catch((e) => CFG.log('shadow write failed', name, e && e.message));
+  } catch (e) { CFG.log('shadow write failed', name, e && e.message); }
+}
+
+export async function setDoc(ref, data, opts) {
+  if (CFG.readOnly) refuseWrite('set', ref.__col);
+  const name = ref.__col;
+  if (CFG.fsOnly.includes(name) && CFG.fs) return CFG.fs.setDoc(ref, data, opts);
+  const spec = specOf(name);
+  if (!spec) { if (CFG.sinkUnmapped) { CFG.log('write to ' + name + ' ignored (no table)'); return null; } throw new Error('plh-shim: no table for collection ' + name); }
+  const r = await put(name, spec, ref.id, data || {}, { merge: !!(opts && opts.merge) });
+  shadowWrite(name, (fs) => fs.setDoc(fs.doc(fs.getFirestore(), name, ref.id), data, opts));
+  return r;
+}
+
+export async function updateDoc(ref, patch) {
+  if (CFG.readOnly) refuseWrite('update', ref.__col);
+  const name = ref.__col;
+  if (CFG.fsOnly.includes(name) && CFG.fs) return CFG.fs.updateDoc(ref, patch);
+  const spec = specOf(name);
+  if (!spec) { if (CFG.sinkUnmapped) { CFG.log('write to ' + name + ' ignored (no table)'); return null; } throw new Error('plh-shim: no table for collection ' + name); }
+  const r = await put(name, spec, ref.id, patch || {}, { merge: true });
+  shadowWrite(name, (fs) => fs.updateDoc(fs.doc(fs.getFirestore(), name, ref.id), patch));
+  return r;
+}
+
+export async function addDoc(ref, data) {
+  if (CFG.readOnly) refuseWrite('add', ref.__col);
+  const name = ref.__col;
+  if (CFG.fsOnly.includes(name) && CFG.fs) return CFG.fs.addDoc(ref, data);
+  const spec = specOf(name);
+  if (!spec) { if (CFG.sinkUnmapped) { CFG.log('write to ' + name + ' ignored (no table)'); return null; } throw new Error('plh-shim: no table for collection ' + name); }
+  const id = newId();
+  const r = await put(name, spec, id, data || {}, { merge: false });
+  shadowWrite(name, (fs) => fs.addDoc(fs.collection(fs.getFirestore(), name), data));
+  return r;
+}
+
+export async function deleteDoc(ref) {
+  if (CFG.readOnly) refuseWrite('delete', ref.__col);
+  const name = ref.__col;
+  if (CFG.fsOnly.includes(name) && CFG.fs) return CFG.fs.deleteDoc(ref);
+  const spec = specOf(name);
+  if (!spec) { if (CFG.sinkUnmapped) { CFG.log('write to ' + name + ' ignored (no table)'); return null; } throw new Error('plh-shim: no table for collection ' + name); }
+  await http('DELETE', '/rest/v1/' + spec.table + '?' + spec.id + '=eq.' + enc(ref.id), { prefer: 'return=minimal' });
+  shadowWrite(name, (fs) => fs.deleteDoc(fs.doc(fs.getFirestore(), name, ref.id)));
+  return null;
+}
+
+export async function runTransaction(_db, fn) {
+  // The app uses this once (frame purchase). Supabase does the real work in a SQL
+  // function; here the transaction body simply runs in order.
+  const tx = {
+    get: (ref) => getDoc(ref),
+    set: (ref, data, opts) => setDoc(ref, data, opts),
+    update: (ref, patch) => updateDoc(ref, patch),
+    delete: (ref) => deleteDoc(ref),
+  };
+  return fn(tx);
+}
+
+// ---------------------------------------------------------------------------
+// listeners (polling)
+// ---------------------------------------------------------------------------
+const listeners = new Set();
+let timer = null;
+
+function schedule() {
+  if (timer || !listeners.size) return;
+  timer = setInterval(tick, CFG.pollMs);
+  if (timer.unref) timer.unref();
+}
+
+function sig(snap) {
+  try { return JSON.stringify(snap.docs.map((d) => [d.id, d.data()])); } catch (e) { return String(Math.random()); }
+}
+
+async function tick() {
+  for (const l of Array.from(listeners)) {
+    try {
+      const snap = l.isDoc ? await getDoc(l.ref) : await getDocs(l.ref);
+      const s = sig(l.isDoc ? { docs: [snap] } : snap);
+      if (s !== l.last) { l.last = s; l.cb(snap); }
+    } catch (e) {
+      if (l.err) { try { l.err(e); } catch (x) {} } else CFG.log('listener error', l.name, e && e.message);
+    }
+  }
+}
+
+export function onSnapshot(ref, cb, errCb) {
+  const name = ref.__col;
+  if (CFG.fsOnly.includes(name) && CFG.fs) return CFG.fs.onSnapshot(ref, cb, errCb);
+  const l = { ref, cb, err: errCb, name, last: null, isDoc: ref.type === 'doc' };
+  listeners.add(l);
+  const fetchOne = () => (l.isDoc ? getDoc(ref) : getDocs(ref));
+  fetchOne().then((snap) => { l.last = sig(l.isDoc ? { docs: [snap] } : snap); cb(snap); })
+    .catch((e) => { if (errCb) errCb(e); else CFG.log('listener start failed', name, e && e.message); });
+  schedule();
+  return () => { listeners.delete(l); };
+}
+
+export const __shim = { listeners, http, rowToDoc, docToRow, MAP };
+
+
+// ---------------------------------------------------------------------------
+// server functions
+// ---------------------------------------------------------------------------
+export async function rpc(fn, args) {
+  if (CFG.readOnly) refuseWrite('rpc ' + fn, 'server');
+  const body = args || {};
+  return await http('POST', '/rest/v1/rpc/' + fn, { body });
+}

@@ -5,7 +5,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.25.352">
+    <meta name="plh-build" content="2026.12.25.353">
 <script>
 /* الوضع محفوظ على الجهاز وبيتطبّق قبل أول رسم — مفيش وميض أبيض بعد اختياره */
 (function(){try{var t=localStorage.getItem("plh_theme");if(t!=="dark"&&t!=="light")t="light";document.documentElement.setAttribute("data-theme",t);if(t==="dark")document.documentElement.classList.add("plh-dark");}catch(e){}})();
@@ -2035,6 +2035,8 @@ table{color:#263e59!important}th{background:#edf5ff!important;color:#24527f!impo
         .lv-ev-row{display:flex;align-items:center;gap:5px;flex-wrap:wrap;margin-top:5px}
         .lv-ev-row span{font-size:10.5px;font-weight:900;color:#9fb0c6;min-width:60px}
         .lv-ev-row button{border:0;border-radius:9px;padding:4px 8px;font-size:13px;background:rgba(148,163,184,.16);cursor:pointer}
+        .lv-plat{font-size:10.5px;font-weight:800;color:#9fb0c6;text-align:center;margin-top:4px}
+        html[data-theme="light"] .lv-plat{color:#5b6a80}
         .lv-watch{font-size:11px;font-weight:800;color:#9fb0c6;margin-top:6px;text-align:center}
         html[data-theme="light"] .lv-watch{color:#5b6a80}
         .lv-who{font-size:11.5px;font-weight:800;color:#cbd5e1;background:rgba(148,163,184,.12);border-radius:10px;padding:6px 9px;margin-bottom:8px;text-align:center}
@@ -2816,7 +2818,11 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
                 <div id="plhFxHero"></div>
                 <div id="plhLiveChBox" class="panel hidden" style="padding:10px 12px;">
                     <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-                        <span style="font-size:12px;font-weight:900;">قناة البث (تويتش)</span>
+                        <span style="font-size:12px;font-weight:900;">قناة البث</span>
+                        <select id="plhLeaguePlatform" style="border-radius:9px;border:1px solid rgba(148,163,184,.3);background:transparent;color:inherit;padding:7px 9px;font-size:12px;font-family:inherit;">
+                            <option value="twitch">تويتش</option>
+                            <option value="kick">كيك</option>
+                        </select>
                         <input id="plhLeagueCh" placeholder="اسم القناة" style="flex:1;min-width:120px;border-radius:9px;border:1px solid rgba(148,163,184,.3);background:transparent;color:inherit;padding:7px 9px;font-size:12px;font-family:inherit;">
                         <button class="btn btn-emerald btn-sm" type="button" onclick="plhLiveSaveChannel()">حفظ</button>
                     </div>
@@ -4606,8 +4612,8 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
     <script type="module">
         import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js';
         import { getAuth, signInWithCustomToken, signOut } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js';
-        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.352';
-        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.352';
+        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.353';
+        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.353';
         /* ===== store switch: ?store=pg -> Supabase, ?store=firestore -> the old path ===== */
         const PLH_STORE = new URLSearchParams(location.search).get("store")
             || localStorage.getItem("plh_store") || "pg";
@@ -4822,7 +4828,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.25.352";
+        const PLH_APP_VERSION = "2026.12.25.353";
 
         /* ===== صور اللاعب والمدرب =====
            الصورة بتتحفظ في مستند اللاعب نفسه (avatar) بحجم صغير جداً، وصورة المدرب
@@ -9156,10 +9162,31 @@ window.renderRRAdmin = renderRRAdmin;
         const LV_PARENT = "abdelrahmanwael214-sys.github.io";
         const LV_DELAY_MS = 3000;                    /* v350: التأخير ثابت */
         let LV_LEAGUE_CH = "";                       /* قناة الدوري: app_settings/live.channel */
+        let LV_LEAGUE_PLATFORM = "twitch";            /* twitch أو kick — app_settings/live.platform */
+        const LV_PLATFORM_LABEL = { twitch: "تويتش", kick: "كيك" };
+        function plhLivePlatform(m) {
+            const own = String((m && (m.livePlatform || "")) || "").trim().toLowerCase();
+            if (own === "twitch" || own === "kick") return own;
+            return (LV_LEAGUE_PLATFORM === "kick") ? "kick" : "twitch";
+        }
+        function plhLiveEmbedUrl(ch, platform, autoplay) {
+            const c = String(ch || "").trim().toLowerCase();
+            if (!c) return "";
+            if (platform === "kick") return "https://player.kick.com/" + encodeURIComponent(c) + (autoplay ? "?autoplay=true&muted=true" : "");
+            return "https://player.twitch.tv/?channel=" + encodeURIComponent(c) + "&parent=" + LV_PARENT + "&autoplay=" + (autoplay ? "true" : "false") + "&muted=true";
+        }
+        function plhLiveSiteUrl(ch, platform) {
+            const c = String(ch || "").trim().toLowerCase();
+            return (platform === "kick" ? "https://kick.com/" : "https://www.twitch.tv/") + encodeURIComponent(c);
+        }
+        window.plhLivePlatform = plhLivePlatform;
+        window.plhLiveEmbedUrl = plhLiveEmbedUrl;
         async function plhLiveLoadChannel() {
             try {
                 const snap = await getDoc(doc(db, "app_settings", "live"));
-                LV_LEAGUE_CH = snap && snap.exists() ? String((snap.data() || {}).channel || "").trim().toLowerCase() : "";
+                const d = snap && snap.exists() ? (snap.data() || {}) : {};
+                LV_LEAGUE_CH = String(d.channel || "").trim().toLowerCase();
+                LV_LEAGUE_PLATFORM = String(d.platform || "twitch").trim().toLowerCase() === "kick" ? "kick" : "twitch";
             } catch (e) { LV_LEAGUE_CH = ""; }
             try { window.LV_LEAGUE_CH = LV_LEAGUE_CH; } catch (e) {}
             return LV_LEAGUE_CH;
@@ -9169,10 +9196,12 @@ window.renderRRAdmin = renderRRAdmin;
             if (!isAdminUser()) return showToast("الأمر ده للمدير بس", true);
             const el = document.getElementById("plhLeagueCh");
             const ch = el ? String(el.value || "").trim().replace(/^#/, "").toLowerCase() : "";
+            const pfEl = document.getElementById("plhLeaguePlatform");
+            const pf = pfEl && String(pfEl.value || "").trim().toLowerCase() === "kick" ? "kick" : "twitch";
             try {
-                await setDoc(doc(db, "app_settings", "live"), { channel: ch, updatedAt: Date.now() }, { merge: true });
-                LV_LEAGUE_CH = ch;
-                showToast(ch ? "قناة البث اتحفظت: " + ch : "قناة البث اتشالت");
+                await setDoc(doc(db, "app_settings", "live"), { channel: ch, platform: pf, updatedAt: Date.now() }, { merge: true });
+                LV_LEAGUE_CH = ch; LV_LEAGUE_PLATFORM = pf;
+                showToast(ch ? "قناة البث اتحفظت: " + ch + " على " + (LV_PLATFORM_LABEL[pf] || pf) : "قناة البث اتشالت");
                 renderMatches();
             } catch (e) { showToast("مش قادر أحفظ القناة: " + String((e && (e.message || e.code)) || e), true); }
         };
@@ -9229,7 +9258,9 @@ window.renderRRAdmin = renderRRAdmin;
                 if (!box || !m) return;
                 const ch = plhLiveChannel(m);
                 if (!ch) return;
-                box.innerHTML = `<iframe src="${plhTwitchUrl(ch, true)}" allowfullscreen allow="autoplay; fullscreen; encrypted-media; picture-in-picture" referrerpolicy="no-referrer"></iframe>`;
+                const url = plhLiveEmbedUrl(ch, plhLivePlatform(m), true);
+                if (!url) return;
+                box.innerHTML = `<iframe src="${url}" allowfullscreen allow="autoplay; fullscreen; encrypted-media; picture-in-picture" referrerpolicy="no-referrer"></iframe>`;
             } catch (e) { console.warn("live play", e); }
         };
         /* v347: اللي بيلعب الماتش هو اللي بيفتح غرفته — مش المدير بس */
@@ -9482,7 +9513,8 @@ window.renderRRAdmin = renderRRAdmin;
                         <div class="lv-sub">دوس للتشغيل — البث بيشتغل جوه التطبيق</div>
                     </div>
                 </div>
-                <a class="lv-link" href="https://www.twitch.tv/${encodeURIComponent(ch)}" target="_blank" rel="noopener">افتح البث على تويتش ↗</a>
+                <div class="lv-plat">المنصة: ${esc(LV_PLATFORM_LABEL[plhLivePlatform(m)] || "تويتش")}</div>
+                <a class="lv-link" href="${plhLiveSiteUrl(ch, plhLivePlatform(m))}" target="_blank" rel="noopener">افتح البث على ${LV_PLATFORM_LABEL[plhLivePlatform(m)] || "تويتش"} ↗</a>
                 <div class="lv-board">
                     <div class="lv-score">
                         <span>${esc(m.homeName || "")}</span>
@@ -9695,6 +9727,8 @@ window.renderRRAdmin = renderRRAdmin;
                     _box.classList.toggle("hidden", !admin);
                     const _inp = $("plhLeagueCh");
                     if (_inp && document.activeElement !== _inp) _inp.value = LV_LEAGUE_CH || "";
+                    const _pf = $("plhLeaguePlatform");
+                    if (_pf) _pf.value = LV_LEAGUE_PLATFORM === "kick" ? "kick" : "twitch";
                 }
             } catch (e) {}
             if (!comp) {

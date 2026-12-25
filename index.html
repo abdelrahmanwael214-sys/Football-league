@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.25.278">
+    <meta name="plh-build" content="2026.12.25.279">
     <meta name="mobile-web-app-capable" content="yes">
     <title>دوري المحترفين | Pro League Hub</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -2573,7 +2573,10 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
                 <div class="panel">
                     <div class="sec-head">
                         <div class="sec-title"><i data-lucide="check-circle-2" style="color:#10b981;"></i><span>النتائج المعتمدة</span></div>
-                        <span id="doneCount" class="badge badge-emerald">0</span>
+                        <div style="display:flex;align-items:center;gap:7px;">
+                            <button class="btn btn-ghost btn-sm" type="button" onclick="plhMyReports()" style="white-space:nowrap;color:#e9d5ff;border-color:rgba(168,85,247,.45);">📊 تقاريري</button>
+                            <span id="doneCount" class="badge badge-emerald">0</span>
+                        </div>
                     </div>
                     <div id="doneList"></div>
                 </div>
@@ -3197,6 +3200,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
                         <div class="sec-head"><div class="sec-title"><i data-lucide="swords" style="color:#10b981;"></i><span>جدولة ودية أو تحدي نقاط مباشرة</span></div></div>
                         <div class="field"><label>اللاعب الأول</label><select id="fHomeSel"></select></div>
                         <div class="field"><label>اللاعب الثاني</label><select id="fAwaySel"></select></div>
+                        <div style="margin:-2px 0 10px;"><button class="btn btn-ghost btn-sm" type="button" onclick="plhOpponentCardFromSel()" style="color:#e9d5ff;border-color:rgba(168,85,247,.45);">🔍 تحليل الخصم</button></div>
                         <div class="field"><label>نقاط التحدي/الرهان من كل طرف (0 = ودية عادية)</label><input type="number" id="fWagerIn" min="0" value="0"></div>
                         <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
                             <div class="field"><label>البداية (اختياري)</label><input id="fStartTime" placeholder="الجمعة 9م"></div>
@@ -4405,7 +4409,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.25.278";
+        const PLH_APP_VERSION = "2026.12.25.279";
         try { window.PLH_APP_VERSION = PLH_APP_VERSION; } catch (e) {}
         function plhVerNum(v) { return String(v || "").split(/[^0-9]+/).filter(Boolean).map(Number); }
         function plhVerNewer(remote, local) {
@@ -7352,7 +7356,7 @@ window.plhDebugRole = () => {
             if (!rows.length) return `<div class="empty">لا توجد فرق مشاركة بعد.</div>`;
             return `<div class="table-wrap"><table><thead><tr><th>#</th><th>الفريق</th><th>لعب</th><th>فوز</th><th>تعادل</th><th>خسارة</th><th>له:عليه</th><th>الفارق</th><th>النقاط</th>${admin ? "<th>حذف</th>" : ""}</tr></thead><tbody>${rows.map((r, i) => {
                 const gd = r.gf - r.ga;
-                return `<tr><td><div class="rank ${i<3 ? "rank-"+(i+1) : ""}">${i+1}</div></td><td><div class="team-cell">${crestHTML(r.name)}<div class="plh-nm"><span class="plh-nm-top">${styledNameHTML(r.name)}</span></div></div></td><td>${r.p}</td><td style="color:#34d399;">${r.w}</td><td>${r.d}</td><td style="color:#f87171;">${r.l}</td><td><span style="display:inline-flex;direction:rtl;gap:4px;align-items:center;"><span>${r.gf}</span><span>:</span><span>${r.ga}</span></span></td><td style="color:${gd>0?'#34d399':gd<0?'#f87171':'#94a3b8'};" dir="ltr">${gd>0?'+'+gd:gd}</td><td><span class="pts-pill">${r.pts}</span></td>${admin ? `<td><button class="btn btn-danger btn-sm" onclick="removePart('${compId}','${escJs(r.name)}')">✕</button></td>` : ""}</tr>`;
+                return `<tr><td><div class="rank ${i<3 ? "rank-"+(i+1) : ""}">${i+1}</div></td><td><div class="team-cell">${crestHTML(r.name)}<div class="plh-nm"><span class="plh-nm-top">${styledNameHTML(r.name)}</span></div>${(window.plhOppBtn ? window.plhOppBtn(r.name) : "")}</div></td><td>${r.p}</td><td style="color:#34d399;">${r.w}</td><td>${r.d}</td><td style="color:#f87171;">${r.l}</td><td><span style="display:inline-flex;direction:rtl;gap:4px;align-items:center;"><span>${r.gf}</span><span>:</span><span>${r.ga}</span></span></td><td style="color:${gd>0?'#34d399':gd<0?'#f87171':'#94a3b8'};" dir="ltr">${gd>0?'+'+gd:gd}</td><td><span class="pts-pill">${r.pts}</span></td>${admin ? `<td><button class="btn btn-danger btn-sm" onclick="removePart('${compId}','${escJs(r.name)}')">✕</button></td>` : ""}</tr>`;
             }).join("")}</tbody></table></div>`;
         }
 
@@ -8151,6 +8155,7 @@ window.renderRRAdmin = renderRRAdmin;
                             ${(m.htHome !== undefined && m.htHome !== null && m.htHome !== "") ? `<div class="ht-tag">الشوط الأول: <span style="display:inline-flex;direction:rtl;gap:4px;color:#cbd5e1;"><span>${m.htHome}</span><span>:</span><span>${m.htAway}</span></span></div>` : ""}
                             ${penDisplayHTML(m)}
                             ${pressConferenceHTML(m, admin)}
+                            ${(window.plhReportBtn ? window.plhReportBtn(m) : "")}
                             ${admin ? `
                                 <div id="editTrig_${m.id}" style="margin-top:10px;display:flex;justify-content:center;gap:8px;">
                                     <button class="btn btn-ghost btn-sm" style="color:#fcd34d;border-color:rgba(245,158,11,0.4);" onclick="toggleEdit('${m.id}', true)">تعديل / ترجيح</button>
@@ -8902,7 +8907,7 @@ window.renderRRAdmin = renderRRAdmin;
                 tbody.innerHTML = sorted.map((r, i) => `
                     <tr>
                         <td><div class="rank ${i<3 ? "rank-"+(i+1) : ""}">${i+1}</div></td>
-                        <td><div class="team-cell">${crestHTML(r.name)}<div class="plh-nm"><span class="plh-nm-top">${styledNameHTML(r.name)}</span></div></div></td>
+                        <td><div class="team-cell">${crestHTML(r.name)}<div class="plh-nm"><span class="plh-nm-top">${styledNameHTML(r.name)}</span></div>${(window.plhOppBtn ? window.plhOppBtn(r.name) : "")}</div></td>
                         <td>${r.p}</td><td style="color:#34d399;">${r.w}</td><td>${r.d}</td><td style="color:#f87171;">${r.l}</td>
                         <td style="color:#34d399;font-weight:900;">${r.gf}</td><td style="color:#38bdf8;font-weight:900;">${r.ga}</td>
                         <td><span class="badge badge-gold">${r.cs} 🧤</span></td>
@@ -24697,3 +24702,310 @@ Object.assign(window, {
 })();
 </script>
 <div id="plhBottomSpacer" aria-hidden="true" style="height:2px;width:100%;display:block;background:transparent;margin:0;padding:0;pointer-events:none"></div>
+<style>
+.plh-ir{background:linear-gradient(180deg,#0f172a,#0b1220);border:1px solid rgba(148,163,184,.28);border-radius:16px;padding:14px;margin:6px 0}
+.plh-ir-h{font-size:15px;font-weight:900;color:#f8fafc;margin-bottom:2px}
+.plh-ir-sub{font-size:11.5px;color:#94a3b8;font-weight:700;margin-bottom:10px}
+.plh-ir-res{display:flex;align-items:center;justify-content:center;gap:8px;background:rgba(16,185,129,.10);border:1px solid rgba(16,185,129,.32);border-radius:12px;padding:10px;margin-bottom:8px}
+.plh-ir-sc{font-size:20px;font-weight:900;color:#f8fafc;direction:rtl;display:inline-flex;gap:6px;align-items:center}
+.plh-ir-nm{font-size:12.5px;font-weight:800;color:#e2e8f0;max-width:96px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.plh-ir-verdict{font-size:12.5px;font-weight:900;color:#34d399}
+.plh-ir-row{display:flex;justify-content:space-between;gap:10px;font-size:12.5px;color:#cbd5e1;padding:6px 0;border-top:1px solid rgba(148,163,184,.14)}
+.plh-ir-row b{color:#fcd34d;font-weight:900;white-space:nowrap}
+.plh-ir-note{font-size:11.5px;color:#94a3b8;font-weight:700;margin-top:6px}
+.plh-ir-coach{margin-top:8px;background:rgba(168,85,247,.10);border:1px solid rgba(168,85,247,.32);border-radius:12px;padding:10px;font-size:12.5px;color:#e9d5ff;font-weight:800;line-height:1.7}
+.plh-lk{position:relative;margin-top:8px;border-radius:14px;overflow:hidden;border:1px solid rgba(168,85,247,.34);background:rgba(88,28,135,.12)}
+.plh-lk-prev{padding:12px;filter:blur(4.5px);opacity:.55;pointer-events:none;user-select:none;max-height:190px;overflow:hidden}
+.plh-lk-cta{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;background:linear-gradient(180deg,rgba(2,6,23,.35),rgba(2,6,23,.86))}
+.plh-lk-lock{font-size:22px;line-height:1}
+.plh-lk-txt{font-size:11.5px;font-weight:900;color:#e9d5ff;text-align:center;padding:0 12px}
+.plh-lk-btn{background:linear-gradient(180deg,#a855f7,#7c3aed);color:#fff;border:none;border-radius:11px;padding:10px 16px;font-size:13px;font-weight:900;box-shadow:0 8px 18px rgba(124,58,237,.4)}
+.plh-lk-trial{background:rgba(255,255,255,.10);color:#e9d5ff;border:1px solid rgba(168,85,247,.5);border-radius:11px;padding:8px 14px;font-size:12px;font-weight:900}
+.plh-ir-badge{display:inline-flex;align-items:center;gap:4px;background:linear-gradient(180deg,#a855f7,#7c3aed);color:#fff;border-radius:8px;padding:2px 8px;font-size:10.5px;font-weight:900}
+.plh-rep-btn{margin-top:8px;display:flex;justify-content:center}
+.plh-rep-btn button{background:rgba(168,85,247,.14);border:1px solid rgba(168,85,247,.45);color:#e9d5ff;border-radius:10px;padding:7px 12px;font-size:12px;font-weight:900}
+.plh-opp-btn{background:none;border:1px solid rgba(148,163,184,.4);color:#93c5fd;border-radius:8px;padding:2px 6px;font-size:11px;font-weight:900;margin-inline-start:5px;line-height:1.4}
+</style>
+<script>
+/* ===== برو: تقرير الماتش وتحليل الخصم =====
+   كل الأرقام بتتحسب من مباريات متسجلة فعلاً. مفيش رقم مخترع، ومفيش سطر بيظهر
+   من غير داتا. الحساب بيحصل وقت فتح الكارت بس — مفيش أي قراءة عند تحميل الصفحة. */
+(function () {
+  var HISTORY_TRIED = false;
+
+  function meDoc() { try { return getCurrentPlayerDoc(); } catch (e) { return null; } }
+  function nm(s) { return String(s == null ? "" : s).trim(); }
+  function nk(s) { return nm(s).toLowerCase().replace(/\s+/g, " "); }
+  function allMatches() { try { return Array.isArray(matchesCache) ? matchesCache : []; } catch (e) { return []; } }
+  function doneMatches() { return allMatches().filter(function (m) { return m && m.status === "completed"; }); }
+  function compName(id) {
+    try { var c = (compsCache || []).find(function (x) { return x && x.id === id; }); return c ? nm(c.name) : ""; } catch (e) { return ""; }
+  }
+  function msOf(v) {
+    if (v == null) return 0;
+    if (typeof v === "number") return v;
+    if (typeof v === "string") return Number(v) || 0;
+    if (typeof v === "object") {
+      if (typeof v.toMillis === "function") { try { return Number(v.toMillis()) || 0; } catch (e) { return 0; } }
+      if (v.seconds != null) return Number(v.seconds) * 1000 + Math.round((Number(v.nanoseconds) || 0) / 1e6);
+    }
+    return 0;
+  }
+  /* نفس قاعدة isPro بتاعة باقي التطبيق: خطة سارية + (برو أو تجربة أو مدفوعة) */
+  function isProNow(p) {
+    try {
+      var set = window.__PLH_PRO;
+      if (set && set.ids && p && Object.prototype.hasOwnProperty.call(set.ids, String(p.id))) return true;
+    } catch (e) {}
+    try {
+      var c = (p && p.coach) || {}, pl = c.plan;
+      if (!pl) return false;
+      var end = msOf(pl.endsAt) || msOf(c.trialEndsAt);
+      if (!end || end <= Date.now()) return false;
+      return !!(pl.pro || pl.trial || Number(pl.price) > 0);
+    } catch (e) { return false; }
+  }
+  function trialUsedNow(p) {
+    var c = (p && p.coach) || {};
+    return !!(c.trialUsedAt || c.trialUsed);
+  }
+  function trialBtnHTML(p) {
+    if (!p || trialUsedNow(p) || isProNow(p)) return "";
+    return '<button class="plh-lk-trial" type="button" onclick="coachTrialStart()">جرّب برو مجانًا ليوم واحد</button>';
+  }
+  function lockHTML(previewHTML, p, line) {
+    return '<div class="plh-lk">' +
+      '<div class="plh-lk-prev" aria-hidden="true">' + previewHTML + '</div>' +
+      '<div class="plh-lk-cta">' +
+        '<div class="plh-lk-lock">🔒</div>' +
+        '<div class="plh-lk-txt">' + esc(line || "الباقي لبرو") + '</div>' +
+        '<button class="plh-lk-btn" type="button" onclick="coachPlansOpen()">افتح التقرير — عروض برو</button>' +
+        trialBtnHTML(p) +
+      '</div></div>';
+  }
+  function dateTxt(m) {
+    var ms = msOf(m.completedAt) || msOf(m.createdAt) || 0;
+    if (!ms) return "";
+    try { return new Intl.DateTimeFormat("ar-EG", { timeZone: "Africa/Cairo", day: "numeric", month: "numeric" }).format(new Date(ms)); } catch (e) { return ""; }
+  }
+  function hasPen(m) {
+    var a = m.penHome, b = m.penAway;
+    var okA = a !== undefined && a !== null && a !== "";
+    var okB = b !== undefined && b !== null && b !== "";
+    return okA && okB && (Number(a) + Number(b) > 0);
+  }
+  function sideOf(m, name) {
+    if (!m || !name) return null;
+    var k = nk(name), home = nk(m.homeName) === k, away = nk(m.awayName) === k;
+    if (!home && !away) return null;
+    var gf = Number(home ? m.homeGoals : m.awayGoals) || 0;
+    var ga = Number(home ? m.awayGoals : m.homeGoals) || 0;
+    var pen = hasPen(m);
+    var pf = Number(home ? m.penHome : m.penAway), pa = Number(home ? m.penAway : m.penHome);
+    var res = "draw";
+    if (gf > ga) res = "win"; else if (ga > gf) res = "loss";
+    else if (pen && isFinite(pf) && isFinite(pa)) { if (pf > pa) res = "win"; else if (pa > pf) res = "loss"; }
+    return { home: home, gf: gf, ga: ga, pen: pen, penFor: pf, penAg: pa, res: res, opp: home ? nm(m.awayName) : nm(m.homeName) };
+  }
+  function h2h(nameA, nameB) {
+    var a = nk(nameA), b = nk(nameB);
+    if (!a || !b || a === b) return null;
+    var rows = doneMatches().filter(function (m) {
+      var h = nk(m.homeName), w = nk(m.awayName);
+      return (h === a && w === b) || (h === b && w === a);
+    });
+    if (!rows.length) return { n: 0, w: 0, d: 0, l: 0, opp: nameB, rows: rows };
+    var w = 0, d = 0, l = 0;
+    rows.forEach(function (m) { var s = sideOf(m, nameA); if (!s) return; if (s.res === "win") w++; else if (s.res === "loss") l++; else d++; });
+    return { n: rows.length, w: w, d: d, l: l, opp: nameB, rows: rows };
+  }
+  function lastResults(name, count) {
+    var rows = doneMatches().filter(function (m) { return sideOf(m, name); });
+    rows.sort(function (x, y) { return (msOf(y.completedAt) || msOf(y.createdAt)) - (msOf(x.completedAt) || msOf(x.createdAt)); });
+    return rows.slice(0, count || 5).map(function (m) { return { m: m, s: sideOf(m, name) }; });
+  }
+  function baseline() {
+    var ms = doneMatches();
+    if (!ms.length) return null;
+    var goals = 0;
+    ms.forEach(function (m) { goals += (Number(m.homeGoals) || 0) + (Number(m.awayGoals) || 0); });
+    return { gf: goals / (2 * ms.length), ga: goals / (2 * ms.length), n: ms.length };
+  }
+  function weaknessOf(name) {
+    var ms = doneMatches().filter(function (m) { return sideOf(m, name); });
+    if (ms.length < 3) return null;
+    var gf = 0, ga = 0, w = 0;
+    ms.forEach(function (m) { var s = sideOf(m, name); gf += s.gf; ga += s.ga; if (s.res === "win") w++; });
+    var per = ms.length, att = gf / per, def = ga / per, base = baseline();
+    if (!base || !base.gf) return null;
+    var attGap = att / base.gf, defGap = def / base.ga;
+    if (attGap <= 0.8 && attGap <= (2 - defGap)) {
+      return "بيسجل " + att.toFixed(1) + " هدف في الماتش، وده أقل من متوسط الدوري (" + base.gf.toFixed(1) + ") — هجومه أضعف حاجة عنده، والدفاع هو اللي بيحافظ عليه.";
+    }
+    if (defGap >= 1.2) {
+      return "بيستقبل " + def.toFixed(1) + " هدف في الماتش، وده أعلى من متوسط الدوري (" + base.ga.toFixed(1) + ") — دفاعه أضعف حاجة عنده.";
+    }
+    return "بيسجل " + att.toFixed(1) + " وبيستقبل " + def.toFixed(1) + " في الماتش — قريب من متوسط الدوري، مفيش نقطة ضعف واضحة في الأرقام.";
+  }
+  function weakPointOfMatch(s) {
+    if (!s) return "";
+    if (s.gf === 0 && s.ga === 0) return "الماتش خلص من غير أهداف — ما فيش هجوم ولا دفاع اتحطوا في الاختبار.";
+    if (s.gf === 0) return "ما سجلتش ولا هدف واستقبلت " + s.ga + " — الهجوم هو اللي كان ناقص في الماتش ده.";
+    if (s.ga === 0) return "حافظت على شباكك نظيفة وسجلت " + s.gf + " — مفيش نقطة ضعف في أرقام الماتش.";
+    if (s.ga >= s.gf) return "استقبلت " + s.ga + " وسجلت " + s.gf + " — الدفاع هو اللي كلّفك الماتش ده.";
+    return "كسبت " + s.gf + "-" + s.ga + "، بس استقبلت " + s.ga + " — التحسين إنك تقفل من ورا أكتر.";
+  }
+  function coachLineMatch(s, h) {
+    if (!s) return "";
+    if (s.res === "win" && s.ga === 0) return "قفلت الماتش من ورا وسجلت — كمّل بنفس الشكل، ده أقوى ماتش ليك.";
+    if (s.res === "win") return "كسبت، بس الأهداف اللي دخلت مرماك هي اللي هتفرق قدام الخصوم الكبار — اشتغل على الرجوع الدفاعي.";
+    if (s.res === "draw") return "نقطة من تعادل مش وحشة — الفرصة الضايعة إنك ما حسمتش الماتش.";
+    if (h && h.n >= 2 && h.l > h.w) return "دي مش أول خسارة ضد " + nm(h.opp) + " (" + h.l + " خسارة من " + h.n + ") — غيّر طريقة لعبك ضده قبل الماتش الجاي.";
+    return "خسارة واحدة مش اتجاه — بص على الأهداف اللي دخلت وشوف لو فيها تكرار.";
+  }
+  function lineRow(label, value) { return '<div class="plh-ir-row"><span>' + esc(label) + '</span><b>' + value + '</b></div>'; }
+  function historyHint() {
+    if (HISTORY_TRIED) return "";
+    HISTORY_TRIED = true;
+    try { if (window.plhMatchesFull) window.plhMatchesFull(); } catch (e) {}
+    return "";
+  }
+
+  /* ---------- تقرير الماتش ---------- */
+  function matchReportHTML(m, p) {
+    var s = sideOf(m, p.name);
+    if (!s) return '<div class="plh-ir"><div class="plh-ir-h">تقرير الماتش</div><div class="plh-ir-sub">الماتش ده مش من مبارياتك.</div></div>';
+    var pro = isProNow(p);
+    var verdict = s.res === "win" ? "فزت" : s.res === "loss" ? "خسرت" : "تعادلت";
+    var verdictColor = s.res === "win" ? "#34d399" : s.res === "loss" ? "#f87171" : "#fbbf24";
+    var head = '<div class="plh-ir"><div class="plh-ir-h">تقرير الماتش ' + (pro ? '<span class="plh-ir-badge">PRO</span>' : '') + '</div>' +
+      '<div class="plh-ir-sub">' + esc(nm(m.roundName) || "مباراة") + (compName(m.compId) ? " • " + esc(compName(m.compId)) : "") + (dateTxt(m) ? " • " + esc(dateTxt(m)) : "") + '</div>';
+    var resultLine = '<div class="plh-ir-res">' +
+        '<span class="plh-ir-nm">' + esc(nm(m.homeName)) + '</span>' +
+        '<span class="plh-ir-sc"><span>' + (Number(m.homeGoals) || 0) + '</span><span style="color:#10b981">:</span><span>' + (Number(m.awayGoals) || 0) + '</span></span>' +
+        '<span class="plh-ir-nm">' + esc(nm(m.awayName)) + '</span></div>' +
+      '<div class="plh-ir-row"><span>النتيجة بالنسبة لك</span><b style="color:' + verdictColor + '">' + verdict + '</b></div>' +
+      (s.pen ? lineRow("ركلات الترجيح", (Number(m.penHome) || 0) + " : " + (Number(m.penAway) || 0)) : "") +
+      (m.isWalkover ? lineRow("نوع النتيجة", "فوز اعتباري") : "");
+    var h = h2h(p.name, s.opp);
+    var lockedRows =
+      lineRow("سجلت", String(s.gf)) +
+      lineRow("استقبلت", String(s.ga)) +
+      ((m.htHome !== undefined && m.htHome !== null && m.htHome !== "") ? lineRow("الشوط الأول", (Number(m.htHome) || 0) + " : " + (Number(m.htAway) || 0)) : "") +
+      (h && h.n ? lineRow("سجلّك ضد " + nm(s.opp), h.w + " فوز • " + h.d + " تعادل • " + h.l + " خسارة") : "") +
+      '<div class="plh-ir-row"><span>أضعف نقطة في الماتش</span></div>' +
+      '<div class="plh-ir-note">' + esc(weakPointOfMatch(s)) + '</div>' +
+      '<div class="plh-ir-coach">🧠 ' + esc(coachLineMatch(s, h)) + '</div>';
+    if (pro) return head + resultLine + lockedRows + '</div>';
+    return head + resultLine +
+      lockHTML(lockedRows, p, "أرقامك وأضعف نقطة ونصيحة المدرب لبرو") + '</div>';
+  }
+
+  window.plhMatchReport = function (matchId) {
+    var p = meDoc();
+    if (!p) return showToast("سجّل دخول الأول.", true);
+    var m = allMatches().find(function (x) { return x && x.id === matchId; });
+    if (!m) {
+      historyHint();
+      return showToast("الماتش ده مش متحمّل عندنا دلوقتي — افتح النتائج وجرّب تاني.", true);
+    }
+    window.mkDialog(matchReportHTML(m, p) +
+      '<div class="mk-dlg-actions"><button class="mk-btn mk-btn-ghost" type="button" onclick="mkDialogClose()">إغلاق</button></div>');
+  };
+
+  /* زر على صف الماتش: للاعبين اللي في الماتش وللمدير */
+  window.plhReportBtn = function (m) {
+    try {
+      if (!m || m.status !== "completed") return "";
+      var p = meDoc();
+      if (!p) return "";
+      var mine = sideOf(m, p.name);
+      var adm = false; try { adm = !!isAdminUser(); } catch (e) {}
+      if (!mine && !adm) return "";
+      return '<div class="plh-rep-btn"><button type="button" onclick="plhMatchReport(\'' + escJs(String(m.id)) + '\')">📊 تقرير الماتش</button></div>';
+    } catch (e) { return ""; }
+  };
+
+  /* ---------- تحليل الخصم ---------- */
+  function opponentHTML(oppName, p) {
+    var pro = isProNow(p);
+    var h = h2h(p.name, oppName);
+    var opp = (function () {
+      try { return (playersCache || []).find(function (x) { return x && nk(x.name) === nk(oppName); }) || null; } catch (e) { return null; }
+    })();
+    var oppPro = opp ? isProNow(opp) : false;
+    var head = '<div class="plh-ir"><div class="plh-ir-h">تحليل الخصم ' + (pro ? '<span class="plh-ir-badge">PRO</span>' : '') + '</div>' +
+      '<div class="plh-ir-sub">' + esc(nm(oppName)) + (oppPro ? " • برو 👑" : "") + '</div>';
+    if (!h || !h.n) {
+      return head + '<div class="plh-ir-note">مفيش مواجهات متسجلة بينكم لحد الآن — أول ماتش بينكم هيبدأ الرقم.</div>' +
+        (pro ? "" : lockHTML('<div class="plh-ir-note">لسه مفيش أرقام تتقفل.</div>', p, "تحليل الخصم بيتفتح لبرو من أول مواجهة")) + '</div>';
+    }
+    var pct = Math.round((h.w / h.n) * 100);
+    var freeLine = lineRow("المواجهات المباشرة", h.w + " فوز • " + h.d + " تعادل • " + h.l + " خسارة") +
+      lineRow("نسبة فوزك عليه", pct + "% من " + h.n);
+    var last = lastResults(oppName, 5);
+    var weak = weaknessOf(oppName);
+    var locked =
+      (last.length ? '<div class="plh-ir-row"><span>آخر ' + last.length + ' نتائج له</span></div>' +
+        last.map(function (r) {
+          var v = r.s.res === "win" ? "فاز" : r.s.res === "loss" ? "خسر" : "تعادل";
+          var c = r.s.res === "win" ? "#f87171" : r.s.res === "loss" ? "#34d399" : "#fbbf24";
+          return '<div class="plh-ir-row"><span style="color:#94a3b8">' + esc(v + " " + r.s.gf + "-" + r.s.ga + " ضد " + nm(r.s.opp)) + '</span><b style="color:' + c + '">' + esc(dateTxt(r.m) || "") + '</b></div>';
+        }).join("") : "") +
+      (weak ? '<div class="plh-ir-row"><span>أضعف منطقة عنده</span></div><div class="plh-ir-note">' + esc(weak) + '</div>' : "") +
+      '<div class="plh-ir-coach">🧠 ' + esc(
+        (h.w >= h.l ? "أنت متقدم عليه في المواجهات — العب على نفس اللي نجح قبل كده." : "هو متقدم عليك — غيّر حاجة في طريقة لعبك المرة الجاي.")
+        + (weak && weak.indexOf("دفاعه") >= 0 ? " وأضعف حاجة عنده الدفاع، فاضغط عليه من الأول." : "")
+      ) + '</div>';
+    if (pro) return head + freeLine + locked + '</div>';
+    return head + freeLine + lockHTML(locked, p, "آخر نتائجه وأضعف منطقة عنده لبرو") + '</div>';
+  }
+
+  window.plhOpponentCard = function (oppName) {
+    var p = meDoc();
+    if (!p) return showToast("سجّل دخول الأول.", true);
+    if (!nm(oppName)) return showToast("اختار الخصم الأول.", true);
+    if (nk(oppName) === nk(p.name)) return showToast("ده اسمك — اختار خصم تاني.", true);
+    historyHint();
+    window.mkDialog(opponentHTML(oppName, p) +
+      '<div class="mk-dlg-actions"><button class="mk-btn mk-btn-ghost" type="button" onclick="mkDialogClose()">إغلاق</button></div>');
+  };
+  window.plhOpponentCardFromSel = function () {
+    var sel = document.getElementById("fAwaySel");
+    var v = sel ? String(sel.value || "") : "";
+    if (!v) return showToast("اختار اللاعب التاني الأول.", true);
+    var pl = null;
+    try { pl = (playersCache || []).find(function (x) { return x && String(x.id) === v; }); } catch (e) {}
+    window.plhOpponentCard(pl && pl.name ? pl.name : v);
+  };
+  window.plhOppBtn = function (name) {
+    try {
+      var p = meDoc();
+      if (!p || !nm(name) || nk(name) === nk(p.name)) return "";
+      return '<button class="plh-opp-btn" type="button" onclick="plhOpponentCard(\'' + escJs(String(name)) + '\')" title="تحليل الخصم">🔍</button>';
+    } catch (e) { return ""; }
+  };
+
+  /* ---------- تقاريري ---------- */
+  window.plhMyReports = function () {
+    var p = meDoc();
+    if (!p) return showToast("سجّل دخول الأول.", true);
+    historyHint();
+    var mine = doneMatches().filter(function (m) { return sideOf(m, p.name); });
+    mine.sort(function (x, y) { return (msOf(y.completedAt) || msOf(y.createdAt)) - (msOf(x.completedAt) || msOf(x.createdAt)); });
+    var pro = isProNow(p);
+    var list = mine.slice(0, 12).map(function (m) {
+      var s = sideOf(m, p.name);
+      var v = s.res === "win" ? "فزت" : s.res === "loss" ? "خسرت" : "تعادلت";
+      var c = s.res === "win" ? "#34d399" : s.res === "loss" ? "#f87171" : "#fbbf24";
+      return '<div class="plh-ir-row"><span>' + esc(v + " " + (Number(m.homeGoals) || 0) + "-" + (Number(m.awayGoals) || 0) + " ضد " + nm(s.opp)) + (dateTxt(m) ? ' <span style="color:#64748b">• ' + esc(dateTxt(m)) + '</span>' : '') + '</span>' +
+        '<b style="color:' + c + '"><button type="button" style="background:none;border:none;color:#93c5fd;font-weight:900;font-size:12px" onclick="plhMatchReport(\'' + escJs(String(m.id)) + '\')">افتح</button></b></div>';
+    }).join("");
+    var body = mine.length
+      ? '<div class="plh-ir"><div class="plh-ir-h">تقاريري</div><div class="plh-ir-sub">' + (mine.length <= 12 ? mine.length + (mine.length === 1 ? ' ماتش في سجلك' : ' ماتش في سجلك') : 'آخر ١٢ من ' + mine.length + ' ماتش') + (pro ? ' — افتح أي واحد للتفاصيل كاملة' : ' — التفاصيل جوه كل تقرير لبرو') + '</div>' + list + '</div>'
+      : '<div class="plh-ir"><div class="plh-ir-h">تقاريري</div><div class="plh-ir-note">مفيش ماتشات خلصت ليك لحد الآن.</div></div>';
+    window.mkDialog(body +
+      '<div class="mk-dlg-actions"><button class="mk-btn mk-btn-ghost" type="button" onclick="mkDialogClose()">إغلاق</button></div>');
+  };
+})();
+</script>

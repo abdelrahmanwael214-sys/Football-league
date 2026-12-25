@@ -5,7 +5,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.25.348">
+    <meta name="plh-build" content="2026.12.25.349">
 <script>
 /* الوضع محفوظ على الجهاز وبيتطبّق قبل أول رسم — مفيش وميض أبيض بعد اختياره */
 (function(){try{var t=localStorage.getItem("plh_theme");if(t!=="dark"&&t!=="light")t="light";document.documentElement.setAttribute("data-theme",t);if(t==="dark")document.documentElement.classList.add("plh-dark");}catch(e){}})();
@@ -2018,6 +2018,10 @@ table{color:#263e59!important}th{background:#edf5ff!important;color:#24527f!impo
         .lv-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}
         .lv-title{font-size:13px;font-weight:900;display:flex;align-items:center;gap:6px;color:#f1f5f9}
         html[data-theme="light"] .lv-title{color:#14243b}
+        .lv-who{font-size:11.5px;font-weight:800;color:#cbd5e1;background:rgba(148,163,184,.12);border-radius:10px;padding:6px 9px;margin-bottom:8px;text-align:center}
+        .lv-who b{color:#fcd34d}
+        html[data-theme="light"] .lv-who{background:#eef3fa;color:#334155}
+        html[data-theme="light"] .lv-who b{color:#8a5a00}
         .lv-badge{display:inline-flex;align-items:center;gap:5px;background:#ef4444;color:#fff;font-size:10.5px;font-weight:900;padding:3px 9px;border-radius:999px}
         .lv-dot{width:7px;height:7px;border-radius:50%;background:#fff;animation:lvPulse 1.2s infinite}
         @keyframes lvPulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.35;transform:scale(.75)}}
@@ -4576,8 +4580,8 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
     <script type="module">
         import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js';
         import { getAuth, signInWithCustomToken, signOut } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js';
-        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.348';
-        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.348';
+        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.349';
+        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.349';
         /* ===== store switch: ?store=pg -> Supabase, ?store=firestore -> the old path ===== */
         const PLH_STORE = new URLSearchParams(location.search).get("store")
             || localStorage.getItem("plh_store") || "pg";
@@ -4792,7 +4796,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.25.348";
+        const PLH_APP_VERSION = "2026.12.25.349";
 
         /* ===== صور اللاعب والمدرب =====
            الصورة بتتحفظ في مستند اللاعب نفسه (avatar) بحجم صغير جداً، وصورة المدرب
@@ -9200,7 +9204,13 @@ window.renderRRAdmin = renderRRAdmin;
             const delayMs = dIn ? Math.max(0, Math.min(15, Number(dIn.value) || 0)) * 1000 : 3000;
             if (on && !ch) return showToast("اكتب اسم قناة تويتش الأول", true);
             try {
-                await updateDoc(doc(db, "comp_matches", id), { liveOn: !!on, liveChannel: ch, liveTitle: title, liveDelayMs: delayMs, liveAt: on ? Date.now() : null });
+                const _who = (currentUser && (currentUser.name || currentUser.id)) || "";
+                await updateDoc(doc(db, "comp_matches", id), {
+                    liveOn: !!on, liveChannel: ch, liveTitle: title, liveDelayMs: delayMs,
+                    liveAt: on ? Date.now() : null,
+                    liveBy: on ? String((currentUser && currentUser.id) || "") : "",
+                    liveByName: on ? String(_who) : ""
+                });
                 showToast(on ? "البث اتفعّل على الماتش" : "البث اتقفل");
                 renderMatches();
             } catch (e) {
@@ -9253,11 +9263,21 @@ window.renderRRAdmin = renderRRAdmin;
                     ${adminBox}
                 </div>`;
             }
+            /* مين بيبث ومين الخصم — من أسماء الماتش نفسها ومن اللي فتح الغرفة */
+            const _home = String(m.homeName || ""), _away = String(m.awayName || "");
+            const _by = String(m.liveByName || "").trim();
+            let _caster = _by, _opp = "";
+            const _eq = (a, b) => String(a || "").trim().toLowerCase() === String(b || "").trim().toLowerCase();
+            if (_caster && _eq(_caster, _home)) _opp = _away;
+            else if (_caster && _eq(_caster, _away)) _opp = _home;
+            else if (!_caster) { _caster = _home; _opp = _away; }
+            else { _opp = [_home, _away].filter(n => n && !_eq(n, _caster)).join(" / "); }
             return `<div class="lv-room">
                 <div class="lv-head">
                     <div class="lv-title">📺 ${esc(title || "بث الماتش")}</div>
                     <span class="lv-badge"><span class="lv-dot"></span>لايف</span>
                 </div>
+                <div class="lv-who">بث <b>${esc(_caster || "—")}</b> — ضد <b>${esc(_opp || "—")}</b></div>
                 <div class="lv-frame" id="lvFrame_${m.id}">
                     <div class="lv-poster" onclick="plhLivePlay('${m.id}')">
                         <div class="lv-play">▶</div>
@@ -9329,7 +9349,10 @@ window.renderRRAdmin = renderRRAdmin;
                             </div>
                             <div class="fx-foot">
                                 <span class="fx-pitch">${FX_PITCH}</span>
-                                <span class="fx-chip">لسه ما اتلعبتش</span>
+                                <span style="display:inline-flex;gap:6px;align-items:center;">
+                                    ${plhLiveOn(m) ? `<span class="lv-badge" style="font-size:9.5px;padding:2px 8px;"><span class="lv-dot"></span>لايف</span>` : ""}
+                                    <span class="fx-chip">لسه ما اتلعبتش</span>
+                                </span>
                             </div>
                             <div class="fx-extra">
                                 <div class="fx-who"><div class="fx-side home">${fxSideHTML(m.homeName)}</div><div class="fx-vs">ضد</div><div class="fx-side away">${fxSideHTML(m.awayName)}</div></div>
@@ -9384,7 +9407,10 @@ window.renderRRAdmin = renderRRAdmin;
                             </div>
                             <div class="fx-foot">
                                 <span class="fx-pitch">${FX_PITCH}</span>
-                                <span class="fx-chip ok">خلصت</span>
+                                <span style="display:inline-flex;gap:6px;align-items:center;">
+                                    ${plhLiveOn(m) ? `<span class="lv-badge" style="font-size:9.5px;padding:2px 8px;"><span class="lv-dot"></span>لايف</span>` : ""}
+                                    <span class="fx-chip ok">خلصت</span>
+                                </span>
                             </div>
                             <div class="fx-extra">
                                 <div class="fx-who"><div class="fx-side home">${fxSideHTML(m.homeName)}</div><div class="fx-vs">ضد</div><div class="fx-side away">${fxSideHTML(m.awayName)}</div></div>

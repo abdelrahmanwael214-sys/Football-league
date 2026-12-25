@@ -5,7 +5,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.25.336">
+    <meta name="plh-build" content="2026.12.25.337">
 <script>
 /* الوضع محفوظ على الجهاز وبيتطبّق قبل أول رسم — مفيش وميض أبيض بعد اختياره */
 (function(){try{var t=localStorage.getItem("plh_theme");if(t!=="dark"&&t!=="light")t="light";document.documentElement.setAttribute("data-theme",t);if(t==="dark")document.documentElement.classList.add("plh-dark");}catch(e){}})();
@@ -4491,8 +4491,8 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
     <script type="module">
         import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js';
         import { getAuth, signInWithCustomToken, signOut } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js';
-        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.336';
-        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.336';
+        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.337';
+        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.337';
         /* ===== store switch: ?store=pg -> Supabase, ?store=firestore -> the old path ===== */
         const PLH_STORE = new URLSearchParams(location.search).get("store")
             || localStorage.getItem("plh_store") || "pg";
@@ -4707,7 +4707,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.25.336";
+        const PLH_APP_VERSION = "2026.12.25.337";
 
         /* ===== صور اللاعب والمدرب =====
            الصورة بتتحفظ في مستند اللاعب نفسه (avatar) بحجم صغير جداً، وصورة المدرب
@@ -19923,6 +19923,21 @@ function mkDialogClose() {
 }
 window.mkDialogClose = mkDialogClose;
 window.mkDialog = mkDialog;
+/* v337: أي promise بيترفض من غير ما حد يمسكه (زرار onclick async مثلاً) كان بيموت ساكت.
+   بقى يقول نصه — بنفس الرسالة مرة واحدة كل 3 ثواني عشان مايتكررش. */
+try {
+    window.addEventListener("unhandledrejection", function (ev) {
+        try {
+            const r = ev && ev.reason;
+            const msg = String((r && (r.message || r.code)) || r || "");
+            if (!msg) return;
+            const now = Date.now();
+            if (window.__plhLastRej && window.__plhLastRej.msg === msg && now - window.__plhLastRej.at < 3000) return;
+            window.__plhLastRej = { msg: msg, at: now };
+            showToast("خطأ غير متوقع: " + msg, true);
+        } catch (_) {}
+    });
+} catch (e) {}
 
 /* تأكيد جوه التطبيق — بيشتغل في الـ WebView كمان (مش بيعتمد على نافذة المتصفح) */
 function plhAskRaw(msg) {
@@ -22155,6 +22170,9 @@ Object.assign(window, {
   const GAP = 5 * 86400000;
   const C = { adminMode: false, pendingCmd: null, pid: "", thread: null, playbook: null, ctx: null, busy: false, err: "", ready: false, img: null, imgBusy: false, formation: null, speaking: null, voiceOn: (function(){ try { return localStorage.getItem("plh_coach_voice") !== "0"; } catch(e){ return true; } })() };
   const esc = (s) => B.esc(String(s == null ? "" : s));
+  /* v337: escJs كانت معرّفة في موديول تاني، والنداء بيها من هنا كان بيرمي ReferenceError
+     جوه onclick — يعني الزرار كان بيسكت تماماً من غير رسالة. بقت محلية في الموديول ده. */
+  const escJs = (s) => String(s == null ? "" : s).replace(/\\/g, "\\\\").replace(/'/g, "\\'");
   const nid = (x) => B.normId(String(x == null ? "" : x));
 
   function fmtDay(ts) {
@@ -25465,27 +25483,37 @@ Object.assign(window, {
     const base = cur && String(cur.id) === String(plan.id) ? Number(cur.endsAt) : now;
     const endsAt = base + (Number(plan.days) || 0) * 86400000;
     /* v333: الخطة هي اللي بتحدد سقف الفويس — بنشيل أي تخصيص قديم (voiceLimit 0 كان بيسكّت اللاعب) */
+    try {
     await saveCoachField(pid, { voiceLimit: null, voiceOff: false, plan: { id: plan.id, name: plan.name || "", label: plan.label, min: Number(plan.min) || 0, voice: Number(plan.voice), img: Number(plan.img), quiz: Number(plan.quiz), clips: Number(plan.clips), price: Number(plan.price) || 0, pro: true, deep: !!plan.deep, startedAt: now, endsAt } });
+    } catch (e) {
+      console.warn("coachSubActivate write", e);
+      B.showToast("التفعيل ما تمّش — السيرفر رفض الكتابة: " + String((e && (e.message || e.code)) || e), true);
+      return;
+    }
+    /* v337: النجاح بيتقال الأول، وأي حاجة بعد الكتابة ممنوع تتحوّل لفشل */
+    B.showToast("الاشتراك اتفعّل");
     try { proSync(); } catch (e) {}
     try { p.coach = Object.assign({}, p.coach || {}, { plan: { id: plan.id, name: plan.name || "", label: plan.label, min: Number(plan.min) || 0, voice: Number(plan.voice), img: Number(plan.img), quiz: Number(plan.quiz), clips: Number(plan.clips), price: Number(plan.price) || 0, pro: true, deep: !!plan.deep, startedAt: now, endsAt } }); } catch (e) {}
     if (reqId) { try { await B.updateDoc(B.doc(B.db, "coach_sub_requests", reqId), { status: "active", activatedAt: now }); } catch (e) {} }
     /* v335: الخطة اتغيّرت — باقي الأجهزة تعرف فورًا مش بعد صلاحية الكاش */
     try { if (window.plhDataVBumpNow) window.plhDataVBumpNow(["players"]); } catch (e) {}
     try { await B.pushNotification("coach", "✅ اشتراكك اتفعّل", `${plan.label} اتفعّل على حسابك لحد ${plhCairoDayText(endsAt)}.`, pid); } catch (e) {}
-    B.showToast("الاشتراك اتفعّل");
-    await coachSubsLoad();
-    coachAdminRender();
+    try { await coachSubsLoad(); } catch (e) { console.warn("coachSubsLoad", e); }
+    try { coachAdminRender(); } catch (e) { console.warn("coachAdminRender", e); }
   };
+  /* v337: مفيش خروج ساكت على المسار ده — كل حالة ليها رسالة، وأي استثناء بيطلع نصه */
   window.coachSubConfirm = async (pid, planId, reqId) => {
-    if (!B.isAdmin()) return;
+   try {
+    if (!B.isAdmin()) return B.showToast("الأمر ده للمدير بس — سجّل دخول المدير وجرّب.", true);
     const plan = coachPlans().find(x => String(x.id) === String(planId));
-    if (!plan) return;
+    if (!plan) return B.showToast("الخطة «" + String(planId) + "» مش موجودة في عروض برو — أعد تحميل الصفحة.", true);
     const _t = await coachResolveSubTarget(pid, reqId);
     if (_t && _t.error) return B.showToast(_t.error, true);
     pid = String((_t && _t.id) || pid || "");
     const p = (B.players || []).find(x => x && String(x.id) === String(pid)) || {};
     const endsAt = Date.now() + (Number(plan.days) || 0) * 86400000;
     const endTxt = plhCairoDayText(endsAt);
+    if (typeof window.mkDialog !== "function") return B.showToast("شاشة التأكيد مش متاحة — حدّث الصفحة وجرّب تاني.", true);
     window.mkDialog(`<div class="mk-dlg-h">تأكيد تفعيل برو</div>
       <div class="mk-prev" style="font-size:13px;color:#e2e8f0;text-align:center;line-height:2">
         اللاعب: <b>${esc(p.name || pid)}</b><br>
@@ -25497,9 +25525,14 @@ Object.assign(window, {
         <button class="mk-btn mk-btn-gold" type="button" onclick="mkDialogClose();coachSubActivate('${escJs(pid)}','${escJs(plan.id)}','${escJs(reqId || "")}')">تأكيد</button>
         <button class="mk-btn mk-btn-ghost" type="button" onclick="mkDialogClose()">إلغاء</button>
       </div>`);
+   } catch (e) {
+    console.warn("coachSubConfirm", e);
+    B.showToast("تعذر فتح تأكيد التفعيل: " + String((e && (e.message || e.code)) || e), true);
+   }
   };
   window.coachSubCancelConfirm = (pid) => {
-    if (!B.isAdmin()) return;
+   try {
+    if (!B.isAdmin()) return B.showToast("الأمر ده للمدير بس — سجّل دخول المدير وجرّب.", true);
     const p = (B.players || []).find(x => x && String(x.id) === String(pid)) || {};
     window.mkDialog(`<div class="mk-dlg-h">رجّع حساب عادي</div>
       <div class="mk-prev" style="font-size:13px;color:#e2e8f0;text-align:center;line-height:2">هتشيل خطة برو عن <b>${esc(p.name || pid)}</b> ويرجع للمجاني على طول.</div>
@@ -25507,6 +25540,10 @@ Object.assign(window, {
         <button class="mk-btn mk-btn-gold" type="button" onclick="mkDialogClose();coachSubCancel('${escJs(pid)}')">تأكيد</button>
         <button class="mk-btn mk-btn-ghost" type="button" onclick="mkDialogClose()">إلغاء</button>
       </div>`);
+   } catch (e) {
+    console.warn("coachSubCancelConfirm", e);
+    B.showToast("تعذر فتح شاشة الإلغاء: " + String((e && (e.message || e.code)) || e), true);
+   }
   };
   window.coachSubCancel = async (pid) => {
     if (!B.isAdmin()) return B.showToast("للمدير بس", true);

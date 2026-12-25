@@ -1,5 +1,5 @@
 {
-  "version": "2026.12.27.327",
-  "built": "2026-12-25T14:52:00Z",
-  "note": "Every failure line now goes through one mapper, so the server's own sentence never lands on screen raw. Reports like the app summary and the player count are recognised from natural wording instead of only one phrasing."
+  "version": "2026.12.28.328",
+  "built": "2026-12-25T14:54:00Z",
+  "note": "The coach now carries one compact rule core (about 7 KB, 20 domains of the manager doctrine) in every request: identity and roles, the hard app rules, card safety, data truth, refusals and the write path. The full doctrine stays a reference and is not sent."
 }

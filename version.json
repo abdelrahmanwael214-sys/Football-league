@@ -1,5 +1,5 @@
 {
-  "version": "2026.12.25.321",
-  "built": "2026-12-25T14:17:00Z",
-  "note": "First coach command: 'اعمل بطولة خروج مغلوب لكل اللاعبين ما عدا ...' now stages a confirmation card with the type, name, players and exclusions, and only creates the tournament and its first-round draw when he confirms. Admin accounts only."
+  "version": "2026.12.25.322",
+  "built": "2026-12-25T14:18:00Z",
+  "note": "The coach start screen no longer shows a paywall line to the admin (it says the coach is always open for him). Every admin command that writes now stages a confirmation card first — points, prices, market freeze, announcements, plans, deletions and join-request decisions."
 }

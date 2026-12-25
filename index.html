@@ -5,7 +5,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.25.321">
+    <meta name="plh-build" content="2026.12.25.322">
 <script>
 /* الوضع محفوظ على الجهاز وبيتطبّق قبل أول رسم — مفيش وميض أبيض بعد اختياره */
 (function(){try{var t=localStorage.getItem("plh_theme");if(t!=="dark"&&t!=="light")t="light";document.documentElement.setAttribute("data-theme",t);if(t==="dark")document.documentElement.classList.add("plh-dark");}catch(e){}})();
@@ -4441,8 +4441,8 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
     <script type="module">
         import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js';
         import { getAuth, signInWithCustomToken, signOut } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js';
-        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.321';
-        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.321';
+        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.322';
+        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.322';
         /* ===== store switch: ?store=pg -> Supabase, ?store=firestore -> the old path ===== */
         const PLH_STORE = new URLSearchParams(location.search).get("store")
             || localStorage.getItem("plh_store") || "pg";
@@ -4655,7 +4655,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.25.321";
+        const PLH_APP_VERSION = "2026.12.25.322";
 
         /* ===== صور اللاعب والمدرب =====
            الصورة بتتحفظ في مستند اللاعب نفسه (avatar) بحجم صغير جداً، وصورة المدرب
@@ -23549,6 +23549,32 @@ Object.assign(window, {
     if (!name) name = type === "knockout" ? "بطولة خروج مغلوب" : "بطولة دوري";
     return { type, name, free, excluded: all.filter(isEx), players: parts, entryFee: 0 };
   }
+  function adminGenericLabel(d) {
+    const k = String((d && d.kind) || "");
+    const map = {
+      points: "تعديل نقاط", price: "تغيير سعر", freeze: "تجميد/فتح السوق", announce: "إعلان لكل اللاعبين",
+      resetusage: "تصفير استهلاك", plan: "تفعيل خطة", freeplan: "إرجاع لخطة مجانية",
+      delmatch: "حذف مباراة", reqok: "قبول طلب انضمام", reqno: "رفض طلب انضمام"
+    };
+    return map[k] || k || "أمر إداري";
+  }
+  function adminGenericCardHTML(pc) {
+    const d = (pc && pc.d) || {};
+    const rows = [["الأمر", adminGenericLabel(d)]];
+    if (d.who) rows.push(["اللاعب", String(d.who)]);
+    if (d.val !== undefined && d.val !== null) rows.push(["القيمة", String(d.val)]);
+    if (d.plan) rows.push(["الخطة", String(d.plan)]);
+    if (d.on !== undefined) rows.push(["الحالة", d.on ? "تجميد" : "فتح"]);
+    if (d.text) rows.push(["النص", String(d.text).slice(0, 160)]);
+    return `<div class="co-admcard">
+      <div class="co-admcard-h">تأكيد الأمر</div>
+      ${rows.map(r => `<div class="co-admcard-row"><span>${esc(r[0])}</span><b>${esc(r[1])}</b></div>`).join("")}
+      <div class="co-admcard-btns">
+        <button class="co-mini gold" type="button" onclick="coachAdminApply()">تأكيد</button>
+        <button class="co-mini" type="button" onclick="coachAdminCancel()">إلغاء</button>
+      </div>
+    </div>`;
+  }
   function adminCreateCompCardHTML(pc) {
     const p = (pc && pc.plan) || {};
     const rows = [
@@ -23610,6 +23636,7 @@ Object.assign(window, {
     if (!pc) return "";
     if (pc.kind === "add") return adminAddCardHTML(pc);
     if (pc.kind === "createcomp") return adminCreateCompCardHTML(pc);
+    if (pc.kind === "generic") return adminGenericCardHTML(pc);
     const { d, r } = pc;
     const nm = (x, fallback) => x ? esc(x.name) : `<span style="color:#fca5a5">${esc(fallback || "مش مطابق")}</span>`;
     const ok = r.a && r.b && r.c;
@@ -23918,6 +23945,14 @@ Object.assign(window, {
         render();
         return;
       }
+      /* v322: كل أمر محلي بيكتب بيتعرض في كارت تأكيد الأول — مفيش كتابة من غير موافقة */
+      const CARDED = ["points", "price", "freeze", "announce", "resetusage", "plan", "freeplan", "delmatch", "reqok", "reqno"];
+      if (CARDED.indexOf(localD.kind) >= 0) {
+        C.pendingCmd = { kind: "generic", d: localD, at: Date.now() };
+        C.thread.msgs.push({ r: "c", t: "راجع الأمر ده قبل ما أنفّذه:", at: Date.now(), card: true });
+        render();
+        return;
+      }
       if (localD.kind === "points") localD.requestId = null;
       await adminRunLocal(localD); return;
     }
@@ -23966,6 +24001,7 @@ Object.assign(window, {
     if (!pc) return;
     const { r } = pc;
     if (pc.kind === "createcomp") { const plan = pc.plan; C.pendingCmd = null; render(); return adminRunCreateComp(plan); }
+    if (pc.kind === "generic") { const d = pc.d; C.pendingCmd = null; render(); if (d && d.kind === "points") d.requestId = null; return adminRunLocal(d); }
     if (pc.kind === "add") {
       if (!(r.a && r.b && r.c)) return B.showToast("كمّل الاختيارات الأول", true);
       const roundEl = document.getElementById("coAddRound");
@@ -24709,7 +24745,7 @@ Object.assign(window, {
       const body = st.canStart
         ? `<div class="co-static-in">
              <div class="co-h2">${th.msgs.length ? "جلسة جديدة" : "ابدأ جلستك"}</div>
-             <div class="co-sub">عندك ${st.dailyMin} دقيقة مع المدرب كل يوم، لمدة ${st.days} أيام. الوقت بيعد بس وانت بتتكلم، وبيقف لوحده بعد دقيقة سكوت.</div>
+             <div class="co-sub">${st.unlimited ? "المدرب مفتوح لك دايماً — من غير وقت ولا سقف رسايل." : `عندك ${st.dailyMin} دقيقة مع المدرب كل يوم، لمدة ${st.days} أيام. الوقت بيعد بس وانت بتتكلم، وبيقف لوحده بعد دقيقة سكوت.`}</div>
            </div>`
         : `<div class="co-static-in co-lock">
              <div class="co-lock-ico">🔒</div>

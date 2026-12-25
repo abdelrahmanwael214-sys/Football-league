@@ -1,5 +1,5 @@
 {
-  "version": "2026.12.25.293",
-  "built": "2026-12-25T08:33:09Z",
-  "note": "Dark/light theme with a remembered choice and a toggle in the top bar; player photo change from the profile and admin control of any member's photo plus the coach photo; quiz question 'most matches played' now generates"
+  "version": "2026.12.25.294",
+  "built": "2026-12-25T11:05:21Z",
+  "note": "Dark mode fixes: gradient text no longer painted as solid bars, opaque top bar, podium pairs each medal with its own player in champion-first order, and light-theme card labels darkened for contrast"
 }

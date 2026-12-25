@@ -1,1 +1,1 @@
-{"version":"2026.12.25.266","built":"2026-12-25T00:52:00Z","note":"admin valuation button wired; two boot-time TDZ bindings hoisted; auth migration retry on transient login failure; trophy cabinet detail opens on tap; local coach engine answers when the service fails"}
+{"version":"2026.12.25.267","built":"2026-12-25T00:55:00Z","note":"one price writer with a 20% cap on rises only; the result move is no longer erased by a valuation; no recalculation on market open"}

@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.25.266">
+    <meta name="plh-build" content="2026.12.25.267">
     <meta name="mobile-web-app-capable" content="yes">
     <title>دوري المحترفين | Pro League Hub</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -4401,7 +4401,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.25.266";
+        const PLH_APP_VERSION = "2026.12.25.267";
         try { window.PLH_APP_VERSION = PLH_APP_VERSION; } catch (e) {}
         function plhVerNum(v) { return String(v || "").split(/[^0-9]+/).filter(Boolean).map(Number); }
         function plhVerNewer(remote, local) {
@@ -8296,13 +8296,8 @@ window.renderRRAdmin = renderRRAdmin;
                     await window.MKT.applyMatchToMatch({ homeName: matchObj.homeName, awayName: matchObj.awayName, homeGoals: hg, awayGoals: ag, penHome, penAway, compId: matchObj.compId, prev: mkPrev });
                 }
             } catch (e) { console.warn("market result", e); }
-            /* التقييم الدقيق بيتحسب من النتيجة اللي اتسجلت حالاً — السعر الجديد = المعادلة على الإحصائيات */
-            try {
-                if (matchObj && window.MKT && window.MKT.applyValuation) {
-                    await window.MKT.applyValuation(null, matchObj.homeName, "تقييم بعد نتيجة مباراة");
-                    await window.MKT.applyValuation(null, matchObj.awayName, "تقييم بعد نتيجة مباراة");
-                }
-            } catch (e) { console.warn("valuation after result", e); }
+            /* مفيش إعادة تقييم بعد النتيجة: كانت بتمسح حركة النتيجة في نفس الثانية.
+               النتيجة بتتحرك مرة واحدة من applyMatchToMatch، ومفيش أي حاجة بتكتب السعر بعدها. */
 
             if (matchObj) {
                 const cName = matchObj.compId === FRIENDLY_COMP_ID ? "ودية" : (compsCache.find(c => c.id === matchObj.compId)?.name || "");
@@ -16236,18 +16231,14 @@ function mkApplyPct(state, deltaPct, kind) {
         const cur = Number(st.price || 0);
         if (!(open > 0)) { open = cur; st.dayOpen = cur; }
         if (open > 0 && cur > 0) {
-            /* السقف بقى في الاتجاهين: 20% طلوع و20% نزول من افتتاح اليوم */
+            /* السقف على الطلوع بس (20% من افتتاح اليوم) — النزول مش متقصّ، بس الأرضية */
             const ceiling = open * (1 + MK.MATCH_DAY_CAP);
-            const floorDay = open * (1 - MK.MATCH_DAY_CAP);
             if (d > 0) {
                 if (cur >= ceiling - 0.005) return { state: st, applied: 0, capped: true };
                 const maxD = (ceiling - cur) / cur;
                 if (d > maxD) d = maxD;
-            } else {
-                const minP = Math.max(MK.FLOOR, floorDay);
-                if (cur <= minP + 0.005) return { state: st, applied: 0, capped: true };
-                const maxDn = (minP - cur) / cur;
-                if (d < maxDn) d = maxDn;
+            } else if (cur <= MK.FLOOR + 0.005) {
+                return { state: st, applied: 0, capped: true };
             }
         }
     }
@@ -16946,21 +16937,8 @@ async function mkEnsureAll() {
     for (const pl of list) { try { await mkEnsurePlayer(pl); } catch (e) {} }
     await mkExpireOrders();
     try { await mkSettleDueAuctions(); } catch (e) { console.warn("auctions settle", e); }
-    /* تصحيح مرة واحدة: الأسعار اللي ما اتحركتش من النتائج بتلحق نفسها */
-    try {
-        if (B.isAdmin()) {
-            const r = await mkRecalcFromResults({});
-            if (r && !r.skipped && r.players > 0) B.showToast(`اتحرّك سعر ${r.players} لاعب من نتائجهم 🏆`);
-        }
-    } catch (e) { console.warn("price recalc", e); }
-    /* التقييم الدقيق: بيشتغل مرة واحدة في كل تشغيل — ومش بيكتب حاجة لو السعر مطابق للمعادلة */
-    try {
-        if (!S.valDone) {
-            S.valDone = true;
-            const rows = await mkApplyAllValuations("تقييم تلقائي من الإحصائيات");
-            S.valLast = rows.filter(r => r && r.ok);
-        }
-    } catch (e) { console.warn("valuation boot", e); }
+    /* مفيش إعادة حساب تلقائية عند فتح السوق: كانت بتكتب السعر من المعادلة وتمسح أي حركة
+       من نتيجة أو شراء. التقييم بقى بس من زرّين صريحين في لوحة المدير. */
 }
 function mkParticipants() {
     return (B.players || []).filter(p => p && p.id && p.name && !p.deleted);
@@ -16974,7 +16952,28 @@ function mkListingState(playerId) {
 }
 
 /* ---------- كتابة الحركة ---------- */
-async function mkSetPrice(playerId, newPrice, opts) {
+/* ===== كاتب السعر الوحيد =====
+   كل تغيير في سعر أي لاعب بيمر من هنا: التقييم، النتيجة، التعيين اليدوي، وإعادة الحساب.
+   السقف اليومي بيتطبق على الطلوع بس (20% من افتتاح اليوم) — النزول مفتوح لتحت لحد الأرضية.
+   opts.admin = true بيتجاهل سقف اليوم لأوامر المدير الصريحة (تعيين سعر أو رجوع لسعر الأساس)،
+   وبيسيب سقف السوق العام (CEIL) شغال زي ما هو. */
+async function mkWritePrice(playerId, newPrice, opts) {
+    const st = S.prices[playerId];
+    if (!st) return;
+    let target = Number(newPrice) || 0;
+    if (!(opts && opts.admin)) {
+        let open = Number(st.dayOpen || 0);
+        if (!(open > 0)) { open = Number(st.price) || 0; st.dayOpen = open; }
+        const cur = Number(st.price) || 0;
+        if (open > 0 && cur > 0 && target > cur) {
+            const ceiling = open * (1 + MK.MATCH_DAY_CAP);
+            if (target > ceiling) target = ceiling;
+        }
+    }
+    return mkSetPriceRaw(playerId, target, opts);
+}
+async function mkSetPrice(playerId, newPrice, opts) { return mkWritePrice(playerId, newPrice, opts); }
+async function mkSetPriceRaw(playerId, newPrice, opts) {
     const st = S.prices[playerId];
     if (!st) return;
     /* السقف من الإعدادات (أعلى سعر) بيغلب أي حاجة: تقييم أو نتيجة أو تعيين يدوي */
@@ -18915,7 +18914,7 @@ window.MKT = {
     canBuy: mkCanBuy, dayKey: mkDayKey, dayBoundary: mkDayBoundary,
     load: mkLoad, ensureAll: mkEnsureAll, buy: mkBuy, sell: mkCreateSell, fill: mkFillSell,
     applyMatch: mkApplyMatchResult, applyDemand: mkApplyDemand, distribute: mkDistribute,
-    open: mkOpenMarket, render: mkRender, expire: mkExpireOrders, setPrice: mkSetPrice,
+    open: mkOpenMarket, render: mkRender, expire: mkExpireOrders, setPrice: mkSetPrice, writePrice: mkWritePrice,
     setListing: mkSetListing, holders: mkHolders, heldBy: mkHeldBy, listingState: mkListingState,
     setFrozen: mkSetFrozen, settings: () => S.settings,
     requestBuy: mkRequestBuy, approveRequest: mkApproveRequest, rejectRequest: mkRejectRequest, executeBuy: mkExecuteBuy,
@@ -20167,14 +20166,14 @@ async function mkAdminResetWeights() {
 async function mkAdminSetPrice(id) {
     const v = Number((document.getElementById("mkPrice_" + id) || {}).value) || 0;
     if (v < 10 || v > 700) return AB.showToast("السعر من 10 لـ 700", true);
-    await M.setPrice(id, v);
+    await M.setPrice(id, v, { admin: true });
     AB.showToast("السعر اتظبط");
     mkAdminRender();
 }
 async function mkAdminResetPrice(id) {
     const pl = (AB.players || []).find(p => p && p.id === id);
     if (!pl) return;
-    await M.setPrice(id, M.base(pl));
+    await M.setPrice(id, M.base(pl), { admin: true });
     AB.showToast("رجع لسعر الأساس");
     mkAdminRender();
 }

@@ -150,6 +150,54 @@ export function collection(_db, name) {
   return { type: 'collection', id: null, path: name, __col: name };
 }
 
+
+/* ---- fsOnly bridge -------------------------------------------------------
+   A fsOnly collection lives on the real Firestore. The real SDK only accepts
+   its own DocumentReference / Query / FieldValue instances, and the shim used
+   to hand it its own objects instead, which the SDK rejects with
+   "Expected type '…', but it was: a custom Object object" (the clip media and
+   clip chunk writes died there on the first chunk). Everything crossing into
+   CFG.fs is translated here. ---- */
+function fsDb() { try { return CFG.fs.getFirestore(); } catch (e) { return CFG.fs.getFirestore(null); } }
+function toFsRef(ref) {
+  const fs = CFG.fs;
+  if (!ref) return ref;
+  if (ref.type === 'doc' || (ref.id != null && ref.__col)) return fs.doc(fsDb(), String(ref.__col), String(ref.id));
+  if (ref.type === 'collection' || ref.__col) return fs.collection(fsDb(), String(ref.__col));
+  return ref;
+}
+function toFsQuery(ref) {
+  const fs = CFG.fs;
+  const cons = Array.isArray(ref && ref.__q) ? ref.__q : null;
+  if (!cons) return toFsRef(ref);
+  const parts = [];
+  cons.forEach((c) => {
+    if (!c) return;
+    if (c.__c === 'where') parts.push(fs.where(c.field, c.op, c.value));
+    else if (c.__c === 'orderBy') parts.push(fs.orderBy(c.field, c.dir || 'asc'));
+    else if (c.__c === 'limit') parts.push(fs.limit(c.n));
+  });
+  return fs.query(toFsRef({ type: 'collection', __col: ref.__col }), ...parts);
+}
+function toFsValue(v, depth) {
+  const fs = CFG.fs;
+  const d = Number(depth) || 0;
+  if (v === null || typeof v !== 'object') return v;
+  if (Array.isArray(v)) return v.map((x) => toFsValue(x, d + 1));
+  if (v._methodName) return v;                       /* already a real FieldValue */
+  if (v.__op === 'serverTimestamp') return fs.serverTimestamp();
+  if (v.__op === 'arrayUnion') return fs.arrayUnion(...(Array.isArray(v.a) ? v.a.map((x) => toFsValue(x, 1)) : []));
+  if (v.__op === 'arrayRemove') return typeof fs.arrayRemove === 'function' ? fs.arrayRemove(...(Array.isArray(v.a) ? v.a.map((x) => toFsValue(x, 1)) : [])) : [];
+  if (v.__op === 'increment') return fs.increment(Number(v.n || 0));
+  if (v.__op === 'delete') return typeof fs.deleteField === 'function' ? fs.deleteField() : null;
+  if (v instanceof Date) return v;
+  if (d > 8) return v;
+  const o = {};
+  Object.keys(v).forEach((k) => { o[k] = toFsValue(v[k], d + 1); });
+  return o;
+}
+function toFsData(data) { return data && typeof data === 'object' ? toFsValue(data, 0) : data; }
+
 export function doc(a, b, c) {
   if (a && a.type === 'collection') {           // doc(collectionRef[, id])
     const id = b != null ? String(b) : newId();
@@ -330,7 +378,7 @@ const wrap = (name, d) => ({ id: d.id, data: () => d.data, exists: () => true, r
 
 export async function getDocs(ref) {
   const name = ref.__col;
-  if (CFG.fsOnly.includes(name) && CFG.fs) return CFG.fs.getDocs(ref);
+  if (CFG.fsOnly.includes(name) && CFG.fs) return CFG.fs.getDocs(toFsQuery(ref));
   const spec = specOf(name);
   if (!spec) { if (CFG.sinkUnmapped) return sinkRead(name); throw new Error('plh-shim: no table for collection ' + name); }
   const { parts, order, lim } = filtersFor(name, spec, ref);
@@ -344,7 +392,7 @@ export async function getDocs(ref) {
 
 export async function getDoc(ref) {
   const name = ref.__col;
-  if (CFG.fsOnly.includes(name) && CFG.fs) return CFG.fs.getDoc(ref);
+  if (CFG.fsOnly.includes(name) && CFG.fs) return CFG.fs.getDoc(toFsRef(ref));
   const spec = specOf(name);
   if (!spec) { if (CFG.sinkUnmapped) return sinkRead(name, ref.id); throw new Error('plh-shim: no table for collection ' + name); }
   const rows = await http('GET', '/rest/v1/' + spec.table + '?select=*&' + spec.id + '=eq.' + enc(ref.id) + '&limit=1');
@@ -460,7 +508,7 @@ function shadowWrite(name, fn) {
 export async function setDoc(ref, data, opts) {
   if (CFG.readOnly) refuseWrite('set', ref.__col);
   const name = ref.__col;
-  if (CFG.fsOnly.includes(name) && CFG.fs) return CFG.fs.setDoc(ref, data, opts);
+  if (CFG.fsOnly.includes(name) && CFG.fs) return CFG.fs.setDoc(toFsRef(ref), toFsData(data), opts);
   const spec = specOf(name);
   if (!spec) { if (CFG.sinkUnmapped) { CFG.log('write to ' + name + ' ignored (no table)'); return null; } throw new Error('plh-shim: no table for collection ' + name); }
   const r = await put(name, spec, ref.id, data || {}, { merge: !!(opts && opts.merge) });
@@ -471,7 +519,7 @@ export async function setDoc(ref, data, opts) {
 export async function updateDoc(ref, patch) {
   if (CFG.readOnly) refuseWrite('update', ref.__col);
   const name = ref.__col;
-  if (CFG.fsOnly.includes(name) && CFG.fs) return CFG.fs.updateDoc(ref, patch);
+  if (CFG.fsOnly.includes(name) && CFG.fs) return CFG.fs.updateDoc(toFsRef(ref), toFsData(patch));
   const spec = specOf(name);
   if (!spec) { if (CFG.sinkUnmapped) { CFG.log('write to ' + name + ' ignored (no table)'); return null; } throw new Error('plh-shim: no table for collection ' + name); }
   const r = await put(name, spec, ref.id, patch || {}, { merge: true });
@@ -482,7 +530,7 @@ export async function updateDoc(ref, patch) {
 export async function addDoc(ref, data) {
   if (CFG.readOnly) refuseWrite('add', ref.__col);
   const name = ref.__col;
-  if (CFG.fsOnly.includes(name) && CFG.fs) return CFG.fs.addDoc(ref, data);
+  if (CFG.fsOnly.includes(name) && CFG.fs) return CFG.fs.addDoc(toFsRef({ type: 'collection', __col: name }), toFsData(data));
   const spec = specOf(name);
   if (!spec) { if (CFG.sinkUnmapped) { CFG.log('write to ' + name + ' ignored (no table)'); return null; } throw new Error('plh-shim: no table for collection ' + name); }
   const id = newId();
@@ -494,7 +542,7 @@ export async function addDoc(ref, data) {
 export async function deleteDoc(ref) {
   if (CFG.readOnly) refuseWrite('delete', ref.__col);
   const name = ref.__col;
-  if (CFG.fsOnly.includes(name) && CFG.fs) return CFG.fs.deleteDoc(ref);
+  if (CFG.fsOnly.includes(name) && CFG.fs) return CFG.fs.deleteDoc(toFsRef(ref));
   const spec = specOf(name);
   if (!spec) { if (CFG.sinkUnmapped) { CFG.log('write to ' + name + ' ignored (no table)'); return null; } throw new Error('plh-shim: no table for collection ' + name); }
   await http('DELETE', '/rest/v1/' + spec.table + '?' + spec.id + '=eq.' + enc(ref.id), { prefer: 'return=minimal' });
@@ -544,7 +592,7 @@ async function tick() {
 
 export function onSnapshot(ref, cb, errCb) {
   const name = ref.__col;
-  if (CFG.fsOnly.includes(name) && CFG.fs) return CFG.fs.onSnapshot(ref, cb, errCb);
+  if (CFG.fsOnly.includes(name) && CFG.fs) return CFG.fs.onSnapshot(toFsQuery(ref), cb, errCb);
   const l = { ref, cb, err: errCb, name, last: null, isDoc: ref.type === 'doc' };
   listeners.add(l);
   const fetchOne = () => (l.isDoc ? getDoc(ref) : getDocs(ref));

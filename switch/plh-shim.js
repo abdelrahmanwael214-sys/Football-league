@@ -28,6 +28,8 @@ export const CFG = {
   fs: null,                 // the real Firestore module, for the collections that stay there
   fsOnly: [],               // collections the shim sends to Firestore instead of Postgres
   shadow: [],               // collections written to both (the coach reads them from Firestore)
+  sinkUnmapped: false,      // true = a collection with no table reads empty and swallows writes
+                            //        instead of throwing (a rehearsal build touches one database only)
   log: (...a) => { try { console.warn('[shim]', ...a); } catch (e) {} },
 };
 
@@ -310,13 +312,19 @@ function snapOf(docs) {
   };
 }
 
+function sinkRead(name, id) {
+  CFG.log('no table for ' + name + ' — treated as empty');
+  if (id != null) return { id, exists: () => false, data: () => undefined, ref: { id, path: name + '/' + id } };
+  return snapOf([]);
+}
+
 const wrap = (name, d) => ({ id: d.id, data: () => d.data, exists: () => true, ref: { id: d.id, path: name + '/' + d.id } });
 
 export async function getDocs(ref) {
   const name = ref.__col;
   if (CFG.fsOnly.includes(name) && CFG.fs) return CFG.fs.getDocs(ref);
   const spec = specOf(name);
-  if (!spec) throw new Error('plh-shim: no table for collection ' + name);
+  if (!spec) { if (CFG.sinkUnmapped) return sinkRead(name); throw new Error('plh-shim: no table for collection ' + name); }
   const { parts, order, lim } = filtersFor(name, spec, ref);
   let path = '/rest/v1/' + spec.table + '?select=*';
   for (const p of parts) path += '&' + p;
@@ -330,7 +338,7 @@ export async function getDoc(ref) {
   const name = ref.__col;
   if (CFG.fsOnly.includes(name) && CFG.fs) return CFG.fs.getDoc(ref);
   const spec = specOf(name);
-  if (!spec) throw new Error('plh-shim: no table for collection ' + name);
+  if (!spec) { if (CFG.sinkUnmapped) return sinkRead(name, ref.id); throw new Error('plh-shim: no table for collection ' + name); }
   const rows = await http('GET', '/rest/v1/' + spec.table + '?select=*&' + spec.id + '=eq.' + enc(ref.id) + '&limit=1');
   const row = (rows || [])[0];
   if (!row) {
@@ -424,7 +432,7 @@ export async function setDoc(ref, data, opts) {
   const name = ref.__col;
   if (CFG.fsOnly.includes(name) && CFG.fs) return CFG.fs.setDoc(ref, data, opts);
   const spec = specOf(name);
-  if (!spec) throw new Error('plh-shim: no table for collection ' + name);
+  if (!spec) { if (CFG.sinkUnmapped) { CFG.log('write to ' + name + ' ignored (no table)'); return null; } throw new Error('plh-shim: no table for collection ' + name); }
   const r = await put(name, spec, ref.id, data || {}, { merge: !!(opts && opts.merge) });
   shadowWrite(name, (fs) => fs.setDoc(fs.doc(fs.getFirestore(), name, ref.id), data, opts));
   return r;
@@ -435,7 +443,7 @@ export async function updateDoc(ref, patch) {
   const name = ref.__col;
   if (CFG.fsOnly.includes(name) && CFG.fs) return CFG.fs.updateDoc(ref, patch);
   const spec = specOf(name);
-  if (!spec) throw new Error('plh-shim: no table for collection ' + name);
+  if (!spec) { if (CFG.sinkUnmapped) { CFG.log('write to ' + name + ' ignored (no table)'); return null; } throw new Error('plh-shim: no table for collection ' + name); }
   const r = await put(name, spec, ref.id, patch || {}, { merge: true });
   shadowWrite(name, (fs) => fs.updateDoc(fs.doc(fs.getFirestore(), name, ref.id), patch));
   return r;
@@ -446,7 +454,7 @@ export async function addDoc(ref, data) {
   const name = ref.__col;
   if (CFG.fsOnly.includes(name) && CFG.fs) return CFG.fs.addDoc(ref, data);
   const spec = specOf(name);
-  if (!spec) throw new Error('plh-shim: no table for collection ' + name);
+  if (!spec) { if (CFG.sinkUnmapped) { CFG.log('write to ' + name + ' ignored (no table)'); return null; } throw new Error('plh-shim: no table for collection ' + name); }
   const id = newId();
   const r = await put(name, spec, id, data || {}, { merge: false });
   shadowWrite(name, (fs) => fs.addDoc(fs.collection(fs.getFirestore(), name), data));
@@ -458,7 +466,7 @@ export async function deleteDoc(ref) {
   const name = ref.__col;
   if (CFG.fsOnly.includes(name) && CFG.fs) return CFG.fs.deleteDoc(ref);
   const spec = specOf(name);
-  if (!spec) throw new Error('plh-shim: no table for collection ' + name);
+  if (!spec) { if (CFG.sinkUnmapped) { CFG.log('write to ' + name + ' ignored (no table)'); return null; } throw new Error('plh-shim: no table for collection ' + name); }
   await http('DELETE', '/rest/v1/' + spec.table + '?' + spec.id + '=eq.' + enc(ref.id), { prefer: 'return=minimal' });
   shadowWrite(name, (fs) => fs.deleteDoc(fs.doc(fs.getFirestore(), name, ref.id)));
   return null;

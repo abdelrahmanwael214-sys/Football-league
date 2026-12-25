@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.25.302">
+    <meta name="plh-build" content="2026.12.25.303">
 <script>
 /* الوضع محفوظ على الجهاز وبيتطبّق قبل أول رسم — مفيش وميض أبيض بعد اختياره */
 (function(){try{var t=localStorage.getItem("plh_theme");if(t!=="dark"&&t!=="light")t="light";document.documentElement.setAttribute("data-theme",t);if(t==="dark")document.documentElement.classList.add("plh-dark");}catch(e){}})();
@@ -642,6 +642,14 @@
         .season-strip select, .active-comp-bar select { min-width: 0; flex: 0 1 auto; }
         /* الشريط العلوي معتم تمامًا: أي حاجة بتعدي تحته تتخفي مش تبان نصها */
         .plh-top { background: #ffffff !important; }
+        /* الشريط العلوي: مفيش ارتفاع ثابت — بيكبر مع اللي جواه، والتحكم كله في نصه */
+        .plh-top { height: auto !important; min-height: 60px; align-items: center; }
+        .plh-top > * { min-height: 0; }
+        /* أرقام النقاط في الفاتح: كانت ذهبي فاتح على ذهبي فاتح */
+        html:not([data-theme="dark"]) .pts-chip { color:#8a5a06 !important; border-color:rgba(180,83,9,.45) !important;
+            background:linear-gradient(135deg,rgba(245,158,11,.20),rgba(245,158,11,.07)) !important; }
+        html:not([data-theme="dark"]) .pts-chip svg { color:#b45309 !important; }
+        html:not([data-theme="dark"]) .pts-chip b { color:#7c3d05 !important; }
         .season-strip select, .active-comp-bar select { max-width: 100%; }
         .season-strip > div > span:first-child, .active-comp-bar > div > span:first-child { flex-shrink: 0; }
 
@@ -4583,7 +4591,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.25.302";
+        const PLH_APP_VERSION = "2026.12.25.303";
 
         /* ===== صور اللاعب والمدرب =====
            الصورة بتتحفظ في مستند اللاعب نفسه (avatar) بحجم صغير جداً، وصورة المدرب

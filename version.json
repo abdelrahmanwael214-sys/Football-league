@@ -1,5 +1,5 @@
 {
-  "version": "2026.12.25.302",
-  "built": "2026-12-25T11:45:00Z",
-  "note": "Logo: the app now verifies the saved image by reading the document back before it says it changed, and refuses to claim success on an empty or missing payload; the upload also stores the same image as launcher_icon for the next APK build, and the card hint and toast say the home-screen icon changes with the next app update."
+  "version": "2026.12.25.303",
+  "built": "2026-12-25T11:51:00Z",
+  "note": "Light theme: the points figure and the points chip were pale gold on pale gold and are now a dark amber with a matching border. The top bar no longer carries any fixed height: it grows with whatever is inside it."
 }

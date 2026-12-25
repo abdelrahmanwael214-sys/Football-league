@@ -1,5 +1,5 @@
 {
-  "version": "2026.12.25.282",
-  "built": "2026-12-25T03:10:45Z",
-  "note": "Packs and competitions: no emoji glyphs (gift SVG on pack card, rest removed), prize headline readable on light and dark, pack prize band solid chip, blurred lock preview visible"
+  "version": "2026.12.25.283",
+  "built": "2026-12-25T03:14:44Z",
+  "note": "Profile coach name reads from a real name field instead of printing the coach object; the coach now gets the named player's own saved squad image, one image, labelled with the player it belongs to"
 }

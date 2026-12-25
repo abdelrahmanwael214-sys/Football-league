@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.25.282">
+    <meta name="plh-build" content="2026.12.25.283">
     <meta name="mobile-web-app-capable" content="yes">
     <title>دوري المحترفين | Pro League Hub</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -4308,6 +4308,8 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         let notifsCache = [];
         let requestsCache = [];
         let pointsLogCache = [];
+        /* كاش اللاعبين متاح للوحدات التانية (موديول المدرب) للقراءة بس — من غير أي قراءة زيادة على فايرستور */
+        try { window.__plhPlayers = () => playersCache; } catch (e) {}
         let storeItemsCache = [];
         let storeOrdersCache = [];
         let activeCardsCache = [];
@@ -4423,7 +4425,16 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.25.282";
+        const PLH_APP_VERSION = "2026.12.25.283";
+        /* اسم المدرب من أي شكل بيتخزن بيه: نص قديم، أو كائن المدرب، أو حقل اسم صريح.
+           أي مكان بيعرض اسم المدرب لازم يمر من هنا — الكائن مايتعرضش كنص أبداً. */
+        function coachNameOf(p) {
+            if (!p) return "";
+            const str = (v) => (typeof v === "string" ? v.trim() : "");
+            const c = p.coach;
+            return str(p.coachName) || str(p.managerName) || str(c) || str(c && c.name) || str(c && c.coachName) || "";
+        }
+        try { window.coachNameOf = coachNameOf; } catch (e) {}
         try { window.PLH_APP_VERSION = PLH_APP_VERSION; } catch (e) {}
         function plhVerNum(v) { return String(v || "").split(/[^0-9]+/).filter(Boolean).map(Number); }
         function plhVerNewer(remote, local) {
@@ -5704,7 +5715,7 @@ window.plhDebugRole = () => {
             if (me) {
                 if (document.activeElement !== $("profileUsernameInput")) $("profileUsernameInput").value = me.username || "";
                 if (document.activeElement !== $("profileFormationInput")) $("profileFormationInput").value = me.formation || "";
-                if (document.activeElement !== $("profileCoachInput")) $("profileCoachInput").value = me.coach || "";
+                if (document.activeElement !== $("profileCoachInput")) $("profileCoachInput").value = coachNameOf(me) || "";
                 renderMyOwnedFramesBox(me);
             }
             renderDailyCheckin();
@@ -9015,7 +9026,7 @@ window.renderRRAdmin = renderRRAdmin;
         };
         $("saveMySquadInfoBtn").onclick = async () => {
             if (!currentUser) return;
-            await updateDoc(doc(db, "players", currentUser.id), { formation: $("profileFormationInput").value.trim(), coach: $("profileCoachInput").value.trim() });
+            await updateDoc(doc(db, "players", currentUser.id), { formation: $("profileFormationInput").value.trim(), coachName: $("profileCoachInput").value.trim() });
             showToast("تم حفظ الخطة والمدرب!");
         };
         $("saveProfileBtn").onclick = async () => {
@@ -9130,13 +9141,13 @@ window.renderRRAdmin = renderRRAdmin;
                         <span class="badge badge-emerald">${pObj?.trophies || wonComps.length} 🏆</span>
                     </div>
                 </div>
-                ${(pObj?.squadImg || pObj?.formation || pObj?.coach) ? `
+                ${(pObj?.squadImg || pObj?.formation || coachNameOf(pObj)) ? `
                     <div style="margin-top:14px;">
                         <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;margin-bottom:6px;">
                             <strong style="font-size:14px;color:#6ee7b7;">⚽ تشكيلة ${esc(name)} في بيس موبايل</strong>
                             <div style="display:flex;gap:6px;flex-wrap:wrap;">
                                 ${pObj?.formation ? `<span class="badge badge-emerald">خطة: ${esc(pObj.formation)}</span>` : ""}
-                                ${pObj?.coach ? `<span class="badge badge-purple">المدرب: ${esc(pObj.coach)}</span>` : ""}
+                                ${coachNameOf(pObj) ? `<span class="badge badge-purple">المدرب: ${esc(coachNameOf(pObj))}</span>` : ""}
                             </div>
                         </div>
                         ${pObj?.squadImg ? `<div class="squad-preview-box" onclick="openLightbox('${pObj.squadImg}')"><img src="${pObj.squadImg}" alt=""><div class="squad-preview-caption"><span>اضغط لتكبير التشكيلة 🔍</span><span>eFootball Squad</span></div></div>` : ""}
@@ -10775,7 +10786,7 @@ window.renderRRAdmin = renderRRAdmin;
 
         $("adminSquadPlayerSel").onchange = () => {
             const pl = playersCache.find(p => p.id === $("adminSquadPlayerSel").value);
-            $("adminFormationInput").value = pl?.formation || ""; $("adminCoachInput").value = pl?.coach || "";
+            $("adminFormationInput").value = pl?.formation || ""; $("adminCoachInput").value = coachNameOf(pl) || "";
             pendingAdminSquadB64 = ""; pendingAdminAvatarB64 = "";
             $("adminSquadImgInput").value = ""; $("adminAvatarImgInput").value = "";
         };
@@ -10784,7 +10795,7 @@ window.renderRRAdmin = renderRRAdmin;
         $("adminSaveSquadBtn").onclick = async () => {
             if (!isAdminUser()) return;
             const pid = $("adminSquadPlayerSel").value; if (!pid) return showToast("اختر العضو أولاً!", true);
-            const up = { formation: $("adminFormationInput").value.trim(), coach: $("adminCoachInput").value.trim() };
+            const up = { formation: $("adminFormationInput").value.trim(), coachName: $("adminCoachInput").value.trim() };
             if (pendingAdminSquadB64) up.squadImg = pendingAdminSquadB64;
             if (pendingAdminAvatarB64) up.avatar = pendingAdminAvatarB64;
             await updateDoc(doc(db, "players", pid), up);
@@ -21886,7 +21897,7 @@ Object.assign(window, {
       await Promise.race([auth.authStateReady(), new Promise(r => setTimeout(r, Number(maxMs) || 2500))]);
     } catch (e) {}
   }
-  async function coachPostAsk(question, imageDoc, mode, requestId, context) {
+  async function coachPostAsk(question, imageDoc, mode, requestId, context, imgOwner) {
     const ctl = (typeof AbortController !== "undefined") ? new AbortController() : null;
     /* الخدمة بتاخد وقت معقول (سلسلة موديلات، محاولتين لكل واحد) — 90 ثانية بدل 45
        عشان إجابة وصلت ما تترميش، والحساب ما يتحملش محاولة تانية */
@@ -21899,7 +21910,7 @@ Object.assign(window, {
       const r = await fetch(COACH_PROXY_URL, {
         method: "POST",
         headers: { "Content-Type": "text/plain;charset=utf-8" },
-        body: JSON.stringify({ action: "ask", question: question, context: context || "", playerId: C.pid || "", idToken, mode: mode || "fast", imageDoc: imageDoc || "", requestId: requestId || "" }),
+        body: JSON.stringify({ action: "ask", question: question, context: context || "", playerId: C.pid || "", idToken, mode: mode || "fast", imageDoc: imageDoc || "", requestId: requestId || "", imagePlayerId: (imgOwner && imgOwner.id) || "", imagePlayerName: (imgOwner && imgOwner.name) || "" }),
         cache: "no-store",
         credentials: "omit",
         signal: ctl ? ctl.signal : undefined
@@ -22036,7 +22047,31 @@ Object.assign(window, {
     const out = kept.join(" ").trim();
     return out || "الرد احتاج معلومة مش ظاهرة في البيانات المرسلة. حدّد اسم اللاعب أو المباراة أو الإحصائية المطلوبة، وهراجعها من البيانات المتاحة.";
   }
-  async function askProxy(q, imageDoc, requestId) {
+  /* لاعب مذكور بالسؤال: بنجيب صورته المحفوظة من الكاش، من غير أي قراءة زيادة على فايرستور.
+     لو الاسم مش موجود، أو أكتر من لاعب بنفس الاسم، مانبعتش صورة. */
+  function coachNamedPlayer(q) {
+    try {
+      const list = (typeof window.__plhPlayers === "function") ? (window.__plhPlayers() || []) : [];
+      if (!list.length) return null;
+      const nrm = (s) => String(s || "").toLowerCase()
+        .replace(/[\u064B-\u0652\u0640]/g, "")
+        .replace(/[أإآ]/g, "ا").replace(/ى/g, "ي").replace(/ة/g, "ه")
+        .replace(/[^\p{L}\p{N} ]/gu, " ").replace(/\s+/g, " ").trim();
+      const text = " " + nrm(q) + " ";
+      const hits = list.filter(p => {
+        if (!p || !p.name) return false;
+        if (String(p.id) === String(C.pid || "")) return false;
+        const n = nrm(p.name);
+        if (n.length < 3) return false;
+        return text.indexOf(" " + n + " ") !== -1;
+      });
+      if (!hits.length) return null;
+      hits.sort((a, b) => nrm(b.name).length - nrm(a.name).length);
+      if (hits.length > 1 && nrm(hits[0].name).length === nrm(hits[1].name).length) return null;
+      return hits[0];
+    } catch (e) { return null; }
+  }
+  async function askProxy(q, imageDoc, requestId, imgOwner) {
     /* سؤال المساعدة العام لا يحتاج Gemini أو بيانات مباراة؛ نمنع تدوير آخر تحليل على أنه إجابة. */
     const simpleHelp = String(q || "").trim().replace(/[؟?!.،,\s]/g, "").toLowerCase();
     if (!imageDoc && /^(كيفيمكنمساعدتي|ازاييمكنكمساعدتي|تقدر تساعدنيفيإيه|ممكنتساعدنيفيإيه|تساعدنيفيإيه|كيفتساعدني)$/.test(simpleHelp)) {
@@ -22050,12 +22085,13 @@ Object.assign(window, {
       coachIntelSnapshot(C.ctx),
       "[سياق اللاعب]",
       proxyContext(C.ctx),
-      "[ملاحظة الاشتراك] " + (coachIsDeep(myPlayerDoc()) ? "تحليل الصور الكامل متاح." : "قد تكون بعض مزايا تحليل الصور المتقدم محدودة بالخطة.")
+      "[ملاحظة الاشتراك] " + (coachIsDeep(myPlayerDoc()) ? "تحليل الصور الكامل متاح." : "قد تكون بعض مزايا تحليل الصور المتقدم محدودة بالخطة."),
+      (imgOwner ? "[صورة التشكيلة المرفقة] دي تشكيلة اللاعب " + imgOwner.name + " (id: " + imgOwner.id + ") المحفوظة — مش تشكيلة صاحب الحساب." : "")
     ].join("\n\n");
     const userQuestion = String(q || "حلل الصورة المرفقة").slice(0, 4000);
     try { window.__plhPayloadLen = userQuestion.length + context.length; } catch (e) {}
     let data = null;
-    try { data = await coachPostAsk(userQuestion, imageDoc, _mode, requestId, context); }
+    try { data = await coachPostAsk(userQuestion, imageDoc, _mode, requestId, context, imgOwner); }
     catch (e) {
       if (e && e.proxyError) throw e;
       console.warn("coach authenticated POST", e);
@@ -22104,6 +22140,20 @@ Object.assign(window, {
         imageDoc = await uploadImage({ dataUrl: small, mime: "image/jpeg", b64: small.split(",")[1] || "" });
       } catch (e) { console.warn("auto formation upload", e); }
     }
+    /* تشكيلة لاعب تاني: لو السؤال بيسمّي لاعب عنده صورة تشكيلة محفوظة، بنبعت صورته هو — صورة واحدة بس —
+       والسيرفر بيعرف إنها بتاعة مين. مفيش صورة = مفيش بعت، والخدمة تقول إنها مش موجودة. */
+    let imgOwner = null;
+    if (!img && !imageDoc) {
+      try {
+        const np = coachNamedPlayer(q);
+        if (np && np.squadImg) {
+          const d = String(np.squadImg);
+          const b64 = d.split(",")[1] || "";
+          imageDoc = await uploadImage({ dataUrl: d, mime: "image/jpeg", b64: b64, smallB64: b64 });
+          imgOwner = { id: String(np.id || ""), name: String(np.name || "") };
+        }
+      } catch (e) { console.warn("named squad upload", e); imageDoc = null; imgOwner = null; }
+    }
     if (img) {
       C.imgBusy = true;
       render();
@@ -22125,13 +22175,14 @@ Object.assign(window, {
       C.img = null;
     }
     C.thread.msgs.push({ r: "u", t: q || "شوف الصورة دي", at: Date.now(), img: img ? img.dataUrl : null, imgDoc: imageDoc });
+    if (imgOwner) C.thread.msgs.push({ r: "c", t: "شفت تشكيلة " + imgOwner.name + " المحفوظة.", at: Date.now(), sys: true });
     C.forceBottom = true;
     render();
     try {
       await loadPlaybook();
       C.ctx = buildContext();
       let ans = null;
-      try { ans = await askProxy(q || "شوف الصورة دي وقولي رأيك", imageDoc, coachRequestId); }
+      try { ans = await askProxy(q || "شوف الصورة دي وقولي رأيك", imageDoc, coachRequestId, imgOwner); }
       catch (e) {
         console.warn("coach proxy", e);
         console.warn("coach ask diag:", (e && e.diag) || (e && e.message) || e);

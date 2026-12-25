@@ -5,7 +5,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.26.326">
+    <meta name="plh-build" content="2026.12.27.327">
 <script>
 /* الوضع محفوظ على الجهاز وبيتطبّق قبل أول رسم — مفيش وميض أبيض بعد اختياره */
 (function(){try{var t=localStorage.getItem("plh_theme");if(t!=="dark"&&t!=="light")t="light";document.documentElement.setAttribute("data-theme",t);if(t==="dark")document.documentElement.classList.add("plh-dark");}catch(e){}})();
@@ -4441,8 +4441,8 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
     <script type="module">
         import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js';
         import { getAuth, signInWithCustomToken, signOut } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js';
-        import * as PLH_SHIM from './plh-shim.js?v=2026.12.26.326';
-        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.26.326';
+        import * as PLH_SHIM from './plh-shim.js?v=2026.12.27.327';
+        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.27.327';
         /* ===== store switch: ?store=pg -> Supabase, ?store=firestore -> the old path ===== */
         const PLH_STORE = new URLSearchParams(location.search).get("store")
             || localStorage.getItem("plh_store") || "pg";
@@ -4657,7 +4657,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.26.326";
+        const PLH_APP_VERSION = "2026.12.27.327";
 
         /* ===== صور اللاعب والمدرب =====
            الصورة بتتحفظ في مستند اللاعب نفسه (avatar) بحجم صغير جداً، وصورة المدرب
@@ -23784,7 +23784,7 @@ Object.assign(window, {
     /* v324: «لا/طيب/بس شيل…» — الكلمة اللي قبل الأمر مش جزء منه */
     for (let _i = 0; _i < 2; _i++) norm = norm.replace(/^(?:لا|لو|طيب|بس|ماشي|تمام|ايوه|أيوه|ايوة|هو|يعني|كمان|بعدين|اوك|أوك|ok)\s+/i, "").trim();
     if (!norm) return null;
-    if (/(?:ملخص\s+حاله\s+التطبيق|حاله\s+التطبيق|حالة\s+التطبيق|ملخص\s+التطبيق|حالة\s+النظام)/.test(norm)) return { kind: "read", report: "summary" };
+    if (/(?:ملخص\s+حال[هة]\s+التطبيق|حال[هة]\s+التطبيق|ملخص\s+التطبيق|حال[هة]\s+النظام|(?:كام|كم|عدد)\s+(?:ال)?لاعب(?:ين)?\s+(?:في|ف|على)\s+(?:ال)?تطبيق|كام\s+لاعب\s+مسجل)/.test(norm)) return { kind: "read", report: "summary" };
     if (/(?:اخر|آخر)\s+(?:طلبات\s+)?الانضمام|طلبات\s+الانضمام/.test(norm)) return { kind: "read", report: "join_requests" };
     if (/(?:مش\s+بيلعبوا|مش\s+بيلعب|غير\s+نشطين|غير\s+نشط|بقالهم\s+فتره\s+مش\s+بيلعبوا|اللاعبين\s+الغايبين)/.test(norm)) return { kind: "read", report: "inactive_players" };
     if (/(?:اكثر|أكثر)\s+اللاعبين\s+نشاط|اللاعبين\s+النشطين|اكتر\s+اللاعبين\s+نشاط/.test(norm)) return { kind: "read", report: "activity" };
@@ -23898,7 +23898,7 @@ Object.assign(window, {
         const idToken = await user.getIdToken();
         const response = await fetch(COACH_PROXY_URL, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, credentials: "omit", cache: "no-store", body: JSON.stringify({ action: "admin_read", playerId: C.pid || "", report: d.report, idToken }) });
         const result = await response.json();
-        if (!response.ok || !result || result.ok !== true) return say((result && result.error) || "الخادم لم يؤكد قراءة التقرير.", true);
+        if (!response.ok || !result || result.ok !== true) return say(coachErrLine({ message: String((result && result.error) || "") }), true);
         if (d.report === "summary") return say("ملخص حالة التطبيق من قاعدة البيانات:\n" +
           "• اللاعبين: " + result.players + "\n• البطولات: " + result.competitions + "\n• المباريات المعتمدة: " + result.matchesCompleted + "\n• المباريات غير المكتملة: " + result.matchesOpen + "\n• طلبات الانضمام المعلقة: " + result.pendingJoinRequests + "\n• المتواجدون آخر 5 دقائق: " + result.onlineNow + (result.countsMayBePartial ? "\nتنبيه: بعض المجموعات تجاوزت حد القراءة؛ الأعداد تقريبية/جزئية." : ""));
         if (d.report === "join_requests") return say(result.items.length ? "آخر طلبات الانضمام المعلقة:\n" + result.items.map((x,i)=>(i+1)+") "+(x.name||x.id)+" — "+(x.createdAt||"وقت غير متاح")).join("\n") : "لا توجد طلبات انضمام معلقة حاليًا.");
@@ -24103,7 +24103,7 @@ Object.assign(window, {
       render(); return;
     }
     if (!d || d.ok === false) {
-      C.thread.msgs.push({ r: "c", t: (d && d.error) ? String(d.error) : "الأمر مش واضح — اكتبه تاني بصيغة أوضح.", at: Date.now(), err: true });
+      C.thread.msgs.push({ r: "c", t: (d && d.error) ? coachErrLine({ message: String(d.error) }) : "الأمر مش واضح — اكتبه تاني بصيغة أوضح.", at: Date.now(), err: true });
       render(); return;
     }
     if (d.action === "unknown" || d.action !== "match_result") {

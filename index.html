@@ -2012,6 +2012,41 @@ table{color:#263e59!important}th{background:#edf5ff!important;color:#24527f!impo
         html[data-theme="light"] .fx-chip{background:#e6f4fb;border-color:rgba(14,116,144,.25);color:#0e7490}
         html[data-theme="light"] .fx-chip.ok{background:rgba(16,185,129,.14);border-color:rgba(16,185,129,.3);color:#0f7a55}
         html[data-theme="light"] .fx-extra{border-top-color:rgba(34,78,132,.16)}
+        /* ===== v347: غرفة اللايف ===== */
+        .lv-room{border:1px solid rgba(148,163,184,.25);border-radius:16px;padding:10px;margin:10px 0;background:rgba(15,23,42,.55)}
+        html[data-theme="light"] .lv-room{background:#f6f9fd;border-color:rgba(34,78,132,.14)}
+        .lv-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}
+        .lv-title{font-size:13px;font-weight:900;display:flex;align-items:center;gap:6px;color:#f1f5f9}
+        html[data-theme="light"] .lv-title{color:#14243b}
+        .lv-badge{display:inline-flex;align-items:center;gap:5px;background:#ef4444;color:#fff;font-size:10.5px;font-weight:900;padding:3px 9px;border-radius:999px}
+        .lv-dot{width:7px;height:7px;border-radius:50%;background:#fff;animation:lvPulse 1.2s infinite}
+        @keyframes lvPulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.35;transform:scale(.75)}}
+        .lv-frame{position:relative;width:100%;aspect-ratio:16/9;border-radius:12px;overflow:hidden;background:linear-gradient(160deg,#0b1220,#1e293b);display:flex;align-items:center;justify-content:center}
+        .lv-frame iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
+        .lv-poster{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;background:radial-gradient(120% 90% at 50% 0%,rgba(239,68,68,.22),transparent 60%),linear-gradient(160deg,#0b1220,#1e293b);color:#e2e8f0;cursor:pointer;text-align:center;padding:10px}
+        .lv-play{width:46px;height:46px;border-radius:50%;background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.35);display:flex;align-items:center;justify-content:center;font-size:18px}
+        .lv-ch{font-size:12px;font-weight:900;color:#fcd34d}
+        .lv-sub{font-size:10.5px;color:#9fb0c6}
+        .lv-link{display:inline-flex;align-items:center;gap:5px;margin-top:7px;font-size:11.5px;font-weight:900;color:#7dd3fc;text-decoration:none}
+        .lv-score{display:flex;align-items:center;justify-content:center;gap:10px;margin:9px 0;font-weight:900;font-size:13.5px}
+        .lv-score b{font-size:17px;color:#fcd34d}
+        .lv-chat{max-height:190px;overflow:auto;display:flex;flex-direction:column;gap:5px;padding:4px 2px}
+        .lv-msg{font-size:12px;line-height:1.6;color:#e2e8f0;background:rgba(148,163,184,.12);border-radius:10px;padding:5px 8px}
+        html[data-theme="light"] .lv-msg{color:#14243b;background:#eef3fa}
+        .lv-msg b{color:#6ee7b7}
+        .lv-row{display:flex;gap:6px;margin-top:7px}
+        .lv-in{flex:1;min-width:0;border-radius:10px;border:1px solid rgba(148,163,184,.3);background:rgba(15,23,42,.6);color:#f1f5f9;padding:8px 10px;font-size:12px;font-family:inherit}
+        html[data-theme="light"] .lv-in{background:#fff;color:#14243b;border-color:rgba(34,78,132,.18)}
+        .lv-send{border:0;border-radius:10px;padding:0 12px;font-weight:900;font-size:12px;background:linear-gradient(180deg,#38bdf8,#0ea5e9);color:#04212f;font-family:inherit;cursor:pointer}
+        .lv-emo{display:flex;gap:6px;margin-top:7px;flex-wrap:wrap}
+        .lv-emo button{background:rgba(148,163,184,.14);border:1px solid rgba(148,163,184,.25);border-radius:10px;font-size:15px;padding:3px 8px;cursor:pointer}
+        .lv-fly{position:fixed;z-index:9999;font-size:26px;pointer-events:none;animation:lvFly 1.5s ease-out forwards}
+        @keyframes lvFly{0%{transform:translateY(0) scale(.8);opacity:0}15%{opacity:1}100%{transform:translateY(-220px) scale(1.5) rotate(12deg);opacity:0}}
+        .lv-admin{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:8px}
+        .lv-admin input{border-radius:9px;border:1px solid rgba(148,163,184,.3);background:rgba(15,23,42,.6);color:#f1f5f9;padding:7px 9px;font-size:11.5px;font-family:inherit;min-width:0;flex:1}
+        html[data-theme="light"] .lv-admin input{background:#fff;color:#14243b;border-color:rgba(34,78,132,.18)}
+        .lv-off{font-size:11.5px;font-weight:800;color:#9fb0c6;background:rgba(148,163,184,.12);border:1px dashed rgba(148,163,184,.35);border-radius:12px;padding:9px 11px;text-align:center}
+        html[data-theme="light"] .lv-off{color:#5b6a80;background:#f2f6fb}
 </style>
 
 <style id="plh-contrast-fix">
@@ -9087,6 +9122,167 @@ window.renderRRAdmin = renderRRAdmin;
             try { av = crestHTML(nm); } catch (e) { av = ""; }
             return `<div class="fx-side-in"><span class="fx-av">${av}</span><span class="fx-side-nm"><b${color}>${esc(nm)}</b>${chips ? `<span class="fx-chips">${chips}</span>` : ""}</span></div>`;
         }
+        /* ===== v347: غرفة بث الماتش (فاينال / نصف نهائي) ===== */
+        const LV_PARENT = "abdelrahmanwael214-sys.github.io";
+        function plhLiveChannel(m) { return String((m && (m.liveChannel || "")) || "").trim().replace(/^#/, "").toLowerCase(); }
+        function plhLiveOn(m) { return !!(m && (m.liveOn === true || m.liveOn === "true") && plhLiveChannel(m)); }
+        function plhTwitchUrl(ch, autoplay) {
+            const c = String(ch || "").trim().toLowerCase();
+            return "https://player.twitch.tv/?channel=" + encodeURIComponent(c) + "&parent=" + LV_PARENT + "&autoplay=" + (autoplay ? "true" : "false") + "&muted=true";
+        }
+        /* v347: النتيجة بتوصل مع الفيديو — تأخير قابل للضبط لكل ماتش، والشات فوري */
+        function plhLiveDelay(m) {
+            const v = Number(m && m.liveDelayMs);
+            return isFinite(v) && v >= 0 ? Math.min(15000, v) : 3000;
+        }
+        const LV_SCORE = {};
+        function plhLiveScorePaint(id, h, a) {
+            const el = document.getElementById("lvScore_" + id);
+            if (el) el.textContent = Number(h) + " - " + Number(a);
+        }
+        function plhLiveGoalFlash(id) {
+            try {
+                const box = document.getElementById("lvFrame_" + id);
+                if (!box) return;
+                const el = document.createElement("div");
+                el.textContent = "⚽ هدف!";
+                el.style.cssText = "position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:5;background:rgba(239,68,68,.92);color:#fff;font-weight:900;font-size:15px;padding:8px 14px;border-radius:12px;box-shadow:0 8px 24px rgba(0,0,0,.35)";
+                box.appendChild(el);
+                setTimeout(() => { try { el.remove(); } catch (e) {} }, 1800);
+            } catch (e) {}
+        }
+        function plhLiveScoreTick(id, h, a, delay) {
+            const st = LV_SCORE[id] || (LV_SCORE[id] = { h: null, a: null, timer: null });
+            if (st.h === null) { st.h = h; st.a = a; plhLiveScorePaint(id, h, a); return; }
+            if (st.h === h && st.a === a) { st.pendingH = null; st.pendingA = null; return; }
+            if (st.pendingH === h && st.pendingA === a) return;
+            st.pendingH = h; st.pendingA = a;
+            clearTimeout(st.timer);
+            st.timer = setTimeout(() => {
+                const goal = (Number(h) + Number(a)) > (Number(st.h) + Number(st.a));
+                st.h = h; st.a = a; st.pendingH = null; st.pendingA = null;
+                plhLiveScorePaint(id, h, a);
+                if (goal) plhLiveGoalFlash(id);
+            }, Math.max(0, Number(delay) || 0));
+        }
+        window.plhLiveScoreTick = plhLiveScoreTick;
+        window.plhLivePlay = (id) => {
+            try {
+                const box = document.getElementById("lvFrame_" + id);
+                const m = (typeof matchesCache !== "undefined" ? matchesCache : []).find(x => x && x.id === id);
+                if (!box || !m) return;
+                const ch = plhLiveChannel(m);
+                if (!ch) return;
+                box.innerHTML = `<iframe src="${plhTwitchUrl(ch, true)}" allowfullscreen allow="autoplay; fullscreen; encrypted-media; picture-in-picture" referrerpolicy="no-referrer"></iframe>`;
+            } catch (e) { console.warn("live play", e); }
+        };
+        /* v347: اللي بيلعب الماتش هو اللي بيفتح غرفته — مش المدير بس */
+        function plhLiveCanSet(m) {
+            if (!currentUser) return false;
+            try { if (isAdminUser()) return true; } catch (e) {}
+            const nm = (x) => String(x || "").trim().toLowerCase().replace(/^@/, "");
+            const me = nm(currentUser.name), mid = nm(currentUser.id);
+            const sides = [nm(m && m.homeName), nm(m && m.awayName)];
+            if (sides.indexOf(me) >= 0 || sides.indexOf(mid) >= 0) return true;
+            try {
+                const comp = (typeof compsCache !== "undefined" ? compsCache : []).find(c => c && c.id === (m && m.compId));
+                return !!(comp && plhArr(comp.participants).some(p => p && (nm(p.id) === mid || nm(p.name) === me)));
+            } catch (e) { return false; }
+        }
+        window.plhLiveCanSet = plhLiveCanSet;
+        window.plhLiveSet = async (id, on) => {
+            const _m = (typeof matchesCache !== "undefined" ? matchesCache : []).find(x => x && x.id === id);
+            if (!plhLiveCanSet(_m)) return showToast("غرفة البث للاعبين اللي في الماتش أو المدير", true);
+            const chIn = document.getElementById("lvCh_" + id), tIn = document.getElementById("lvTitle_" + id);
+            const ch = chIn ? chIn.value.trim().replace(/^#/, "").toLowerCase() : "";
+            const title = tIn ? tIn.value.trim() : "";
+            const dIn = document.getElementById("lvDelay_" + id);
+            const delayMs = dIn ? Math.max(0, Math.min(15, Number(dIn.value) || 0)) * 1000 : 3000;
+            if (on && !ch) return showToast("اكتب اسم قناة تويتش الأول", true);
+            try {
+                await updateDoc(doc(db, "comp_matches", id), { liveOn: !!on, liveChannel: ch, liveTitle: title, liveDelayMs: delayMs, liveAt: on ? Date.now() : null });
+                showToast(on ? "البث اتفعّل على الماتش" : "البث اتقفل");
+                renderMatches();
+            } catch (e) {
+                showToast("مش قادر أحفظ البث: " + String((e && (e.message || e.code)) || e), true);
+            }
+        };
+        window.plhLiveSend = async (id) => {
+            const inp = document.getElementById("lvIn_" + id);
+            if (!inp || !currentUser) return;
+            const text = String(inp.value || "").trim().slice(0, 160);
+            if (!text) return;
+            inp.value = "";
+            if (isCurrentUserMuted()) return showToast("أنت مكتوم من الكلام بواسطة المدير 🔇", true);
+            try {
+                await addDoc(collection(db, "match_comments"), { matchId: id, userId: currentUser.id, userName: currentUser.name, text, live: true, createdAt: serverTimestamp() });
+            } catch (e) { showToast("الرسالة ما اتبعتتش — جرّب تاني.", true); }
+        };
+        window.plhLiveEmoji = async (id, emo) => {
+            try {
+                const r = document.getElementById("lvFrame_" + id);
+                if (r) {
+                    const rect = r.getBoundingClientRect();
+                    const el = document.createElement("div");
+                    el.className = "lv-fly";
+                    el.textContent = emo;
+                    el.style.left = (rect.left + rect.width / 2 - 14 + (Math.random() * 60 - 30)) + "px";
+                    el.style.top = (rect.top + rect.height * 0.65) + "px";
+                    document.body.appendChild(el);
+                    setTimeout(() => { try { el.remove(); } catch (e) {} }, 1600);
+                }
+                await window.plhLiveSend(id, emo);
+            } catch (e) {}
+        };
+        function plhLiveRoomHTML(m, admin) {
+            const ch = plhLiveChannel(m), on = plhLiveOn(m), title = String(m.liveTitle || "").trim();
+            const canSet = plhLiveCanSet(m);
+            const mine = (typeof matchCommentsCache !== "undefined" ? matchCommentsCache : []).filter(c => c && c.matchId === m.id).slice(0, 30).reverse();
+            const msgs = mine.slice(-30).map(c => `<div class="lv-msg"><b>${esc(c.userName || "")}</b> ${esc(c.text || "")}</div>`).join("");
+            const adminBox = canSet ? `<div class="lv-admin">
+                    <input id="lvCh_${m.id}" placeholder="اسم قناة تويتش" value="${esc(m.liveChannel || "")}">
+                    <input id="lvTitle_${m.id}" placeholder="عنوان البث (اختياري)" value="${esc(m.liveTitle || "")}">
+                    <input id="lvDelay_${m.id}" type="number" min="0" max="15" step="1" title="تأخير النتيجة بالثواني" placeholder="تأخير" value="${Math.round(plhLiveDelay(m) / 1000)}" style="max-width:78px;">
+                    <button class="btn btn-emerald btn-sm" type="button" onclick="plhLiveSet('${m.id}', true)">تشغيل</button>
+                    ${on ? `<button class="btn btn-danger btn-sm" type="button" onclick="plhLiveSet('${m.id}', false)">إيقاف</button>` : ""}
+                </div>` : "";
+            if (!on) {
+                return `<div class="lv-room">
+                    <div class="lv-head"><div class="lv-title">📺 غرفة البث</div><span class="lv-sub">مش لايف دلوقتي</span></div>
+                    <div class="lv-off">البث ما اتفتحش للماتش ده لسه — أول ما يبدأ هيظهر هنا بالصوت والصورة.</div>
+                    ${adminBox}
+                </div>`;
+            }
+            return `<div class="lv-room">
+                <div class="lv-head">
+                    <div class="lv-title">📺 ${esc(title || "بث الماتش")}</div>
+                    <span class="lv-badge"><span class="lv-dot"></span>لايف</span>
+                </div>
+                <div class="lv-frame" id="lvFrame_${m.id}">
+                    <div class="lv-poster" onclick="plhLivePlay('${m.id}')">
+                        <div class="lv-play">▶</div>
+                        <div class="lv-ch">${esc(ch)}</div>
+                        <div class="lv-sub">دوس للتشغيل — البث بيشتغل جوه التطبيق</div>
+                    </div>
+                </div>
+                <a class="lv-link" href="https://www.twitch.tv/${encodeURIComponent(ch)}" target="_blank" rel="noopener">افتح البث على تويتش ↗</a>
+                <div class="lv-score">
+                    <span>${esc(m.homeName || "")}</span>
+                    <b id="lvScore_${m.id}">${Number((LV_SCORE[m.id] || {}).h != null ? LV_SCORE[m.id].h : (m.homeGoals || 0))} - ${Number((LV_SCORE[m.id] || {}).a != null ? LV_SCORE[m.id].a : (m.awayGoals || 0))}</b>
+                    <span>${esc(m.awayName || "")}</span>
+                </div>
+                <div class="lv-chat" id="lvChat_${m.id}">${msgs || `<div class="lv-off" style="border:0;background:none;">مفيش كلام لسه — ابدأ انت 🔥</div>`}</div>
+                <div class="lv-row">
+                    <input id="lvIn_${m.id}" class="lv-in" placeholder="اكتب في الغرفة…" onkeydown="if(event.key==='Enter'){plhLiveSend('${m.id}')}">
+                    <button class="lv-send" type="button" onclick="plhLiveSend('${m.id}')">إرسال</button>
+                </div>
+                <div class="lv-emo">
+                    ${["🔥", "⚽", "👏", "😂", "😮", "💪"].map(e => `<button type="button" onclick="plhLiveEmoji('${m.id}','${e}')">${e}</button>`).join("")}
+                </div>
+                ${adminBox}
+            </div>`;
+        }
+        try { window.plhLiveRoomHTML = plhLiveRoomHTML; } catch (e) {}
         function fxHeroHTML(comp, all, done) {
             const rounds = {};
             (all || []).forEach(m => { const k = String(m.roundName || "").trim(); if (k) rounds[k] = 1; });
@@ -9140,6 +9336,7 @@ window.renderRRAdmin = renderRRAdmin;
                                 <div class="match-top"><span>${matchMetaTag(m)}</span>${badges}</div>
                                 ${timeWindowHTML(m)}
                             </div>
+                            ${(plhLiveOn(m) || plhLiveCanSet(m)) ? plhLiveRoomHTML(m, plhLiveCanSet(m)) : ""}
                             ${predictionWidgetHTML(m)}
                             ${pressConferenceHTML(m, admin)}
                             ${admin ? `
@@ -9194,6 +9391,7 @@ window.renderRRAdmin = renderRRAdmin;
                                 <div class="match-top"><span>${matchMetaTag(m)}</span>${badges}</div>
                                 ${timeWindowHTML(m)}
                             </div>
+                            ${(plhLiveOn(m) || plhLiveCanSet(m)) ? plhLiveRoomHTML(m, plhLiveCanSet(m)) : ""}
                             ${(m.htHome !== undefined && m.htHome !== null && m.htHome !== "") ? `<div class="ht-tag">الشوط الأول: <span style="display:inline-flex;direction:rtl;gap:4px;color:#cbd5e1;"><span>${m.htHome}</span><span>:</span><span>${m.htAway}</span></span></div>` : ""}
                             ${penDisplayHTML(m)}
                             ${pressConferenceHTML(m, admin)}
@@ -9260,9 +9458,16 @@ window.renderRRAdmin = renderRRAdmin;
             $("fSchedCount").textContent = `${fSched.length} قادمة`; $("fDoneCount").textContent = `${fDone.length} مكتملة`;
             $("fSchedList").innerHTML = renderMatchCardsList(fSched, false, admin);
             $("fDoneList").innerHTML = renderMatchCardsList(fDone, true, admin);
+            /* النتيجة في غرفة اللايف بتتأخر بمقدار التأخير المضبوط على الماتش */
+            try {
+                (matchesCache || []).forEach(mm => {
+                    if (mm && plhLiveOn(mm)) plhLiveScoreTick(mm.id, Number(mm.homeGoals || 0), Number(mm.awayGoals || 0), plhLiveDelay(mm));
+                });
+            } catch (e) {}
             refreshIconsDebounced();
         }
 
+        window.renderMatches = renderMatches;
         window.toggleEdit = (id, show) => {
             if (!isAdminUser()) return showToast("غير مصرح لك!", true);
             $(`editBox_${id}`).classList.toggle("hidden", !show);

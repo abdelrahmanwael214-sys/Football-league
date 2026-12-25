@@ -1,10 +1,11 @@
 <!DOCTYPE html>
 <html lang="ar" dir="rtl">
 <head>
+    <meta name="plh-build-mode" content="cutover">
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.25.304">
+    <meta name="plh-build" content="2026.12.25.305">
 <script>
 /* الوضع محفوظ على الجهاز وبيتطبّق قبل أول رسم — مفيش وميض أبيض بعد اختياره */
 (function(){try{var t=localStorage.getItem("plh_theme");if(t!=="dark"&&t!=="light")t="light";document.documentElement.setAttribute("data-theme",t);if(t==="dark")document.documentElement.classList.add("plh-dark");}catch(e){}})();
@@ -4421,12 +4422,36 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
     <script type="module">
         import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js';
         import { getAuth, signInWithCustomToken, signOut } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js';
-        import {
+        import * as PLH_SHIM from './plh-shim.js';
+        import * as PLH_FS_MOD from './plh-firestore.js';
+        /* ===== store switch: ?store=pg -> Supabase, ?store=firestore -> the old path ===== */
+        const PLH_STORE = new URLSearchParams(location.search).get("store")
+            || localStorage.getItem("plh_store") || "pg";
+        try { localStorage.setItem("plh_store", PLH_STORE); } catch (e) {}
+        window.PLH_STORE_MODE = PLH_STORE;
+        const PLH_FS = PLH_FS_MOD;
+        const PLH_D = PLH_STORE === "pg" ? PLH_SHIM : PLH_FS;
+        if (PLH_STORE === "pg") PLH_D.configure({
+            url: "https://lylsfapnusmsdlguoosd.supabase.co",
+            key: "sb_publishable_MKJOxzMyvbqJsKZ3D9jTzg_j5GfFed1",
+            getToken: async (force) => {
+                try { const u = auth.currentUser; return u ? await u.getIdToken(!!force) : ""; } catch (e) { return ""; }
+            },
+            readOnly: (new URLSearchParams(location.search).get("ro") !== "0"),
+            /* CUTOVER BUILD: media and coach attachments stay on Firestore, as today;
+               the coach also reads these six collections there, so they are mirrored */
+            fs: PLH_FS,
+            fsOnly: ["coach_threads", "coach_images", "clip_media", "clip_chunks"],
+            shadow: ["players", "competitions", "comp_matches", "join_requests",
+                     "presence", "market_prices"],
+            sinkUnmapped: false
+        });
+        const {
             getFirestore, collection, doc, getDoc,
-            addDoc as fsAddDoc, setDoc as fsSetDoc, updateDoc as fsUpdateDoc, deleteDoc as fsDeleteDoc,
+            addDoc: fsAddDoc, setDoc: fsSetDoc, updateDoc: fsUpdateDoc, deleteDoc: fsDeleteDoc,
             onSnapshot, increment, serverTimestamp, arrayUnion, runTransaction,
             getDocs, query, orderBy, limit, where
-        } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js';
+        } = PLH_D;
 
         const firebaseConfig = {
             apiKey: "AIzaSyC2jDghDt65p32tH9BVIDj5O-zuDG0watY",
@@ -4602,7 +4627,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.25.304";
+        const PLH_APP_VERSION = "2026.12.25.305";
 
         /* ===== صور اللاعب والمدرب =====
            الصورة بتتحفظ في مستند اللاعب نفسه (avatar) بحجم صغير جداً، وصورة المدرب
@@ -5559,17 +5584,26 @@ window.plhDebugRole = () => {
             try { plhPendingMark(pid); } catch (e) {}
             try {
                 /* ٢) والسيرفر بيأكد في الخلفية */
-                await updateDoc(doc(db, "players", pid), { points: increment(delta) });
-                /* أي تغيّر في نقاط اللاعب بيمشي للمستثمرين بحصتهم (80% على اللاعب و20% على التطبيق) */
-                try { if (window.mkOnPointsChange) window.mkOnPointsChange(pid, delta, reason); } catch (e) {}
-                await addDoc(collection(db, "points_log"), {
-                    playerId: pid, playerName: playerName || pid, delta,
-                    reason: reason || (delta > 0 ? "إضافة نقاط" : "خصم نقاط"),
-                    createdAt: serverTimestamp()
-                });
-                if (idemRef) {
-                    try { await setDoc(idemRef, { playerId: pid, delta, reason: reason || "", at: Date.now(), createdAt: serverTimestamp() }, { merge: true }); }
-                    catch (e) { console.warn("idem write", e); }
+                if (PLH_STORE === "pg") {
+                    /* نقاط: دالة واحدة على السيرفر */
+                    await PLH_D.rpc("adjust_points", {
+                        p_player_id: pid,
+                        p_delta: delta,
+                        p_reason: reason || (delta > 0 ? "إضافة نقاط" : "خصم نقاط"),
+                        p_idem: idemKey ? String(idemKey) : null
+                    });
+                } else {
+                    await updateDoc(doc(db, "players", pid), { points: increment(delta) });
+                    try { if (window.mkOnPointsChange) window.mkOnPointsChange(pid, delta, reason); } catch (e) {}
+                    await addDoc(collection(db, "points_log"), {
+                        playerId: pid, playerName: playerName || pid, delta,
+                        reason: reason || (delta > 0 ? "إضافة نقاط" : "خصم نقاط"),
+                        createdAt: serverTimestamp()
+                    });
+                    if (idemRef) {
+                        try { await setDoc(idemRef, { playerId: pid, delta, reason: reason || "", at: Date.now(), createdAt: serverTimestamp() }, { merge: true }); }
+                        catch (e) { console.warn("idem write", e); }
+                    }
                 }
                 if (notify && delta > 0) {
                     await pushNotification("points", `💰 نقاط جديدة لـ ${playerName}`, `حصل ${playerName} على +${delta} نقطة • ${reason}`);
@@ -6188,6 +6222,7 @@ window.plhDebugRole = () => {
         }
 
         $("dailyCheckinBtn").onclick = async () => {
+            if (PLH_STORE === "pg") return await window.plhPgCheckin();
             const me = getCurrentPlayerDoc(); if (!me) return;
             const today = getTodayStr(), yest = getYesterdayStr();
             if (me.lastCheckinDate === today) return showToast("تم تسجيل حضورك اليوم بالفعل!");
@@ -9161,6 +9196,7 @@ window.renderRRAdmin = renderRRAdmin;
         }
         window.plhPackBusy = plhPackBusy;
         window.openPackWithAnimation = async (packId, useFree) => {
+            if (PLH_STORE === "pg") return await window.plhPgOpenPack(packId, useFree);
             if (!currentUser || isOpeningPack) return;
             const pk = packsCache.find(p => p.id === packId), me = getCurrentPlayerDoc();
             if (!pk || !me) return;
@@ -9849,6 +9885,7 @@ window.renderRRAdmin = renderRRAdmin;
         window.delStoreItem = async (id) => { if (!isAdminUser()) return; await deleteDoc(doc(db, "reward_store", id)); showToast("تم الحذف."); };
 
         window.approveStoreOrder = async (orderId) => {
+            if (PLH_STORE === "pg") return await window.plhPgApproveOrder(orderId);
             if (!isAdminUser()) return;
             const o = storeOrdersCache.find(x => x.id === orderId); if (!o || o.status !== "pending") return;
             /* الطلب الواحد بيتنفذ مرة واحدة: الضغطتين ورا بعض كانوا بيخصموا مرتين
@@ -13037,6 +13074,13 @@ window.renderRRAdmin = renderRRAdmin;
                 const p = playersCache.find(x => x.id === ($("trhAdminPlayerSel") || {}).value);
                 if (!p) return showToast("اختر العضو أولاً!", true);
                 if (!await plhAsk(`تصفير كل المنح اليدوي لـ ${p.name}؟ (الكؤوس المحسوبة تلقائياً مش هتتأثر)`)) return;
+                if (PLH_STORE === "pg") {
+                    try {
+                        await PLH_D.rpc('set_trophy_override', { p_player_id: p.id, p_award_id: 'manual', p_count: 0 });
+                        try { window.plhWatchRefresh && window.plhWatchRefresh("players"); } catch (e) {}
+                        return showToast("تم تصفير المنح اليدوي.");
+                    } catch (e) { return showToast("تعذر تصفير المنح.", true); }
+                }
                 try {
                     await updateDoc(doc(db, "players", p.id), { "trophyBonus.manual": 0 });
                     showToast("تم تصفير المنح اليدوي.");
@@ -16819,15 +16863,59 @@ window.PLH_BRIDGE = {
     refresh: () => { try { scheduleFullRender(); } catch (e) {} },
     settlePredictions: (m, hg, ag) => { try { return settleMatchPredictions(m, hg, ag); } catch (e) { return null; } },
     settleWager: (m, w, l) => { try { return settleBountyAndWager(m, w, l); } catch (e) { return null; } },
-    render: () => { try { scheduleFullRender(); } catch (e) {} }
+    render: () => { try { scheduleFullRender(); } catch (e) {} },
+    rpc: (fn, args) => PLH_D.rpc(fn, args)
 };
+/* ===== PG switch: the server functions replace these client write paths ===== */
+async function plhPgError(e) {
+    const m = String((e && e.message) || e);
+    if (m.includes('pro_only')) return "الباكدج ده لبرو بس — اشترك في برو الأول";
+    if (m.includes('already_opened')) return "لقد فتحت هذا الباكدج بالفعل!";
+    if (m.includes('insufficient_points')) return "رصيدك غير كافي";
+    if (m.includes('no_free_pack')) return "ليس لديك تذاكر باكدج مجانية!";
+    if (m.includes('pack_empty')) return "هذا الباكدج فارغ حالياً!";
+    if (m.includes('READ_ONLY')) return "نسخة تجريبية — الكتابة مقفولة هنا";
+    return "مش قادرين ننفذ العملية دلوقتي — جرّب تاني";
+}
+window.plhPgOpenPack = async (packId, useFree) => {
+    try {
+        const r = await PLH_D.rpc('open_pack', { p_pack_id: packId, p_use_free: !!useFree, p_idem: null });
+        const label = (r && r.label) || '';
+        showToast(label ? ('🎁 ' + label) : 'تم فتح الباكدج');
+        try { plhWatchRefresh('players'); plhWatchRefresh('packs'); plhWatchRefresh('pack_history'); plhWatchRefresh('active_cards'); } catch (e) {}
+        try { scheduleFullRender(); } catch (e) {}
+        return r;
+    } catch (e) { showToast(await plhPgError(e), true); return null; }
+};
+window.plhPgCheckin = async () => {
+    try {
+        const r = await PLH_D.rpc('daily_checkin', {});
+        if (r && r.already) { showToast('تم تسجيل حضورك اليوم بالفعل!'); return r; }
+        showToast('تم تسجيل حضور اليوم! (' + (r && r.streak) + ' / 5)');
+        try { plhWatchRefresh('players'); } catch (e) {}
+        try { scheduleFullRender(); } catch (e) {}
+        return r;
+    } catch (e) { showToast(await plhPgError(e), true); return null; }
+};
+window.plhPgApproveOrder = async (orderId) => {
+    try {
+        const r = await PLH_D.rpc('approve_store_order', { p_order_id: orderId });
+        showToast('تم تفعيل الطلب');
+        try { plhWatchRefresh('players'); plhWatchRefresh('store_orders'); plhWatchRefresh('active_cards'); } catch (e) {}
+        try { scheduleFullRender(); } catch (e) {}
+        return r;
+    } catch (e) { showToast(await plhPgError(e), true); return null; }
+};
+
 
 </script>
     <!-- ===== تعديل عدد البطولات يدوياً من لوحة المدير ===== -->
 <script type="module">
   import { getApps } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js';
   import { getAuth } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js';
-  import { getFirestore, doc, getDoc, updateDoc } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js';
+  const PLH_D2 = (localStorage.getItem("plh_store") || "pg") === "pg"
+      ? await import('./plh-shim.js') : await import('./plh-firestore.js');
+  const { getFirestore, doc, getDoc, updateDoc } = PLH_D2;
 
   function initManualTrophiesControl() {
     const giveBtn = document.getElementById("givePtsBtn");
@@ -16878,6 +16966,13 @@ window.PLH_BRIDGE = {
       if (!pid) return notify("اختر العضو أولاً من الأعلى!", true);
       if (!db) return notify("تعذر الاتصال بقاعدة البيانات!", true);
       const val = Math.max(0, parseInt(document.getElementById("adminTrophiesIn").value, 10) || 0);
+      if (PLH_STORE === "pg") {
+        try {
+          await PLH_D.rpc('set_trophy_override', { p_player_id: pid, p_award_id: 'manual', p_count: val });
+          try { window.plhWatchRefresh && window.plhWatchRefresh("players"); } catch (e) {}
+          return notify(`تم تعديل عدد البطولات إلى ${val} 🏆`);
+        } catch (e) { return notify("تعذر تعديل البطولات بأمان.", true); }
+      }
       try {
         const user = getAuth(getApps()[0]).currentUser;
         if (!user) throw new Error("انتهت الجلسة؛ سجّل الدخول مرة أخرى.");
@@ -18032,7 +18127,14 @@ async function mkDistribute(playerId, deltaPoints, reason) {
 
 /* ---------- الشراء ---------- */
 /* أي طلب استثمار بيروح للمدير — مفيش شراء من غير موافقته */
+/* سوق الانتقالات لسه مش متوصل بالداتابيز الجديدة: نقولها بصراحة بدل رسالة صلاحيات خام */
+function mkPgLocked() {
+    if (window.PLH_STORE_MODE !== "pg") return false;
+    try { B.showToast("سوق الانتقالات مقفول في النسخة الجديدة لحد ما نفعّله — باقي التطبيق شغال عادي", true); } catch (e) {}
+    return true;
+}
 async function mkRequestBuy(playerId, pctWanted) {
+    if (mkPgLocked()) return;
     const me = B.user;
     if (!me) return B.showToast("سجّل دخول الأول", true);
     const st = S.prices[playerId];
@@ -18159,6 +18261,7 @@ async function mkSetBuybacksFrozen(on) {
 }
 /* المدير بيوقف طلب شراء رجوع واحد قبل ما المستثمر يوافق: الطلب بيتقفل ومفيش حاجة بتتحرك */
 async function mkBlockBuyback(reqId) {
+    if (mkPgLocked()) return;
     if (!B.isAdmin()) return B.showToast("للمدير بس", true);
     const req = (S.requests || []).find(x => x.id === reqId);
     if (!req || req.type !== "buyback") return B.showToast("الطلب مش موجود", true);
@@ -18181,6 +18284,7 @@ async function mkToggleBuybacksFrozen() {
     try { if (window.mkAdminRender) window.mkAdminRender(); } catch (e) {}
 }
 async function mkMaybeExecute(req) {
+    if (mkPgLocked()) return;
     if (!req || !mkReqReady(req) || req.status === "executed") return false;
     const bId0 = mkRealPlayerId(req.investorId) || mkRealPlayerId(req.investorName);
     const sId0 = mkRealPlayerId(req.playerId) || mkRealPlayerId(req.playerName);
@@ -18198,6 +18302,7 @@ async function mkMaybeExecute(req) {
     return true;
 }
 async function mkAdminDecide(reqId, decision) {
+    if (mkPgLocked()) return;
     const req = (S.requests || []).find(x => x.id === reqId);
     if (!req || req.status !== "pending") return B.showToast("الطلب مش موجود", true);
     if (req.type === "buyback") return B.showToast("ده طلب شراء رجوع — المستثمر هو اللي بيوافق، وانت تقدر توقفه", true);
@@ -18220,6 +18325,7 @@ async function mkAdminDecide(reqId, decision) {
     try { if (window.mkAdminRender) window.mkAdminRender(); } catch (e) {}
 }
 async function mkPlayerDecide(reqId, decision) {
+    if (mkPgLocked()) return;
     const req = (S.requests || []).find(x => x.id === reqId);
     if (!req || req.status !== "pending") return;
     req.playerDecision = decision === "refused" ? "refused" : "approved";
@@ -18243,6 +18349,7 @@ async function mkPlayerDecide(reqId, decision) {
 /* طلب على حصة مستثمر معيّن بسعر السوق الحالي. المستثمر هو اللي بيوافق أو يرفض،
    ولو رفض أو سكت مفيش حاجة بتتحرك. التنفيذ بمفتاح ثابت لكل طلب — مستحيل يدفع مرتين. */
 async function mkRequestBuyback(playerId, investorId, pctWanted) {
+    if (mkPgLocked()) return;
     const me = B.user;
     if (!me) return B.showToast("سجّل دخول الأول", true);
     if (B.normId(me.id) !== B.normId(playerId)) return B.showToast("ده مش حسابك", true);
@@ -18276,6 +18383,7 @@ async function mkRequestBuyback(playerId, investorId, pctWanted) {
 }
 
 async function mkBuybackDecide(reqId, decision) {
+    if (mkPgLocked()) return;
     const me = B.user;
     if (!me) return B.showToast("سجّل دخول الأول", true);
     const req = (S.requests || []).find(x => x.id === reqId);
@@ -20719,6 +20827,30 @@ function qzPaintFeedback() {
         why.textContent = (Number(qzState.picked) === Number(q.a) ? "✅ صح — " : (Number(qzState.picked) === -1 ? "⏰ الوقت خلص — " : "❌ غلط — ")) + (q.why || "");
     }
 }
+/* quiz finish: the server scores the attempt and pays the points, once per attempt */
+window.plhPgQuizFinish = async () => {
+    const att = qzState.attempt || {};
+    const ans = Array.isArray(att.answers) ? att.answers : [];
+    const qlog = (qzState.qs || []).map((qq, i) => {
+        const a = ans[i] || {};
+        return { qid: qq.id, q: String(qq.q || '').slice(0, 160), pick: Number(a.pick), right: Number(qq.a), ok: a.ok === true, t: !!a.timeout };
+    });
+    const payload = {
+        id: att.id, dayKey: String(qzState.dayKey || ''), setId: qzSetId,
+        round: Number(qzState.round || 1), qlog: qlog,
+        qs: (qzState.qs || []).map(q => q.id)
+    };
+    const me = QB.user || {};
+    const r = await QB.rpc('submit_quiz', { p_attempt: payload });
+    if (!(r && r.already)) {
+        try { await QB.pushNotification("points", "🧠 كويز اليوم", `${me.name}: ${r.score}/${QZ.PER_DAY} — +${r.points} نقطة`); } catch (e) {}
+        try { QB.showToast(`خلصت الكويز: ${r.score}/${QZ.PER_DAY} — +${r.points} نقطة`); } catch (e) {}
+    } else {
+        try { QB.showToast(`الكويز ده محسوب قبل كده: ${r.score}/${QZ.PER_DAY}`); } catch (e) {}
+    }
+    try { window.plhWatchRefresh && window.plhWatchRefresh('players'); } catch (e) {}
+    return r;
+};
 async function qzFinish() {
     clearInterval(qzState.timer);
     const me = QB.user;
@@ -20733,6 +20865,15 @@ async function qzFinish() {
     const pts = qzBand(score);
     qzState.phase = "done"; qzState.score = score;
     qzRender();
+    if (PLH_STORE === "pg") {
+        try { await window.plhPgQuizFinish(); }
+        catch (e) { console.warn("quiz finish pg", e); try { showToast(await plhPgError(e), true); } catch (_) {} }
+        qzState.attempt.status = "done";
+        qzState.histOpen = true;
+        try { await qzHistRefresh(); } catch (e) {}
+        qzRender();
+        return;
+    }
     try {
         /* سجل كل سؤال: النص، اللي اختاره، الصح، وصح/غلط — عشان يظهر في سجله وفي جدول المدير */
         let qlog = [];

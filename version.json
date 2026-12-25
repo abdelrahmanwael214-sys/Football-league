@@ -1,5 +1,5 @@
 {
-  "version": "2026.12.25.331",
-  "built": "2026-12-25T15:18:00Z",
-  "note": "Pack openings reveal with an animated card instead of a flat panel: the card turns over, its colour and glow and the pause scale with the prize, a big prize gets a beat of light before it settles, and a short tone plays with a remembered mute. Presentation only; the prize is written and confirmed before anything animates."
+  "version": "2026.12.25.332",
+  "built": "2026-12-25T15:24:00Z",
+  "note": "The pack prize now looks like a prize: a frame coloured by its tier, the value large as the hero, a single shine sweep across the frame, and a glow burst behind the card for the top tier. Still CSS only, still no loop, still nothing running after the card settles."
 }

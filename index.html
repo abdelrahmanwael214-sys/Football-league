@@ -5,7 +5,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.25.341">
+    <meta name="plh-build" content="2026.12.25.342">
 <script>
 /* الوضع محفوظ على الجهاز وبيتطبّق قبل أول رسم — مفيش وميض أبيض بعد اختياره */
 (function(){try{var t=localStorage.getItem("plh_theme");if(t!=="dark"&&t!=="light")t="light";document.documentElement.setAttribute("data-theme",t);if(t==="dark")document.documentElement.classList.add("plh-dark");}catch(e){}})();
@@ -4491,8 +4491,8 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
     <script type="module">
         import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js';
         import { getAuth, signInWithCustomToken, signOut } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js';
-        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.341';
-        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.341';
+        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.342';
+        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.342';
         /* ===== store switch: ?store=pg -> Supabase, ?store=firestore -> the old path ===== */
         const PLH_STORE = new URLSearchParams(location.search).get("store")
             || localStorage.getItem("plh_store") || "pg";
@@ -4707,7 +4707,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.25.341";
+        const PLH_APP_VERSION = "2026.12.25.342";
 
         /* ===== صور اللاعب والمدرب =====
            الصورة بتتحفظ في مستند اللاعب نفسه (avatar) بحجم صغير جداً، وصورة المدرب
@@ -6848,24 +6848,46 @@ window.plhDebugRole = () => {
             String(path).split(".").forEach(seg => { cur = (cur && typeof cur === "object") ? cur[seg] : undefined; });
             return cur;
         }
+        /* v342: الحل بقى متداخل كمان. قبل كده كان بيمشي على مفاتيح المستوى الأول بس،
+           فـ arrayUnion جوه ماب متداخل (زي قايمة جوه كائن) كان بيتخزن خام زي الأول. */
+        function plhResolveValue(base, raw) {
+            const sen = plhSentinelOf(raw);
+            if (sen) {
+                if (sen.k === "unknown") return undefined;
+                if (sen.k === "del") return undefined;
+                if (sen.k === "ts") return plhNowTs();
+                if (sen.k === "inc") {
+                    return Number.isFinite(Number(base)) ? Number(base) + sen.n : undefined;
+                }
+                const arr = Array.isArray(base) ? base.slice() : [];
+                sen.v.forEach(x => { if (!arr.some(y => JSON.stringify(y) === JSON.stringify(x))) arr.push(x); });
+                return arr;
+            }
+            if (raw && typeof raw === "object" && !Array.isArray(raw)) {
+                const out = Object.assign({}, (base && typeof base === "object" && !Array.isArray(base)) ? base : {});
+                Object.keys(raw).forEach(k => {
+                    const v = plhResolveValue(out[k], raw[k]);
+                    const sub = plhSentinelOf(raw[k]);
+                    if (v === undefined) { if (sub && sub.k === "del") { try { delete out[k]; } catch (e) {} } return; }
+                    out[k] = v;
+                });
+                return out;
+            }
+            return raw;
+        }
         function plhApplyPatch(base, patch) {
             const out = Object.assign({}, base || {});
             Object.keys(patch || {}).forEach(key => {
                 const raw = patch[key], sen = plhSentinelOf(raw);
-                if (!sen) { plhSetPath(out, key, raw); return; }
-                /* sentinel مش معروف: منسيبش الكائن الخام في المستند — بنسيب القيمة القديمة */
-                if (sen.k === "unknown") { console.warn("plhApplyPatch unknown sentinel", sen.op, key); return; }
-                if (sen.k === "del") { try { delete out[key]; } catch (e) {} return; }
-                if (sen.k === "ts") { plhSetPath(out, key, plhNowTs()); return; }
-                if (sen.k === "inc") {
-                    const cur = plhGetPath(out, key);
-                    if (!Number.isFinite(Number(cur))) { plhSetPath(out, "__plhUnknown_" + String(key).replace(/\./g, "_"), true); return; }
-                    plhSetPath(out, key, Number(cur) + sen.n);
+                const res = plhResolveValue(plhGetPath(out, key), raw);
+                if (res === undefined) {
+                    if (sen && sen.k === "del") { try { delete out[key]; } catch (e) {} return; }
+                    if (sen && sen.k === "unknown") { console.warn("plhApplyPatch unknown sentinel", sen.op, key); return; }
+                    /* زيادة على حقل مش رقم: بنعلّم إن الرقم مش معروف بدل ما نخمّن */
+                    if (sen && sen.k === "inc") { plhSetPath(out, "__plhUnknown_" + String(key).replace(/\./g, "_"), true); return; }
                     return;
                 }
-                const arr = Array.isArray(plhGetPath(out, key)) ? plhGetPath(out, key).slice() : [];
-                sen.v.forEach(x => { if (!arr.some(y => JSON.stringify(y) === JSON.stringify(x))) arr.push(x); });
-                plhSetPath(out, key, arr);
+                plhSetPath(out, key, res);
             });
             return out;
         }

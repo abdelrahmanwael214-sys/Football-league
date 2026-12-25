@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.24.259">
+    <meta name="plh-build" content="2026.12.25.262">
     <meta name="mobile-web-app-capable" content="yes">
     <title>دوري المحترفين | Pro League Hub</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -4392,7 +4392,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.24.259";
+        const PLH_APP_VERSION = "2026.12.25.262";
         try { window.PLH_APP_VERSION = PLH_APP_VERSION; } catch (e) {}
         function plhVerNum(v) { return String(v || "").split(/[^0-9]+/).filter(Boolean).map(Number); }
         function plhVerNewer(remote, local) {
@@ -22273,12 +22273,25 @@ Object.assign(window, {
       C.busy = true; render();   /* المؤشر بيبدأ بعد ما الرسالة اتسجلت */
       const res = await voiceAsk(b64, mime, "");
       const transcript = (res && (res.transcript || res.text || (res.data && (res.data.transcript || res.data.text)))) || "";
+      /* الفويس المؤقت «بيتبعت…» بيتشال من الشات لو التسجيل ما اتبعتش كرسالة:
+         إلغاء بالصوت، أو أمر للمدرب، أو فشل إرسال — ومعاه رابط الـ blob المحلي. */
+      const discardPendingVoice = () => {
+        try {
+          const pendingIndex = C.thread && Array.isArray(C.thread.msgs) ? C.thread.msgs.indexOf(tmp) : -1;
+          if (pendingIndex >= 0) C.thread.msgs.splice(pendingIndex, 1);
+        } catch (e) {}
+        try { if (localSrc) URL.revokeObjectURL(localSrc); } catch (e) {}
+      };
       /* قال «لا» في التسجيل نفسه؟ بنرميه في السكوت، مش بنبعته ولا بنرد عليه */
       if (/^(لا|لأ|لاء|بلاش|الغاء|إلغاء|وقف|قف|كنسل|cancel|stop)[.،,!؟?\s]*$/i.test(String(transcript).trim())) {
         micLog("cancelled-by-voice");
+        discardPendingVoice();
         C.busy = false; render(); return;
       }
-      if (coachMicCommand(transcript)) { C.busy = false; render(); return; }
+      if (coachMicCommand(transcript)) {
+        discardPendingVoice();
+        C.busy = false; render(); return;
+      }
       /* بنحدّث نفس الرسالة بدل ما نضيف واحدة تانية */
       tmp.t = transcript || "🎙️ فويس";
       tmp.voice = { src: dataUrl, dur: dur };
@@ -22293,8 +22306,11 @@ Object.assign(window, {
       await saveThread();
     } catch (e) {
       console.warn("voice send", e);
+      try { if (localSrc) URL.revokeObjectURL(localSrc); } catch (e2) {}
       tmp.sending = false;
       tmp.failed = true;
+      /* لا نحتفظ برابط blob محلي بعد فشل الإرسال؛ الرسالة تظل ظاهرة كفاشلة فقط. */
+      tmp.voice = { dur: Number(dur) || 0, failed: true };
       const _why = (e && e.message) ? String(e.message).slice(0, 160) : "سبب غير معروف";
       C.thread.msgs.push({ r: "c", t: `الفويس ما وصلش للسيرفر — ${_why}`, at: Date.now(), err: true });
     }

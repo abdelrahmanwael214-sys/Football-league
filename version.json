@@ -1,1 +1,1 @@
-{"version":"2026.12.24.259","built":"2026-12-25T02:16:00Z","note":"legacy browser PIN login removed entirely; login goes through the service and player_auth only"}
+{"version":"2026.12.25.262","built":"2026-12-25T00:38:00Z","note":"voice cancel, coach command and send failure now remove the temporary voice bubble and revoke its local blob URL"}

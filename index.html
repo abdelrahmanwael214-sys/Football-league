@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.25.276">
+    <meta name="plh-build" content="2026.12.25.277">
     <meta name="mobile-web-app-capable" content="yes">
     <title>دوري المحترفين | Pro League Hub</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -4405,7 +4405,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.25.276";
+        const PLH_APP_VERSION = "2026.12.25.277";
         try { window.PLH_APP_VERSION = PLH_APP_VERSION; } catch (e) {}
         function plhVerNum(v) { return String(v || "").split(/[^0-9]+/).filter(Boolean).map(Number); }
         function plhVerNewer(remote, local) {
@@ -19680,7 +19680,15 @@ const QZ_THEMES = [
 function qzThemeFor(dayKey) { return QZ_THEMES[Math.abs(Number(dayKey) || 0) % QZ_THEMES.length]; }
 function qzTheme() { return qzThemeFor(qzDayKey()); }
 
-const qzState = { dayKey: 0, attempt: null, qs: [], idx: 0, picked: null, locked: false, phase: "loading", left: 0, timer: null, score: 0, msg: "" };
+const qzState = { dayKey: 0, attempt: null, qs: [], idx: 0, picked: null, locked: false, phase: "loading", left: 0, timer: null, score: 0, msg: "", history: null, histOpen: false, readErr: "", histErr: "" };
+/* نوع فشل القراءة: حصة الداتابيز اليومية، ولا فشل عادي. الأول لازم يتقال بصراحة
+   بدل ما الشاشة تفضل فاضية أو تقول «مفيش محاولات» وهي أصلاً ما قريتش. */
+function qzErrKind(e) {
+    if (!e) return "fail";
+    const code = String(e.code || "").toLowerCase(), msg = String(e.message || "");
+    return (code === "resource-exhausted" || /quota/i.test(msg) || /RESOURCE_EXHAUSTED/i.test(msg)) ? "quota" : "fail";
+}
+function qzQuotaMsg() { return "القراءة واقفة دلوقتي — الداتابيز وصلت حد اليوم وهترجع الساعة ١٠ الصبح. جرّب بعد كده."; }
 
 const qzEsc = (s) => QB.esc(String(s == null ? "" : s));
 /* معرّف مجموعة الأسئلة الشغالة: بيتقرا من app_settings/quiz_set لو موجود، وإلا الافتراضي.
@@ -19818,7 +19826,18 @@ async function qzLoad() {
     try {
         const snap = await QB.getDoc(QB.doc(QB.db, "quiz_attempts", qzAttemptId(qzState.dayKey, me.id, 1)));
         qzState.attempt = snap.exists() ? Object.assign({ id: snap.id }, snap.data() || {}) : null;
-    } catch (e) { qzState.attempt = null; }
+        qzState.readErr = "";
+    } catch (e) {
+        /* قراءة المحاولة فشلت: مينفعش نعرض شاشة «ابدأ» كأن مفيش محاولة —
+           ده يخلي اللاعب يبدأ محاولة تانية فوق واحدة خلصت. بنقول الحقيقة ونستنى. */
+        qzState.attempt = null;
+        qzState.readErr = qzErrKind(e);
+        if (qzState.readErr === "quota") {
+            qzState.phase = "readfail"; qzState.loadedFor = "";
+            try { if (window.plhQuotaBanner) window.plhQuotaBanner(); } catch (_) {}
+            qzRender(); return;
+        }
+    }
     /* محاولة إضافية النهاردة بس: لو محاولة النهاردة خلصت، بندور على المحاولة التانية */
     qzState.round = 1;
     if (qzState.attempt && qzState.attempt.status === "done" && qzExtraAttemptDay()) {
@@ -19826,11 +19845,19 @@ async function qzLoad() {
         try {
             const snap2 = await QB.getDoc(QB.doc(QB.db, "quiz_attempts", qzAttemptId(qzState.dayKey, me.id, 2)));
             const a2 = snap2.exists() ? Object.assign({ id: snap2.id }, snap2.data() || {}) : null;
-            if (!a2) { qzState.attempt = null; qzState.phase = "intro"; qzRender(); return; }
+            if (!a2) { qzState.attempt = null; qzState.phase = "intro"; qzState.histOpen = true; qzRender(); return; }
             qzState.attempt = a2;
-        } catch (e) { console.warn("quiz round 2", e); }
+        } catch (e) {
+            console.warn("quiz round 2", e);
+            qzState.readErr = qzErrKind(e);
+            if (qzState.readErr === "quota") {
+                qzState.phase = "readfail"; qzState.loadedFor = "";
+                try { if (window.plhQuotaBanner) window.plhQuotaBanner(); } catch (_) {}
+                qzRender(); return;
+            }
+        }
     }
-    if (qzState.attempt && qzState.attempt.status === "done") { qzState.phase = "done"; qzState.score = Number(qzState.attempt.score || 0); }
+    if (qzState.attempt && qzState.attempt.status === "done") { qzState.phase = "done"; qzState.score = Number(qzState.attempt.score || 0); qzState.histOpen = true; }
     else if (qzState.attempt && qzState.attempt.status === "playing") {
         qzState.idx = Number(qzState.attempt.idx || 0);
         /* النتيجة المحفوظة بترجع مع المحاولة — كانت بتتصفّر مع كل ريفريش */
@@ -19841,6 +19868,7 @@ async function qzLoad() {
         else { qzState.phase = "question"; qzStartTimer(); }
     }
     else qzState.phase = "intro";
+    if (qzState.histOpen) { try { await qzHistRefresh(); } catch (e) {} }
     qzRender();
 }
 async function qzStart() {
@@ -19973,6 +20001,9 @@ async function qzFinish() {
         }
         try { await QB.pushNotification("points", `🧠 كويز اليوم`, `${me.name}: ${score}/${QZ.PER_DAY} — +${pts} نقطة`); } catch (e) {}
         QB.showToast(`خلصت الكويز: ${score}/${QZ.PER_DAY} — +${pts} نقطة`);
+        /* السجل بيفتح خلاص من دلوقتي ويفضل ظاهر باقي اليوم */
+        qzState.histOpen = true;
+        try { await qzHistRefresh(); } catch (e) {}
     } catch (e) { console.warn("quiz finish", e); }
     qzRender();
 }
@@ -20030,9 +20061,15 @@ async function qzHistoryLoad() {
         const qref = isAdm ? QB.query(col) : QB.query(col, QB.where("playerId", "==", String(me.id)));
         const snap = await QB.getDocs(qref);
         const rows = snap.docs.map(d => Object.assign({ id: d.id }, d.data() || {}));
+        qzState.histErr = "";
         rows.sort((a, b) => Number(b.finishedAt || b.startedAt || 0) - Number(a.finishedAt || a.startedAt || 0));
         return rows.slice(0, isAdm ? 200 : 30);
-    } catch (e) { console.warn("quiz history", e); return []; }
+    } catch (e) {
+        console.warn("quiz history", e);
+        qzState.histErr = qzErrKind(e);
+        if (qzState.histErr === "quota") { try { if (window.plhQuotaBanner) window.plhQuotaBanner(); } catch (_) {} }
+        return [];
+    }
 }
 function qzHistDate(r) {
     const ms = Number(r.finishedAt || r.startedAt || 0);
@@ -20040,41 +20077,59 @@ function qzHistDate(r) {
     try { return new Intl.DateTimeFormat("ar-EG", { timeZone: "Africa/Cairo", day: "numeric", month: "numeric", hour: "2-digit", minute: "2-digit" }).format(new Date(ms)); }
     catch (e) { return "—"; }
 }
-function qzHistoryHTML(rows, isAdm) {
-    if (!rows || !rows.length) return `<div class="qz-card"><div class="qz-h">مفيش محاولات لسه</div><div class="qz-sub">أول محاولة بتظهر هنا بعد ما تخلص الكويز.</div></div>`;
-    const head = isAdm
-        ? `<div class="qz-h">📜 سجل الكويز — كل اللاعبين (${rows.length} محاولة)</div>`
-        : `<div class="qz-h">📜 سجلي في الكويز</div>`;
-    const cards = rows.map(r => {
-        const score = Number(r.score || 0), pts = Number(r.points || 0);
-        const done = String(r.status || "") === "done";
-        const qlog = Array.isArray(r.qlog) ? r.qlog : [];
-        const wrong = qlog.filter(x => x && !x.ok);
-        const rightN = qlog.filter(x => x && x.ok).length;
-        const detail = qlog.length ? `<details style="margin-top:6px;"><summary style="cursor:pointer;font-size:12px;color:#93c5fd;">التفاصيل (${rightN} صح / ${wrong.length} غلط)</summary>
-            <div style="margin-top:6px;font-size:11.5px;line-height:1.9;">
-            ${qlog.map((x, i) => `<div>${x.ok ? "✅" : "❌"} ${i + 1}. ${qzEsc(String(x.q || ""))}${x.ok ? "" : ` — الصح: <b>${qzEsc(String((r.qsTexts && r.qsTexts[x.qid]) || ""))}</b>`}</div>`).join("")}
-            </div></details>` : "";
-        return `<div class="qz-card" style="margin-bottom:8px;">
-            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
-                <b style="font-size:13px;">${isAdm ? qzEsc(String(r.playerName || r.playerId || "")) : "محاولة"}</b>
-                <span style="font-size:12px;color:#94a3b8;">${qzHistDate(r)}</span>
-            </div>
-            <div style="font-size:12.5px;margin-top:4px;">${done ? `النتيجة <b>${score}/${QZ.PER_DAY}</b> • <b>+${pts}</b> نقطة` : `ما خلصتش (${Number(r.idx || 0)}/${QZ.PER_DAY})`}${Number(r.round || 1) > 1 ? " • محاولة إضافية" : ""}</div>
-            ${detail}
+/* خانة السجل: بتظهر بعد ما محاولة النهاردة تتسلّم، وبتفضل ظاهرة باقي اليوم.
+   كل المحاولات القديمة بتيجي تحت بعضها، الأحدث الأول، وكل محاولة بتفتح تفاصيل أسئلتها. */
+function qzHistCardHTML(rows, isAdm) {
+    const title = isAdm ? "📜 سجل الكويز — كل اللاعبين" : "📜 سجلي في الكويز";
+    if (qzState.histErr) {
+        const q = qzState.histErr === "quota";
+        return `<div class="qz-card" style="margin-top:10px;">
+            <div class="qz-h" style="font-size:14px;">${title}</div>
+            <div class="qz-sub" style="color:#fca5a5;">${q ? qzQuotaMsg() : "مش قادرين نجيب سجلك دلوقتي — جرّب تاني بعد لحظة."}</div>
+            <button class="qz-btn" type="button" style="margin-top:10px;background:#1e293b;border:1px solid #334155;color:#e2e8f0;" onclick="qzHistRetry()">جرّب تاني</button>
         </div>`;
+    }
+    if (!Array.isArray(rows)) return `<div class="qz-card" style="margin-top:10px;"><div class="qz-h" style="font-size:14px;">${title}</div><div class="qz-sub">بنجيب سجلك…</div></div>`;
+    if (!rows.length) return `<div class="qz-card" style="margin-top:10px;"><div class="qz-h" style="font-size:14px;">${title}</div><div class="qz-sub">مفيش محاولات سابقة لسه.</div></div>`;
+    const doneRows = rows.filter(r => String((r && r.status) || "") === "done");
+    const best = doneRows.reduce((m, r) => Math.max(m, Number((r && r.score) || 0)), 0);
+    const total = rows.length;
+    const body = rows.map(r => {
+        const score = Number((r && r.score) || 0), pts = Number((r && r.points) || 0);
+        const done = String((r && r.status) || "") === "done";
+        const extra = Number((r && r.round) || 1) > 1 ? " • إضافية" : "";
+        const qlog = Array.isArray(r && r.qlog) ? r.qlog : [];
+        const rightN = qlog.filter(x => x && x.ok).length;
+        const head = done ? `${score}/${QZ.PER_DAY} • +${pts}` : "ما خلصتش";
+        const detail = qlog.length ? `<div style="font-size:11.5px;color:#94a3b8;margin-top:4px;">${rightN} صح / ${qlog.length - rightN} غلط</div>
+            <div style="margin-top:4px;font-size:11.5px;line-height:1.9;">${qlog.map((x, i) => `<div>${x.ok ? "✅" : "❌"} ${i + 1}. ${qzEsc(String(x.q || ""))}${x.ok ? "" : ((r.qsTexts && r.qsTexts[x.qid]) ? ` — الصح: <b>${qzEsc(String(r.qsTexts[x.qid]))}</b>` : "")}</div>`).join("")}</div>` : "";
+        const who = isAdm ? `${qzEsc(String((r && r.playerName) || (r && r.playerId) || ""))} • ` : "";
+        return `<details style="border-top:1px solid rgba(255,255,255,.08);padding:7px 0;">
+            <summary style="cursor:pointer;display:flex;justify-content:space-between;gap:8px;font-size:12.5px;color:#cbd5e1;">
+                <span>${who}${qzHistDate(r)}${extra}</span><b style="color:#fcd34d;white-space:nowrap;">${head}</b><span style="color:#64748b;font-size:10px;line-height:1;">▾</span>
+            </summary>${detail}
+        </details>`;
     }).join("");
-    return `<div class="qz-card">${head}<div class="qz-sub">كل محاولة بتتحفظ بتاريخها وأسئلتها واللي صح واللي غلط.</div></div>${cards}`;
+    return `<div class="qz-card" style="margin-top:10px;">
+        <div class="qz-h" style="font-size:14px;">${title}</div>
+        <div class="qz-sub">${total} ${total === 1 ? "محاولة" : "محاولات"} • أفضل نتيجة ${best}/${QZ.PER_DAY} • الأحدث الأول</div>
+        <div style="margin-top:4px;">${body}</div>
+    </div>`;
 }
-async function qzHistoryOpen() {
-    qzState.phase = "history";
-    qzRender();
-    const rows = await qzHistoryLoad();
-    qzState.history = rows;
-    qzRender();
+function qzHistCard() {
+    if (!qzState.histOpen) return "";
+    const isAdm = String((QB.user && QB.user.role) || "") === "admin";
+    return qzHistCardHTML(qzState.history, isAdm);
 }
-function qzHistoryBack() { qzState.phase = "intro"; qzLoad(); }
-
+async function qzHistRefresh() {
+    try { qzState.history = await qzHistoryLoad(500); } catch (e) { qzState.history = null; }
+}
+window.qzHistRetry = async () => {
+    qzState.histErr = ""; qzState.history = null;
+    qzRender();
+    await qzHistRefresh();
+    qzRender();
+};
 function qzRender() {
     const root = document.getElementById("qzRoot");
     if (!root) return;
@@ -20086,6 +20141,15 @@ function qzRender() {
         <div class="qz-glow" style="background:radial-gradient(circle at 20% 0%, ${th.glow}, transparent 60%)"></div>
         <div class="qz-stage-in">${inner}</div>
     </div>`;
+    if (qzState.phase === "readfail") {
+        root.innerHTML = stage(`<div class="qz-card">
+            <div class="qz-h">🧠 كويز الكورة اليومي</div>
+            <div class="qz-sub" style="color:#fca5a5;">${qzQuotaMsg()}</div>
+            <div class="qz-sub" style="margin-top:6px;">محاولتك محفوظة زي ما هي — مش بنعرض حاجة إحنا مش قادرين نقراها.</div>
+            <button class="qz-btn" type="button" style="margin-top:10px;" onclick="qzLoadRetry()">جرّب تاني</button>
+        </div>`);
+        return;
+    }
     if (qzState.phase === "intro") {
         root.innerHTML = stage(`<div class="qz-card">
             <div class="qz-h">🧠 كويز الكورة اليومي</div>
@@ -20098,13 +20162,7 @@ function qzRender() {
             </div>
             <div class="qz-sub" style="margin-top:6px;">المحاولة بتبدأ لما تدوس الزر — قبل كده مفيش حاجة بتتخصم ومفيش محاولة بتتسجل.</div>
             <button class="qz-btn" type="button" onclick="qzStart()">ابدأ الكويز</button>
-            <button class="qz-btn" type="button" style="margin-top:8px;background:#1e293b;border-color:#334155;" onclick="qzHistoryOpen()">📜 سجلي في الكويز</button>
-        </div>`);
-        return;
-    }
-    if (qzState.phase === "history") {
-        const isAdm = String((me && me.role) || "") === "admin";
-        root.innerHTML = qzHistoryHTML(qzState.history || [], isAdm) + `<button class="qz-btn" type="button" onclick="qzHistoryBack()">رجوع</button>`;
+        </div>${qzHistCard()}`);
         return;
     }
     if (qzState.phase === "done") {
@@ -20114,7 +20172,7 @@ function qzRender() {
             <div class="qz-score">${score}/${QZ.PER_DAY}</div>
             <div class="qz-sub">+${pts} نقطة اتحسبت في حسابك</div>
             <div class="qz-lock">محاولة واحدة بس في اليوم — كويز جديد بعد نص الليل.</div>
-        </div>`);
+        </div>${qzHistCard()}`);
         return;
     }
     const q = qzState.qs[qzState.idx];
@@ -20144,6 +20202,11 @@ function qzRender() {
 }
 
 Object.assign(window, { qzStart, qzAnswer, qzLoad });
+window.qzLoadRetry = async () => {
+    qzState.loadedFor = ""; qzState.readErr = ""; qzState.phase = "loading";
+    qzRender();
+    await qzLoad();
+};
 window.QZ = {
     QZ, qzState, band: qzBand, dailySet: qzDailySet, order: qzOrder, themeFor: qzThemeFor,
     load: qzLoad, start: qzStart, answer: qzAnswer, bank: QUIZ_BANK,

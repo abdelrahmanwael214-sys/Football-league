@@ -5,7 +5,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.25.339">
+    <meta name="plh-build" content="2026.12.25.340">
 <script>
 /* الوضع محفوظ على الجهاز وبيتطبّق قبل أول رسم — مفيش وميض أبيض بعد اختياره */
 (function(){try{var t=localStorage.getItem("plh_theme");if(t!=="dark"&&t!=="light")t="light";document.documentElement.setAttribute("data-theme",t);if(t==="dark")document.documentElement.classList.add("plh-dark");}catch(e){}})();
@@ -4491,8 +4491,8 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
     <script type="module">
         import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js';
         import { getAuth, signInWithCustomToken, signOut } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js';
-        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.339';
-        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.339';
+        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.340';
+        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.340';
         /* ===== store switch: ?store=pg -> Supabase, ?store=firestore -> the old path ===== */
         const PLH_STORE = new URLSearchParams(location.search).get("store")
             || localStorage.getItem("plh_store") || "pg";
@@ -4707,7 +4707,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.25.339";
+        const PLH_APP_VERSION = "2026.12.25.340";
 
         /* ===== صور اللاعب والمدرب =====
            الصورة بتتحفظ في مستند اللاعب نفسه (avatar) بحجم صغير جداً، وصورة المدرب
@@ -5499,6 +5499,34 @@ window.plhDebugRole = () => {
             if (isNaN(d.getTime())) return "";
             return d.toLocaleString("ar-EG", { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
         }
+        /* v340: وقت نسبي بالعربي لأي فتحة باكدج — «دلوقتي» / «من ٣ دقايق» / «من ساعتين» / «امبارح ٩:٤٠ م» / التاريخ */
+        function plhArNum(n) { return String(n).replace(/[0-9]/g, d => "٠١٢٣٤٥٦٧٨٩"[Number(d)]); }
+        function plhCairoDayKey(ms) { try { return new Date(ms).toLocaleDateString("en-CA", { timeZone: "Africa/Cairo" }); } catch (e) { return ""; } }
+        function plhCairoClock(ms) { try { return new Date(ms).toLocaleTimeString("ar-EG", { hour: "numeric", minute: "2-digit", timeZone: "Africa/Cairo" }); } catch (e) { return ""; } }
+        function plhAgoPhrase(n, one, two, few) {
+            if (n === 1) return one;
+            if (n === 2) return two;
+            if (n >= 3 && n <= 10) return plhArNum(n) + " " + few;
+            return plhArNum(n) + " " + one;
+        }
+        function plhRelWhen(v) {
+            const ms = (typeof plhTsMs === "function") ? plhTsMs(v) : (Number(v) || 0);
+            /* وقت مش معروف أو مستحيل (صفوف قديمة من غير createdAt) = منكتبش وقت غلط */
+            if (!ms || ms < Date.UTC(2020, 0, 1) || ms > Date.now() + 86400000) return "";
+            const now = Date.now();
+            const diff = Math.max(0, now - ms);
+            const mins = Math.floor(diff / 60000);
+            if (mins < 1) return "دلوقتي";
+            if (mins < 60) return "من " + plhAgoPhrase(mins, "دقيقة", "دقيقتين", "دقايق");
+            const hrs = Math.floor(mins / 60);
+            const today = plhCairoDayKey(now), day = plhCairoDayKey(ms);
+            if (day === today) return "من " + plhAgoPhrase(hrs, "ساعة", "ساعتين", "ساعات");
+            if (day === plhCairoDayKey(now - 86400000)) return "امبارح " + plhCairoClock(ms);
+            let dTxt = "";
+            try { dTxt = new Date(ms).toLocaleDateString("ar-EG", { day: "numeric", month: "long", timeZone: "Africa/Cairo" }); } catch (e) { dTxt = ""; }
+            return (dTxt || plhArNum(new Date(ms).getDate())) + " · " + plhCairoClock(ms);
+        }
+        window.plhRelWhen = plhRelWhen;
         /* v311: وقت موحّد لأي شكل تاريخ جاي من التخزين (Timestamp / ISO / رقم / Date) */
         function plhTsMs(v) {
             try {
@@ -9541,11 +9569,21 @@ window.renderRRAdmin = renderRRAdmin;
                     <div class="notif-card ${isBad ? "request" : "comp"}" style="padding:10px 12px;">
                         <div>
                             <div style="font-size:13.5px;font-weight:900;">${esc(h.icon || "🎁")} ${esc(h.playerName)} فتح (${esc(h.packName)}) ← <span style="color:${isBad ? "#fca5a5" : "#fcd34d"};">${esc(h.rewardLabel)}</span></div>
-                            <div class="notif-time">${formatTime(h.createdAt)} ${h.usedFree ? "• هدية مجانية 🎁" : ""}</div>
+                            <div class="notif-time pk-when">${esc(plhRelWhen(h.createdAt))}${h.usedFree ? " · هدية مجانية 🎁" : ""}</div>
                         </div>
                     </div>`;
             }).join("");
         }
+        /* «دلوقتي» مايفضلش مكتوب على فتحة من ساعة — القايمة بتتحدّث كل دقيقة وهي معروضة */
+        try {
+            setInterval(() => {
+                try {
+                    const box = document.getElementById("packHistoryList");
+                    if (!box || box.offsetParent === null) return;
+                    renderPackHistory();
+                } catch (e) {}
+            }, 60000);
+        } catch (e) {}
 
         /* زر الفتح بيتقفل لحظة الدوس ويفضل مقفول لحد ما الفتحة تخلص — دوسة واحدة = فتحة واحدة */
         function plhPackBusy(packId, on) {

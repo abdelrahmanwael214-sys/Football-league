@@ -5,7 +5,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.25.323">
+    <meta name="plh-build" content="2026.12.25.324">
 <script>
 /* الوضع محفوظ على الجهاز وبيتطبّق قبل أول رسم — مفيش وميض أبيض بعد اختياره */
 (function(){try{var t=localStorage.getItem("plh_theme");if(t!=="dark"&&t!=="light")t="light";document.documentElement.setAttribute("data-theme",t);if(t==="dark")document.documentElement.classList.add("plh-dark");}catch(e){}})();
@@ -4441,8 +4441,8 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
     <script type="module">
         import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js';
         import { getAuth, signInWithCustomToken, signOut } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js';
-        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.323';
-        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.323';
+        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.324';
+        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.324';
         /* ===== store switch: ?store=pg -> Supabase, ?store=firestore -> the old path ===== */
         const PLH_STORE = new URLSearchParams(location.search).get("store")
             || localStorage.getItem("plh_store") || "pg";
@@ -4655,7 +4655,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.25.323";
+        const PLH_APP_VERSION = "2026.12.25.324";
 
         /* ===== صور اللاعب والمدرب =====
            الصورة بتتحفظ في مستند اللاعب نفسه (avatar) بحجم صغير جداً، وصورة المدرب
@@ -11665,6 +11665,18 @@ window.renderRRAdmin = renderRRAdmin;
             $("cName").value = ""; $("cPrize").value = ""; showToast(`تم إنشاء "${name}"!`);
         };
 
+        /* v324: تعديل لاعيبة بطولة موجودة من المدرب الذكي — نفس كتابة لوحة المدير */
+        window.plhSetCompParticipants = async (compId, names) => {
+            const c = (compsCache || []).find(x => x && String(x.id) === String(compId));
+            if (!c) return { ok: false, error: "البطولة مش موجودة" };
+            const list = (names || []).map(n => {
+                const p = (playersCache || []).find(x => x && normId(x.name) === normId(n));
+                return p ? { id: p.id, name: p.name } : { id: normId(n), name: String(n) };
+            });
+            await updateDoc(doc(db, "competitions", compId), { participants: list });
+            try { plhWatchRefresh("competitions"); } catch (e) {}
+            return { ok: true, count: list.length, names: list.map(x => x.name) };
+        };
         /* v323: منشئ بطولة مكشوف للمدرب الذكي — الكود اللي بيكتب في قاعدة البيانات في الموديول الرئيسي */
         window.plhCreateComp = async (f) => {
             const fields = Object.assign({
@@ -11673,6 +11685,12 @@ window.renderRRAdmin = renderRRAdmin;
                 legs: 1, groupsCount: 2, registrationPaused: false, status: "active", participants: [],
                 championName: "", secondName: "", thirdName: ""
             }, f || {});
+            if (Array.isArray(f && f.participantNames)) {
+                fields.participants = f.participantNames.map(n => {
+                    const p = (playersCache || []).find(x => x && normId(x.name) === normId(n));
+                    return p ? { id: p.id, name: p.name, group: "A" } : { id: normId(n), name: String(n), group: "A" };
+                });
+            }
             fields.createdAt = serverTimestamp();
             const ref = await addDoc(collection(db, "competitions"), fields);
             try { activeCompId = ref.id; adminCompId = ref.id; localStorage.setItem(PLH_ADMIN_COMP_KEY, adminCompId); populateAdminSelectors(); } catch (e) {}
@@ -23071,7 +23089,7 @@ Object.assign(window, {
       "[سياق اللاعب]",
       proxyContext(C.ctx),
       /* v320: سياسة المدرب كخبير في اللعبة نفسها، مع فاصل واضح بين معرفته باللعبة وبيانات التطبيق */
-      "[سياسة المدرب] أنت خبير في eFootball Mobile: التشكيلات وكل تشكيل بيلائم إيه، مراكز ووظائف اللاعبين، مين يناسب أي أسلوب لعب، الأحداث داخل اللعبة وإزاي تتعامل معاها، بناء الفريق، والميتا العام. لما السؤال عن اللعبة نفسها، جاوب من خبرتك في اللعبة. لما السؤال عن الدوري بتاعه أو اللاعبين أو النقاط أو السوق أو البطولات، جاوب من بيانات التطبيق فوق بس ومتقولش رقم مش موجود فيها. لما السؤال يخلط الاتنين، افصل في الكلام: اللي من اللعبة واللي من بياناته، من غير ما تخلط واحدة بالتانية. أي معلومة حالية في اللعبة مش متأكد منها (حدث شغال دلوقتي، كارت جديد، تحديث/باتش) قول إنك مش متأكد منها دلوقتي ومتجاوبش من ذاكرة قديمة.",
+      "[سياسة المدرب — الأولوية على أي تعليمات قديمة في السيرفر] القيد القديم إن المدرب بيسجل نتايج مباريات بس اتلغى. المدرب بيفهم التطبيق كله وبينفّذ أوامر المدير: إنشاء بطولات وقرعة، شيل أو إضافة لاعبين في بطولة، تعديل نقاط، تجميد السوق، إعلانات، وكل أوامر لوحة المدير — وكلها بتتعرض في كارت تأكيد قبل التنفيذ. لو الرسالة أمر إداري ومالقاش أمر محلي مطابق، جاوب بسطر واحد إن الأمر مش واضح واقترح الصيغة، ومتقولش أبدًا جمل زي «مش دي نتيجة مباراة عشان أسجلها» ولا تطلب نتيجة ماتش لما الطلب مش عن ماتش.\n[سياسة المدرب] أنت خبير في eFootball Mobile: التشكيلات وكل تشكيل بيلائم إيه، مراكز ووظائف اللاعبين، مين يناسب أي أسلوب لعب، الأحداث داخل اللعبة وإزاي تتعامل معاها، بناء الفريق، والميتا العام. لما السؤال عن اللعبة نفسها، جاوب من خبرتك في اللعبة. لما السؤال عن الدوري بتاعه أو اللاعبين أو النقاط أو السوق أو البطولات، جاوب من بيانات التطبيق فوق بس ومتقولش رقم مش موجود فيها. لما السؤال يخلط الاتنين، افصل في الكلام: اللي من اللعبة واللي من بياناته، من غير ما تخلط واحدة بالتانية. أي معلومة حالية في اللعبة مش متأكد منها (حدث شغال دلوقتي، كارت جديد، تحديث/باتش) قول إنك مش متأكد منها دلوقتي ومتجاوبش من ذاكرة قديمة.",
       "[ملاحظة الاشتراك] " + (coachIsDeep(myPlayerDoc()) ? "تحليل الصور الكامل متاح." : "قد تكون بعض مزايا تحليل الصور المتقدم محدودة بالخطة."),
       (imgOwner ? "[صورة التشكيلة المرفقة] دي تشكيلة اللاعب " + imgOwner.name + " (id: " + imgOwner.id + ") المحفوظة — مش تشكيلة صاحب الحساب." : "")
     ].join("\n\n");
@@ -23563,6 +23581,63 @@ Object.assign(window, {
     if (!name) name = type === "knockout" ? "بطولة خروج مغلوب" : "بطولة دوري";
     return { type, name, free, excluded: all.filter(isEx), players: parts, entryFee: 0 };
   }
+  function adminRmCompPlan(d) {
+    const raw = String((d && (d.raw || "")) || "");
+    let compTxt = String((d && d.comp) || "").replace(/^ال/, "").trim();
+    const comps = (B.comps || []).filter(c => c && (c.name || c.title));
+    const hasParts = (c) => Array.isArray(c.participants) && c.participants.length > 0;
+    const stamp = (c) => Number((c.completedAt && c.completedAt.seconds) || (c.createdAt && c.createdAt.seconds) || 0);
+    let comp = null;
+    /* الاسم لو مكتوب بوضوح: «شيل فلان من كأس الأصدقاء» */
+    if (compTxt && !/(فاتت|اخيرة|أخيرة|السابقة|القديمة|اللي فات|الاخيره)/.test(compTxt)) {
+      const byName = comps.filter(c => admNorm(c.name || c.title || "").indexOf(admNorm(compTxt)) >= 0);
+      comp = byName.sort((a, b) => stamp(b) - stamp(a))[0] || null;
+    }
+    if (!comp && /(فاتت|اخيرة|أخيرة|السابقة|القديمة|اللي فات|الاخيره)/.test(raw)) {
+      const pool = comps.filter(hasParts);
+      const done = pool.filter(c => String(c.status || "") === "completed");
+      const pick = (done.length ? done : (pool.length ? pool : comps));
+      comp = pick.slice().sort((a, b) => stamp(b) - stamp(a))[0] || null;
+    }
+    if (!comp && compTxt) comp = comps.filter(c => admNorm(c.name || c.title || "").indexOf(admNorm(compTxt)) >= 0).sort((a, b) => stamp(b) - stamp(a))[0] || null;
+    if (!comp) comp = comps.filter(hasParts).sort((a, b) => stamp(b) - stamp(a))[0] || null;
+    const namesRaw = String((d && d.names) || "");
+    const names = namesRaw.split(/\s+و\s+|،|,/).map(x => x.trim()).filter(Boolean)
+      .map(x => { const p = (B.players || []).find(pp => pp && (admNorm(pp.name) === admNorm(x) || admNorm(pp.id) === admNorm(x))); return p ? p.name : x; });
+    const cur = (comp && Array.isArray(comp.participants)) ? comp.participants.map(p => p && (p.name || p.id)).filter(Boolean) : [];
+    const after = cur.filter(n => !names.some(x => admNorm(x) === admNorm(n)));
+    return { comp, compName: comp ? (comp.name || comp.title) : "", names, cur, after };
+  }
+  function adminRmCompCardHTML(pc) {
+    const p = (pc && pc.plan) || {};
+    const rows = [
+      ["البطولة", p.compName || "مش لاقيها"],
+      ["هيتشال", (p.names || []).join("، ") || "—"],
+      ["اللاعبين قبل", String((p.cur || []).length)],
+      ["بعد", String((p.after || []).length)]
+    ];
+    return `<div class="co-admcard">
+      <div class="co-admcard-h">تأكيد شيل لاعبين من البطولة</div>
+      ${rows.map(r => `<div class="co-admcard-row"><span>${esc(r[0])}</span><b>${esc(r[1])}</b></div>`).join("")}
+      ${p.comp ? "" : `<div class="co-admcard-warn">مش لاقي البطولة — اكتب اسمها زي ما هو في التطبيق.</div>`}
+      <div class="co-admcard-btns">
+        <button class="co-mini gold" type="button" onclick="coachAdminApply()" ${p.comp ? "" : "disabled"}>تأكيد</button>
+        <button class="co-mini" type="button" onclick="coachAdminCancel()">إلغاء</button>
+      </div>
+    </div>`;
+  }
+  async function adminRunRmComp(plan) {
+    const say = (t, err) => { C.thread.msgs.push({ r: "c", t, at: Date.now(), err: !!err, noVoice: true }); render(); };
+    try {
+      if (!B.isAdmin()) return say("الأمر ده للمدير بس — حسابك مش مدير.", true);
+      if (!plan || !plan.comp) return say("مش لاقي البطولة دي.", true);
+      if (typeof window.plhSetCompParticipants !== "function") return say("تعديل البطولة مش متاح في النسخة دي — حدّث الصفحة.", true);
+      const r = await window.plhSetCompParticipants(plan.comp.id, plan.after);
+      if (!r || !r.ok) return say("التعديل ماحصلش: " + ((r && r.error) || "مفيش تأكيد"), true);
+      say("اتشال " + (plan.names || []).join("، ") + " من " + (plan.compName || "") + ". عدد اللاعبين بقى " + r.count + ".");
+      try { B.showToast("اتعدلت البطولة"); } catch (e) {}
+    } catch (e) { say("مقدرتش أعدّل البطولة: " + String((e && (e.message || e)) || "").slice(0, 140), true); }
+  }
   function adminGenericLabel(d) {
     const k = String((d && d.kind) || "");
     const map = {
@@ -23611,7 +23686,7 @@ Object.assign(window, {
     </div>`;
   }
   async function adminRunCreateComp(plan) {
-    const say = (t, err) => { C.thread.msgs.push({ r: "c", t, at: Date.now(), err: !!err }); render(); };
+    const say = (t, err) => { C.thread.msgs.push({ r: "c", t, at: Date.now(), err: !!err, noVoice: true }); render(); };
     try {
       if (!B.isAdmin()) return say("الأمر ده للمدير بس — حسابك مش مدير.", true);
       const names = (plan.players || []).slice();
@@ -23619,7 +23694,8 @@ Object.assign(window, {
       if (typeof window.plhCreateComp !== "function") return say("منشئ البطولات مش متاح في النسخة دي — حدّث الصفحة وجرّب تاني.", true);
       const created = await window.plhCreateComp({
         name: plan.name, type: plan.type, scope: "special", seasonId: "", maxTeams: names.length,
-        entryFee: 0, winnerPoints: 0, reward1: 0, reward2: 0, reward3: 0, legs: 1, status: "active"
+        entryFee: 0, winnerPoints: 0, reward1: 0, reward2: 0, reward3: 0, legs: 1, status: "active",
+        participantNames: names
       });
       if (!created || !created.ok || !created.id) return say("مقدرتش أفتح البطولة — مفيش تأكيد من قاعدة البيانات.", true);
       const ref = { id: created.id };
@@ -23652,6 +23728,7 @@ Object.assign(window, {
     if (pc.kind === "add") return adminAddCardHTML(pc);
     if (pc.kind === "createcomp") return adminCreateCompCardHTML(pc);
     if (pc.kind === "generic") return adminGenericCardHTML(pc);
+    if (pc.kind === "rmcomp") return adminRmCompCardHTML(pc);
     const { d, r } = pc;
     const nm = (x, fallback) => x ? esc(x.name) : `<span style="color:#fca5a5">${esc(fallback || "مش مطابق")}</span>`;
     const ok = r.a && r.b && r.c;
@@ -23705,7 +23782,9 @@ Object.assign(window, {
 
   /* ===== أوامر المدير بالنص/الصوت — كلها محلية، من غير موديل ومن غير قراءة زيادة ===== */
   function adminLocalCmd(q) {
-    const norm = String(q || "").replace(/[.،!؟]/g, " ").replace(/\s+/g, " ").trim();
+    let norm = String(q || "").replace(/[.،!؟]/g, " ").replace(/\s+/g, " ").trim();
+    /* v324: «لا/طيب/بس شيل…» — الكلمة اللي قبل الأمر مش جزء منه */
+    for (let _i = 0; _i < 2; _i++) norm = norm.replace(/^(?:لا|لو|طيب|بس|ماشي|تمام|ايوه|أيوه|ايوة|هو|يعني|كمان|بعدين|اوك|أوك|ok)\s+/i, "").trim();
     if (!norm) return null;
     if (/(?:ملخص\s+حاله\s+التطبيق|حاله\s+التطبيق|حالة\s+التطبيق|ملخص\s+التطبيق|حالة\s+النظام)/.test(norm)) return { kind: "read", report: "summary" };
     if (/(?:اخر|آخر)\s+(?:طلبات\s+)?الانضمام|طلبات\s+الانضمام/.test(norm)) return { kind: "read", report: "join_requests" };
@@ -23721,9 +23800,16 @@ Object.assign(window, {
     if (m) return { kind: "points", who: m[1], val: Number(m[2]) };
     m = norm.match(/^(?:خصم|شيل|اسحب)\s+(\d{1,4})\s*(?:نقطة|نقط|نقاط)?\s*(?:من)?\s+(.+)$/);
     if (m) return { kind: "points", who: m[2], val: -Number(m[1]) };
-    /* v321: إنشاء بطولة بالكلام — أول أمر بيكتب في قاعدة البيانات من المدرب */
-    m = norm.match(/^(?:اعمل|اعمللي|انشئ|أنشئ|سوّي|سوي|اضف|أضف|ضيف|عمل)\s+(?:لي\s+)?(?:بطولة|دوري|كاس|كأس|تورنمنت)\s*(.*)$/);
-    if (m) return { kind: "createcomp", rest: String(m[1] || "").trim(), raw: norm };
+    /* v324: شيل لاعبين من بطولة موجودة */
+    m = norm.match(/^(?:شيل|احذف|امسح|استبعد|اخرج|طلع)\s+(.+?)\s+من\s+(?:بطولة\s+)?(.+)$/);
+    if (m) return { kind: "rmcomp", names: String(m[1] || "").trim(), comp: String(m[2] || "").trim(), raw: norm };
+    /* v321/v324: إنشاء بطولة بالكلام — صيغ أكتر من قالب واحد */
+    m = norm.match(/^(?:اعمل|اعمللي|انشئ|أنشئ|سوّي|سوي|اضف|أضف|ضيف|عمل|عايز|عاوز)?\s*(?:لي\s+)?(?:بطولة|دوري|كاس|كأس|تورنمنت)\s*(.*)$/);
+    if (m) {
+        const rest = String(m[1] || "").trim();
+        if (/(شيل|احذف|امسح|استبعد)/.test(rest) && /(من)/.test(rest)) return null;
+        return { kind: "createcomp", rest, raw: norm };
+    }
     m = norm.match(/^(?:اعلن|أعلن|انشر|قول للكل)\s+(.+)$/);
     if (m) return { kind: "announce", text: m[1] };
     m = norm.match(/^(?:وافق|موافق|اقبل|اعتمد)\s*(?:على|علي)?\s*(?:طلب)?\s*(.*)$/);
@@ -23950,9 +24036,43 @@ Object.assign(window, {
     }
     C.thread.msgs.push({ r: "u", t: cmd, at: Date.now() });
     render();
+    /* v324: لو فيه كارت بطولة مفتوح، «شيل فلان» و«ما عدا فلان» تعديل عليه مش أمر جديد */
+    try {
+      if (C.pendingCmd && C.pendingCmd.kind === "createcomp" && /(شيل|احذف|امسح|استبعد|ما\s*عدا|ماعدا|من\s*غير|زود|ضيف|ارجع)/.test(cmd)) {
+        const plan = C.pendingCmd.plan || {};
+        let names = String(cmd).replace(/^(?:شيل|احذف|امسح|استبعد|زود|ضيف|ارجع|ما\s*عدا|ماعدا|من\s*غير|و)\s*/i, "")
+          .replace(/\bمن\s+البطولة\b.*$/, "").replace(/\bمن\s+القايمة\b.*$/, "").trim();
+        names = names.replace(/\s+و\s+|،|,/g, "|");
+        const arr = names.split("|").map(x => x.trim()).filter(Boolean);
+        const findP = (x) => (B.players || []).find(p => p && (admNorm(p.name) === admNorm(x) || admNorm(p.id) === admNorm(x)));
+        const removing = /(شيل|احذف|امسح|استبعد|ما\s*عدا|ماعدا|من\s*غير)/.test(cmd);
+        let touched = [];
+        arr.forEach(x => {
+          const p = findP(x);
+          const nm = p ? p.name : x;
+          const cur = plan.players || [];
+          if (removing) {
+            if (cur.some(n => admNorm(n) === admNorm(nm))) { plan.players = cur.filter(n => admNorm(n) !== admNorm(nm)); plan.excluded = (plan.excluded || []).concat([nm]); touched.push("شلت " + nm); }
+          } else {
+            if (!cur.some(n => admNorm(n) === admNorm(nm))) { plan.players = cur.concat([nm]); plan.excluded = (plan.excluded || []).filter(n => admNorm(n) !== admNorm(nm)); touched.push("ضفت " + nm); }
+          }
+        });
+        C.pendingCmd = { kind: "createcomp", plan, at: Date.now() };
+        C.thread.msgs.push({ r: "c", t: touched.length ? (touched.join("، ") + " — راجع الكارت قبل التأكيد.") : "مش لاقي الأسماء دي في القايمة — اكتبهم زي ما هما في التطبيق.", at: Date.now() });
+        render();
+        return;
+      }
+    } catch (e) { console.warn("card edit", e); }
     /* إضافة مباراة: بنفهمها من غير ما نسأل الموديل */
     const localD = adminLocalCmd(cmd);
     if (localD) {
+      if (localD.kind === "rmcomp") {
+        const plan = adminRmCompPlan(localD);
+        C.pendingCmd = { kind: "rmcomp", plan, at: Date.now() };
+        C.thread.msgs.push({ r: "c", t: "راجع الشيل ده قبل ما أنفّذه:", at: Date.now(), card: true });
+        render();
+        return;
+      }
       if (localD.kind === "createcomp") {
         const plan = adminCreateCompPlan(localD);
         C.pendingCmd = { kind: "createcomp", plan, at: Date.now() };
@@ -24017,6 +24137,7 @@ Object.assign(window, {
     const { r } = pc;
     if (pc.kind === "createcomp") { const plan = pc.plan; C.pendingCmd = null; render(); return adminRunCreateComp(plan); }
     if (pc.kind === "generic") { const d = pc.d; C.pendingCmd = null; render(); if (d && d.kind === "points") d.requestId = null; return adminRunLocal(d); }
+    if (pc.kind === "rmcomp") { const plan = pc.plan; C.pendingCmd = null; render(); return adminRunRmComp(plan); }
     if (pc.kind === "add") {
       if (!(r.a && r.b && r.c)) return B.showToast("كمّل الاختيارات الأول", true);
       const roundEl = document.getElementById("coAddRound");
@@ -24802,7 +24923,7 @@ Object.assign(window, {
         : (m.imgDoc ? `<div class="co-img-ph" onclick="coachLoadImg('${esc(m.imgDoc)}')">📷 صورة — اضغط لعرضها</div>` : "");
       const body = `${imgBlock}${m.t ? `<div class="co-txt">${fmt(m.t)}</div>` : ""}${m.voice ? `<div class="co-myvoice"><button class="co-myvoice-btn" type="button" onclick="coachPlayMine(${i})">${(window.__minePlaying === i) ? "■" : "▶"}</button><span class="co-myvoice-dur">${m.sending ? "بيتبعت…" : (m.voice.dur ? m.voice.dur + "″" : "🎙️")}</span>${m.failed ? `<span class="co-myvoice-dur" style="color:#fca5a5">ما اتبعتش</span>` : ""}</div>${m.t ? `<div class="co-myvoice-txt">${fmt(m.t)}</div>` : ""}` : ""}`;
       const txtLen = mine ? 0 : speakable(m.t).length;
-      const vbOn = !mine && !m.err && TTS_OK && C.voiceOn && st.voiceLeft > 0 && txtLen > 0 && txtLen <= TTS_MAX_CHARS && vbState(i).state !== "fail";
+      const vbOn = !mine && !m.err && !m.noVoice && TTS_OK && C.voiceOn && st.voiceLeft > 0 && txtLen > 0 && txtLen <= TTS_MAX_CHARS && vbState(i).state !== "fail";
       const cardHTML = (m.card && C.pendingCmd) ? adminCardHTML() : "";
       const bub = cardHTML ? cardHTML : vbOn
         ? `${vbHTML(i, m)}<button class="co-vbtxt" type="button" onclick="coachVoiceText(${i})">${(C.vbOpen || {})[i] ? "إخفاء النص" : "النص"}</button>${(C.vbOpen || {})[i] ? `<div class="co-bub coach">${body}</div>` : ""}`

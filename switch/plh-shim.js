@@ -364,16 +364,39 @@ function resolveSentinels(row, existing) {
   return { row: out, nowIso };
 }
 
+/* Firestore writes may use dotted field paths ("trophyBonus.manual"); expand them
+   into nested maps so the row keeps the same shape Firestore would have written. */
+function expandDotted(obj) {
+  const flat = {}; const deep = [];
+  for (const k of Object.keys(obj || {})) {
+    if (k.includes('.')) deep.push([k.split('.'), obj[k]]);
+    else flat[k] = obj[k];
+  }
+  return { flat, deep };
+}
+function applyDeep(target, parts, v) {
+  let cur = target;
+  for (let i = 0; i < parts.length - 1; i++) {
+    const p = parts[i];
+    if (!cur[p] || typeof cur[p] !== 'object' || Array.isArray(cur[p])) cur[p] = {};
+    cur = cur[p];
+  }
+  cur[parts[parts.length - 1]] = v;
+  return target;
+}
+
 async function put(name, spec, id, docData, { merge }) {
   const nowIso = new Date().toISOString();
   const existing = await readRow(name, spec, id);
+  const { flat, deep } = expandDotted(docData);
   let finalDoc;
   if (merge && existing) {
     const base = rowToDoc(name, spec, existing).data;
-    finalDoc = { ...base, ...docData };
+    finalDoc = { ...base, ...flat };
   } else {
-    finalDoc = { ...docData };
+    finalDoc = { ...flat };
   }
+  for (const [parts, v] of deep) applyDeep(finalDoc, parts, v);
   let row = docToRow(name, spec, finalDoc, nowIso);
   row[spec.id] = id;
   if (existing) {

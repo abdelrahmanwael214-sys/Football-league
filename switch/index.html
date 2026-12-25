@@ -4359,10 +4359,11 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
                 try { const u = auth.currentUser; return u ? await u.getIdToken(!!force) : ""; } catch (e) { return ""; }
             },
             readOnly: (new URLSearchParams(location.search).get("ro") !== "0"),
-            fs: PLH_FS,
-            fsOnly: ["coach_threads", "coach_images", "clip_media", "clip_chunks"],
-            shadow: ["players", "competitions", "comp_matches", "join_requests", "presence",
-                     "market_prices", "coach_quiz", "coach_memory"]
+            /* the test build touches one database only: nothing here can reach Firestore */
+            fs: null,
+            fsOnly: [],
+            shadow: [],
+            sinkUnmapped: true
         });
         const {
             getFirestore, collection, doc, getDoc,

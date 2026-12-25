@@ -1,5 +1,1 @@
-{
-  "version": "2026.12.25.335",
-  "built": "2026-12-25T16:00:00Z",
-  "note": "An admin change to a player now bumps a shared data version, and every device checks it every two minutes and on return to the app, so a plan set on one phone reaches the others in minutes instead of waiting out the cache."
-}
+{"version": "2026.12.25.336", "built": "2026-12-25T16:00:00Z", "note": "An admin change to a player now bumps a shared data version, and every device checks it every two minutes and on return to the app, so a plan set on one phone reaches the others in minutes instead of waiting out the cache.", "build": "2026.12.25.336", "at": "2026-12-25T16:03:51.114594Z"}

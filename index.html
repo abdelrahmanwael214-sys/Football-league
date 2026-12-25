@@ -5,7 +5,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.25.335">
+    <meta name="plh-build" content="2026.12.25.336">
 <script>
 /* الوضع محفوظ على الجهاز وبيتطبّق قبل أول رسم — مفيش وميض أبيض بعد اختياره */
 (function(){try{var t=localStorage.getItem("plh_theme");if(t!=="dark"&&t!=="light")t="light";document.documentElement.setAttribute("data-theme",t);if(t==="dark")document.documentElement.classList.add("plh-dark");}catch(e){}})();
@@ -4491,8 +4491,8 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
     <script type="module">
         import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js';
         import { getAuth, signInWithCustomToken, signOut } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js';
-        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.335';
-        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.335';
+        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.336';
+        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.336';
         /* ===== store switch: ?store=pg -> Supabase, ?store=firestore -> the old path ===== */
         const PLH_STORE = new URLSearchParams(location.search).get("store")
             || localStorage.getItem("plh_store") || "pg";
@@ -4707,7 +4707,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.25.335";
+        const PLH_APP_VERSION = "2026.12.25.336";
 
         /* ===== صور اللاعب والمدرب =====
            الصورة بتتحفظ في مستند اللاعب نفسه (avatar) بحجم صغير جداً، وصورة المدرب
@@ -5337,6 +5337,9 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
             const admin = isAdminUser();
             if (admin === plhRoleUILast) return;         /* نفس الحالة = مفيش إعادة رسم */
             plhRoleUILast = admin;
+            /* v336: لما الدور يتحوّل لمدير بعد ما الصفحة اترسمت، شبكة الباكدجات والمسابقات
+               بتترسم تاني — عشان قفل «اشترك في برو» مايفضلش مرسوم من قبل الجلسة. */
+            if (admin) { try { renderPacks(); } catch (e) {} try { renderComps && renderComps(); } catch (e) {} }
             if ($("topAdminChip")) $("topAdminChip").classList.toggle("hidden", !admin);
             if ($("topRole")) { $("topRole").textContent = admin ? "المدير" : "عضو"; $("topRole").className = "role-tag desktop-only" + (admin ? " admin" : ""); }
             ["deskAdminBtn", "mobAdminBtn", "adminAnnouncePanel", "clearNotifsBtn", "walletDelHead"].forEach(id => {
@@ -5359,7 +5362,14 @@ window.plhDebugRole = () => {
                 const me = normId(currentUser.id);
                 if (me && PLH_ADMIN_IDS.some(function (x) { return normId(x) === me; })) return true;
             } catch (e) {}
-            return currentUser.role === "admin";
+            /* v336: الدور اللي في مستند اللاعب نفسه — لو المستند بيقول admin يبقى admin،
+               حتى لو الجلسة اتعملت من هينت قديم من غير role. */
+            try {
+                const doc = (typeof getCurrentPlayerDoc === "function") ? getCurrentPlayerDoc() : null;
+                if (doc && String(doc.role || "").toLowerCase() === "admin") return true;
+            } catch (e) {}
+            try { if (String(currentUser.role || "").toLowerCase() === "admin") return true; } catch (e) {}
+            return false;
         }
 
         /* مستند اللاعب الحقيقي: بنطابق بالـ id، وبعد كده بالـ username، وبعد كده بالاسم — كلهم بـ normId */
@@ -17338,11 +17348,33 @@ async function plhPgError(e) {
     if (m.includes('READ_ONLY')) return "نسخة تجريبية — الكتابة مقفولة هنا";
     return "مش قادرين ننفذ العملية دلوقتي — جرّب تاني";
 }
+/* v336: الكشف بيظهر في نص الشاشة لكل فتحة — الكارت اللي طلع فعلًا، مش معاينة ولا توست */
+function plhPackShowReveal(packId, r) {
+    try {
+        const pk = (packsCache || []).find(p => p && String(p.id) === String(packId)) || { id: packId, name: "", icon: "🎁" };
+        const type = String((r && r.type) || "points");
+        const isNeg = type === "deduct_points";
+        const won = { type: type, value: (r && r.value) != null ? r.value : 0, label: (r && r.label) || "جائزة", weight: 1 };
+        const sub = isNeg ? "اتخصم من رصيدك" : (type === "points" ? "تمت إضافة " + (won.label || "") + " لرصيدك فوراً" : "");
+        const modal = $("packOpenModal"), rev = $("packRevealState"), anim = $("packAnimState"), closeBtn = $("closePackModalBtn");
+        if (!modal || !rev) return false;
+        modal.classList.remove("hidden");
+        if (anim) anim.classList.add("hidden");
+        if (closeBtn) closeBtn.classList.remove("hidden");
+        try { plhPackFxRun(rev, pk, won, sub, isNeg); }
+        catch (e) { rev.innerHTML = plhPackRevealHTML(pk.name, won, sub, isNeg); }
+        rev.classList.remove("hidden");
+        return true;
+    } catch (e) { console.warn("pack reveal", e); return false; }
+}
+window.plhPackShowReveal = plhPackShowReveal;
 window.plhPgOpenPack = async (packId, useFree) => {
     try {
         const r = await PLH_D.rpc('open_pack', { p_pack_id: packId, p_use_free: !!useFree, p_idem: null });
         const label = (r && r.label) || '';
-        showToast(label ? ('🎁 ' + label) : 'تم فتح الباكدج');
+        /* الشاشة الأول — والتوست احتياطي بس لو الشاشة ما اتعرضتش */
+        const shown = plhPackShowReveal(packId, r);
+        if (!shown) showToast(label ? ('🎁 ' + label) : 'تم فتح الباكدج');
         try { plhWatchRefresh('players'); plhWatchRefresh('packs'); plhWatchRefresh('pack_history'); plhWatchRefresh('active_cards'); } catch (e) {}
         try { scheduleFullRender(); } catch (e) {}
         return r;

@@ -1,5 +1,5 @@
 {
-  "version": "2026.12.25.300",
-  "built": "2026-12-25T11:42:00Z",
-  "note": "Same as .299 with the app's own version string corrected: the published .299 file still carried 2026.12.25.298 inside it, so the app showed a new-version bar that did not exist. Layout holds at any text size, and the Android 2.5 self-update files are published."
+  "version": "2026.12.25.302",
+  "built": "2026-12-25T11:45:00Z",
+  "note": "Logo: the app now verifies the saved image by reading the document back before it says it changed, and refuses to claim success on an empty or missing payload; the upload also stores the same image as launcher_icon for the next APK build, and the card hint and toast say the home-screen icon changes with the next app update."
 }

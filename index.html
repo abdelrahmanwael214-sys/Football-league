@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.25.300">
+    <meta name="plh-build" content="2026.12.25.302">
 <script>
 /* الوضع محفوظ على الجهاز وبيتطبّق قبل أول رسم — مفيش وميض أبيض بعد اختياره */
 (function(){try{var t=localStorage.getItem("plh_theme");if(t!=="dark"&&t!=="light")t="light";document.documentElement.setAttribute("data-theme",t);if(t==="dark")document.documentElement.classList.add("plh-dark");}catch(e){}})();
@@ -3501,7 +3501,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
                                 </div>
                             </div>
                             <input type="file" id="plhBrandLogoInput" accept="image/*" style="display:none">
-                            <div class="plh-photo-hint">مربّع وخلفية شفافة أفضل. بنصغّرها 512px قبل الحفظ.</div>
+                            <div class="plh-photo-hint">ده بيغيّر اللوجو اللي جوه التطبيق بس. أيقونة الشاشة الرئيسية بتتغيّر بتحديث التطبيق. مربّع وخلفية شفافة أفضل.</div>
                         </div>
                     </div>
                 </div>
@@ -4583,7 +4583,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.25.300";
+        const PLH_APP_VERSION = "2026.12.25.302";
 
         /* ===== صور اللاعب والمدرب =====
            الصورة بتتحفظ في مستند اللاعب نفسه (avatar) بحجم صغير جداً، وصورة المدرب
@@ -4652,6 +4652,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
             if (!await plhAsk("ترجّع لوجو التطبيق الأصلي لكل اللاعبين؟")) return;
             try {
                 await setDoc(doc(db, "app_settings", "brand_logo"), { data: "", at: Date.now() }, { merge: true });
+                try { await setDoc(doc(db, "app_settings", "launcher_icon"), { data: "", at: Date.now() }, { merge: true }); } catch (e2) {}
                 window.PLH_BRAND_LOGO = "";
                 plhBrandLogoApply();
                 showToast("رجعت اللوجو الأصلي");
@@ -4738,10 +4739,24 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
                     if (!f || !isAdminUser()) return;
                     try {
                         const dataUrl = await compressImageFile(f, 512, 512, 0.9, true);
+                        /* مفيش نجاح من غير ما نتأكد إن الصورة اتكتبت فعلًا: بنقرا المستند
+                           تاني بعد الكتابة، ولو الصورة فاضية أو ناقصة منقولهاش إنها اتغيرت. */
+                        if (!dataUrl || !/^data:image\//.test(dataUrl) || dataUrl.length < 200) {
+                            showToast("الصورة ما اتقريتش — جرّب صورة تانية.", true);
+                            return;
+                        }
                         await setDoc(doc(db, "app_settings", "brand_logo"), { data: dataUrl, at: Date.now() }, { merge: true });
-                        window.PLH_BRAND_LOGO = dataUrl;
+                        let saved = "";
+                        try { const back = await getDoc(doc(db, "app_settings", "brand_logo")); saved = String((back && back.data() && back.data().data) || ""); } catch (e3) {}
+                        if (saved.length < 200) {
+                            showToast("اللوجو ما اتسجّلش على الخادم — جرّب تاني.", true);
+                            return;
+                        }
+                        /* نفس الصورة بتتحفظ كمان كمصدر لأيقونة التطبيق في البيلد الجاي */
+                        try { await setDoc(doc(db, "app_settings", "launcher_icon"), { data: dataUrl, at: Date.now() }, { merge: true }); } catch (e2) {}
+                        window.PLH_BRAND_LOGO = saved;
                         plhBrandLogoApply();
-                        showToast("اللوجو اتغيّر لكل اللاعبين ✅");
+                        showToast("اللوجو اتغيّر لكل اللاعبين ✅ — أيقونة الشاشة الرئيسية بتتغيّر مع تحديث التطبيق");
                     } catch (err) { showToast("فشل رفع اللوجو", true); }
                 };
             }

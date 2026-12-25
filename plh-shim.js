@@ -14,7 +14,9 @@
 //  * Realtime is polling. Twelve players do not need websockets, and a poll cannot
 //    desynchronise a mirror the way a delta stream can.
 
-import { MAP } from './map.js';
+/* v317: the data layer is versioned with the page — a cached copy of this file under a new
+   index.html was silently writing rows without their document (presence looked dead). */
+import { MAP } from './map.js?v=2026.12.25.317';
 
 // ---------------------------------------------------------------------------
 // config

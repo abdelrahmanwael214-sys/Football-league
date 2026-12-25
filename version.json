@@ -1,5 +1,5 @@
 {
-  "version": "2026.12.25.316",
-  "built": "2026-12-25T13:59:00Z",
-  "note": "List and counter fields are now merged correctly when a row is updated, not just when it is created."
+  "version": "2026.12.25.317",
+  "built": "2026-12-25T14:03:00Z",
+  "note": "New screen: السجل والنشاط — every action with who did it, what it was and when, newest first, filterable by player and type. Presence fixed: the data layer is versioned with the page so a cached copy can no longer write rows without their document."
 }

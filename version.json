@@ -1,5 +1,5 @@
 {
-  "version": "2026.12.25.329",
-  "built": "2026-12-25T14:56:00Z",
-  "note": "A command with a collective subject (everyone, all players) is refused in one clear line instead of being matched as a single player name, so no card can confirm into a failed write. The build date stays on the 25th."
+  "version": "2026.12.25.330",
+  "built": "2026-12-25T15:03:00Z",
+  "note": "Coach history and coach images now write to the new database with the document column every table expects, which was the real reason a signed-in phone could not save. A failed write now names the class on screen: data shape, permission, session or connection."
 }

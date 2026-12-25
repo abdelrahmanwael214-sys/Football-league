@@ -5,7 +5,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.25.329">
+    <meta name="plh-build" content="2026.12.25.330">
 <script>
 /* الوضع محفوظ على الجهاز وبيتطبّق قبل أول رسم — مفيش وميض أبيض بعد اختياره */
 (function(){try{var t=localStorage.getItem("plh_theme");if(t!=="dark"&&t!=="light")t="light";document.documentElement.setAttribute("data-theme",t);if(t==="dark")document.documentElement.classList.add("plh-dark");}catch(e){}})();
@@ -4441,8 +4441,8 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
     <script type="module">
         import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js';
         import { getAuth, signInWithCustomToken, signOut } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js';
-        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.329';
-        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.329';
+        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.330';
+        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.330';
         /* ===== store switch: ?store=pg -> Supabase, ?store=firestore -> the old path ===== */
         const PLH_STORE = new URLSearchParams(location.search).get("store")
             || localStorage.getItem("plh_store") || "pg";
@@ -4467,7 +4467,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
             fs: PLH_FS,
             /* v325: محادثة المدرب بقت في Postgres (coach_messages صف لكل رسالة + coach_threads للحالة)،
                فمش fsOnly خلاص — coach_threads كان بيروح Firestore وضاع مع كل قفل للتطبيق */
-            fsOnly: ["coach_images", "clip_media", "clip_chunks"],
+            fsOnly: ["clip_media", "clip_chunks"],
             shadow: ["players", "competitions", "comp_matches", "join_requests",
                      "presence", "market_prices"],
             sinkUnmapped: false
@@ -4657,7 +4657,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.25.329";
+        const PLH_APP_VERSION = "2026.12.25.330";
 
         /* ===== صور اللاعب والمدرب =====
            الصورة بتتحفظ في مستند اللاعب نفسه (avatar) بحجم صغير جداً، وصورة المدرب
@@ -22643,6 +22643,17 @@ Object.assign(window, {
     const kind = m.card ? "card" : m.voice ? "voice" : (m.imgDoc || m.img) ? "image" : m.sys ? "sys" : "text";
     return { playerId: String(C.pid || ""), role: m.r === "u" ? "u" : "c", body: String(m.t || ""), at: new Date(Number(m.at) || Date.now()), kind, meta };
   }
+  /* v330: سبب فشل الحفظ في كلمة واحدة على الشاشة، والتفاصيل في الكونسول */
+  function writeWhy(e) {
+    const m = String((e && (e.message || e)) || "");
+    const st = Number((e && e.status) || 0);
+    try { console.warn("coach write failed", { status: st, message: m }); } catch (_) {}
+    if (/PGRST204|PGRST102|22P02|schema cache|does not exist|invalid input|violates not-null/i.test(m)) return "شكل البيانات";
+    if (/42501|row-level security|permission denied|not allowed/i.test(m) || st === 403) return "مفيش صلاحية";
+    if (/\b401\b|JWT|token/i.test(m) || st === 401) return "الجلسة";
+    if (/fetch|network|timeout|abort/i.test(m) || st === 0) return "مفيش اتصال";
+    return "خطأ في الحفظ";
+  }
   async function coachStateSave() {
     if (!C.pid) return;
     const th = C.thread || {};
@@ -22660,12 +22671,12 @@ Object.assign(window, {
     try { localStorage.setItem("plh_coach_th_" + C.pid, JSON.stringify(th)); } catch (e) {}
     const todo = [];
     (th.msgs || []).forEach((m, i) => { if (!m) return; const k = msgKey(m, i); if (!m._saved) todo.push([k, m]); });
-    let failed = 0;
+    let failed = 0, lastErr = null;
     for (const [k, m] of todo) {
       try {
         await setDoc(doc(db, "coach_messages", k), coachMsgFields(m), { merge: true });
         m._saved = true; m.unsent = false; m.sending = false;
-      } catch (e) { failed += 1; m.unsent = true; console.warn("coach msg save", e); }
+      } catch (e) { failed += 1; m.unsent = true; lastErr = e; console.warn("coach msg save", e); }
     }
     if (todo.length) {
       try { localStorage.setItem("plh_coach_th_" + C.pid, JSON.stringify(th)); } catch (e) {}
@@ -22674,7 +22685,7 @@ Object.assign(window, {
         const now = Date.now();
         if (!window.__plhSaveToastAt || now - window.__plhSaveToastAt > 8000) {
           window.__plhSaveToastAt = now;
-          B.showToast("الرسالة ما اتسجلتش — جرّب تاني", true);
+          B.showToast("الرسالة ما اتسجلتش — " + writeWhy(lastErr), true);
         }
       } else { window.__plhThreadDirty = false; }
     }
@@ -23159,7 +23170,7 @@ Object.assign(window, {
           : code.includes("resource-exhausted") || /quota/i.test(String(e && e.message)) ? "الحد اليومي"
           : code.includes("invalid-argument") ? "الصورة أكبر من حد المستند"
           : "";
-        B.showToast(why ? `الصورة ما اترفعتش — ${why}` : "الصورة ما اترفعتش — جرّب تاني أو صورة أصغر", true);
+        B.showToast("الصورة ما اترفعتش — " + writeWhy(e), true);
         render();
         return;
       }

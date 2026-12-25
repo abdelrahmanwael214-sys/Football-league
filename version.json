@@ -1,5 +1,5 @@
 {
-  "version": "2026.12.25.286",
-  "built": "2026-12-25T03:27:35Z",
-  "note": "PRO poster as its own full-screen image (repo file, lazy, tap to zoom), version beside the refresh label, and the PRO gates moved inside the pack open and the comp join so a direct call is refused"
+  "version": "2026.12.25.287",
+  "built": "2026-12-25T03:29:13Z",
+  "note": "PRO poster removed from inside the plans sheet; the sheet is back to its own header, and the poster keeps its full-screen view, the chip, the lightbox and the fallback link"
 }

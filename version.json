@@ -1,7 +1,7 @@
 {
-  "version": "2026.12.25.421",
-  "build": "2026.12.25.421",
-  "built": "2026-12-26T17:01:56Z",
-  "note": "Every pack card shows its price (السعر: X نقطة / مجاني); clip notifications carry the uploader as actor; the page checks for a new build every 10 minutes while open, not only on open and resume.",
-  "at": "2026-12-26T17:01:56.000000Z"
+  "version": "2026.12.25.422",
+  "build": "2026.12.25.422",
+  "built": "2026-12-26T17:05:01Z",
+  "note": "Pro approval writes the plan straight to the player row, reads it back to prove it, and shows the real error in a dialog when it fails instead of a toast that disappears.",
+  "at": "2026-12-26T17:05:01.000000Z"
 }

@@ -5,7 +5,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.25.453">
+    <meta name="plh-build" content="2026.12.25.454">
 <script>
 /* الوضع محفوظ على الجهاز وبيتطبّق قبل أول رسم — مفيش وميض أبيض بعد اختياره */
 (function(){try{var t=localStorage.getItem("plh_theme");if(t!=="dark"&&t!=="light")t="light";document.documentElement.setAttribute("data-theme",t);if(t==="dark")document.documentElement.classList.add("plh-dark");}catch(e){}})();
@@ -33,6 +33,29 @@ window.plhWaitBridge = function () { return window.plhWaitFor(function () { retu
     <link rel="icon" type="image/png" href="bedo-logo-128.png?v=2">
     <link rel="apple-touch-icon" href="bedo-logo-256.jpg?v=2">
 <script>
+/* v454: شاشة الدخول ما تقفش لو الموديول اتأخر — أول سطر في الموديول بيستورد Firebase من gstatic،
+   ولو الطلب ده بطيء على الموبايل الموديول كله ما بيشتغلش: الشاشة تفضل على اللوجو للأبد ومفيش فورم دخول.
+   الحل: الشاشة تنزل بمؤقت مستقل، ولو الموديول ما اشتغلش بنعرض فورم الدخول، وبعد ١٢ ثانية زرار تحديث. */
+(function(){
+  function fadeSplash(){ try{ var sp=document.getElementById('splashScreen'); if(sp) sp.classList.add('fade-out'); }catch(e){} }
+  setTimeout(fadeSplash, 1200);
+  setTimeout(function(){
+    if (window.__PLH_MODULE_OK) return;
+    try{ var lg=document.getElementById('loginScreen'); if(lg) lg.classList.remove('hidden'); }catch(e){}
+    fadeSplash();
+  }, 5000);
+  setTimeout(function(){
+    if (window.__PLH_MODULE_OK) return;
+    try{
+      if (document.getElementById('plhSlowBoot')) return;
+      var d=document.createElement('div');
+      d.id='plhSlowBoot';
+      d.setAttribute('style','position:fixed;left:0;right:0;bottom:16px;text-align:center;z-index:2147483646;direction:rtl;font-family:Cairo,system-ui,sans-serif');
+      d.innerHTML='<button type="button" onclick="location.reload()" style="background:#1d4ed8;color:#fff;border:0;border-radius:999px;padding:11px 20px;font-weight:900;font-size:14px;box-shadow:0 8px 20px rgba(0,0,0,.25)">التحميل واخد وقت — اضغط للتحديث</button>';
+      (document.body||document.documentElement).appendChild(d);
+    }catch(e){}
+  }, 12000);
+})();
 /* v387: شاشة الصيانة — بتظهر بس لو maintenance.json رجّع {"on":true}.
    لو الملف مش موجود أو القراءة فشلت أو اتأخرت، التطبيق بيفتح عادي زي ما هو. */
 (function(){
@@ -4731,8 +4754,9 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
     <script type="module">
         import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js';
         import { getAuth, signInWithCustomToken, signOut } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js';
-        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.453';
-        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.453';
+        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.454';
+        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.454';
+        try { window.__PLH_MODULE_OK = true; } catch (e) {}
         /* ===== store switch: ?store=pg -> Supabase, ?store=firestore -> the old path ===== */
         const PLH_STORE = new URLSearchParams(location.search).get("store")
             || localStorage.getItem("plh_store") || "pg";
@@ -4947,7 +4971,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.25.453";
+        const PLH_APP_VERSION = "2026.12.25.454";
 
         /* ===== صور اللاعب والمدرب =====
            الصورة بتتحفظ في مستند اللاعب نفسه (avatar) بحجم صغير جداً، وصورة المدرب

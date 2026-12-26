@@ -1,1 +1,1 @@
-{"version": "2026.12.25.464", "build": "2026.12.25.464", "built": "2026-12-26T20:50:00Z", "note": "Build 464: every event line shows when it happened - day/month and the hour in Cairo time - on pack openings, notifications, the activity log, market, clips, quiz and trophies.", "at": "2026-12-26T20:50:00Z"}
+{"version": "2026.12.25.465", "build": "2026.12.25.465", "built": "2026-12-26T20:50:00Z", "note": "Build 465: stored timestamps in their {iso} shape are read again - that was why event lists could show no date at all.", "at": "2026-12-26T20:50:00Z"}

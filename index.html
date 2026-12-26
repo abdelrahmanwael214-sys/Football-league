@@ -5,7 +5,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.25.419">
+    <meta name="plh-build" content="2026.12.25.420">
 <script>
 /* الوضع محفوظ على الجهاز وبيتطبّق قبل أول رسم — مفيش وميض أبيض بعد اختياره */
 (function(){try{var t=localStorage.getItem("plh_theme");if(t!=="dark"&&t!=="light")t="light";document.documentElement.setAttribute("data-theme",t);if(t==="dark")document.documentElement.classList.add("plh-dark");}catch(e){}})();
@@ -4697,8 +4697,8 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
     <script type="module">
         import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js';
         import { getAuth, signInWithCustomToken, signOut } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js';
-        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.419';
-        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.419';
+        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.420';
+        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.420';
         /* ===== store switch: ?store=pg -> Supabase, ?store=firestore -> the old path ===== */
         const PLH_STORE = new URLSearchParams(location.search).get("store")
             || localStorage.getItem("plh_store") || "pg";
@@ -4913,7 +4913,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.25.419";
+        const PLH_APP_VERSION = "2026.12.25.420";
 
         /* ===== صور اللاعب والمدرب =====
            الصورة بتتحفظ في مستند اللاعب نفسه (avatar) بحجم صغير جداً، وصورة المدرب
@@ -6405,6 +6405,16 @@ window.plhDebugRole = () => {
                     return;
                 }
                 if (failure.kind === "missing") {
+                    /* v420: طلب الانضمام بيتكتب في قاعدة البيانات نفسها الأول — الطريق القديم
+                       (Apps Script) كان بيرد «تم» ومحدش بيوصل للمدير ولا بيلاقي الطلب في اللوحة.
+                       الصف هنا بيشغّل trigger بيبعت إشعار شخصي للمدير. */
+                    try {
+                        const _jid = "jr_" + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+                        await PLH_D.setDoc(PLH_D.doc(PLH_D.db, "join_requests", _jid), { name: rawName, status: "pending", source: "secure_onboarding", createdAt: PLH_D.serverTimestamp() });
+                        $("loginOk").textContent = "تم إرسال طلب انضمامك للمدير. لا ترسل رقمك السري في الطلب.";
+                        $("loginOk").classList.remove("hidden");
+                        return;
+                    } catch (_) {}
                     try {
                         const jr = await fetch("https://script.google.com/macros/s/AKfycby6lxtb0tiLfw9t5kVf7TZKZ2MYYQsNgENCDZGLf0hVKegxIWzgiwT4D_rUJ6yBCWXt/exec", { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify({ action: "join_request", name: rawName }), cache: "no-store", credentials: "omit" });
                         const jd = await jr.json();

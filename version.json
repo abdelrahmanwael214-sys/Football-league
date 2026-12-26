@@ -1,7 +1,7 @@
 {
-  "version": "2026.12.25.447",
-  "build": "2026.12.25.447",
-  "built": "2026-12-26T19:40:00Z",
-  "note": "Build 447: the entry screen logo is now the artwork embedded in the page itself (no file request, no substitute image); the drawn fallback is gone.",
-  "at": "2026-12-26T19:40:00Z"
+  "version": "2026.12.25.448",
+  "build": "2026.12.25.448",
+  "built": "2026-12-26T19:42:00Z",
+  "note": "Build 448: the maintenance card reuses the same embedded logo bytes, so nothing on the entry path asks the network for the logo file at all.",
+  "at": "2026-12-26T19:42:00Z"
 }

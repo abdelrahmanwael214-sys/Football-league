@@ -5,7 +5,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.25.447">
+    <meta name="plh-build" content="2026.12.25.448">
 <script>
 /* الوضع محفوظ على الجهاز وبيتطبّق قبل أول رسم — مفيش وميض أبيض بعد اختياره */
 (function(){try{var t=localStorage.getItem("plh_theme");if(t!=="dark"&&t!=="light")t="light";document.documentElement.setAttribute("data-theme",t);if(t==="dark")document.documentElement.classList.add("plh-dark");}catch(e){}})();
@@ -43,11 +43,17 @@ window.plhWaitBridge = function () { return window.plhWaitFor(function () { retu
       d.id='plhMaint';
       d.setAttribute('style','position:fixed;inset:0;z-index:2147483647;display:flex;align-items:center;justify-content:center;background:#0b1220;padding:24px;font-family:Cairo,system-ui,-apple-system,sans-serif;direction:rtl');
       d.innerHTML='<div style="max-width:340px;width:100%;background:#111c2e;border:1px solid #22314a;border-radius:22px;padding:26px 22px;text-align:center;box-shadow:0 20px 60px rgba(0,0,0,.55)">'
-        +'<img src="bedo-logo-256.jpg?v=2" alt="BEDO Pro League" style="width:72px;height:72px;margin:0 auto 14px;display:block;border-radius:18px;object-fit:cover;box-shadow:0 8px 20px rgba(0,0,0,.4)">'
+        +'<img id="plhMaintLogo" alt="Pro League" style="width:72px;height:72px;margin:0 auto 14px;display:block;border-radius:18px;object-fit:cover;box-shadow:0 8px 20px rgba(0,0,0,.4)">'
         +'<div style="color:#f5c453;font-weight:900;font-size:17px;margin-bottom:8px">دوري المحترفين</div>'
         +'<div style="color:#e8eefc;font-weight:700;font-size:15px;line-height:1.75">التطبيق تحت الصيانة — راجع شغال قريب إن شاء الله</div>'
         +'<div style="color:#8fa3c0;font-size:12px;margin-top:12px">شكراً لصبرك</div>'
         +'</div>';
+      /* v448: الكارت بياخد نفس اللوجو اللي في صفحة الدخول (نفس البايتس المدمجة) بدل ما يطلب الملف من الشبكة */
+      try{
+        var lg=d.querySelector('#plhMaintLogo');
+        var src=document.getElementById('splashLogoImg');
+        if(lg) lg.src = (src && src.getAttribute('src')) || 'bedo-logo-256.jpg?v=2';
+      }catch(e){}
       var put=function(){ (document.body||document.documentElement).appendChild(d); document.documentElement.style.overflow='hidden'; try{document.title='صيانة — دوري المحترفين';}catch(e){} };
       if(document.body) put(); else document.addEventListener('DOMContentLoaded', put);
     }catch(e){}
@@ -4725,8 +4731,8 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
     <script type="module">
         import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js';
         import { getAuth, signInWithCustomToken, signOut } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js';
-        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.447';
-        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.447';
+        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.448';
+        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.448';
         /* ===== store switch: ?store=pg -> Supabase, ?store=firestore -> the old path ===== */
         const PLH_STORE = new URLSearchParams(location.search).get("store")
             || localStorage.getItem("plh_store") || "pg";
@@ -4941,7 +4947,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.25.447";
+        const PLH_APP_VERSION = "2026.12.25.448";
 
         /* ===== صور اللاعب والمدرب =====
            الصورة بتتحفظ في مستند اللاعب نفسه (avatar) بحجم صغير جداً، وصورة المدرب

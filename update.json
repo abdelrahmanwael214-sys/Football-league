@@ -1,8 +1,8 @@
 {
-  "versionCode": 11,
-  "versionName": "2.9",
+  "versionCode": 12,
+  "versionName": "2.10",
   "apkUrl": "https://abdelrahmanwael214-sys.github.io/Football-league/ProLeagueHub.apk",
-  "sha256": "a081699a01135a3d55d8c00a07a00bb6c4ada051429a0636aa9022afa647b822",
-  "size": 4019768,
-  "note": "نسخة 2.9: الإشعارات رجعت بشكل آمن، والأيقونة متوسّطة."
+  "sha256": "86695e3b056fdc0b5841234101d033516bd89dc36bffb7acc2833b7dbc5409a1",
+  "size": 4023864,
+  "note": "نسخة 2.10: الأذونات كاملة، الإشعارات، والأيقونة المتوسّطة."
 }

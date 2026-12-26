@@ -1,7 +1,7 @@
 {
-  "version": "2026.12.25.444",
-  "build": "2026.12.25.444",
-  "built": "2026-12-26T18:19:19Z",
-  "note": "Build 444: 20 points to whoever broadcasts a match (one per match, reversible), the pro badge shows the subscriber's own photo, and broadcasting is pro-only.",
-  "at": "2026-12-26T18:19:19Z"
+  "version": "2026.12.25.445",
+  "build": "2026.12.25.445",
+  "built": "2026-12-26T19:35:00Z",
+  "note": "Build 445: the entry screen now shows the real app logo (never an empty box - it falls back to a drawn crown if the file cannot load) and carries the name Pro League with دوري المحترفين underneath.",
+  "at": "2026-12-26T19:35:00Z"
 }

@@ -5,7 +5,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.25.444">
+    <meta name="plh-build" content="2026.12.25.445">
 <script>
 /* الوضع محفوظ على الجهاز وبيتطبّق قبل أول رسم — مفيش وميض أبيض بعد اختياره */
 (function(){try{var t=localStorage.getItem("plh_theme");if(t!=="dark"&&t!=="light")t="light";document.documentElement.setAttribute("data-theme",t);if(t==="dark")document.documentElement.classList.add("plh-dark");}catch(e){}})();
@@ -33,6 +33,23 @@ window.plhWaitBridge = function () { return window.plhWaitFor(function () { retu
     <link rel="icon" type="image/png" href="bedo-logo-128.png?v=2">
     <link rel="apple-touch-icon" href="bedo-logo-256.jpg?v=2">
 <script>
+/* v445: لوجو شاشة الدخول — لو الملف مش موجود أو القراءة فشلت، بنحط تاج مرسوم بدل ما تفضل مربع فاضي */
+window.plhSplashLogoFallback = function(img){
+  try{
+    if(!img || img.dataset.fellback==='1') return;
+    img.dataset.fellback='1';
+    if(!img.dataset.origSrc) img.dataset.origSrc = img.getAttribute('src') || 'bedo-logo-256.jpg?v=2';
+    var svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">'
+      + '<defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1">'
+      + '<stop offset="0" stop-color="#0d2536"/><stop offset="1" stop-color="#040912"/></linearGradient>'
+      + '<linearGradient id="c" x1="0" y1="0" x2="0" y2="1">'
+      + '<stop offset="0" stop-color="#f5c453"/><stop offset="1" stop-color="#d99a12"/></linearGradient></defs>'
+      + '<rect width="128" height="128" rx="26" fill="url(#g)"/>'
+      + '<path d="M34 84 L28 46 L50 60 L64 38 L78 60 L100 46 L94 84 Z" fill="url(#c)" stroke="#f5c453" stroke-width="2" stroke-linejoin="round"/>'
+      + '<rect x="34" y="88" width="60" height="8" rx="4" fill="#f5c453"/></svg>';
+    img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+  }catch(e){}
+};
 /* v387: شاشة الصيانة — بتظهر بس لو maintenance.json رجّع {"on":true}.
    لو الملف مش موجود أو القراءة فشلت أو اتأخرت، التطبيق بيفتح عادي زي ما هو. */
 (function(){
@@ -163,17 +180,19 @@ window.plhWaitBridge = function () { return window.plhWaitFor(function () { retu
         }
         .splash.fade-out { opacity: 0; visibility: hidden; pointer-events: none; }
         .splash-logo {
-            width: 88px;
-            height: 88px;
+            width: 92px;
+            height: 92px;
             border-radius: 26px;
-            background: linear-gradient(135deg, rgba(16,185,129,0.28), rgba(6,182,212,0.28));
-            border: 2px solid var(--emerald);
+            background: rgba(6,18,32,0.9);
+            border: 2px solid rgba(16,185,129,0.55);
             display: flex;
             align-items: center;
             justify-content: center;
+            overflow: hidden;
             box-shadow: 0 0 40px var(--emerald-glow);
             animation: splashPop 0.8s ease infinite alternate;
         }
+        .splash-logo img { width: 100%; height: 100%; object-fit: cover; display: block; border-radius: 24px; }
         @keyframes splashPop { from { transform: scale(0.95); } to { transform: scale(1.05); } }
         .splash-bar { width: 170px; height: 5px; background: rgba(255,255,255,0.12); border-radius: 99px; overflow: hidden; margin-top: 6px; }
         .splash-fill { height: 100%; width: 0%; background: linear-gradient(90deg, var(--emerald), var(--cyan), var(--gold)); animation: splashLoad 1.05s ease forwards; }
@@ -2496,9 +2515,10 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
 
     <!-- ===== SPLASH SCREEN ===== -->
     <div id="splashScreen" class="splash">
-        <div class="splash-logo"><i data-lucide="trophy" style="width:46px;height:46px;color:#10b981;"></i></div>
-        <h1 style="font-size:26px;font-weight:900;letter-spacing:0.5px;">دوري المحترفين</h1>
-        <p style="font-size:13px;color:#94a3b8;font-weight:700;">Pro League Hub • قاعة الأساطير ونهائي الأبطال</p>
+        <div class="splash-logo"><img id="splashLogoImg" data-plh-brand src="bedo-logo-256.jpg?v=2" alt="Pro League" onerror="plhSplashLogoFallback(this)"></div>
+        <h1 style="font-size:29px;font-weight:900;letter-spacing:0.6px;margin:0;">Pro League</h1>
+        <div style="font-size:15px;font-weight:800;color:#cbd5e1;margin-top:-6px;">دوري المحترفين</div>
+        <p style="font-size:13px;color:#94a3b8;font-weight:700;margin:0;">قاعة الأساطير • نهائي الأبطال</p>
         <div class="splash-bar"><div class="splash-fill"></div></div>
     </div>
 
@@ -4722,8 +4742,8 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
     <script type="module">
         import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js';
         import { getAuth, signInWithCustomToken, signOut } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js';
-        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.444';
-        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.444';
+        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.445';
+        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.445';
         /* ===== store switch: ?store=pg -> Supabase, ?store=firestore -> the old path ===== */
         const PLH_STORE = new URLSearchParams(location.search).get("store")
             || localStorage.getItem("plh_store") || "pg";
@@ -4938,7 +4958,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.25.444";
+        const PLH_APP_VERSION = "2026.12.25.445";
 
         /* ===== صور اللاعب والمدرب =====
            الصورة بتتحفظ في مستند اللاعب نفسه (avatar) بحجم صغير جداً، وصورة المدرب

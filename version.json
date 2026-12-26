@@ -1,7 +1,7 @@
 {
-  "version": "2026.12.25.432",
-  "build": "2026.12.25.432",
-  "built": "2026-12-26T17:31:11Z",
-  "note": "Members table: wider points column so the full number always fits, and the destructive delete is a small quiet ✕ that archives (confirm says «أرشفة»).",
-  "at": "2026-12-26T17:31:11.000000Z"
+  "version": "2026.12.25.433",
+  "build": "2026.12.25.433",
+  "built": "2026-12-26T17:50:25Z",
+  "note": "Build 433: named Arabic errors everywhere (no generic message), archived instead of deleted notifications/join requests, maintenance screen lifts itself, score dialog reads home:away, market request no longer reports failure after a successful write, notification dot clears on open.",
+  "at": "2026-12-26T17:50:25Z"
 }

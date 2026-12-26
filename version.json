@@ -1,7 +1,7 @@
 {
-  "version": "2026.12.25.392",
-  "build": "2026.12.25.392",
-  "built": "2026-12-26T07:13:49Z",
-  "note": "New pro-plans poster on the plans screen, new app artwork as logo (login, drawer, brand mark, maintenance, favicon), pinned pro-plans post in the forum.",
-  "at": "2026-12-26T07:13:49.693125Z"
+  "version": "2026.12.25.393",
+  "build": "2026.12.25.393",
+  "built": "2026-12-26T07:18:10Z",
+  "note": "Dead JS APK updater card removed (the shell has its own updater). Maintenance on.",
+  "at": "2026-12-26T07:18:10.684670Z"
 }

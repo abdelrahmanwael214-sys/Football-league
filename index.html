@@ -5,7 +5,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.25.392">
+    <meta name="plh-build" content="2026.12.25.393">
 <script>
 /* الوضع محفوظ على الجهاز وبيتطبّق قبل أول رسم — مفيش وميض أبيض بعد اختياره */
 (function(){try{var t=localStorage.getItem("plh_theme");if(t!=="dark"&&t!=="light")t="light";document.documentElement.setAttribute("data-theme",t);if(t==="dark")document.documentElement.classList.add("plh-dark");}catch(e){}})();
@@ -4659,8 +4659,8 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
     <script type="module">
         import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js';
         import { getAuth, signInWithCustomToken, signOut } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js';
-        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.392';
-        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.392';
+        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.393';
+        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.393';
         /* ===== store switch: ?store=pg -> Supabase, ?store=firestore -> the old path ===== */
         const PLH_STORE = new URLSearchParams(location.search).get("store")
             || localStorage.getItem("plh_store") || "pg";
@@ -4875,7 +4875,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.25.392";
+        const PLH_APP_VERSION = "2026.12.25.393";
 
         /* ===== صور اللاعب والمدرب =====
            الصورة بتتحفظ في مستند اللاعب نفسه (avatar) بحجم صغير جداً، وصورة المدرب
@@ -8361,114 +8361,6 @@ window.plhDebugRole = () => {
                 showToast(ms ? "تم حفظ الموعد — التذكير هيشتغل قبلها بساعة ⏰" : "تم شيل الموعد");
             } catch (e) { showToast("مش قادر أحفظ الموعد — جرّب تاني", true); }
         };
-        /* v389 — تحديث التطبيق من جوه التطبيق. الكارت بيظهر بس لو نسخة الريبو أحدث من المثبتة. */
-        const PLH_APK_VERSION = "1.0.0";
-        async function plhApkCheck() {
-            try {
-                if (localStorage.getItem("plh_apk_dismiss") === "1") return;
-                const r = await fetch("apk-version.json?cb=" + Date.now(), { cache: "no-store" });
-                if (!r.ok) return;
-                const j = await r.json();
-                const remote = String((j && j.version) || "").trim();
-                const num = (v) => Number(String(v).replace(/[^0-9]/g, "")) || 0;
-                if (!remote || num(remote) <= num(PLH_APK_VERSION)) return;   /* مفيش نسخة أحدث فعلاً */
-                plhApkCard(j, remote);
-            } catch (e) {}
-        }
-        function plhApkCard(j, remote) {
-            if (document.getElementById("plhApkCard")) return;
-            const url = String(j.url || "ProLeagueHub.apk");
-            const el = document.createElement("div");
-            el.id = "plhApkCard";
-            el.style.cssText = "position:fixed;left:12px;right:12px;bottom:84px;z-index:5000;background:linear-gradient(160deg,#0b1220,#12203a);border:1px solid rgba(245,196,83,.5);border-radius:18px;padding:13px;display:flex;gap:10px;align-items:center;direction:rtl;box-shadow:0 12px 30px rgba(0,0,0,.45)";
-            el.innerHTML = '<div style="font-size:22px;line-height:1">⬇️</div>'
-                + '<div style="flex:1;min-width:0"><div style="font-weight:900;color:#f5c453;font-size:14px">في نسخة جديدة من التطبيق</div>'
-                + '<div style="font-size:11.5px;color:#cbd5e1;margin-top:3px">' + esc(String(j.sizeText || "")) + (j.notes ? " • " + esc(String(j.notes).slice(0, 60)) : "") + '</div></div>'
-                + '<button id="plhApkGo" style="border:0;border-radius:12px;padding:10px 14px;background:linear-gradient(90deg,#f5c453,#e0a92b);color:#0b1220;font-weight:900;font-family:inherit">تنزيل</button>'
-                + '<button id="plhApkX" style="border:0;background:transparent;color:#94a3b8;font-size:16px;padding:4px 6px">✕</button>';
-            document.body.appendChild(el);
-            document.getElementById("plhApkX").onclick = () => { try { localStorage.setItem("plh_apk_dismiss", "1"); } catch (e) {} el.remove(); };
-            document.getElementById("plhApkGo").onclick = () => {
-                let opened = false;
-                try { if (window.AndroidApp && typeof window.AndroidApp.downloadApk === "function") { window.AndroidApp.downloadApk(url); opened = true; } } catch (e) {}
-                try { if (window.PLH_BRIDGE && typeof window.PLH_BRIDGE.downloadApk === "function") { window.PLH_BRIDGE.downloadApk(url); opened = true; } } catch (e) {}
-                if (!opened) {
-                    try { window.open(url, "_blank", "noopener"); } catch (e) {}
-                    try { showToast("التنزيل بدأ — افتح الإشعار أو ملفات التنزيل وثبّت الملف", false); } catch (e) {}
-                }
-                try { el.remove(); } catch (e) {}
-            };
-        }
-        window.plhApkCheck = plhApkCheck;
-        /* v391 — Web Push على كروم: service worker + VAPID + جدول push_subscriptions.
-           بيظهر بس لو المتصفح بيدعم، وبيتفعّل بضغطة من اللاعب. */
-        const PLH_VAPID_PUBLIC = "BB2_0jC3dITxqk6qtcKiNoaBQ-WfCgghJkRruIjkMhYnQmd_BxIti7Mw5xir_MBSt5tS1HafflP-zF0KvV5GoX4";
-        function plhUrlB64ToU8(base64) {
-            const pad = "=".repeat((4 - (base64.length % 4)) % 4);
-            const b = (base64 + pad).replace(/-/g, "+").replace(/_/g, "/");
-            const raw = atob(b); const out = new Uint8Array(raw.length);
-            for (let i = 0; i < raw.length; i++) out[i] = raw.charCodeAt(i);
-            return out;
-        }
-        async function plhPushSupported() {
-            try { return ("serviceWorker" in navigator) && ("PushManager" in window) && ("Notification" in window); } catch (e) { return false; }
-        }
-        async function plhPushRefreshUI() {
-            try {
-                const box = document.getElementById("plhPushBox");
-                if (!box) return;
-                const ok = await plhPushSupported();
-                if (!ok) { box.style.display = "none"; return; }
-                if (Notification.permission === "denied") { box.style.display = "none"; return; }
-                let sub = null;
-                try { const reg = await navigator.serviceWorker.getRegistration(); sub = reg ? await reg.pushManager.getSubscription() : null; } catch (e) {}
-                if (sub) {
-                    box.style.display = "block";
-                    box.innerHTML = '<div style="font-size:12.5px;font-weight:800;color:#0f172a">✅ إشعارات المتصفح مفعّلة على الجهاز ده</div>';
-                    return;
-                }
-                box.style.display = "block";
-            } catch (e) {}
-        }
-        window.plhPushEnable = async () => {
-            try {
-                if (!(await plhPushSupported())) return showToast("المتصفح ده مش بيدعم إشعارات الويب", true);
-                if (!currentUser) return showToast("سجّل دخول الأول", true);
-                const perm = await Notification.requestPermission();
-                if (perm !== "granted") return showToast("لازم توافق على الإشعارات من نافذة المتصفح", true);
-                const reg = await navigator.serviceWorker.register("sw.js");
-                await navigator.serviceWorker.ready;
-                const sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: plhUrlB64ToU8(PLH_VAPID_PUBLIC) });
-                const j = sub.toJSON();
-                const tk = await auth.currentUser.getIdToken();
-                const row = { id: (j.endpoint || "").slice(-48), player_id: String(currentUser.id), endpoint: j.endpoint, p256dh: (j.keys || {}).p256dh, auth: (j.keys || {}).auth, ua: String(navigator.userAgent || "").slice(0, 120) };
-                const r = await fetch(PLH_STORE_URL + "/rest/v1/push_subscriptions?on_conflict=endpoint", {
-                    method: "POST",
-                    headers: { apikey: PLH_STORE_KEY, Authorization: "Bearer " + tk, "Content-Type": "application/json", Prefer: "resolution=merge-duplicates,return=minimal" },
-                    body: JSON.stringify([row])
-                });
-                if (!r.ok) { const t = await r.text(); throw new Error("save " + r.status + " " + t.slice(0, 80)); }
-                showToast("تم تفعيل الإشعارات على المتصفح ✅");
-                plhPushRefreshUI();
-            } catch (e) {
-                console.warn("push enable", e);
-                showToast("مش قادر أفعّل الإشعارات — جرّب تاني", true);
-            }
-        };
-        try {
-            if ("serviceWorker" in navigator) {
-                navigator.serviceWorker.addEventListener("message", (ev) => {
-                    try { if (ev.data && ev.data.type === "plh-open" && ev.data.sec) switchSec(ev.data.sec); } catch (e) {}
-                });
-                navigator.serviceWorker.register("sw.js").then(() => { try { plhPushRefreshUI(); } catch (e) {} }).catch(() => {});
-            }
-        } catch (e) {}
-        document.addEventListener("click", (e) => {
-            try {
-                if (e.target && e.target.id === "plhPushBtn") window.plhPushEnable();
-            } catch (x) {}
-        }, true);
-        window.plhPushRefreshUI = plhPushRefreshUI;
         /* v389 — الإشعارات بقت زي الماسنجر: لكل إشعار مقروء/مش مقروء، والضغط بيفتح الشاشة الصح */
         const PLH_NREAD_KEY = "plh_notif_read_v1";
         function plhNotifReadMap() { try { return JSON.parse(localStorage.getItem(PLH_NREAD_KEY) || "{}") || {}; } catch (e) { return {}; } }
@@ -27973,7 +27865,6 @@ Object.assign(window, {
     } catch (e) { console.warn("coach profile card", e); }
   }
   function boot() { mountNav(); mountProfileCard(); setTimeout(mountProfileCard, 2500);
-    try { setTimeout(() => { try { window.plhApkCheck && window.plhApkCheck(); } catch (e) {} }, 9000); } catch (e) {}
     try { setInterval(() => { try { window.plhMatchReminderTick && window.plhMatchReminderTick(); } catch (e) {} }, 60000); setTimeout(() => { try { window.plhMatchReminderTick && window.plhMatchReminderTick(); } catch (e) {} }, 12000); } catch (e) {} try { if (localStorage.getItem("plh_last_sec") === "coachSec") setTimeout(() => { try { coachOpen(); } catch (e) {} }, 1400); } catch (e) {} }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot); else boot();
   setTimeout(mountNav, 2500);

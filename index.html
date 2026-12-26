@@ -5,7 +5,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.25.383">
+    <meta name="plh-build" content="2026.12.25.384">
 <script>
 /* الوضع محفوظ على الجهاز وبيتطبّق قبل أول رسم — مفيش وميض أبيض بعد اختياره */
 (function(){try{var t=localStorage.getItem("plh_theme");if(t!=="dark"&&t!=="light")t="light";document.documentElement.setAttribute("data-theme",t);if(t==="dark")document.documentElement.classList.add("plh-dark");}catch(e){}})();
@@ -4622,8 +4622,8 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
     <script type="module">
         import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js';
         import { getAuth, signInWithCustomToken, signOut } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js';
-        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.383';
-        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.383';
+        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.384';
+        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.384';
         /* ===== store switch: ?store=pg -> Supabase, ?store=firestore -> the old path ===== */
         const PLH_STORE = new URLSearchParams(location.search).get("store")
             || localStorage.getItem("plh_store") || "pg";
@@ -4838,7 +4838,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.25.383";
+        const PLH_APP_VERSION = "2026.12.25.384";
 
         /* ===== صور اللاعب والمدرب =====
            الصورة بتتحفظ في مستند اللاعب نفسه (avatar) بحجم صغير جداً، وصورة المدرب
@@ -6585,8 +6585,8 @@ window.plhDebugRole = () => {
             btn.disabled = doneToday;
             btn.textContent = doneToday ? "تم تسجيل حضور اليوم ✓" : "تسجيل حضور اليوم ✓";
             $("checkinSub").textContent = doneToday
-                ? (streak >= 5 ? "مبروك! أكملت 5 أيام وحصلت على +1 نقطة 🎉" : `سلسلتك الحالية: ${streak}/5 أيام — ارجع بكرة!`)
-                : (streak > 0 ? `سلسلتك: ${streak}/5 أيام — سجل حضورك اليوم!` : "ابدأ سلسلة 5 أيام متتالية واحصل على نقطة مجانية!");
+                ? (streak >= 5 ? "مبروك! أكملت 5 أيام وحصلت على +5 نقاط 🎉" : `سلسلتك الحالية: ${streak}/5 أيام — ارجع بكرة!`)
+                : (streak > 0 ? `سلسلتك: ${streak}/5 أيام — سجل حضورك اليوم!` : "ابدأ سلسلة 5 أيام متتالية واحصل على 5 نقاط مجانية!");
         }
 
         $("dailyCheckinBtn").onclick = async () => {
@@ -6598,7 +6598,7 @@ window.plhDebugRole = () => {
             if (me.lastCheckinDate === yest) newStreak = (Number(me.checkinStreak || 0) >= 5) ? 1 : Number(me.checkinStreak || 0) + 1;
             await updateDoc(doc(db, "players", me.id), { lastCheckinDate: today, checkinStreak: newStreak });
             if (newStreak === 5) {
-                await adjustPoints(me.id, me.name, 1, "مكافأة الدخول اليومي (5 أيام متتالية)", true);
+                await adjustPoints(me.id, me.name, 5, "مكافأة الدخول اليومي (5 أيام متتالية)", true);
                 showToast("🎉 مبروك! أكملت 5 أيام وحصلت على +1 نقطة تلقائياً!");
             } else showToast(`تم تسجيل حضور اليوم! (${newStreak} / 5 أيام)`);
         };

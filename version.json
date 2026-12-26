@@ -1,7 +1,7 @@
 {
-  "version": "2026.12.25.383",
-  "build": "2026.12.25.383",
-  "built": "2026-12-26T06:45:53Z",
-  "note": "Real cause of the clip upload failure: clip media is written to Firestore (fsOnly), and the shim handed its own document reference to the real SDK, which throws «Expected type ta». The shim now builds the reference and the field values with the real SDK before writing.",
-  "at": "2026-12-26T06:45:53.377347Z"
+  "version": "2026.12.25.384",
+  "build": "2026.12.25.384",
+  "built": "2026-12-26T06:47:22Z",
+  "note": "Daily check-in: the server now writes last_checkin_date/checkin_streak columns as well as the document fields, so the card and the already-checked guard read the same day. Streak reward is 5 points, keyed per day so it cannot pay twice.",
+  "at": "2026-12-26T06:47:22.665893Z"
 }

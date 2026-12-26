@@ -5,7 +5,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.25.409">
+    <meta name="plh-build" content="2026.12.25.410">
 <script>
 /* الوضع محفوظ على الجهاز وبيتطبّق قبل أول رسم — مفيش وميض أبيض بعد اختياره */
 (function(){try{var t=localStorage.getItem("plh_theme");if(t!=="dark"&&t!=="light")t="light";document.documentElement.setAttribute("data-theme",t);if(t==="dark")document.documentElement.classList.add("plh-dark");}catch(e){}})();
@@ -4693,8 +4693,8 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
     <script type="module">
         import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js';
         import { getAuth, signInWithCustomToken, signOut } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js';
-        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.409';
-        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.409';
+        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.410';
+        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.410';
         /* ===== store switch: ?store=pg -> Supabase, ?store=firestore -> the old path ===== */
         const PLH_STORE = new URLSearchParams(location.search).get("store")
             || localStorage.getItem("plh_store") || "pg";
@@ -4909,7 +4909,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.25.409";
+        const PLH_APP_VERSION = "2026.12.25.410";
 
         /* ===== صور اللاعب والمدرب =====
            الصورة بتتحفظ في مستند اللاعب نفسه (avatar) بحجم صغير جداً، وصورة المدرب
@@ -11753,10 +11753,33 @@ window.renderRRAdmin = renderRRAdmin;
             if (/المدير|موافقة|رفض|قرار|طلب|اعتماد/.test(r)) return { key: "admin", label: "قرارات الإدارة", col: "#c4b5fd" };
             return { key: "points", label: "نقاط", col: "#6ee7b7" };
         }
+        /* v410: السجل كان بيطبع «غير معروف» على كل سطر لأن الحقل اللي بيقراه (actorName)
+           مش هو اللي بيتكتب في الداتا (actorId). بقى يحل الاسم من اللاعبين، وبعدها
+           الضريبة = النظام، الهدية = المدير، وأي حاجة قديمة من غير فاعل = النظام. */
         function logActorOf(l) {
             const n = l && (l.actorName || l.actor);
-            return n ? String(n) : "غير معروف";
+            if (n) return String(n);
+            const aid = l && (l.actorId || l.actor_id);
+            if (aid) {
+                try {
+                    const p = (playersCache || []).find(x => x && String(x.id) === String(aid));
+                    if (p && p.name) return String(p.name);
+                } catch (e) {}
+                return String(aid);
+            }
+            const r = String((l && l.reason) || "");
+            if (/هدية/.test(r)) return "المدير";
+            return "النظام";
         }
+        /* v410: مفاتيح داخلية (زي run-2026-12-26090628) ما تظهرش للاعب — السبب يتقري عربي عادي */
+        function logReasonText(reason) {
+            let t = String(reason || "");
+            t = t.replace(/\(?\s*run-\d{4}-\d{2}-\d{2}\d+\s*\)?/g, " ");
+            t = t.replace(/run-\d{4}-\d{2}-\d{2}\d+/g, " ");
+            t = t.replace(/\s{2,}/g, " ").replace(/\s+([،.])/g, "$1").trim();
+            return t || String(reason || "");
+        }
+        let PLH_LOG_END = false;
         function renderActivityLog() {
             const box = $("logList");
             if (!box) return;
@@ -11781,7 +11804,8 @@ window.renderRRAdmin = renderRRAdmin;
                     createdAt: (r && (r.createdAt || r.at)) || 0
                 };
             });
-            const all = (pointsLogCache || []).concat(joinRows);
+            /* v410: السجل بيقرا من المدمج (الحيّ + اللي اتقرا بـ«عرض المزيد») مش من آخر ٢٠ بس */
+            const all = (typeof plhPlogRows === "function" ? plhPlogRows() : (pointsLogCache || [])).concat(joinRows);
             const rows = all
                 .filter(l => l && (!pv || String(l.playerId) === pv))
                 .filter(l => !tv || (l._join ? tv === "admin" : logTypeOf(l.reason).key === tv))
@@ -11797,13 +11821,46 @@ window.renderRRAdmin = renderRRAdmin;
                     <div>
                         <div style="font-size:13.5px;font-weight:900;">${esc(l.playerName || l.playerId || "")} ${dTxt}
                             <span style="font-size:11px;color:${t.col};border:1px solid ${t.col}44;border-radius:999px;padding:1px 7px;margin-inline-start:6px;">${t.label}</span></div>
-                        <div style="font-size:12px;color:#526d8e;">${esc(l.reason || "")}</div>
+                        <div style="font-size:12px;color:#526d8e;">${esc(logReasonText(l.reason))}</div>
                         <div class="notif-time">بواسطة ${esc(logActorOf(l))} • ${formatTime(l.createdAt)}</div>
                     </div>
                 </div>`;
-            }).join("");
+            }).join("")
+                + `<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 2px 2px;font-size:11.5px;color:#64748b;font-weight:800;">
+                       <span>بيظهر ${rows.length} حركة${(pv || tv) ? " بالفلتر ده" : ""}${PLH_LOG_END ? " — ده السجل كله" : ""}</span>
+                       ${PLH_LOG_END ? "" : `<button class="btn btn-ghost btn-sm" type="button" onclick="plhLogMore()">عرض المزيد</button>`}
+                   </div>`;
         }
         window.renderActivityLog = renderActivityLog;
+        /* v410: «عرض المزيد» في سجل النشاط — بيقرا الدفعة اللي بعدها للاعب المختار (أو للكل) */
+        let PLH_LOG_WIN = 0;
+        let PLH_LOG_PID = "";
+        window.plhLogMore = async () => {
+            const sel = $("logPlayerSel");
+            const pv = sel ? String(sel.value || "") : "";
+            if (pv !== PLH_LOG_PID) { PLH_LOG_WIN = 0; PLH_LOG_END = false; PLH_LOG_PID = pv; }
+            const next = PLH_LOG_WIN ? PLH_LOG_WIN * 2 : 200;
+            try {
+                let rows = [];
+                if (pv) {
+                    try {
+                        const snap = await getDocs(query(collection(db, "points_log"), where("playerId", "==", pv), orderBy("createdAt", "desc"), limit(next)));
+                        rows = (snap && snap.docs ? snap.docs.map(d => ({ id: d.id, ...d.data() })) : []);
+                    } catch (e) { console.warn("log more by player", e); rows = []; }
+                }
+                if (!rows.length) {
+                    const snap = await getDocs(query(collection(db, "points_log"), orderBy("createdAt", "desc"), limit(next)));
+                    rows = (snap && snap.docs ? snap.docs.map(d => ({ id: d.id, ...d.data() })) : []);
+                }
+                const byId = new Map();
+                (PLH_PLOG_EXTRA || []).forEach(x => { if (x && x.id) byId.set(x.id, x); });
+                rows.forEach(x => { if (x && x.id) byId.set(x.id, x); });
+                PLH_PLOG_EXTRA = Array.from(byId.values());
+                PLH_LOG_WIN = next;
+                PLH_LOG_END = rows.length < next;
+                renderActivityLog();
+            } catch (e) { console.warn("log more", e); showToast("مش قادرين نجيب باقي السجل دلوقتي — جرّب تاني", true); }
+        };
 
         /* v409: السجل كان بيتقري بحد ٢٠ صف والباقي بيتقص — اللاعب شاف السجل «اتحذف منه كتير»
            وهو كان لسه كامل في الجدول. القارئ الحيّ فضل ٢٠ (رخيص)، و«عرض المزيد» بيقرا

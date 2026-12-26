@@ -1,7 +1,7 @@
 {
-  "version": "2026.12.25.409",
-  "build": "2026.12.25.409",
-  "built": "2026-12-26T16:10:00Z",
-  "note": "Points log shows the whole history with «عرض المزيد» instead of stopping at 20 rows; nothing was deleted from the table.",
-  "at": "2026-12-26T16:10:00.000000Z"
+  "version": "2026.12.25.410",
+  "build": "2026.12.25.410",
+  "built": "2026-12-26T16:15:00Z",
+  "note": "Activity log: paging with «عرض المزيد», real actor names instead of «غير معروف», and internal run ids stripped from the visible reason.",
+  "at": "2026-12-26T16:15:00.000000Z"
 }

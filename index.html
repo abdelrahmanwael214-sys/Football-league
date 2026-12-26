@@ -5,7 +5,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.25.478">
+    <meta name="plh-build" content="2026.12.25.479">
 <script>
 /* الوضع محفوظ على الجهاز وبيتطبّق قبل أول رسم — مفيش وميض أبيض بعد اختياره */
 (function(){try{var t=localStorage.getItem("plh_theme");if(t!=="dark"&&t!=="light")t="light";document.documentElement.setAttribute("data-theme",t);if(t==="dark")document.documentElement.classList.add("plh-dark");}catch(e){}})();
@@ -4802,8 +4802,8 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
     <script type="module">
         import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js';
         import { getAuth, signInWithCustomToken, signOut } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js';
-        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.478';
-        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.478';
+        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.479';
+        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.479';
         try { window.__PLH_MODULE_OK = true; } catch (e) {}
         /* v478: التعريفات دي بتتقرا من رسم ممكن يحصل أثناء تحميل الموديول نفسه (المراقب بيرسم أول
            قراءة فوراً)، وكانت معرّفة تحت، فكانت بترمي «Cannot access X before initialization»
@@ -5031,7 +5031,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.25.478";
+        const PLH_APP_VERSION = "2026.12.25.479";
 
         /* ===== صور اللاعب والمدرب =====
            الصورة بتتحفظ في مستند اللاعب نفسه (avatar) بحجم صغير جداً، وصورة المدرب
@@ -21247,7 +21247,7 @@ async function mkMaybeExecute(req) {
         status: "executed", executedAt: Date.now(),
         playerDecision: req.playerDecision, adminDecision: req.adminDecision
     }, { merge: true });
-    try { await B.pushNotification("market", `✅ استثمار اتنفذ`, `${req.investorName} اشترى ${req.pct}% من ${req.playerName}`); } catch (e) {}
+    try { B.pushNotification("market", `✅ استثمار اتنفذ`, `${req.investorName} اشترى ${req.pct}% من ${req.playerName}`).catch(() => {}); } catch (e) {}
     B.showToast(`اتنفذ: ${req.investorName} اشترى ${req.pct}% من ${req.playerName}`);
     return true;
 }
@@ -21267,6 +21267,21 @@ function mkMarkBusy(id, decision) {
     } catch (e) {}
 }
 try { window.mkMarkBusy = mkMarkBusy; } catch (e) {}
+function mkRunExecInBackground(req) {
+    if (!req) return;
+    req._executing = true;
+    try { window.mkMarkBusy && window.mkMarkBusy(req.id, "approved"); } catch (e) {}
+    (async () => {
+        try { await mkMaybeExecute(req); }
+        catch (e) { console.warn("exec background", e); B.showToast("التنفيذ ماحصلش — الطلب لسه مستني، جرّب تاني", true); }
+        finally {
+            req._executing = false;
+            try { window.mkMarkBusy && window.mkMarkBusy(req.id, ""); } catch (e) {}
+            try { mkRender(); } catch (e) {}
+            try { if (window.mkAdminRender) window.mkAdminRender(); } catch (e) {}
+        }
+    })();
+}
 async function mkAdminDecide(reqId, decision) {
     /* v476: قرار المدير بيتنفذ بمهلة، والزرار بيعرض إنه شغال، وأي فشل بيطلع رسالة عربي واضحة */
     const req = (S.requests || []).find(x => x.id === reqId);
@@ -21287,9 +21302,11 @@ async function mkAdminDecide(reqId, decision) {
             await mkWithTimeout(setDoc(doc(db, "market_requests", reqId), {
                 adminDecision: "approved", adminDecidedAt: Date.now(), adminDecidedBy: B.user ? B.user.id : ""
             }, { merge: true }), 20000, "الموافقة");
-            /* موافقته لوحده بتنفّذ — مش بنستنى رد اللاعب */
-            try { await B.pushNotification("market", `📥 طلب استثمار في ${req.playerName}`, `${req.investorName} عايز ${req.pct}% — موافقة المدير نافذة`); } catch (e) {}
-            await mkMaybeExecute(req);
+            /* v479: القرار بيتسجل في نص ثانية والزرار بيرد فوراً، والصفقة بتتنفذ بعده في الخلفية.
+               قبل كده كان الزرار مستني ٧-١٨ ثانية (٨-١٤ رحلة للشبكة ورا بعضها) والناس فاكره معلق. */
+            B.showToast("الموافقة اتسجلت — بننفذ الصفقة");
+            try { B.pushNotification("market", `📥 طلب استثمار في ${req.playerName}`, `${req.investorName} عايز ${req.pct}% — موافقة المدير نافذة`).catch(() => {}); } catch (e) {}
+            mkRunExecInBackground(req);
         }
     } catch (e) {
         console.warn("admin decide", e);
@@ -25197,7 +25214,7 @@ async function mkAdminApproveReq(id) {
     B.showToast("بينفذ الموافقة…");
     try { await M.approveRequest(id); }
     catch (e) { console.warn("approve", e); B.showToast("الموافقة ماحصلتش — جرّب تاني", true); }
-    finally { mkDecideBusy.delete(id); try { window.mkMarkBusy && window.mkMarkBusy(id, ""); } catch (e) {} try { mkAdminRender(); } catch (e) {} }
+    finally { mkDecideBusy.delete(id); const _r = ((window.MKT && window.MKT.S && window.MKT.S.requests) || []).find(x => x && x.id === id); if (!_r || !_r._executing) { try { window.mkMarkBusy && window.mkMarkBusy(id, ""); } catch (e) {} } try { mkAdminRender(); } catch (e) {} }
 }
 async function mkAdminRejectReq(id) {
     if (!AB.isAdmin()) return;
@@ -25207,7 +25224,7 @@ async function mkAdminRejectReq(id) {
     B.showToast("بيترفض…");
     try { await M.rejectRequest(id); }
     catch (e) { console.warn("reject", e); B.showToast("الرفض ماحصلش — جرّب تاني", true); }
-    finally { mkDecideBusy.delete(id); try { window.mkMarkBusy && window.mkMarkBusy(id, ""); } catch (e) {} try { mkAdminRender(); } catch (e) {} }
+    finally { mkDecideBusy.delete(id); const _r = ((window.MKT && window.MKT.S && window.MKT.S.requests) || []).find(x => x && x.id === id); if (!_r || !_r._executing) { try { window.mkMarkBusy && window.mkMarkBusy(id, ""); } catch (e) {} } try { mkAdminRender(); } catch (e) {} }
 }
 
 Object.assign(window, {

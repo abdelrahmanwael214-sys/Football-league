@@ -1,7 +1,7 @@
 {
-  "version": "2026.12.25.395",
-  "build": "2026.12.25.395",
-  "built": "2026-12-26T07:25:59Z",
-  "note": "Ledger fixes: attendance reward in one place, check-in notice every day, stuck quiz attempt heals, score direction matched, manager wording removed, pinned posts first, coach failure honest, raw error text gone.",
-  "at": "2026-12-26T07:25:59.211126Z"
+  "version": "2026.12.25.396",
+  "build": "2026.12.25.396",
+  "built": "2026-12-26T07:27:45Z",
+  "note": "Restore the web-push opt-in that was dropped with the updater removal; FCM token registration from the shell into device_tokens.",
+  "at": "2026-12-26T07:27:45.967910Z"
 }

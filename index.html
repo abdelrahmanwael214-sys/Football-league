@@ -5,7 +5,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.25.406">
+    <meta name="plh-build" content="2026.12.25.407">
 <script>
 /* الوضع محفوظ على الجهاز وبيتطبّق قبل أول رسم — مفيش وميض أبيض بعد اختياره */
 (function(){try{var t=localStorage.getItem("plh_theme");if(t!=="dark"&&t!=="light")t="light";document.documentElement.setAttribute("data-theme",t);if(t==="dark")document.documentElement.classList.add("plh-dark");}catch(e){}})();
@@ -4693,8 +4693,8 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
     <script type="module">
         import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js';
         import { getAuth, signInWithCustomToken, signOut } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js';
-        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.406';
-        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.406';
+        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.407';
+        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.407';
         /* ===== store switch: ?store=pg -> Supabase, ?store=firestore -> the old path ===== */
         const PLH_STORE = new URLSearchParams(location.search).get("store")
             || localStorage.getItem("plh_store") || "pg";
@@ -4909,7 +4909,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.25.406";
+        const PLH_APP_VERSION = "2026.12.25.407";
 
         /* ===== صور اللاعب والمدرب =====
            الصورة بتتحفظ في مستند اللاعب نفسه (avatar) بحجم صغير جداً، وصورة المدرب
@@ -23062,6 +23062,67 @@ window.qzNextQuiz = () => {
     qzState.phase = "loading"; qzState.loadedFor = "";
     qzLoad();
 };
+/* v407: كويز برو — نفس بنك الأسئلة، بس مجموعة لوحدها (setId = 'pro') وجولة يومية واحدة،
+   مقفول على خطة برو بنفس بوابة باقي مزايا برو (والسيرفر بيرفض غير المشتركين كمان). */
+window.qzProPlay = async () => {
+    const me = QB.user;
+    if (!me) return QB.showToast("سجّل دخول الأول", true);
+    if (!(window.plhProActive && window.plhProActive())) {
+        try {
+            if (window.mkDialog) window.mkDialog('<div class="mk-dlg-h">كويز برو</div>'
+                + '<div class="mk-prev">كويز برو جولة زيادة كل يوم بأسئلة من نفس البنك، وبنفس قواعد النقاط. بيتفتح مع خطة برو.</div>'
+                + '<div class="mk-dlg-actions"><button class="mk-btn mk-btn-ghost" type="button" onclick="mkDialogClose()">إغلاق</button>'
+                + '<button class="mk-btn mk-btn-gold" type="button" onclick="mkDialogClose();coachPlansOpen()">شوف عروض برو</button></div>');
+        } catch (e) {}
+        return QB.showToast("كويز برو للخطة برو بس", true);
+    }
+    try { qzRefreshBank(); } catch (e) {}
+    const dayKey = qzDayKey();
+    const id = `${dayKey}__pro__${me.id}`;
+    let row = null;
+    try {
+        const snap = await QB.getDoc(QB.doc(QB.db, "quiz_attempts", id));
+        row = (snap && snap.exists && snap.exists()) ? (snap.data() || null) : null;
+    } catch (e) { console.warn("pro quiz read", e); }
+    if (row && String(row.status || "") === "done") return QB.showToast("كويز برو النهاردة خلص — واحد جديد بعد نص الليل", true);
+    if (row && String(row.status || "") === "playing") {
+        /* محاولة برو واقفة من قبل: بنكمّلها من نفس الأسئلة المسجلة */
+        const saved = Array.isArray(row.qs) ? row.qs : [];
+        const byId = {}; (QUIZ_BANK || []).forEach(q => byId[q.id] = q);
+        const qs = saved.map(x => byId[x]).filter(Boolean);
+        if (qs.length) {
+            qzState.dayKey = dayKey; qzState.round = 1; qzState.qs = qs;
+            qzState.attempt = Object.assign({}, row, { id: id });
+            if (!Array.isArray(qzState.attempt.answers)) qzState.attempt.answers = [];
+            qzState.idx = Number(row.idx || 0);
+            qzState.score = Number(row.score || 0);
+            qzState.picked = null;
+            if (qzState.idx >= qs.length) { qzState.phase = "done"; }
+            else { qzState.phase = "question"; }
+            qzRender(); if (qzState.phase === "question") qzStartTimer();
+            try { QB.go("quizSec"); } catch (e) {}
+            return;
+        }
+    }
+    let seen = new Set();
+    try { seen = await qzSeenLoad(me.id); } catch (e) {}
+    let qs = [];
+    try { qs = qzDailySet(dayKey, seen, qzHash("pro|r1") % 997, 1); } catch (e) { qs = []; }
+    if (!qs.length) return QB.showToast("الأسئلة لسه بتتحمّل — جرّب بعد لحظة", true);
+    qzState.dayKey = dayKey; qzState.round = 1; qzState.qs = qs;
+    qzState.idx = 0; qzState.score = 0; qzState.picked = null; qzState.phase = "question";
+    qzState.attempt = { id: id, dayKey: dayKey, playerId: me.id, playerName: me.name || me.id,
+                        round: 1, idx: 0, answers: [], score: 0, status: "playing", startedAt: Date.now() };
+    qzRender(); qzStartTimer();
+    try {
+        await QB.setDoc(QB.doc(QB.db, "quiz_attempts", id), {
+            dayKey: dayKey, playerId: me.id, playerName: me.name || me.id, round: 1,
+            idx: 0, answers: [], score: 0, status: "playing", startedAt: Date.now(),
+            createdAt: QB.serverTimestamp(), qs: qs.map(q => q.id), proSet: true
+        }, { merge: true });
+    } catch (e) { console.warn("pro quiz start", e); }
+    try { QB.go("quizSec"); } catch (e) {}
+};
 function qzStartTimer() {
     clearInterval(qzState.timer);
     qzState.left = QZ.SEC_PER_Q;
@@ -23423,6 +23484,7 @@ function qzRender() {
             </div>
             <div class="qz-sub" style="margin-top:6px;">المحاولة بتبدأ لما تدوس الزر — قبل كده مفيش حاجة بتتخصم ومفيش محاولة بتتسجل.</div>
             <button class="qz-btn" type="button" onclick="qzStart()">ابدأ الكويز</button>
+            <button class="qz-btn" type="button" onclick="qzProPlay()" style="margin-top:8px;background:linear-gradient(180deg,#a855f7,#7c3aed);color:#fff;">كويز برو ⭐ ${(window.plhProActive && window.plhProActive()) ? "— جولة زيادة النهاردة" : "— لبرو"}</button>
         </div>${qzHistCard()}`);
         return;
     }

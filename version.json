@@ -1,7 +1,7 @@
 {
-  "version": "2026.12.25.440",
-  "build": "2026.12.25.440",
-  "built": "2026-12-26T18:03:58Z",
-  "note": "Build 440: the broadcast player survives screen re-renders — the same iframe is moved into the new layout instead of being destroyed, so the stream no longer dies after a few minutes.",
-  "at": "2026-12-26T18:03:58Z"
+  "version": "2026.12.25.441",
+  "build": "2026.12.25.441",
+  "built": "2026-12-26T18:06:34Z",
+  "note": "Build 441: pinned post — the admin can pin one post and it stays on top of the feed.",
+  "at": "2026-12-26T18:06:34Z"
 }

@@ -5,7 +5,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.25.440">
+    <meta name="plh-build" content="2026.12.25.441">
 <script>
 /* الوضع محفوظ على الجهاز وبيتطبّق قبل أول رسم — مفيش وميض أبيض بعد اختياره */
 (function(){try{var t=localStorage.getItem("plh_theme");if(t!=="dark"&&t!=="light")t="light";document.documentElement.setAttribute("data-theme",t);if(t==="dark")document.documentElement.classList.add("plh-dark");}catch(e){}})();
@@ -4719,8 +4719,8 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
     <script type="module">
         import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js';
         import { getAuth, signInWithCustomToken, signOut } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js';
-        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.440';
-        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.440';
+        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.441';
+        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.441';
         /* ===== store switch: ?store=pg -> Supabase, ?store=firestore -> the old path ===== */
         const PLH_STORE = new URLSearchParams(location.search).get("store")
             || localStorage.getItem("plh_store") || "pg";
@@ -4935,7 +4935,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.25.440";
+        const PLH_APP_VERSION = "2026.12.25.441";
 
         /* ===== صور اللاعب والمدرب =====
            الصورة بتتحفظ في مستند اللاعب نفسه (avatar) بحجم صغير جداً، وصورة المدرب
@@ -17577,6 +17577,27 @@ function postCommentsOf(postId) {
         .sort((a, b) => (a.createdAt?.seconds || 0) - (b.createdAt?.seconds || 0));
 }
 
+window.plhPinPost = async (postId) => {
+    if (!isAdminUser()) return showToast("التثبيت للمدير بس", true);
+    const p = (postsCache || []).find(x => x && String(x.id) === String(postId));
+    if (!p) return showToast("المنشور مش موجود", true);
+    const on = !(p.pinned === true || String(p.pinned) === "true");
+    try {
+        if (on) {
+            for (const o of (postsCache || [])) {
+                if (o && String(o.id) !== String(postId) && (o.pinned === true || String(o.pinned) === "true")) {
+                    try { await updateDoc(doc(db, "posts", o.id), { pinned: false }); } catch (e) {}
+                }
+            }
+        }
+        await updateDoc(doc(db, "posts", postId), { pinned: on, pinnedAt: on ? Date.now() : null, pinnedBy: on ? String((currentUser && currentUser.id) || "") : "" });
+        try { plhWatchRefresh("posts"); } catch (e) {}
+        try { clipsRenderPosts(); } catch (e) {}
+        showToast(on ? "المنشور اتثبت فوق 📌" : "التثبيت اتشال");
+    } catch (e) {
+        showToast("التثبيت ما تمّش — السبب: " + String((e && (e.message || e)) || "غير معروف").slice(0, 90), true);
+    }
+};
 function postCard(p) {
     const admin = isAdminUser();
     const mine = postMyReaction(p.id);
@@ -17616,6 +17637,7 @@ function postCard(p) {
                 <div class="cl-nm">${esc(p.playerName || "")}</div>
                 <div class="cl-sub">${postTimeAgo(p.createdAt)}</div>
             </div>
+            ${admin ? `<button class="cl-del cl-del-post" type="button" style="background:${(p.pinned === true || String(p.pinned) === "true") ? "#f59e0b" : "#64748b"}" onclick="event.stopPropagation();plhPinPost('${escJs(p.id)}')">${(p.pinned === true || String(p.pinned) === "true") ? "📌 مثبت" : "📌 تثبيت"}</button>` : ""}
             ${admin ? `<button class="cl-del cl-del-post" type="button" onclick="event.stopPropagation();plhAdminDeletePost('${escJs(p.id)}')"><i data-lucide="trash-2"></i>حذف</button>` : ""}
         </div>
         ${p.text ? `<div class="cl-post-text">${esc(p.text)}</div>` : ""}
@@ -17637,7 +17659,13 @@ function clipsRenderPosts() {
         const _banned = new Set((playersCache || []).filter(x => x && x.banned === true).map(x => normId(x.id)));
         feed.innerHTML = postsCache.slice()
             .filter(p => !_banned.has(normId(p && p.playerId)))
-            .sort((a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0))
+            /* v441: المنشور المثبت فوق دايماً */
+            .sort((a, b) => {
+                const pa = (a && (a.pinned === true || String(a.pinned) === "true")) ? 1 : 0;
+                const pb = (b && (b.pinned === true || String(b.pinned) === "true")) ? 1 : 0;
+                if (pa !== pb) return pb - pa;
+                return (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0);
+            })
             .map(postCard).join("");
     }
     const note = $("clVoteNote");

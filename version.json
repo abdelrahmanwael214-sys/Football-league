@@ -1,7 +1,7 @@
 {
-  "version": "2026.12.25.418",
-  "build": "2026.12.25.418",
-  "built": "2026-12-26T16:50:45Z",
-  "note": "Event notifications name the player who did the thing; the reader no longer sees his own action described back to him.",
-  "at": "2026-12-26T16:50:45.000000Z"
+  "version": "2026.12.25.419",
+  "build": "2026.12.25.419",
+  "built": "2026-12-26T16:58:57Z",
+  "note": "Check-in: every check-in now leaves a visible line in the points log (day X of 5), the day-5 reward keeps its own line, the check-in notice is personal to the player, and a failed check-in says «ما قدرناش نسجل حضورك، جرّب تاني» instead of a raw error.",
+  "at": "2026-12-26T16:58:57.000000Z"
 }

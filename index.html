@@ -5,7 +5,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.25.418">
+    <meta name="plh-build" content="2026.12.25.419">
 <script>
 /* الوضع محفوظ على الجهاز وبيتطبّق قبل أول رسم — مفيش وميض أبيض بعد اختياره */
 (function(){try{var t=localStorage.getItem("plh_theme");if(t!=="dark"&&t!=="light")t="light";document.documentElement.setAttribute("data-theme",t);if(t==="dark")document.documentElement.classList.add("plh-dark");}catch(e){}})();
@@ -4697,8 +4697,8 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
     <script type="module">
         import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js';
         import { getAuth, signInWithCustomToken, signOut } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js';
-        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.418';
-        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.418';
+        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.419';
+        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.419';
         /* ===== store switch: ?store=pg -> Supabase, ?store=firestore -> the old path ===== */
         const PLH_STORE = new URLSearchParams(location.search).get("store")
             || localStorage.getItem("plh_store") || "pg";
@@ -4913,7 +4913,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.25.418";
+        const PLH_APP_VERSION = "2026.12.25.419";
 
         /* ===== صور اللاعب والمدرب =====
            الصورة بتتحفظ في مستند اللاعب نفسه (avatar) بحجم صغير جداً، وصورة المدرب
@@ -19288,11 +19288,23 @@ window.plhPgCheckin = async () => {
     try {
         const r = await PLH_D.rpc('daily_checkin', {});
         if (r && r.already) { showToast('تم تسجيل حضورك اليوم بالفعل!'); return r; }
-        showToast('تم تسجيل حضور اليوم! (' + (r && r.streak) + ' / 5)');
-        try { plhWatchRefresh('players'); } catch (e) {}
+        const _awarded = Number((r && r.awarded) || 0);
+        showToast(_awarded > 0
+            ? '🎉 مبروك! أكملت 5 أيام وحصلت على +' + _awarded + ' نقاط'
+            : 'تم تسجيل حضورك — يوم ' + (r && r.streak) + ' من 5');
+        try { plhWatchRefresh('players'); plhWatchRefresh('points_log'); } catch (e) {}
         try { scheduleFullRender(); } catch (e) {}
+        try { renderDailyCheckin(); } catch (e) {}
         return r;
-    } catch (e) { showToast(await plhPgError(e), true); return null; }
+    } catch (e) {
+        /* v419: فشل الحضور بيقول نصه العربي الواضح — مش خطأ خام ومش سكوت */
+        console.warn("checkin", e);
+        const msg = String((e && (e.message || e.code)) || e || "");
+        showToast(/unauthenticated|auth_required|جلسة/i.test(msg)
+            ? "جلسة الدخول خلصت — اقفل التطبيق وافتحه وسجّل دخول تاني"
+            : "ما قدرناش نسجل حضورك، جرّب تاني", true);
+        return null;
+    }
 };
 window.plhPgApproveOrder = async (orderId) => {
     try {

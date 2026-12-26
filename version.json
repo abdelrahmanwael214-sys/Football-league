@@ -1,7 +1,7 @@
 {
-  "version": "2026.12.25.401",
-  "build": "2026.12.25.401",
-  "built": "2026-12-26T07:57:12Z",
-  "note": "Light players list behind a per-account flag: same rows without the squad blob (821KB -> 76KB), full document available on demand.",
-  "at": "2026-12-26T07:57:12.168323Z"
+  "version": "2026.12.25.402",
+  "build": "2026.12.25.402",
+  "built": "2026-12-26T08:26:22Z",
+  "note": "Notifications carry to_id and section; every write sets them, and a trigger fills them for existing writers.",
+  "at": "2026-12-26T08:26:22.116485Z"
 }

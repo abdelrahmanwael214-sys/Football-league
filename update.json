@@ -1,8 +1,8 @@
 {
-  "versionCode": 9,
-  "versionName": "2.7",
+  "versionCode": 10,
+  "versionName": "2.8",
   "apkUrl": "https://abdelrahmanwael214-sys.github.io/Football-league/ProLeagueHub.apk",
-  "sha256": "8b15b9f596921f60631d72d47cd727198bb34b878fd78e0e9f71d70a4aba6556",
+  "sha256": "3a22cd4dda0ca6ea5f20aee888000729fe67ff0984294244d78855421d109074",
   "size": 4019768,
-  "note": "نسخة 2.7: أيقونة جديدة، والإشعارات جاهزة."
+  "note": "نسخة 2.8: إصلاح بدء التشغيل — الإشعارات متوقفة مؤقتًا لحد ما نصلّحها."
 }

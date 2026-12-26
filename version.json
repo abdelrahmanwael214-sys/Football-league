@@ -1,1 +1,1 @@
-{"version": "2026.12.25.460", "build": "2026.12.25.460", "built": "2026-12-26T20:50:00Z", "note": "Build 460: every top inset reads the same variable (env once), so the header, drawer, sidebar and fixed screens all clear the camera the same way.", "at": "2026-12-26T20:50:00Z"}
+{"version": "2026.12.25.461", "build": "2026.12.25.461", "built": "2026-12-26T20:50:00Z", "note": "Build 461: the update button works again - a quote inside a string had broken the whole update script, so pressing the bar did nothing.", "at": "2026-12-26T20:50:00Z"}

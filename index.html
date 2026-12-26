@@ -5,7 +5,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.25.460">
+    <meta name="plh-build" content="2026.12.25.461">
 <script>
 /* الوضع محفوظ على الجهاز وبيتطبّق قبل أول رسم — مفيش وميض أبيض بعد اختياره */
 (function(){try{var t=localStorage.getItem("plh_theme");if(t!=="dark"&&t!=="light")t="light";document.documentElement.setAttribute("data-theme",t);if(t==="dark")document.documentElement.classList.add("plh-dark");}catch(e){}})();
@@ -4754,8 +4754,8 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
     <script type="module">
         import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js';
         import { getAuth, signInWithCustomToken, signOut } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js';
-        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.460';
-        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.460';
+        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.461';
+        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.461';
         try { window.__PLH_MODULE_OK = true; } catch (e) {}
         /* ===== store switch: ?store=pg -> Supabase, ?store=firestore -> the old path ===== */
         const PLH_STORE = new URLSearchParams(location.search).get("store")
@@ -4971,7 +4971,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.25.460";
+        const PLH_APP_VERSION = "2026.12.25.461";
 
         /* ===== صور اللاعب والمدرب =====
            الصورة بتتحفظ في مستند اللاعب نفسه (avatar) بحجم صغير جداً، وصورة المدرب
@@ -29368,7 +29368,16 @@ Object.assign(window, {
         d.id = "plhUpdStuck";
         d.setAttribute("dir", "rtl");
         d.style.cssText = "position:fixed;left:12px;right:12px;bottom:130px;z-index:2147483646;background:#7f1d1d;color:#fff;border-radius:14px;padding:12px 14px;font-family:Cairo,sans-serif;font-weight:800;font-size:13px;text-align:center;box-shadow:0 10px 30px rgba(0,0,0,.4)";
-        d.innerHTML = 'التحديث ماحصلش — اقفل التطبيق وافتحه من الأول<br><button type="button" onclick="location.replace(location.pathname+'?v='+Date.now())" style="margin-top:8px;border:0;border-radius:999px;padding:8px 16px;font-weight:900;background:#fff;color:#7f1d1d">جرّب تاني</button>';
+        /* v461: السطر ده كان بيقفل النص بعلامة اقتباس واحدة جواه، فالسكربت كله ما كانش بيتقرأ
+           (SyntaxError) — يعني زرار «في تحديث جديد» كان ميت تمامًا: مفيش plhUpdGo أصلًا.
+           بقى العنصر بيتعمل بـ DOM والزرار بيتضاف لوحده، فمفيش اقتباسات جوّه نص. */
+        d.innerHTML = 'التحديث ماحصلش — اقفل التطبيق وافتحه من الأول<br>';
+        var _retry = document.createElement('button');
+        _retry.type = 'button';
+        _retry.textContent = 'جرّب تاني';
+        _retry.style.cssText = 'margin-top:8px;border:0;border-radius:999px;padding:8px 16px;font-weight:900;background:#fff;color:#7f1d1d';
+        _retry.onclick = function () { try { location.replace(location.pathname + '?v=' + Date.now()); } catch (e) {} };
+        d.appendChild(_retry);
         document.body.appendChild(d);
       } catch (e) {}
     }, 9000);

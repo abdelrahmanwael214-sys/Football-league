@@ -5,7 +5,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.25.416">
+    <meta name="plh-build" content="2026.12.25.417">
 <script>
 /* الوضع محفوظ على الجهاز وبيتطبّق قبل أول رسم — مفيش وميض أبيض بعد اختياره */
 (function(){try{var t=localStorage.getItem("plh_theme");if(t!=="dark"&&t!=="light")t="light";document.documentElement.setAttribute("data-theme",t);if(t==="dark")document.documentElement.classList.add("plh-dark");}catch(e){}})();
@@ -4697,8 +4697,8 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
     <script type="module">
         import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js';
         import { getAuth, signInWithCustomToken, signOut } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js';
-        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.416';
-        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.416';
+        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.417';
+        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.417';
         /* ===== store switch: ?store=pg -> Supabase, ?store=firestore -> the old path ===== */
         const PLH_STORE = new URLSearchParams(location.search).get("store")
             || localStorage.getItem("plh_store") || "pg";
@@ -4913,7 +4913,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.25.416";
+        const PLH_APP_VERSION = "2026.12.25.417";
 
         /* ===== صور اللاعب والمدرب =====
            الصورة بتتحفظ في مستند اللاعب نفسه (avatar) بحجم صغير جداً، وصورة المدرب
@@ -23431,7 +23431,15 @@ function qzExtraAttemptDay() { try { return qzCairoDate() === QZ_EXTRA_DAY; } ca
 async function qzLoad() {
     const me = QB.user;
     if (!me) { qzState.phase = "login"; qzRender(); return; }
-    qzState.dayKey = qzDayKey();
+    /* v417: التطبيق اللي فاضل مفتوح من امبارح كان بيحتفظ بمفتاح اليوم القديم ويعيد رسم
+       نفس الحالة — يعني اللاعب يشوف «خلصت كويزاتك» وهو ما فتحش حاجة النهاردة.
+       المفتاح بيتحسب كل مرة، ولو اليوم اتغيّر الحالة بتتصفّر. */
+    const _dkNow = qzDayKey();
+    if (qzState.dayKey && String(qzState.dayKey) !== String(_dkNow)) {
+        qzState.round = 1; qzState.attempt = null; qzState.allDone = false;
+        qzState.limit = null; qzState.loadedFor = ""; qzState.readErr = "";
+    }
+    qzState.dayKey = _dkNow;
     if (qzState.loadedFor === qzState.dayKey + ":" + me.id) { qzRender(); return; }
     qzState.loadedFor = qzState.dayKey + ":" + me.id;
     /* مجموعة الأسئلة الشغالة: بيانات (app_settings/quiz_set) لو موجودة */
@@ -23486,6 +23494,9 @@ async function qzLoad() {
     qzState.round = _round;
     qzState.attempt = _att;
     qzState.allDone = (!_att && _round > _cap);
+    /* v417: قفل «خلصت الحد» مستحيل من غير محاولة واحدة خلصت النهاردة — الحد بيتحسب من
+       محاولات اللاعب الحقيقية في اليوم ده، مش من عدّاد محفوظ ولا من قراءة قديمة. */
+    if (qzState.allDone && !_last) { qzState.allDone = false; qzState.round = 1; qzState.attempt = null; }
     if (_readErr) {
         qzState.readErr = _readErr;
         if (_readErr === "quota") {

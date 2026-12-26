@@ -1,7 +1,7 @@
 {
-  "version": "2026.12.25.437",
-  "build": "2026.12.25.437",
-  "built": "2026-12-26T17:59:59Z",
-  "note": "Build 437: coach chat loads the newest 200 messages instead of the oldest (long threads no longer jump back to the first message), and a coach image that is too large is shrunk before saving instead of failing silently.",
-  "at": "2026-12-26T17:59:59Z"
+  "version": "2026.12.25.438",
+  "build": "2026.12.25.438",
+  "built": "2026-12-26T18:01:34Z",
+  "note": "Build 438: broadcast watch minutes are actually claimed now — the client was calling an object that does not exist, so every watch minute was silently lost. Verified against the live match on the server.",
+  "at": "2026-12-26T18:01:34Z"
 }

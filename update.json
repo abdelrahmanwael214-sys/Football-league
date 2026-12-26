@@ -1,8 +1,8 @@
 {
-  "versionCode": 16,
-  "versionName": "2.14",
+  "versionCode": 17,
+  "versionName": "2.15",
   "apkUrl": "https://abdelrahmanwael214-sys.github.io/Football-league/ProLeagueHub.apk",
-  "sha256": "f810f8adbb594c46dd06b456bcadd4036792c1cea6056617833f022bdbf96231",
-  "size": 1161601,
-  "note": "نسخة 2.14: إشعارات حقيقية على الموبايل والتطبيق مقفول، لكل لاعب لوحده، والضغط بيفتح الشاشة."
+  "sha256": "1ce3273e43039f8877a09fd8e82a7b3e383d37200945aab2e5f15bbc2f1b5188",
+  "size": 1170135,
+  "note": "نسخة 2.15: أيقونة الإشعارات بقت شعار BEDO، وأي إشعار انت اللي عملته مش هيوصلك."
 }

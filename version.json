@@ -1,7 +1,7 @@
 {
-  "version": "2026.12.25.441",
-  "build": "2026.12.25.441",
-  "built": "2026-12-26T18:06:34Z",
-  "note": "Build 441: pinned post — the admin can pin one post and it stays on top of the feed.",
-  "at": "2026-12-26T18:06:34Z"
+  "version": "2026.12.25.442",
+  "build": "2026.12.25.442",
+  "built": "2026-12-26T18:08:14Z",
+  "note": "Build 442: titles sit beside the name on one line instead of wrapping under it, and the win milestone is now computed on the server from the match table (it was skipped whenever a result was entered outside one screen).",
+  "at": "2026-12-26T18:08:14Z"
 }

@@ -5,7 +5,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.25.469">
+    <meta name="plh-build" content="2026.12.25.470">
 <script>
 /* الوضع محفوظ على الجهاز وبيتطبّق قبل أول رسم — مفيش وميض أبيض بعد اختياره */
 (function(){try{var t=localStorage.getItem("plh_theme");if(t!=="dark"&&t!=="light")t="light";document.documentElement.setAttribute("data-theme",t);if(t==="dark")document.documentElement.classList.add("plh-dark");}catch(e){}})();
@@ -1027,8 +1027,9 @@ window.plhWaitBridge = function () { return window.plhWaitFor(function () { retu
            كان dir="ltr" على العنصر، وقاعدة .score-inputs{direction:rtl} بتغلبه، فالصندوقين
            بيتعكسوا عن الكارت — واللاعب يشوف 1-5 فوق و5-1 تحت. */
         .score-inputs.score-ltr { direction: ltr; }
-        .sc-team { font-size: 10.5px; font-weight: 900; color: #cbd5e1; max-width: 76px; overflow: hidden;
+        .sc-team { font-size: 10.5px; font-weight: 900; color: #334155; max-width: 76px; overflow: hidden;
                    text-overflow: ellipsis; white-space: nowrap; }
+        html[data-theme="dark"] .sc-team { color: #cbd5e1; }
         .mini-in { width: 64px; padding: 7px 5px; text-align: center; font-size: 15px; font-weight: 900; }
         .mini-in.ht { width: 52px; font-size: 13px; padding: 6px 4px; border-color: #475569; }
         .pen-check-lbl { display: inline-flex; align-items: center; gap: 7px; font-size: 12px; color: #fcd34d; font-weight: 800; cursor: pointer; justify-content: center; }
@@ -4782,8 +4783,8 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
     <script type="module">
         import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js';
         import { getAuth, signInWithCustomToken, signOut } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js';
-        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.469';
-        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.469';
+        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.470';
+        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.470';
         try { window.__PLH_MODULE_OK = true; } catch (e) {}
         /* ===== store switch: ?store=pg -> Supabase, ?store=firestore -> the old path ===== */
         const PLH_STORE = new URLSearchParams(location.search).get("store")
@@ -4999,7 +5000,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.25.469";
+        const PLH_APP_VERSION = "2026.12.25.470";
 
         /* ===== صور اللاعب والمدرب =====
            الصورة بتتحفظ في مستند اللاعب نفسه (avatar) بحجم صغير جداً، وصورة المدرب

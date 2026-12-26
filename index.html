@@ -5,7 +5,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.25.428">
+    <meta name="plh-build" content="2026.12.25.429">
 <script>
 /* الوضع محفوظ على الجهاز وبيتطبّق قبل أول رسم — مفيش وميض أبيض بعد اختياره */
 (function(){try{var t=localStorage.getItem("plh_theme");if(t!=="dark"&&t!=="light")t="light";document.documentElement.setAttribute("data-theme",t);if(t==="dark")document.documentElement.classList.add("plh-dark");}catch(e){}})();
@@ -3254,10 +3254,10 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
    عمود «البطولات» كان بيتقص من الحرف الأول. بقى تخطيط بنسب + لف النص بدل القص. */
 .plh-wallet-table { min-width: 0 !important; width: 100%; table-layout: fixed; }
 .plh-wallet-table th:nth-child(1), .plh-wallet-table td:nth-child(1) { width: 9%; }
-.plh-wallet-table th:nth-child(2), .plh-wallet-table td:nth-child(2) { width: 33%; }
+.plh-wallet-table th:nth-child(2), .plh-wallet-table td:nth-child(2) { width: 31%; }
 .plh-wallet-table th:nth-child(3), .plh-wallet-table td:nth-child(3) { width: 24%; }
-.plh-wallet-table th:nth-child(4), .plh-wallet-table td:nth-child(4) { width: 18%; }
-.plh-wallet-table th:last-child, .plh-wallet-table td:last-child { width: 16%; }
+.plh-wallet-table th:nth-child(4), .plh-wallet-table td:nth-child(4) { width: 22%; }
+.plh-wallet-table th:last-child, .plh-wallet-table td:last-child { width: 15%; }
 .plh-wallet-table .btn-sm { padding: 2px 5px; font-size: 10px; }
 .plh-wallet-table th { font-size: 10px; padding: 5px 3px; white-space: normal; text-align: center; line-height: 1.35; }
 .plh-wallet-table tbody td { padding: 3px; white-space: normal; text-align: center; word-break: break-word; }
@@ -3349,7 +3349,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
                 </div>
                 <div class="table-wrap">
                     <table class="plh-wallet-table">
-                        <thead><tr><th>#</th><th>العضو</th><th>رصيد النقاط</th><th>البطولات 🏆</th><th id="walletDelHead" class="hidden">حذف</th></tr></thead>
+                        <thead><tr><th>#</th><th>العضو</th><th>رصيد النقاط</th><th>البطولات</th><th id="walletDelHead" class="hidden">حذف</th></tr></thead>
                         <tbody id="walletBody"></tbody>
                     </table>
                 </div>
@@ -4708,8 +4708,8 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
     <script type="module">
         import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js';
         import { getAuth, signInWithCustomToken, signOut } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js';
-        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.428';
-        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.428';
+        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.429';
+        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.429';
         /* ===== store switch: ?store=pg -> Supabase, ?store=firestore -> the old path ===== */
         const PLH_STORE = new URLSearchParams(location.search).get("store")
             || localStorage.getItem("plh_store") || "pg";
@@ -4924,7 +4924,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.25.428";
+        const PLH_APP_VERSION = "2026.12.25.429";
 
         /* ===== صور اللاعب والمدرب =====
            الصورة بتتحفظ في مستند اللاعب نفسه (avatar) بحجم صغير جداً، وصورة المدرب

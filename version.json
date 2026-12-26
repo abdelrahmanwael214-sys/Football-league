@@ -1,7 +1,7 @@
 {
-  "version": "2026.12.25.428",
-  "build": "2026.12.25.428",
-  "built": "2026-12-26T17:24:02Z",
-  "note": "Members table: shorter delete column header and smaller delete button so nothing clips at 360dp or 411dp.",
-  "at": "2026-12-26T17:24:02.000000Z"
+  "version": "2026.12.25.429",
+  "build": "2026.12.25.429",
+  "built": "2026-12-26T17:25:59Z",
+  "note": "Members table header fits at 360dp: plain «البطولات» header and a wider trophies column.",
+  "at": "2026-12-26T17:25:59.000000Z"
 }

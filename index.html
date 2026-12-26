@@ -5,7 +5,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.25.467">
+    <meta name="plh-build" content="2026.12.25.469">
 <script>
 /* الوضع محفوظ على الجهاز وبيتطبّق قبل أول رسم — مفيش وميض أبيض بعد اختياره */
 (function(){try{var t=localStorage.getItem("plh_theme");if(t!=="dark"&&t!=="light")t="light";document.documentElement.setAttribute("data-theme",t);if(t==="dark")document.documentElement.classList.add("plh-dark");}catch(e){}})();
@@ -41,6 +41,25 @@ window.plhWaitBridge = function () { return window.plhWaitFor(function () { retu
   setTimeout(fadeSplash, 1200);
   setTimeout(function(){
     if (window.__PLH_MODULE_OK) return;
+    /* v468: لو فيه جلسة محفوظة على الجهاز، ممنوع نعرض فورم الدخول — اللاعب مش خارج.
+       بنعرض «بنجهز حسابك» لحد ما الموديول يشتغل ويستعيد الجلسة. ده اللي كان بيخلي
+       كل تحديث (كاش فاضي + Firebase بيتحمّل ببطء) يبان كأنه خروج. */
+    var saved = null;
+    try { saved = JSON.parse(localStorage.getItem('pro_league_hub_auth') || 'null'); } catch(e) {}
+    if (saved && saved.id) {
+      try{
+        if (!document.getElementById('plhRestoreNote')) {
+          var d = document.createElement('div');
+          d.id = 'plhRestoreNote';
+          d.setAttribute('dir','rtl');
+          d.setAttribute('style','position:fixed;left:0;right:0;bottom:24px;text-align:center;z-index:2147483646;font-family:Cairo,system-ui,sans-serif;pointer-events:none');
+          d.innerHTML = '<span style="display:inline-block;background:rgba(15,23,42,.92);color:#e2e8f0;border:1px solid rgba(148,163,184,.35);border-radius:999px;padding:9px 16px;font-weight:900;font-size:12.5px">بنجهز حسابك… بنستعيد جلستك</span>';
+          (document.body||document.documentElement).appendChild(d);
+        }
+      }catch(e){}
+      fadeSplash();
+      return;
+    }
     try{ var lg=document.getElementById('loginScreen'); if(lg) lg.classList.remove('hidden'); }catch(e){}
     fadeSplash();
   }, 5000);
@@ -1004,6 +1023,12 @@ window.plhWaitBridge = function () { return window.plhWaitFor(function () { retu
         .admin-bar { margin-top: 12px; padding-top: 12px; border-top: 1px dashed #334155; display: flex; flex-direction: column; gap: 10px; }
         .admin-bar-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 9px; }
         .score-inputs { display: flex; align-items: center; gap: 6px; direction: rtl; }
+        /* v469: صف النتيجة لازم يقرأ زي الكارت بالظبط: الفريق الأول (home) على الشمال.
+           كان dir="ltr" على العنصر، وقاعدة .score-inputs{direction:rtl} بتغلبه، فالصندوقين
+           بيتعكسوا عن الكارت — واللاعب يشوف 1-5 فوق و5-1 تحت. */
+        .score-inputs.score-ltr { direction: ltr; }
+        .sc-team { font-size: 10.5px; font-weight: 900; color: #cbd5e1; max-width: 76px; overflow: hidden;
+                   text-overflow: ellipsis; white-space: nowrap; }
         .mini-in { width: 64px; padding: 7px 5px; text-align: center; font-size: 15px; font-weight: 900; }
         .mini-in.ht { width: 52px; font-size: 13px; padding: 6px 4px; border-color: #475569; }
         .pen-check-lbl { display: inline-flex; align-items: center; gap: 7px; font-size: 12px; color: #fcd34d; font-weight: 800; cursor: pointer; justify-content: center; }
@@ -4757,8 +4782,8 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
     <script type="module">
         import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js';
         import { getAuth, signInWithCustomToken, signOut } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js';
-        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.467';
-        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.467';
+        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.469';
+        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.469';
         try { window.__PLH_MODULE_OK = true; } catch (e) {}
         /* ===== store switch: ?store=pg -> Supabase, ?store=firestore -> the old path ===== */
         const PLH_STORE = new URLSearchParams(location.search).get("store")
@@ -4974,7 +4999,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.25.467";
+        const PLH_APP_VERSION = "2026.12.25.469";
 
         /* ===== صور اللاعب والمدرب =====
            الصورة بتتحفظ في مستند اللاعب نفسه (avatar) بحجم صغير جداً، وصورة المدرب
@@ -6688,6 +6713,17 @@ window.plhDebugRole = () => {
         async function tryAutoRestoreSession() {
             let saved = null;
             try { saved = JSON.parse(localStorage.getItem(SESSION_KEY) || "null"); } catch (_) {}
+            /* v468: الجلسة المحفوظة بتفتح على طول قبل أي انتظار لشبكة أو لفايربيز.
+               كان الكود بيستنى authStateReady() الأول، فبعد التحديث (كاش فاضي، gstatic بطيء)
+               الشاشة تفضل على الدخول لحد ما يوصل — واللاعب يحسب نفسه اتطرد. */
+            if (saved && saved.id) {
+                try {
+                    const _role = (saved.role === "admin") ? "admin" : "player";
+                    completeLogin({ id: String(saved.id), name: String(saved.name || saved.id), role: _role, k: "" }, false, true);
+                    const _note = document.getElementById("plhRestoreNote");
+                    if (_note && _note.parentNode) _note.parentNode.removeChild(_note);
+                } catch (e) { console.warn("early session restore", e); }
+            }
             try { await auth.authStateReady(); } catch (_) {}
             const user = auth.currentUser;
             if (!user && saved && saved.id) {
@@ -8165,12 +8201,14 @@ window.plhDebugRole = () => {
                 <div class="admin-bar" style="margin-top:14px;">
                     <div style="font-size:12px;color:#fcd34d;font-weight:800;text-align:center;">اعتماد نتيجة نهائي الأبطال وتسليم الجائزة 👑</div>
                     <div class="admin-bar-row" style="justify-content:center;">
-                        <div class="score-inputs" dir="ltr">
+                        <div class="score-inputs score-ltr">
+                            <span class="sc-team" title="${esc(fin.p1Name)}">${esc(fin.p1Name)}</span>
                             <input type="number" id="finS1_${fin.id}" class="mini-in" min="0" placeholder="${esc(fin.p1Name)}">
                             <span style="font-weight:900;color:#fcd34d;">:</span>
                             <input type="number" id="finS2_${fin.id}" class="mini-in" min="0" placeholder="${esc(fin.p2Name)}">
+                            <span class="sc-team" title="${esc(fin.p2Name)}">${esc(fin.p2Name)}</span>
                         </div>
-                        <div class="score-inputs" dir="ltr">
+                        <div class="score-inputs score-ltr">
                             <input type="number" id="finP1_${fin.id}" class="mini-in ht" min="0" placeholder="ترجيح 1">
                             <span style="font-weight:900;color:var(--muted);">:</span>
                             <input type="number" id="finP2_${fin.id}" class="mini-in ht" min="0" placeholder="ترجيح 2">
@@ -10389,15 +10427,17 @@ window.renderRRAdmin = renderRRAdmin;
                                     <div class="admin-bar-row">
                                         <div style="display:flex;flex-direction:column;gap:4px;align-items:center;">
                                             <span style="font-size:11px;color:var(--muted);font-weight:700;">النهائية</span>
-                                            <div class="score-inputs" dir="ltr">
+                                            <div class="score-inputs score-ltr">
+                                                <span class="sc-team" title="${esc(m.homeName)}">${esc(m.homeName)}</span>
                                                 <input type="number" id="h_${m.id}" class="mini-in" min="0" placeholder="${esc(m.homeName)}" oninput="onScoreInput('${m.id}', false)">
                                                 <span style="font-weight:900;color:var(--muted);">:</span>
                                                 <input type="number" id="a_${m.id}" class="mini-in" min="0" placeholder="${esc(m.awayName)}" oninput="onScoreInput('${m.id}', false)">
+                                                <span class="sc-team" title="${esc(m.awayName)}">${esc(m.awayName)}</span>
                                             </div>
                                         </div>
                                         <div style="display:flex;flex-direction:column;gap:4px;align-items:center;">
                                             <span style="font-size:11px;color:var(--muted);font-weight:700;">الشوط الأول</span>
-                                            <div class="score-inputs" dir="ltr">
+                                            <div class="score-inputs score-ltr">
                                                 <input type="number" id="hth_${m.id}" class="mini-in ht" min="0" placeholder="ش1">
                                                 <span style="font-weight:900;color:var(--muted);">:</span>
                                                 <input type="number" id="hta_${m.id}" class="mini-in ht" min="0" placeholder="ش1">
@@ -10407,10 +10447,12 @@ window.renderRRAdmin = renderRRAdmin;
                                     </div>
                                     <label class="pen-check-lbl"><input type="checkbox" id="penChk_${m.id}" onchange="togglePenRow('${m.id}', false)"><span>إضافة ركلات الترجيح (عند التعادل) 🥅</span></label>
                                     <div id="penWrap_${m.id}" class="pen-input-box hidden">
-                                        <div class="score-inputs" dir="ltr">
+                                        <div class="score-inputs score-ltr">
+                                            <span class="sc-team" title="${esc(m.homeName)}">${esc(m.homeName)}</span>
                                             <input type="number" id="ph_${m.id}" class="mini-in ht" min="0" placeholder="${esc(m.homeName)}">
                                             <span style="font-weight:900;color:#fcd34d;">:</span>
                                             <input type="number" id="pa_${m.id}" class="mini-in ht" min="0" placeholder="${esc(m.awayName)}">
+                                            <span class="sc-team" title="${esc(m.awayName)}">${esc(m.awayName)}</span>
                                         </div>
                                     </div>
                                     <div style="display:flex;gap:6px;flex-wrap:wrap;justify-content:center;">
@@ -10458,12 +10500,14 @@ window.renderRRAdmin = renderRRAdmin;
                                 </div>
                                 <div id="editBox_${m.id}" class="admin-bar hidden">
                                     <div class="admin-bar-row">
-                                        <div class="score-inputs" dir="ltr">
+                                        <div class="score-inputs score-ltr">
+                                            <span class="sc-team" title="${esc(m.homeName)}">${esc(m.homeName)}</span>
                                             <input type="number" id="eh_${m.id}" class="mini-in" min="0" value="${m.homeGoals}" oninput="onScoreInput('${m.id}', true)">
                                             <span style="font-weight:900;color:var(--muted);">:</span>
                                             <input type="number" id="ea_${m.id}" class="mini-in" min="0" value="${m.awayGoals}" oninput="onScoreInput('${m.id}', true)">
+                                            <span class="sc-team" title="${esc(m.awayName)}">${esc(m.awayName)}</span>
                                         </div>
-                                        <div class="score-inputs" dir="ltr">
+                                        <div class="score-inputs score-ltr">
                                             <input type="number" id="ehth_${m.id}" class="mini-in ht" min="0" value="${m.htHome ?? ""}" placeholder="ش1">
                                             <span style="font-weight:900;color:var(--muted);">:</span>
                                             <input type="number" id="ehta_${m.id}" class="mini-in ht" min="0" value="${m.htAway ?? ""}" placeholder="ش1">
@@ -10475,10 +10519,12 @@ window.renderRRAdmin = renderRRAdmin;
                                     </div>
                                     <label class="pen-check-lbl"><input type="checkbox" id="epenChk_${m.id}" ${hasP || Number(m.homeGoals) === Number(m.awayGoals) ? "checked" : ""} onchange="togglePenRow('${m.id}', true)"><span>ركلات الترجيح 🥅</span></label>
                                     <div id="epenWrap_${m.id}" class="pen-input-box ${hasP || Number(m.homeGoals) === Number(m.awayGoals) ? "" : "hidden"}">
-                                        <div class="score-inputs" dir="ltr">
+                                        <div class="score-inputs score-ltr">
+                                            <span class="sc-team" title="${esc(m.homeName)}">${esc(m.homeName)}</span>
                                             <input type="number" id="eph_${m.id}" class="mini-in ht" min="0" value="${m.penHome ?? ""}" placeholder="${esc(m.homeName)}">
                                             <span style="font-weight:900;color:#fcd34d;">:</span>
                                             <input type="number" id="epa_${m.id}" class="mini-in ht" min="0" value="${m.penAway ?? ""}" placeholder="${esc(m.awayName)}">
+                                            <span class="sc-team" title="${esc(m.awayName)}">${esc(m.awayName)}</span>
                                         </div>
                                     </div>
                                 </div>` : ""}

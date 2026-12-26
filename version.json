@@ -1,7 +1,7 @@
 {
-  "version": "2026.12.25.417",
-  "build": "2026.12.25.417",
-  "built": "2026-12-26T16:48:52Z",
-  "note": "Quiz limit is read from the player's real attempts for the current Cairo day: a stale day key from an app left open overnight is reset, and a player with zero attempts today can never be told he reached the limit.",
-  "at": "2026-12-26T16:48:52.000000Z"
+  "version": "2026.12.25.418",
+  "build": "2026.12.25.418",
+  "built": "2026-12-26T16:50:45Z",
+  "note": "Event notifications name the player who did the thing; the reader no longer sees his own action described back to him.",
+  "at": "2026-12-26T16:50:45.000000Z"
 }

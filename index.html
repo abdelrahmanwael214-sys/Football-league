@@ -5,7 +5,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.25.459">
+    <meta name="plh-build" content="2026.12.25.460">
 <script>
 /* الوضع محفوظ على الجهاز وبيتطبّق قبل أول رسم — مفيش وميض أبيض بعد اختياره */
 (function(){try{var t=localStorage.getItem("plh_theme");if(t!=="dark"&&t!=="light")t="light";document.documentElement.setAttribute("data-theme",t);if(t==="dark")document.documentElement.classList.add("plh-dark");}catch(e){}})();
@@ -743,11 +743,11 @@ window.plhWaitBridge = function () { return window.plhWaitFor(function () { retu
         /* ===== الحواف الآمنة: الصفحة بترسم تحت شريط الحالة والكاميرا =====
            viewport-fit=cover موجود في الميتا، فلازم ندفع الشريط العلوي والدرج
            بقيمة الحافة العلوية، وإلا المحتوى بيتغطى بالشريط والكاميرا. */
-        .plh-top { padding-top: calc(8px + env(safe-area-inset-top, 0px)) !important; }
-        .plh-drawer .drawer-head, .plh-drawer .plh-drawer-brand { padding-top: env(safe-area-inset-top, 0px); }
-        .plh-side { padding-top: env(safe-area-inset-top, 0px); }
+        .plh-top { padding-top: calc(8px + var(--plh-sat, 0px)) !important; }
+        .plh-drawer .drawer-head, .plh-drawer .plh-drawer-brand { padding-top: var(--plh-sat, 0px); }
+        .plh-side { padding-top: var(--plh-sat, 0px); }
         @media (max-width: 768px) {
-            .plh-top { padding-top: calc(7px + env(safe-area-inset-top, 0px)) !important; }
+            .plh-top { padding-top: calc(7px + var(--plh-sat, 0px)) !important; }
         }
         /* الشريط العلوي: مفيش ارتفاع ثابت — بيكبر مع اللي جواه، والتحكم كله في نصه */
         .plh-top { height: auto !important; min-height: 60px; align-items: center; }
@@ -3184,7 +3184,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
     background: radial-gradient(120% 70% at 50% 0%, #17253c, #060b14 72%); }
 .cab-zoom.hidden { display: none !important; }
 .cab-zoom-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 14px 14px 10px;
-    padding-top: calc(14px + env(safe-area-inset-top, 0px)); border-bottom: 1px solid rgba(245,158,11,0.22); }
+    padding-top: calc(14px + var(--plh-sat, 0px)); border-bottom: 1px solid rgba(245,158,11,0.22); }
 .cab-zoom-title { font-size: 16px; font-weight: 900; color: #fcd34d; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .cab-zoom-close { width: 40px; height: 40px; flex-shrink: 0; border-radius: 13px; cursor: pointer; display: flex; align-items: center; justify-content: center;
     color: #fff; background: rgba(255,255,255,0.09); border: 1px solid rgba(255,255,255,0.2); }
@@ -4754,8 +4754,8 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
     <script type="module">
         import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js';
         import { getAuth, signInWithCustomToken, signOut } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js';
-        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.459';
-        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.459';
+        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.460';
+        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.460';
         try { window.__PLH_MODULE_OK = true; } catch (e) {}
         /* ===== store switch: ?store=pg -> Supabase, ?store=firestore -> the old path ===== */
         const PLH_STORE = new URLSearchParams(location.search).get("store")
@@ -4971,7 +4971,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.25.459";
+        const PLH_APP_VERSION = "2026.12.25.460";
 
         /* ===== صور اللاعب والمدرب =====
            الصورة بتتحفظ في مستند اللاعب نفسه (avatar) بحجم صغير جداً، وصورة المدرب
@@ -23011,7 +23011,8 @@ window.MKT = {
     /* v457: مساحة الكاميرا بتتطبق مرة واحدة بس — على السپيسر اللي فوق. body كان بيضيف نفس المسافة كمان،
        فطلعت شريط فاضي ~٩٠ بكسل فوق الهيدر. لو الإنسِت = ٠ مفيش أي فرق عن الأول. */
     body { padding-bottom: var(--plh-sab); }
-    /* v458: نفس قاعدة المساحة الآمنة على كل صفحة وكل شاشة — الحافة العلوية بتتطبق مرة واحدة بس
+    /* v460: كل الحافة العلوية بتتقرأ من --plh-sat (اللي هو env) — مصدر واحد، فالتجربة بقيمة ٤٤ بتوريك الحقيقة
+       v458: نفس قاعدة المساحة الآمنة على كل صفحة وكل شاشة — الحافة العلوية بتتطبق مرة واحدة بس
        الهيدر (.plh-top) هو اللي بيغطي شريط الحالة/الكاميرا بمسافة env، فالسپيسر مبقاش يضيفها كمان
        (كانت بتتحسب مرتين = شريط فاضي فوق الهيدر). الشاشات المثبتة (fixed) بتاخد نفس الحافة جوه نفسها. */
     #plhTopSpacer { height: 2px !important; }

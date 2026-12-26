@@ -5,13 +5,43 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.25.386">
+    <meta name="plh-build" content="2026.12.25.387">
 <script>
 /* الوضع محفوظ على الجهاز وبيتطبّق قبل أول رسم — مفيش وميض أبيض بعد اختياره */
 (function(){try{var t=localStorage.getItem("plh_theme");if(t!=="dark"&&t!=="light")t="light";document.documentElement.setAttribute("data-theme",t);if(t==="dark")document.documentElement.classList.add("plh-dark");}catch(e){}})();
 </script>
 
     <meta name="mobile-web-app-capable" content="yes">
+<script>
+/* v387: شاشة الصيانة — بتظهر بس لو maintenance.json رجّع {"on":true}.
+   لو الملف مش موجود أو القراءة فشلت أو اتأخرت، التطبيق بيفتح عادي زي ما هو. */
+(function(){
+  var done=false;
+  function show(j){
+    try{
+      var d=document.createElement('div');
+      d.id='plhMaint';
+      d.setAttribute('style','position:fixed;inset:0;z-index:2147483647;display:flex;align-items:center;justify-content:center;background:#0b1220;padding:24px;font-family:Cairo,system-ui,-apple-system,sans-serif;direction:rtl');
+      d.innerHTML='<div style="max-width:340px;width:100%;background:#111c2e;border:1px solid #22314a;border-radius:22px;padding:26px 22px;text-align:center;box-shadow:0 20px 60px rgba(0,0,0,.55)">'
+        +'<div style="width:64px;height:64px;margin:0 auto 14px;border-radius:18px;background:linear-gradient(145deg,#f5c453,#e0a92b);display:flex;align-items:center;justify-content:center;font-weight:900;font-size:21px;color:#0b1220;letter-spacing:.5px">PLH</div>'
+        +'<div style="color:#f5c453;font-weight:900;font-size:17px;margin-bottom:8px">دوري المحترفين</div>'
+        +'<div style="color:#e8eefc;font-weight:700;font-size:15px;line-height:1.75">التطبيق تحت الصيانة — هرجع شغال خلال ساعة إن شاء الله</div>'
+        +'<div style="color:#8fa3c0;font-size:12px;margin-top:12px">شكراً لصبرك</div>'
+        +'</div>';
+      var put=function(){ (document.body||document.documentElement).appendChild(d); document.documentElement.style.overflow='hidden'; try{document.title='صيانة — دوري المحترفين';}catch(e){} };
+      if(document.body) put(); else document.addEventListener('DOMContentLoaded', put);
+    }catch(e){}
+  }
+  try{
+    var ctl=(window.AbortController?new AbortController():null);
+    var timer=setTimeout(function(){ try{ if(ctl) ctl.abort(); }catch(e){} },3000);
+    fetch('maintenance.json?cb='+Date.now(),{cache:'no-store',signal:ctl?ctl.signal:undefined})
+      .then(function(r){ return r.ok?r.json():null; })
+      .then(function(j){ clearTimeout(timer); if(done) return; if(j && j.on===true){ done=true; window.PLH_MAINT=true; show(j); } })
+      .catch(function(){ clearTimeout(timer); });
+  }catch(e){}
+})();
+</script>
     <title>دوري المحترفين | Pro League Hub</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -4622,8 +4652,8 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
     <script type="module">
         import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js';
         import { getAuth, signInWithCustomToken, signOut } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js';
-        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.386';
-        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.386';
+        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.387';
+        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.387';
         /* ===== store switch: ?store=pg -> Supabase, ?store=firestore -> the old path ===== */
         const PLH_STORE = new URLSearchParams(location.search).get("store")
             || localStorage.getItem("plh_store") || "pg";
@@ -4838,7 +4868,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.25.386";
+        const PLH_APP_VERSION = "2026.12.25.387";
 
         /* ===== صور اللاعب والمدرب =====
            الصورة بتتحفظ في مستند اللاعب نفسه (avatar) بحجم صغير جداً، وصورة المدرب

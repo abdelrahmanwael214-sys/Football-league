@@ -1,7 +1,7 @@
 {
-  "version": "2026.12.25.386",
-  "build": "2026.12.25.386",
-  "built": "2026-12-26T06:50:10Z",
-  "note": "Link guard: dropped the phantom manifest.json (404 on the site) from the allow list, and non-page files (json/md/apk/png/js) now open in a new tab instead of replacing the app with a 404 page.",
-  "at": "2026-12-26T06:50:10.195966Z"
+  "version": "2026.12.25.387",
+  "build": "2026.12.25.387",
+  "built": "2026-12-26T06:52:47Z",
+  "note": "Maintenance screen behind maintenance.json (fails open: missing file, error or timeout leaves the app running normally).",
+  "at": "2026-12-26T06:52:47.440303Z"
 }

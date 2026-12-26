@@ -1,8 +1,8 @@
 {
-  "versionCode": 19,
-  "versionName": "2.17",
+  "versionCode": 20,
+  "versionName": "2.18",
   "apkUrl": "https://abdelrahmanwael214-sys.github.io/Football-league/ProLeagueHub.apk",
-  "sha256": "758ac96ecee42516abe0a992587877dbd93d72df79bccddd60d0fc48bdad18ff",
+  "sha256": "817665d3385eae4545b0067a30011837b5fdf6c10d4eaff413450abd354baa55",
   "size": 1551530,
-  "note": "نسخة 2.17: كل نوع إشعار ليه صوته، والأيقونة بقت صورة مصغّرة من شعار التطبيق."
+  "note": "نسخة 2.18: التحديث بيجيب نفسه أول ما تفتح البرنامج، وكل لاعب يقدر يحدّث."
 }

@@ -5,7 +5,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.25.400">
+    <meta name="plh-build" content="2026.12.25.401">
 <script>
 /* الوضع محفوظ على الجهاز وبيتطبّق قبل أول رسم — مفيش وميض أبيض بعد اختياره */
 (function(){try{var t=localStorage.getItem("plh_theme");if(t!=="dark"&&t!=="light")t="light";document.documentElement.setAttribute("data-theme",t);if(t==="dark")document.documentElement.classList.add("plh-dark");}catch(e){}})();
@@ -4675,8 +4675,8 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
     <script type="module">
         import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js';
         import { getAuth, signInWithCustomToken, signOut } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js';
-        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.400';
-        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.400';
+        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.401';
+        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.401';
         /* ===== store switch: ?store=pg -> Supabase, ?store=firestore -> the old path ===== */
         const PLH_STORE = new URLSearchParams(location.search).get("store")
             || localStorage.getItem("plh_store") || "pg";
@@ -4891,7 +4891,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.25.400";
+        const PLH_APP_VERSION = "2026.12.25.401";
 
         /* ===== صور اللاعب والمدرب =====
            الصورة بتتحفظ في مستند اللاعب نفسه (avatar) بحجم صغير جداً، وصورة المدرب
@@ -18897,6 +18897,40 @@ window.plhPgOpenPack = async (packId, useFree) => {
         return r;
     } catch (e) { showToast(await plhPgError(e), true); return null; }
 };
+        /* v401 — قائمة لاعبين أخف: نفس الصفوف بدون الحقل الثقيل squad (821KB → 76KB).
+           الفلاج بيتقرا من app_settings/players_light وبيتفعّل للحسابات اللي في القائمة بس.
+           أي شاشة محتاجة المستند الكامل بتنده plhFullPlayers() وهي بترجّعه. */
+        window.plhFullPlayers = async () => {
+            try {
+                const old = PLH_D.CFG ? PLH_D.CFG.lightPlayers : null;
+                if (PLH_D.CFG) PLH_D.CFG.lightPlayers = false;
+                try {
+                    const snap = await PLH_D.getDocs(PLH_D.collection(PLH_D.db, "players"));
+                    const rows = (snap && snap.docs) ? snap.docs.map(d => Object.assign({ id: d.id }, d.data() || {})) : [];
+                    if (rows.length && Array.isArray(window.playersCache)) {
+                        const byId = new Map(rows.map(r => [String(r.id), r]));
+                        window.playersCache = window.playersCache.map(p => byId.get(String(p && p.id)) || p);
+                    }
+                    return rows;
+                } finally { if (PLH_D.CFG) PLH_D.CFG.lightPlayers = old; }
+            } catch (e) { console.warn("full players", e); return []; }
+        };
+        async function plhPlayersLightBoot() {
+            try {
+                const snap = await PLH_D.getDoc(PLH_D.doc(PLH_D.db, "app_settings", "players_light"));
+                if (!snap || !snap.exists || !snap.exists()) return;
+                const cfg = snap.data() || {};
+                if (cfg.on !== true) return;
+                const ids = Array.isArray(cfg.ids) ? cfg.ids.map(String) : [];
+                const me = (typeof currentUser !== "undefined" && currentUser) ? String(currentUser.id) : "";
+                if (!me || ids.indexOf(me) < 0) return;
+                if (PLH_D.CFG) PLH_D.CFG.lightPlayers = true;
+                try { plhWatchRefresh("players"); } catch (e) {}
+                try { scheduleFullRender(); } catch (e) {}
+                console.log("players: light list on for", me);
+            } catch (e) { console.warn("players light boot", e); }
+        }
+        try { setTimeout(() => { plhPlayersLightBoot(); }, 2500); } catch (e) {}
         /* v397 — ضريبة النقاط: الخصم بيتحسب على السيرفر من أرصدة اللاعبين نفسها، بمفتاح تكرار لكل فترة */
         async function plhTaxGet() {
             try {

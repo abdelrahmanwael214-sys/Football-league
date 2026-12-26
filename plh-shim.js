@@ -28,6 +28,7 @@ export const CFG = {
   key: '',                  // publishable/anon key
   getToken: async () => '', // returns the Firebase ID token, or '' when signed out
   pollMs: 5000,
+  lightPlayers: false,   // v401: قراءة قائمة اللاعبين بدون الحقل الثقيل squad (نفس الصفوف، أعمدة أقل)
   readOnly: false,          // true = refuse every write (a demo or a rehearsal against real data)
   fs: null,                 // the real Firestore module, for the collections that stay there
   fsOnly: [],               // collections the shim sends to Firestore instead of Postgres
@@ -354,7 +355,8 @@ export async function getDocs(ref) {
   const spec = specOf(name);
   if (!spec) { if (CFG.sinkUnmapped) return sinkRead(name); throw new Error('plh-shim: no table for collection ' + name); }
   const { parts, order, lim } = filtersFor(name, spec, ref);
-  let path = '/rest/v1/' + spec.table + '?select=*';
+  const readTable = (name === 'players' && CFG.lightPlayers) ? 'players_light' : spec.table;
+  let path = '/rest/v1/' + readTable + '?select=*';
   for (const p of parts) path += '&' + p;
   if (order.length) path += '&order=' + order.join(',');
   if (lim) path += '&limit=' + lim;
@@ -367,7 +369,8 @@ export async function getDoc(ref) {
   if (CFG.fsOnly.includes(name) && CFG.fs) return CFG.fs.getDoc(fsRef(name, ref.id));
   const spec = specOf(name);
   if (!spec) { if (CFG.sinkUnmapped) return sinkRead(name, ref.id); throw new Error('plh-shim: no table for collection ' + name); }
-  const rows = await http('GET', '/rest/v1/' + spec.table + '?select=*&' + spec.id + '=eq.' + enc(ref.id) + '&limit=1');
+  const readTable = (name === 'players' && CFG.lightPlayers) ? 'players_light' : spec.table;
+  const rows = await http('GET', '/rest/v1/' + readTable + '?select=*&' + spec.id + '=eq.' + enc(ref.id) + '&limit=1');
   const row = (rows || [])[0];
   if (!row) {
     return { id: ref.id, exists: () => false, data: () => undefined, ref };

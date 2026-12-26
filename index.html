@@ -5,7 +5,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.25.425">
+    <meta name="plh-build" content="2026.12.25.426">
 <script>
 /* الوضع محفوظ على الجهاز وبيتطبّق قبل أول رسم — مفيش وميض أبيض بعد اختياره */
 (function(){try{var t=localStorage.getItem("plh_theme");if(t!=="dark"&&t!=="light")t="light";document.documentElement.setAttribute("data-theme",t);if(t==="dark")document.documentElement.classList.add("plh-dark");}catch(e){}})();
@@ -4697,8 +4697,8 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
     <script type="module">
         import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js';
         import { getAuth, signInWithCustomToken, signOut } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js';
-        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.425';
-        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.425';
+        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.426';
+        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.426';
         /* ===== store switch: ?store=pg -> Supabase, ?store=firestore -> the old path ===== */
         const PLH_STORE = new URLSearchParams(location.search).get("store")
             || localStorage.getItem("plh_store") || "pg";
@@ -4913,7 +4913,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.25.425";
+        const PLH_APP_VERSION = "2026.12.25.426";
 
         /* ===== صور اللاعب والمدرب =====
            الصورة بتتحفظ في مستند اللاعب نفسه (avatar) بحجم صغير جداً، وصورة المدرب
@@ -6030,6 +6030,7 @@ window.plhDebugRole = () => {
                 /* الكتابة فشلت: الرقم اللي على الشاشة مش حقيقي — بنرجّع آخر رقم مقروء
                    وبنشيل القيد المعلّق، بدل ما يفضل معلّق للأبد ومفيش حاجة ترجّعه */
                 console.warn("adjustPoints", e);
+                try { window.__plhLastPointsErr = String((e && (e.message || e.code)) || e || ""); } catch (_) {}
                 if (plhIsQuotaErr(e)) plhQuotaBanner();
                 try {
                     const pl = (playersCache || []).find(x => x && normId(x.id) === normId(pid));
@@ -13516,6 +13517,26 @@ window.renderRRAdmin = renderRRAdmin;
             const pid = $("ptsPlayerSel").value, delta = parseInt($("ptsDelta").value, 10);
             const reason = $("ptsReason").value.trim() || (delta > 0 ? "إضافة يدوية" : "خصم يدوي");
             if (!pid || !Number.isSafeInteger(delta) || delta === 0 || Math.abs(delta) > 100000) return showToast("اختر العضو واكتب عدد نقاط صحيحًا.", true);
+            const _pl = (playersCache || []).find(x => x && String(x.id) === String(pid));
+            const _name = (_pl && _pl.name) || pid;
+            /* v426: الزرار ده كان بيروح لخدمة قديمة بترجّع 302 من غير JSON — فالكتابة ما كانتش
+               بتحصل أصلاً والرسالة كانت عامة. بقى بيكتب من نفس مسار باقي النقاط (adjust_points)
+               وبيقرا الرصيد بعده عشان يقول النتيجة الحقيقية. */
+            if (PLH_STORE === "pg") {
+                const _before = Number((_pl && _pl.points) || 0);
+                window.__plhLastPointsErr = "";
+                const ok = await adjustPoints(pid, _name, delta, reason, true);
+                if (!ok) return showToast("النقاط ما اتعدلتش — " + (window.__plhLastPointsErr || "السيرفر رفض العملية"), true);
+                let _after = null;
+                try { const _s2 = await getDoc(doc(db, "players", pid)); _after = (_s2 && _s2.exists && _s2.exists()) ? Number((_s2.data() || {}).points || 0) : null; } catch (e) { console.warn("verify points", e); }
+                if (_after !== null && Math.abs((_after - _before) - Number(delta)) > 0.001) {
+                    return showToast("الكتابة وصلت بس الرصيد مش مطابق (" + _after + ") — راجع سجل النقاط", true);
+                }
+                $("ptsDelta").value = ""; $("ptsReason").value = "";
+                try { plhWatchRefresh("players"); plhWatchRefresh("points_log"); } catch (_) {}
+                try { scheduleFullRender(); } catch (_) {}
+                return showToast(delta > 0 ? `تمت إضافة +${delta} نقطة لـ ${_name}` : `تم خصم ${Math.abs(delta)} نقطة من ${_name}`);
+            }
             const user = auth.currentUser;
             if (!user) return showToast("انتهت الجلسة؛ سجّل الدخول مرة أخرى.", true);
             try {

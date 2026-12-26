@@ -1,7 +1,7 @@
 {
-  "version": "2026.12.25.425",
-  "build": "2026.12.25.425",
-  "built": "2026-12-26T17:12:41Z",
-  "note": "Coach loading shell reads as a real screen (above the watchdog threshold) so a slow coach load never looks like a dead page.",
-  "at": "2026-12-26T17:12:41.000000Z"
+  "version": "2026.12.25.426",
+  "build": "2026.12.25.426",
+  "built": "2026-12-26T17:19:33Z",
+  "note": "Admin points edit writes through the app's own ledger (adjust_points) instead of the dead legacy endpoint, verifies the balance after writing, and reports the real reason on failure.",
+  "at": "2026-12-26T17:19:33.000000Z"
 }

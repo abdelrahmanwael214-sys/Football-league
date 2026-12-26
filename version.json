@@ -1,1 +1,7 @@
-{"version": "2026.12.25.364", "built": "2026-12-25T16:00:00Z", "note": "Match scores read in the same order they are stored. The card line, the score box, the results rows, the knockout summary and the half-time tag were right-to-left, so \"alshewe 5 - 2 Body\" rendered as \"Body 5 - 2 alshewe\". They are now left-to-right with the home name on the left, exactly as the live room score already was.", "build": "2026.12.25.364", "at": "2026-12-26T04:15:48.387584Z"}
+{
+  "version": "2026.12.25.368",
+  "build": "2026.12.25.368",
+  "built": "2026-12-26T04:27:20Z",
+  "note": "Match card rebuilt into one consistent row: home name flush left, score box fixed width and centred, away name flush right, status chip bottom-left and round label bottom-right, duplicate avatar row removed. Scores now read left to right (alshewe 5:2 Body), and a long name is cut at its end instead of its start.",
+  "at": "2026-12-26T04:27:20.702237Z"
+}

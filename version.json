@@ -1,7 +1,7 @@
 {
-  "version": "2026.12.25.420",
-  "build": "2026.12.25.420",
-  "built": "2026-12-26T17:01:16Z",
-  "note": "Join requests are written to the database from the login screen, so the admin gets a personal notification and the request shows in his queue; pro plan requests notify him the same way.",
-  "at": "2026-12-26T17:01:16.000000Z"
+  "version": "2026.12.25.421",
+  "build": "2026.12.25.421",
+  "built": "2026-12-26T17:01:56Z",
+  "note": "Every pack card shows its price (السعر: X نقطة / مجاني); clip notifications carry the uploader as actor; the page checks for a new build every 10 minutes while open, not only on open and resume.",
+  "at": "2026-12-26T17:01:56.000000Z"
 }

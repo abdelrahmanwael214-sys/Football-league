@@ -5,7 +5,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.25.480">
+    <meta name="plh-build" content="2026.12.25.481">
 <script>
 /* الوضع محفوظ على الجهاز وبيتطبّق قبل أول رسم — مفيش وميض أبيض بعد اختياره */
 (function(){try{var t=localStorage.getItem("plh_theme");if(t!=="dark"&&t!=="light")t="light";document.documentElement.setAttribute("data-theme",t);if(t==="dark")document.documentElement.classList.add("plh-dark");}catch(e){}})();
@@ -4802,8 +4802,8 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
     <script type="module">
         import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js';
         import { getAuth, signInWithCustomToken, signOut } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js';
-        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.480';
-        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.480';
+        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.481';
+        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.481';
         try { window.__PLH_MODULE_OK = true; } catch (e) {}
         /* v478: التعريفات دي بتتقرا من رسم ممكن يحصل أثناء تحميل الموديول نفسه (المراقب بيرسم أول
            قراءة فوراً)، وكانت معرّفة تحت، فكانت بترمي «Cannot access X before initialization»
@@ -5031,7 +5031,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.25.480";
+        const PLH_APP_VERSION = "2026.12.25.481";
 
         /* ===== صور اللاعب والمدرب =====
            الصورة بتتحفظ في مستند اللاعب نفسه (avatar) بحجم صغير جداً، وصورة المدرب
@@ -24989,9 +24989,9 @@ async function mkAdminApplyValuations() {
     try {
         const rows = await mkApplyAllValuations("تقييم يدوي من لوحة التحكم");
         const changed = rows.filter(r => r && r.ok && Math.abs(r.after - r.before) >= 0.5).length;
-        B.showToast(`اتحسب تقييم ${rows.filter(r => r && r.ok).length} لاعب — ${changed} سعر اتغيّر`);
+        AB.showToast(`اتحسب تقييم ${rows.filter(r => r && r.ok).length} لاعب — ${changed} سعر اتغيّر`);
         mkAdminRender();
-    } catch (e) { console.warn("apply valuations", e); B.showToast("التقييم ما اتحسبش — جرّب تاني", true); }
+    } catch (e) { console.warn("apply valuations", e); AB.showToast("التقييم ما اتحسبش — جرّب تاني", true); }
 }
 async function mkAdminFreeze() { await M.setFrozen(!(S.settings || {}).frozen); mkAdminRender(); }
 /* وقف طلب شراء رجوع قبل ما المستثمر يوافق — التنفيذ في محرك السوق، هنا الواجهة بس */

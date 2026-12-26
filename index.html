@@ -5,7 +5,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.25.445">
+    <meta name="plh-build" content="2026.12.25.446">
 <script>
 /* الوضع محفوظ على الجهاز وبيتطبّق قبل أول رسم — مفيش وميض أبيض بعد اختياره */
 (function(){try{var t=localStorage.getItem("plh_theme");if(t!=="dark"&&t!=="light")t="light";document.documentElement.setAttribute("data-theme",t);if(t==="dark")document.documentElement.classList.add("plh-dark");}catch(e){}})();
@@ -2516,8 +2516,8 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
     <!-- ===== SPLASH SCREEN ===== -->
     <div id="splashScreen" class="splash">
         <div class="splash-logo"><img id="splashLogoImg" data-plh-brand src="bedo-logo-256.jpg?v=2" alt="Pro League" onerror="plhSplashLogoFallback(this)"></div>
-        <h1 style="font-size:29px;font-weight:900;letter-spacing:0.6px;margin:0;">Pro League</h1>
-        <div style="font-size:15px;font-weight:800;color:#cbd5e1;margin-top:-6px;">دوري المحترفين</div>
+        <h1 style="font-size:29px;font-weight:900;letter-spacing:0.6px;margin:0;color:#f8fafc;-webkit-text-fill-color:#f8fafc;">Pro League</h1>
+        <div style="font-size:15px;font-weight:800;color:#f5c453;-webkit-text-fill-color:#f5c453;margin-top:-6px;">دوري المحترفين</div>
         <p style="font-size:13px;color:#94a3b8;font-weight:700;margin:0;">قاعة الأساطير • نهائي الأبطال</p>
         <div class="splash-bar"><div class="splash-fill"></div></div>
     </div>
@@ -4742,8 +4742,8 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
     <script type="module">
         import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js';
         import { getAuth, signInWithCustomToken, signOut } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js';
-        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.445';
-        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.445';
+        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.446';
+        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.446';
         /* ===== store switch: ?store=pg -> Supabase, ?store=firestore -> the old path ===== */
         const PLH_STORE = new URLSearchParams(location.search).get("store")
             || localStorage.getItem("plh_store") || "pg";
@@ -4958,7 +4958,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.25.445";
+        const PLH_APP_VERSION = "2026.12.25.446";
 
         /* ===== صور اللاعب والمدرب =====
            الصورة بتتحفظ في مستند اللاعب نفسه (avatar) بحجم صغير جداً، وصورة المدرب

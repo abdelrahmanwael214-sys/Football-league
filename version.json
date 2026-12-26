@@ -1,7 +1,7 @@
 {
-  "version": "2026.12.25.445",
-  "build": "2026.12.25.445",
-  "built": "2026-12-26T19:35:00Z",
-  "note": "Build 445: the entry screen now shows the real app logo (never an empty box - it falls back to a drawn crown if the file cannot load) and carries the name Pro League with دوري المحترفين underneath.",
-  "at": "2026-12-26T19:35:00Z"
+  "version": "2026.12.25.446",
+  "build": "2026.12.25.446",
+  "built": "2026-12-26T19:38:00Z",
+  "note": "Build 446: the app name on the entry screen was drawn in the page's dark text colour on a dark background - now white (Pro League) with the Arabic name in gold.",
+  "at": "2026-12-26T19:38:00Z"
 }

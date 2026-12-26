@@ -5,7 +5,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.25.474">
+    <meta name="plh-build" content="2026.12.25.475">
 <script>
 /* الوضع محفوظ على الجهاز وبيتطبّق قبل أول رسم — مفيش وميض أبيض بعد اختياره */
 (function(){try{var t=localStorage.getItem("plh_theme");if(t!=="dark"&&t!=="light")t="light";document.documentElement.setAttribute("data-theme",t);if(t==="dark")document.documentElement.classList.add("plh-dark");}catch(e){}})();
@@ -3363,17 +3363,17 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         .plh-nm-line > .clickable-name { flex: 1 1 auto; min-width: 22px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; overflow-wrap: normal; }
         .plh-nm-line > .title-chip, .plh-nm-line > .bounty-chip { flex: 0 0 auto; white-space: nowrap; margin: 0; align-self: center; max-width: 52%; overflow: hidden; text-overflow: ellipsis; font-size: 9px; }
         .plh-nm-line > .role-chip { flex: 0 0 auto; margin: 0 2px 0 0; font-size: 8.5px; padding: 1px 5px; }
-        /* v473: كارت نهائي الأبطال على الموبايل: عمودين والنتيجة في النص، والاسم سطر واحد بيتقصّر،
-           والشارات تحت الاسم وبتلف — مفيش حاجة فوق النتيجة. */
+        /* v475: كارت نهائي الأبطال على الموبايل: عمودين والنتيجة في النص،
+           الاسم سطر واحد بيتقصّر بنقط، والشارات في صف تحت الاسم وبتلف لو مفيش مكان. */
         .final-arena-card .match-row { grid-template-columns: minmax(0,1fr) auto minmax(0,1fr); gap: 10px; align-items: center; }
-        .final-arena-card .m-side { min-width: 0; max-width: 100%; overflow: visible; }
+        .final-arena-card .m-side { min-width: 0; max-width: 100%; }
         .final-arena-card .m-side > span { display: block; max-width: 100%; min-width: 0; }
-        .final-arena-card .plh-nm-line { flex-wrap: wrap; justify-content: center; row-gap: 4px; column-gap: 4px; }
+        .final-arena-card .plh-nm-line { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; row-gap: 3px; column-gap: 4px; max-width: 100%; }
         .final-arena-card .plh-nm-line .plh-nm-name,
-        .final-arena-card .plh-nm-line > .clickable-name { flex: 0 1 auto; max-width: 100%; }
+        .final-arena-card .plh-nm-line > .clickable-name { flex: 1 1 100%; max-width: 100%; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: center; }
         .final-arena-card .plh-nm-line > .role-chip,
         .final-arena-card .plh-nm-line > .title-chip,
-        .final-arena-card .plh-nm-line > .bounty-chip { max-width: 100%; flex: 0 0 auto; }
+        .final-arena-card .plh-nm-line > .bounty-chip { flex: 0 0 auto; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
         .final-arena-card .score-box { position: relative; z-index: 2; align-self: center; }
         @media (max-width: 430px) {
             .final-arena-card .match-row { gap: 6px; }
@@ -4802,8 +4802,8 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
     <script type="module">
         import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js';
         import { getAuth, signInWithCustomToken, signOut } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js';
-        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.474';
-        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.474';
+        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.475';
+        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.475';
         try { window.__PLH_MODULE_OK = true; } catch (e) {}
         /* ===== store switch: ?store=pg -> Supabase, ?store=firestore -> the old path ===== */
         const PLH_STORE = new URLSearchParams(location.search).get("store")
@@ -5019,7 +5019,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.25.474";
+        const PLH_APP_VERSION = "2026.12.25.475";
 
         /* ===== صور اللاعب والمدرب =====
            الصورة بتتحفظ في مستند اللاعب نفسه (avatar) بحجم صغير جداً، وصورة المدرب

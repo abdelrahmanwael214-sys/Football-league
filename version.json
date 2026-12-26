@@ -1,1 +1,1 @@
-{"version": "2026.12.25.466", "build": "2026.12.25.466", "built": "2026-12-26T20:50:00Z", "note": "Build 466: the pack history time line was borrowing an absolutely-positioned class, so the date was rendered off the card. It now sits under each entry.", "at": "2026-12-26T20:50:00Z"}
+{"version": "2026.12.25.467", "build": "2026.12.25.467", "built": "2026-12-26T20:50:00Z", "note": "Build 467: the logo size is written on the element itself, not only in CSS, and a guard puts any escaped logo image back inside its frame.", "at": "2026-12-26T20:50:00Z"}

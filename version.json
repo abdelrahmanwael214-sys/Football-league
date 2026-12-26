@@ -1,7 +1,7 @@
 {
-  "version": "2026.12.25.376",
-  "build": "2026.12.25.376",
-  "built": "2026-12-26T06:28:52Z",
-  "note": "Back now walks the whole stack: a dialog closes first, then the poster viewer, then the section you came from, and the exit guard only fires on home. Every section except home shows a visible X + «رجوع» pill that follows the same path.",
-  "at": "2026-12-26T06:28:52.199418Z"
+  "version": "2026.12.25.377",
+  "build": "2026.12.25.377",
+  "built": "2026-12-26T06:31:15Z",
+  "note": "Link guard: any anchor that points at a path the app does not ship is stopped with a message instead of loading a 404 page inside the app, and external links open in a new tab.",
+  "at": "2026-12-26T06:31:15.017214Z"
 }

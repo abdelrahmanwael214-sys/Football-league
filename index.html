@@ -5,7 +5,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.25.376">
+    <meta name="plh-build" content="2026.12.25.377">
 <script>
 /* الوضع محفوظ على الجهاز وبيتطبّق قبل أول رسم — مفيش وميض أبيض بعد اختياره */
 (function(){try{var t=localStorage.getItem("plh_theme");if(t!=="dark"&&t!=="light")t="light";document.documentElement.setAttribute("data-theme",t);if(t==="dark")document.documentElement.classList.add("plh-dark");}catch(e){}})();
@@ -4622,8 +4622,8 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
     <script type="module">
         import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js';
         import { getAuth, signInWithCustomToken, signOut } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js';
-        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.376';
-        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.376';
+        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.377';
+        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.377';
         /* ===== store switch: ?store=pg -> Supabase, ?store=firestore -> the old path ===== */
         const PLH_STORE = new URLSearchParams(location.search).get("store")
             || localStorage.getItem("plh_store") || "pg";
@@ -4838,7 +4838,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.25.376";
+        const PLH_APP_VERSION = "2026.12.25.377";
 
         /* ===== صور اللاعب والمدرب =====
            الصورة بتتحفظ في مستند اللاعب نفسه (avatar) بحجم صغير جداً، وصورة المدرب
@@ -5726,6 +5726,31 @@ window.plhDebugRole = () => {
             });
         }
 
+        /* v377: حارس الروابط — أي لينك مش ملف موجود جوه التطبيق ما ينقلكش لصفحة 404،
+           وأي لينك خارجي بيتفتح في تاب جديد بدل ما يحل محل التطبيق. */
+        try {
+            const PLH_APP_FILES = ["index.html", "pro-plans.png", "coach_avatar.png", "coach_avatar_small.png",
+                                   "coach_playbook.md", "ProLeagueHub.apk", "update.json", "version.json",
+                                   "map.js", "plh-shim.js", "plh-firestore.js", "manifest.json"];
+            document.addEventListener("click", (e) => {
+                const a = e.target && e.target.closest ? e.target.closest("a[href]") : null;
+                if (!a) return;
+                const href = String(a.getAttribute("href") || "").trim();
+                if (!href || href.charAt(0) === "#" || /^(mailto|tel):/i.test(href)) return;
+                if (/^https?:/i.test(href)) {
+                    if (String(a.target || "") !== "_blank") {
+                        e.preventDefault();
+                        try { window.open(href, "_blank", "noopener"); } catch (_) {}
+                    }
+                    return;
+                }
+                const clean = href.split("?")[0].split("#")[0].replace(/^\.\//, "");
+                if (PLH_APP_FILES.indexOf(clean) < 0) {
+                    e.preventDefault();
+                    try { showToast("الرابط ده مش موجود جوه التطبيق", true); } catch (_) {}
+                }
+            }, true);
+        } catch (e) {}
         window.openLightbox = (src) => {
             if (!src) return;
             $("lightboxImg").src = src;

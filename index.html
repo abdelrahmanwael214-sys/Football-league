@@ -5,10 +5,28 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.25.404">
+    <meta name="plh-build" content="2026.12.25.405">
 <script>
 /* الوضع محفوظ على الجهاز وبيتطبّق قبل أول رسم — مفيش وميض أبيض بعد اختياره */
 (function(){try{var t=localStorage.getItem("plh_theme");if(t!=="dark"&&t!=="light")t="light";document.documentElement.setAttribute("data-theme",t);if(t==="dark")document.documentElement.classList.add("plh-dark");}catch(e){}})();
+</script>
+<script>
+/* v405: PLH_BRIDGE بيتكتب في آخر موديول الداتا بعد await، فالموديولات اللي بعده كانت بتوصل
+   قبله، وكل اللي جوه if (B) كان بيتخطى بالكامل: mkDialog والسوق والكويز والكوتش.
+   الدالة دي بتستنى الشرط بدل ما نتخطاه، وبعد ١٢ ثانية بترجع اللي موجود. */
+window.plhWaitFor = function (test, maxMs) {
+  return new Promise(function (resolve) {
+    var t0 = Date.now(), lim = maxMs || 12000;
+    (function tick() {
+      var v = null;
+      try { v = test(); } catch (e) {}
+      if (v) return resolve(v);
+      if (Date.now() - t0 >= lim) { try { resolve(test() || null); } catch (e) { resolve(null); } return; }
+      setTimeout(tick, 20);
+    })();
+  });
+};
+window.plhWaitBridge = function () { return window.plhWaitFor(function () { return window.PLH_BRIDGE; }); };
 </script>
 
     <meta name="mobile-web-app-capable" content="yes">
@@ -4675,8 +4693,8 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
     <script type="module">
         import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js';
         import { getAuth, signInWithCustomToken, signOut } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js';
-        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.404';
-        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.404';
+        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.405';
+        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.405';
         /* ===== store switch: ?store=pg -> Supabase, ?store=firestore -> the old path ===== */
         const PLH_STORE = new URLSearchParams(location.search).get("store")
             || localStorage.getItem("plh_store") || "pg";
@@ -4891,7 +4909,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.25.404";
+        const PLH_APP_VERSION = "2026.12.25.405";
 
         /* ===== صور اللاعب والمدرب =====
            الصورة بتتحفظ في مستند اللاعب نفسه (avatar) بحجم صغير جداً، وصورة المدرب
@@ -19129,7 +19147,7 @@ window.plhPgApproveOrder = async (orderId) => {
 </script>
 <script type="module">
 /* ===== سوق اللاعبين (البورصة) — محرك الأسعار والفلوس ===== */
-const B = window.PLH_BRIDGE;
+const B = window.PLH_BRIDGE || await window.plhWaitBridge();
 if (B) {
 const { db, collection, doc, getDoc, getDocs, setDoc, updateDoc, deleteDoc, serverTimestamp, increment, query, where, orderBy, limit } = B;
 
@@ -22426,7 +22444,7 @@ window.MKT = {
 </script>
 <script type="module">
 /* ===== كويز الكورة اليومي ===== */
-const QB = window.PLH_BRIDGE;
+const QB = window.PLH_BRIDGE || await window.plhWaitBridge();
 if (QB) {
 /* بنك الأسئلة — ده بنك مؤقت للبناء والاختبار، والملف الحقيقي بيتحط مكانه بنفس الشكل */
 /* QUIZ_BANK_START */
@@ -23500,6 +23518,7 @@ window.QZ = {
 
 <script type="module">
 /* ===== قسم تحكم السوق في لوحة المدير (منفصل تماماً عن صفحة السوق العامة) ===== */
+await window.plhWaitFor(function () { return window.PLH_BRIDGE && window.MKT; });
 const AB = window.PLH_BRIDGE;
 if (AB && window.MKT) {
 const M = window.MKT;
@@ -23965,8 +23984,8 @@ Object.assign(window, {
 
 <script type="module">
 /* ===== المدرب الذكي — الجزء الأول: الحالة، السياق، الكتاب، الردّ ===== */
-(function () {
-  const B = window.PLH_BRIDGE;
+(async function () {
+  const B = window.PLH_BRIDGE || await window.plhWaitBridge();
   if (!B || window.__coachInit) return;
   window.__coachInit = true;
   const db = B.db, doc = B.doc, getDoc = B.getDoc, setDoc = B.setDoc, updateDoc = B.updateDoc, serverTimestamp = B.serverTimestamp;
@@ -28306,7 +28325,7 @@ Object.assign(window, {
 .plh-lk-btn{background:linear-gradient(180deg,#a855f7,#7c3aed);color:#fff;border:none;border-radius:11px;padding:10px 16px;font-size:13px;font-weight:900;box-shadow:0 8px 18px rgba(124,58,237,.4)}
 .plh-rep-btn{margin-top:8px;display:flex;justify-content:center}
 .plh-rep-btn button{display:inline-flex;align-items:center;gap:5px;background:linear-gradient(180deg,#a855f7,#7c3aed);border:none;color:#fff;border-radius:10px;padding:7px 12px;font-size:12px;font-weight:900;box-shadow:0 6px 14px rgba(124,58,237,.35)}
-.plh-opp-btn{display:inline-flex;align-items:center;gap:3px;background:#bfdbfe;border:1px solid #60a5fa;color:#0b1220;border-radius:8px;padding:2px 6px;font-size:11px;font-weight:900;margin-inline-start:5px;line-height:1.5}
+.plh-opp-btn{display:inline-flex;align-items:center;gap:3px;background:#bfdbfe;border:1px solid #60a5fa;color:#0b1220;border-radius:9px;padding:5px 9px;font-size:11.5px;font-weight:900;margin-inline-start:5px;line-height:1.4}
 .plh-ico{display:inline-block;vertical-align:-2px}
 .plh-pro-chip{display:inline-flex;align-items:center;gap:3px;background:linear-gradient(180deg,#fcd34d,#f59e0b);color:#3b1d00;border-radius:7px;padding:1px 8px;font-size:10.5px;font-weight:900;letter-spacing:.5px;box-shadow:0 3px 10px rgba(245,158,11,.35)}
 .plh-prize-line{margin-top:7px;background:rgba(8,13,24,.88);border:1px solid rgba(252,211,77,.75);border-radius:11px;padding:8px 10px;font-size:12.5px;font-weight:900;color:#fde68a;line-height:1.6;box-shadow:0 4px 12px rgba(0,0,0,.25)}
@@ -28611,11 +28630,167 @@ Object.assign(window, {
     try { pl = (playersCache || []).find(function (x) { return x && String(x.id) === v; }); } catch (e) {}
     window.plhOpponentCard(pl && pl.name ? pl.name : v);
   };
+  /* ---------- تحليل اللاعب من جدول الترتيب ----------
+     كل رقم هنا محسوب من مباريات متسجلة فعلاً في التطبيق. مفيش رقم افتراضي،
+     ولو اللاعب لسه ملعبش بنقولها في سطر واحد بدل ما نعرض أصفار كأنها حقيقة.
+     الشاشة بتفتح من غير أي قراءة، إلا سعر السوق لو مش محمّل في الكاش. */
+  function paN(s) { return String(s == null ? "" : s).trim().toLowerCase().replace(/\s+/g, " "); }
+  function paEsc(v) {
+    try { if (typeof window.esc === "function") return window.esc(String(v == null ? "" : v)); } catch (e) {}
+    return String(v == null ? "" : v).replace(/[&<>"]/g, function (c) { return ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]; });
+  }
+  function paMe() {
+    try { if (typeof window.plhGetCurrentPlayerDoc === "function") { var d = window.plhGetCurrentPlayerDoc(); if (d) return d; } } catch (e) {}
+    try { return window.currentUser || null; } catch (e) { return null; }
+  }
+  function paPlayer(name) {
+    var k = paN(name), list = [];
+    try { list = window.playersCache || []; } catch (e) { list = []; }
+    for (var i = 0; i < list.length; i++) {
+      var p = list[i];
+      if (p && (paN(p.id) === k || paN(p.name) === k)) return p;
+    }
+    return null;
+  }
+  function paDone() {
+    var out = [];
+    try { out = (window.matchesCache || []).filter(function (m) { return m && String(m.status || "") === "completed"; }); } catch (e) { out = []; }
+    return out;
+  }
+  function paStats(name) {
+    var k = paN(name), o = { p: 0, w: 0, d: 0, l: 0, gf: 0, ga: 0, cs: 0 };
+    paDone().forEach(function (m) {
+      var home = paN(m.homeName) === k, away = paN(m.awayName) === k;
+      if (!home && !away) return;
+      var hg = Number(m.homeGoals) || 0, ag = Number(m.awayGoals) || 0;
+      var my = home ? hg : ag, op = home ? ag : hg;
+      o.p++; o.gf += my; o.ga += op; if (op === 0) o.cs++;
+      if (my > op) o.w++; else if (my < op) o.l++; else o.d++;
+    });
+    return o;
+  }
+  function paH2H(mine, theirs) {
+    var ka = paN(mine), kb = paN(theirs), o = { n: 0, myW: 0, thW: 0, dr: 0, myG: 0, thG: 0 };
+    if (!ka || !kb || ka === kb) return o;
+    paDone().forEach(function (m) {
+      var h = paN(m.homeName), w = paN(m.awayName);
+      var meHome = (h === ka && w === kb), meAway = (h === kb && w === ka);
+      if (!meHome && !meAway) return;
+      var hg = Number(m.homeGoals) || 0, ag = Number(m.awayGoals) || 0;
+      var mg = meHome ? hg : ag, tg = meHome ? ag : hg;
+      o.n++; o.myG += mg; o.thG += tg;
+      if (mg > tg) o.myW++; else if (tg > mg) o.thW++; else o.dr++;
+    });
+    return o;
+  }
+  function paMoney(n) { return (Math.round((Number(n) || 0) * 100) / 100).toFixed(2); }
+  function paCachedPrice(pid) {
+    try {
+      var S = (window.MKT && window.MKT.S) || null;
+      if (!S || !S.prices) return null;
+      var st = S.prices[pid] || S.prices[String(pid)] || null;
+      if (st && Number(st.price) > 0) return st;
+    } catch (e) {}
+    return null;
+  }
+  function paPriceHTML(st) {
+    /* dir=ltr على الرقم: السعر والنسبة والعلامة كانوا بيتقلبوا مع اتجاه الصفحة */
+    var wrap = function (color, inner) { return '<b dir="ltr" style="unicode-bidi:isolate;display:inline-block;color:' + color + '">' + inner + '</b>'; };
+    if (!st) return '<b style="color:#94a3b8">مش محمّل دلوقتي</b>';
+    var cur = Number(st.price), ref = Number(st.dayOpen || st.prevClose || 0);
+    if (!(cur > 0)) return '<b style="color:#94a3b8">مش محمّل دلوقتي</b>';
+    var txt = paMoney(cur);
+    if (ref > 0) {
+      var d = cur - ref, pct = Math.abs((d / ref) * 100);
+      if (d > 0) return wrap('#34d399', txt + ' ▲ ' + pct.toFixed(1) + '%');
+      if (d < 0) return wrap('#f87171', txt + ' ▼ ' + pct.toFixed(1) + '%');
+      return wrap('#fcd34d', txt + ' • 0.0%');
+    }
+    return wrap('#fcd34d', txt);
+  }
+  function paRow(label, valueHTML) {
+    return '<div class="plh-ir-row"><span>' + paEsc(label) + '</span>' + valueHTML + '</div>';
+  }
+  window.plhAnalysisHTML = function (name, viewerName) {
+    var pl = paPlayer(name);
+    var disp = (pl && pl.name) || String(name || "");
+    var st = paStats(disp);
+    var pid = (pl && pl.id) || String(name || "");
+    var pts = (pl && pl.points != null && isFinite(Number(pl.points))) ? Number(pl.points) : null;
+    var head = '<div class="plh-ir"><div class="plh-ir-h">تحليل اللاعب</div>' +
+      '<div class="plh-ir-sub">' + paEsc(disp) + (pl ? '' : ' — مش لاقي حسابه في القايمة') + '</div>';
+    var rows = '';
+    if (st.p === 0) {
+      rows += '<div class="plh-ir-note" style="margin-top:0">لسه مفيش ماتشات متسجلة لـ' + paEsc(disp) + ' — أول ماتش رسمي هيبدأ الأرقام.</div>';
+    } else {
+      rows += paRow('ماتشات خلصت', '<b>' + st.p + '</b>');
+      rows += paRow('فوز', '<b style="color:#34d399">' + st.w + '</b>');
+      rows += paRow('تعادل', '<b>' + st.d + '</b>');
+      rows += paRow('خسارة', '<b style="color:#f87171">' + st.l + '</b>');
+      rows += paRow('أهدافه', '<b>' + st.gf + '</b>');
+      rows += paRow('عليه', '<b>' + st.ga + '</b>');
+      rows += paRow('شباك نظيفة', '<b>' + st.cs + '</b>');
+    }
+    if (pts !== null) rows += paRow('نقاطه', '<b>' + pts + '</b>');
+    rows += '<div id="paPriceRow"><div class="plh-ir-row"><span>سعره في السوق</span>' + paPriceHTML(paCachedPrice(pid)) + '</div></div>';
+    var mine = paMe();
+    var meName = mine ? String(mine.name || "") : String(viewerName || "");
+    if (meName && paN(meName) !== paN(disp)) {
+      var h = paH2H(meName, disp);
+      rows += '<div class="plh-ir-note" style="margin-bottom:2px">بينك وبينه</div>';
+      if (h.n === 0) {
+        rows += '<div class="plh-ir-note" style="margin-top:0">مفيش ماتش بينكم لسه.</div>';
+      } else {
+        rows += paRow('ماتشات بينكم', '<b>' + h.n + '</b>');
+        rows += paRow('فوزك', '<b style="color:#34d399">' + h.myW + '</b>');
+        rows += paRow('تعادل', '<b>' + h.dr + '</b>');
+        rows += paRow('فوزه', '<b style="color:#f87171">' + h.thW + '</b>');
+        rows += paRow('أهدافك', '<b>' + h.myG + '</b>');
+        rows += paRow('أهدافه', '<b>' + h.thG + '</b>');
+      }
+    }
+    return head + rows + '</div>';
+  };
+  window.plhAnalysisClose = function () {
+    var fb = document.getElementById("plhAnaBg");
+    if (fb) { fb.remove(); return; }
+    try { if (typeof window.mkDialogClose === "function") window.mkDialogClose(); } catch (e) {}
+  };
+  window.plhPlayerAnalysis = function (name) {
+    if (!paN(name)) return;
+    var body = window.plhAnalysisHTML(name, "") +
+      '<div class="mk-dlg-actions"><button class="mk-btn mk-btn-ghost" type="button" onclick="plhAnalysisClose()">إغلاق</button></div>';
+    if (typeof window.mkDialog === "function") window.mkDialog(body);
+    else {
+      var bg = document.createElement("div");
+      bg.id = "plhAnaBg";
+      bg.className = "mk-dlg-bg";
+      bg.innerHTML = '<div class="mk-dlg" role="dialog" aria-modal="true">' + body + '</div>';
+      bg.addEventListener("click", function (e) { if (e.target === bg) window.plhAnalysisClose(); });
+      document.body.appendChild(bg);
+    }
+    /* السعر لو مش في الكاش: قراءة واحدة للاعب ده بس، والشاشة مفتوحة بالفعل */
+    var pl = paPlayer(name);
+    var pid = String((pl && pl.id) || name);
+    if (paCachedPrice(pid)) return;
+    var B = window.PLH_BRIDGE;
+    if (!B || !B.getDoc || !B.doc || !B.db) return;
+    try {
+      Promise.resolve(B.getDoc(B.doc(B.db, "market_prices", pid))).then(function (snap) {
+        var ok = false, d = null;
+        try { ok = !!(snap && (typeof snap.exists === "function" ? snap.exists() : snap.exists)); } catch (e) { ok = false; }
+        try { if (ok && snap.data) d = snap.data() || null; } catch (e) { d = null; }
+        var box = document.getElementById("paPriceRow");
+        if (!box) return;
+        box.innerHTML = '<div class="plh-ir-row"><span>' + paEsc("سعره في السوق") + '</span>' + paPriceHTML(d && Number(d.price) > 0 ? d : null) + '</div>';
+      }).catch(function () {});
+    } catch (e) {}
+  };
   window.plhOppBtn = function (name) {
     try {
       var p = meDoc();
       if (!p || !nm(name) || nk(name) === nk(p.name)) return "";
-      return '<button class="plh-opp-btn" type="button" onclick="plhOpponentCard(\'' + escJs(String(name)) + '\')" title="تحليل الخصم">' + ICO.search(12) + 'تحليل</button>';
+      return '<button class="plh-opp-btn" type="button" onclick="plhPlayerAnalysis(\'' + escJs(String(name)) + '\')" title="تحليل اللاعب">' + ICO.search(12) + 'تحليل</button>';
     } catch (e) { return ""; }
   };
 

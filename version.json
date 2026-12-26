@@ -1,7 +1,7 @@
 {
-  "version": "2026.12.25.404",
-  "build": "2026.12.25.404",
-  "built": "2026-12-26T08:51:43Z",
-  "note": "Notifications now store their type in the kind column (page writes it, DB trigger fills it); event kinds normalised to cup/clip/pack/match/market/points.",
-  "at": "2026-12-26T08:51:43.514038Z"
+  "version": "2026.12.25.405",
+  "build": "2026.12.25.405",
+  "built": "2026-12-26T09:05:00Z",
+  "note": "Dialog/market/quiz/coach modules wait for the data bridge instead of being skipped; ranking row «تحليل» opens a real per-player analysis panel.",
+  "at": "2026-12-26T09:05:00.000000Z"
 }

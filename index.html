@@ -5,7 +5,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.25.475">
+    <meta name="plh-build" content="2026.12.25.476">
 <script>
 /* الوضع محفوظ على الجهاز وبيتطبّق قبل أول رسم — مفيش وميض أبيض بعد اختياره */
 (function(){try{var t=localStorage.getItem("plh_theme");if(t!=="dark"&&t!=="light")t="light";document.documentElement.setAttribute("data-theme",t);if(t==="dark")document.documentElement.classList.add("plh-dark");}catch(e){}})();
@@ -4802,8 +4802,8 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
     <script type="module">
         import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js';
         import { getAuth, signInWithCustomToken, signOut } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js';
-        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.475';
-        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.475';
+        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.476';
+        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.476';
         try { window.__PLH_MODULE_OK = true; } catch (e) {}
         /* ===== store switch: ?store=pg -> Supabase, ?store=firestore -> the old path ===== */
         const PLH_STORE = new URLSearchParams(location.search).get("store")
@@ -5019,7 +5019,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.25.475";
+        const PLH_APP_VERSION = "2026.12.25.476";
 
         /* ===== صور اللاعب والمدرب =====
            الصورة بتتحفظ في مستند اللاعب نفسه (avatar) بحجم صغير جداً، وصورة المدرب
@@ -10431,7 +10431,7 @@ window.renderRRAdmin = renderRRAdmin;
                         ${wager > 0 ? `<span class="badge badge-gold">⚔️ تحدي ${wager * 2} نقطة</span>` : ""}
                         ${m.isPeak ? `<span class="badge badge-peak">⭐ ماتش القمة (2x)</span>` : ""}
                         ${isClasicoMatch(m) ? `<span class="badge badge-clasico">🔥 كلاسيكو</span>` : ""}
-                        ${isDone ? (m.isWalkover ? `<span class="badge badge-gold">فوز اعتباري</span>` : hasP ? `<span class="badge badge-gold">ترجيح 🥅</span>` : `<span class="badge badge-emerald">مكتملة</span>`) : ""}
+                        ${isDone ? (m.isWalkover ? `<span class="badge badge-gold">فوز اعتباري</span>` : hasP ? `<span class="badge badge-gold">ترجيح 🥅</span>` : "") : ""}
                     </div>`;
 
                 if (!isDone) {
@@ -10801,6 +10801,10 @@ window.renderRRAdmin = renderRRAdmin;
             }
             /* v459: البوكس يتقفل بعد الحفظ، وإلا القايمة تفضل موقوفة عن الرسم */
             try { if (typeof window.toggleEdit === "function") window.toggleEdit(matchId, false); } catch (e) {}
+            /* v476: الجدول والشجرة بيترسموا في نفس اللحظة بعد الحفظ — مش مستنيين الـ ٥ ثواني بتوع القراءة */
+            try { if (typeof plhSigs !== "undefined") { plhSigs = {}; } } catch (e) {}
+            try { if (typeof scheduleFullRender === "function") scheduleFullRender(); } catch (e) {}
+            try { if (typeof renderStandings === "function") renderStandings(); } catch (e) {}
             showToast(isEdit ? "تم تعديل النتيجة وإعادة حساب الجداول في ثانية!" : "تم اعتماد النتيجة وتحديث الجداول وقاعة الأساطير!");
             return { ok: true, matchId, hg, ag, penHome, penAway, winner: winnerName };
         };
@@ -21164,21 +21168,26 @@ async function mkExecuteBuy(req) {
     /* مفتاح التنفيذ: الطلب نفسه. تاني مرة مش بتدفع حاجة */
     const claimed = await mkClaim(`buy_${req.id}`, { kind: "buy", requestId: req.id, playerId: sellerId, investorId: buyerId, pct, gross: cost });
     if (!claimed) { B.showToast("الطلب ده اتنفذ قبل كده — مفيش دفع تاني", true); return false; }
-    await B.adjustPoints(buyerId, req.investorName, -cost, `شراء ${pct}% من ${pl.name}`, false);
-    await B.adjustPoints(sellerId, pl.name, cost, `بيع حصة ${pct}% لـ ${req.investorName}`, false);
+    /* v476: الحسابين والكتابات المستقلة بتمشي مع بعض — الطلب كان بياخد ١٨ ثانية ورا بعضها */
+    await Promise.all([
+        B.adjustPoints(buyerId, req.investorName, -cost, `شراء ${pct}% من ${pl.name}`, false),
+        B.adjustPoints(sellerId, pl.name, cost, `بيع حصة ${pct}% لـ ${req.investorName}`, false)
+    ]);
     const hId = `${sellerId}__${buyerId}`;
     const cur = S.holdings.find(h => h.id === hId) || { id: hId, playerId: sellerId, investorId: buyerId, investorName: req.investorName, pct: 0, cost: 0 };
     cur.pct = r2(Number(cur.pct || 0) + pct);
     cur.cost = r2(Number(cur.cost || 0) + cost);
     S.holdings = S.holdings.filter(h => h.id !== hId).concat([cur]);
-    await setDoc(doc(db, "market_holdings", hId), { playerId: sellerId, investorId: buyerId, investorName: req.investorName, pct: cur.pct, cost: cur.cost, updatedAt: serverTimestamp() }, { merge: true });
-    await mkApplyDemand(sellerId, pct, +1);
     const trRef = doc(collection(db, "market_trades"));
     const trRow = {
         type: "buy", playerId: sellerId, playerName: pl.name, investorId: buyerId, investorName: req.investorName,
         pct, price: req.price, gross: cost, at: Date.now(), createdAt: serverTimestamp()
     };
-    await setDoc(trRef, trRow);
+    await Promise.all([
+        setDoc(doc(db, "market_holdings", hId), { playerId: sellerId, investorId: buyerId, investorName: req.investorName, pct: cur.pct, cost: cur.cost, updatedAt: serverTimestamp() }, { merge: true }),
+        mkApplyDemand(sellerId, pct, +1),
+        setDoc(trRef, trRow)
+    ]);
     S.trades = [Object.assign({ id: trRef.id }, trRow)].concat(S.trades);
     return true;
 }
@@ -21239,26 +21248,49 @@ async function mkMaybeExecute(req) {
     B.showToast(`اتنفذ: ${req.investorName} اشترى ${req.pct}% من ${req.playerName}`);
     return true;
 }
+function mkWithTimeout(p, ms, label) {
+    /* v476: مهلة واضحة — الشبكة لما تتعلّق، الزرار بيقول إن فيه مشكلة بدل ما يفضل معلق للأبد */
+    return Promise.race([
+        Promise.resolve(p),
+        new Promise((_, rej) => setTimeout(() => { const e = new Error("timeout:" + (label || "")); e.mkTimeout = true; rej(e); }, ms || 20000))
+    ]);
+}
+function mkMarkBusy(id, decision) {
+    try {
+        const r = (S.requests || []).find(x => x && x.id === id);
+        if (r) r._busy = decision || "";
+        if (window.mkAdminRender) window.mkAdminRender();
+    } catch (e) {}
+}
 async function mkAdminDecide(reqId, decision) {
-    /* v312: buy and sell are open on the new database — the guard stays only for the auction lock */
+    /* v476: قرار المدير بيتنفذ بمهلة، والزرار بيعرض إنه شغال، وأي فشل بيطلع رسالة عربي واضحة */
     const req = (S.requests || []).find(x => x.id === reqId);
     if (!req || req.status !== "pending") return B.showToast("الطلب مش موجود", true);
     if (req.type === "buyback") return B.showToast("ده طلب شراء رجوع — المستثمر هو اللي بيوافق، وانت تقدر توقفه", true);
-    req.adminDecision = decision === "rejected" ? "rejected" : "approved";
+    const approved = decision !== "rejected";
+    req.adminDecision = approved ? "approved" : "rejected";
     try {
-        await setDoc(doc(db, "market_requests", reqId), {
-            adminDecision: req.adminDecision, adminDecidedAt: Date.now(), adminDecidedBy: B.user ? B.user.id : ""
-        }, { merge: true });
-        if (req.adminDecision === "rejected") {
+        if (!approved) {
+            /* رفض: كتابة واحدة فيها القرار والحالة مع بعض — كانوا كتابتين ورا بعض */
+            await mkWithTimeout(setDoc(doc(db, "market_requests", reqId), {
+                adminDecision: "rejected", adminDecidedAt: Date.now(), adminDecidedBy: B.user ? B.user.id : "", status: "rejected"
+            }, { merge: true }), 20000, "الرفض");
             req.status = "rejected";
-            await setDoc(doc(db, "market_requests", reqId), { status: "rejected" }, { merge: true });
             B.showToast("الطلب اترفض");
+            try { await B.pushNotification("market", `🚫 طلب استثمار اترفض`, `${req.investorName} عايز ${req.pct}% من ${req.playerName} — المدير رفض الطلب`); } catch (e) {}
         } else {
+            await mkWithTimeout(setDoc(doc(db, "market_requests", reqId), {
+                adminDecision: "approved", adminDecidedAt: Date.now(), adminDecidedBy: B.user ? B.user.id : ""
+            }, { merge: true }), 20000, "الموافقة");
             /* موافقته لوحده بتنفّذ — مش بنستنى رد اللاعب */
             try { await B.pushNotification("market", `📥 طلب استثمار في ${req.playerName}`, `${req.investorName} عايز ${req.pct}% — موافقة المدير نافذة`); } catch (e) {}
             await mkMaybeExecute(req);
         }
-    } catch (e) { console.warn("admin decide", e); B.showToast("الموافقة ماحصلتش", true); }
+    } catch (e) {
+        console.warn("admin decide", e);
+        if (e && e.mkTimeout) B.showToast("التنفيذ اتأخر عن الرد — اضغط تاني، والطلب محمي من الدفع المكرر", true);
+        else B.showToast(approved ? "الموافقة ماحصلتش — جرّب تاني" : "الرفض ماحصلش — جرّب تاني", true);
+    }
     mkRender();
     try { if (window.mkAdminRender) window.mkAdminRender(); } catch (e) {}
 }
@@ -24855,9 +24887,10 @@ function mkAdminRenderInner() {
                     <div class="mk-admin-name mk-say"><span class="mk-who-buy">${esc2(r.investorName || r.investorId)}</span> عايز يشتري <b>${r.pct}%</b> من أسهم <span class="mk-who-sell">${esc2(r.playerName || r.playerId)}</span> بـ <b>${money2(r.price)}</b> نقطة</div>
                     <div class="mk-admin-holders">لو وافقت: هيتخصم من ${esc2(r.investorName || r.investorId)} <b>${money2(r.cost)}</b> نقطة، وتبقى معاه ${r.pct}% من أسهم ${esc2(r.playerName || r.playerId)} • اللاعب: ${r.playerDecision === "approved" ? "✅ وافق" : r.playerDecision === "refused" ? "🚫 رفض (قرارك هو النافذ)" : "⏳ لسه ما ردش"} • موافقتك بتنفذ</div>
                     <div class="mk-admin-actions">
-                        <button class="mk-mini" type="button" style="background:#065f46;border-color:#10b981;color:#d1fae5;" onclick="mkAdminApproveReq('${esc2(r.id)}')">موافقة</button>
-                        <button class="mk-mini" type="button" style="background:#7f1d1d;border-color:#ef4444;color:#fee2e2;" onclick="mkAdminRejectReq('${esc2(r.id)}')">رفض</button>
+                        <button class="mk-mini" type="button" style="background:#065f46;border-color:#10b981;color:#d1fae5;" ${r._busy ? "disabled" : ""} onclick="mkAdminApproveReq('${esc2(r.id)}')">${r._busy === "approved" ? "⏳ بينفذ…" : "موافقة"}</button>
+                        <button class="mk-mini" type="button" style="background:#7f1d1d;border-color:#ef4444;color:#fee2e2;" ${r._busy ? "disabled" : ""} onclick="mkAdminRejectReq('${esc2(r.id)}')">${r._busy === "rejected" ? "⏳ بيترفض…" : "رفض"}</button>
                     </div>
+                    ${r._busy ? `<div class="mk-admin-holders" style="color:#fcd34d;">⏳ بننفذ قرارك — استنى ثانية، الصفحة هتتحدث لوحدها.</div>` : ""}
                 </div>`).join("") : `<div class="mk-admin-holders">مفيش طلبات مستنية</div>`}
             </div>`;
         })()}
@@ -25150,15 +25183,26 @@ async function mkAdminReverse(id) {
     await M.reverseTrade(id);
     mkAdminRender();
 }
+const mkDecideBusy = new Set();
 async function mkAdminApproveReq(id) {
     if (!AB.isAdmin()) return;
-    await M.approveRequest(id);
-    mkAdminRender();
+    if (mkDecideBusy.has(id)) return;
+    mkDecideBusy.add(id);
+    mkMarkBusy(id, "approved");
+    B.showToast("بينفذ الموافقة…");
+    try { await M.approveRequest(id); }
+    catch (e) { console.warn("approve", e); B.showToast("الموافقة ماحصلتش — جرّب تاني", true); }
+    finally { mkDecideBusy.delete(id); mkMarkBusy(id, ""); try { mkAdminRender(); } catch (e) {} }
 }
 async function mkAdminRejectReq(id) {
     if (!AB.isAdmin()) return;
-    await M.rejectRequest(id);
-    mkAdminRender();
+    if (mkDecideBusy.has(id)) return;
+    mkDecideBusy.add(id);
+    mkMarkBusy(id, "rejected");
+    B.showToast("بيترفض…");
+    try { await M.rejectRequest(id); }
+    catch (e) { console.warn("reject", e); B.showToast("الرفض ماحصلش — جرّب تاني", true); }
+    finally { mkDecideBusy.delete(id); mkMarkBusy(id, ""); try { mkAdminRender(); } catch (e) {} }
 }
 
 Object.assign(window, {

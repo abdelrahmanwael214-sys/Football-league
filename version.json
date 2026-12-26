@@ -1,7 +1,7 @@
 {
-  "version": "2026.12.25.430",
-  "build": "2026.12.25.430",
-  "built": "2026-12-26T17:27:41Z",
-  "note": "Members table cells show the plain number (no ellipsis) and usernames render LTR as @name.",
-  "at": "2026-12-26T17:27:41.000000Z"
+  "version": "2026.12.25.431",
+  "build": "2026.12.25.431",
+  "built": "2026-12-26T17:29:47Z",
+  "note": "A quiz attempt with zero answers is never finalised as a 0/20 result: it is dropped and the round goes back to «لسه مابدأتش — ابدأ الكويز».",
+  "at": "2026-12-26T17:29:47.000000Z"
 }

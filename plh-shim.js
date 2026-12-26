@@ -335,7 +335,7 @@ const wrap = (name, d) => ({ id: d.id, data: () => d.data, exists: () => true, r
 
 export async function getDocs(ref) {
   const name = ref.__col;
-  if (CFG.fsOnly.includes(name) && CFG.fs) return CFG.fs.getDocs(ref);
+  if (CFG.fsOnly.includes(name) && CFG.fs) return CFG.fs.getDocs(CFG.fs.collection(CFG.fs.getFirestore(), name));   /* v388: مرجع الشيم مايتسلمش للـ SDK */
   const spec = specOf(name);
   if (!spec) { if (CFG.sinkUnmapped) return sinkRead(name); throw new Error('plh-shim: no table for collection ' + name); }
   const { parts, order, lim } = filtersFor(name, spec, ref);
@@ -491,7 +491,7 @@ export async function setDoc(ref, data, opts) {
   const spec = specOf(name);
   if (!spec) { if (CFG.sinkUnmapped) { CFG.log('write to ' + name + ' ignored (no table)'); return null; } throw new Error('plh-shim: no table for collection ' + name); }
   const r = await put(name, spec, ref.id, data || {}, { merge: !!(opts && opts.merge) });
-  shadowWrite(name, (fs) => fs.setDoc(fs.doc(fs.getFirestore(), name, ref.id), data, opts));
+  shadowWrite(name, (fs) => fs.setDoc(fs.doc(fs.getFirestore(), name, ref.id), fsValue(data || {}), opts));
   return r;
 }
 
@@ -502,7 +502,7 @@ export async function updateDoc(ref, patch) {
   const spec = specOf(name);
   if (!spec) { if (CFG.sinkUnmapped) { CFG.log('write to ' + name + ' ignored (no table)'); return null; } throw new Error('plh-shim: no table for collection ' + name); }
   const r = await put(name, spec, ref.id, patch || {}, { merge: true });
-  shadowWrite(name, (fs) => fs.updateDoc(fs.doc(fs.getFirestore(), name, ref.id), patch));
+  shadowWrite(name, (fs) => fs.updateDoc(fs.doc(fs.getFirestore(), name, ref.id), fsValue(patch || {})));
   return r;
 }
 
@@ -518,7 +518,7 @@ export async function addDoc(ref, data) {
   if (!spec) { if (CFG.sinkUnmapped) { CFG.log('write to ' + name + ' ignored (no table)'); return null; } throw new Error('plh-shim: no table for collection ' + name); }
   const id = newId();
   const r = await put(name, spec, id, data || {}, { merge: false });
-  shadowWrite(name, (fs) => fs.addDoc(fs.collection(fs.getFirestore(), name), data));
+  shadowWrite(name, (fs) => fs.addDoc(fs.collection(fs.getFirestore(), name), fsValue(data || {})));
   return r;
 }
 
@@ -575,7 +575,10 @@ async function tick() {
 
 export function onSnapshot(ref, cb, errCb) {
   const name = ref.__col;
-  if (CFG.fsOnly.includes(name) && CFG.fs) return CFG.fs.onSnapshot(ref, cb, errCb);
+  if (CFG.fsOnly.includes(name) && CFG.fs) {
+    const target = (ref && ref.type === 'doc') ? fsRef(name, ref.id) : CFG.fs.collection(CFG.fs.getFirestore(), name);
+    return CFG.fs.onSnapshot(target, cb, errCb);      /* v388: نفس الحكاية — مرجع حقيقي مش مرجع الشيم */
+  }
   const l = { ref, cb, err: errCb, name, last: null, isDoc: ref.type === 'doc' };
   listeners.add(l);
   const fetchOne = () => (l.isDoc ? getDoc(ref) : getDocs(ref));

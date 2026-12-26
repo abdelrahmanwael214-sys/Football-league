@@ -1,7 +1,7 @@
 {
-  "version": "2026.12.25.387",
-  "build": "2026.12.25.387",
-  "built": "2026-12-26T06:52:47Z",
-  "note": "Maintenance screen behind maintenance.json (fails open: missing file, error or timeout leaves the app running normally).",
-  "at": "2026-12-26T06:52:47.440303Z"
+  "version": "2026.12.25.388",
+  "build": "2026.12.25.388",
+  "built": "2026-12-26T06:57:10Z",
+  "note": "Reopen build: maintenance flag removed. Shim: fsOnly getDocs/onSnapshot now build real SDK refs (the last path that could throw \"Expected type 'ta'\"), and shadow writes send SDK-safe values.",
+  "at": "2026-12-26T06:57:10.223163Z"
 }

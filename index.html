@@ -5,7 +5,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.25.384">
+    <meta name="plh-build" content="2026.12.25.385">
 <script>
 /* الوضع محفوظ على الجهاز وبيتطبّق قبل أول رسم — مفيش وميض أبيض بعد اختياره */
 (function(){try{var t=localStorage.getItem("plh_theme");if(t!=="dark"&&t!=="light")t="light";document.documentElement.setAttribute("data-theme",t);if(t==="dark")document.documentElement.classList.add("plh-dark");}catch(e){}})();
@@ -4622,8 +4622,8 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
     <script type="module">
         import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js';
         import { getAuth, signInWithCustomToken, signOut } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js';
-        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.384';
-        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.384';
+        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.385';
+        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.385';
         /* ===== store switch: ?store=pg -> Supabase, ?store=firestore -> the old path ===== */
         const PLH_STORE = new URLSearchParams(location.search).get("store")
             || localStorage.getItem("plh_store") || "pg";
@@ -4838,7 +4838,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.25.384";
+        const PLH_APP_VERSION = "2026.12.25.385";
 
         /* ===== صور اللاعب والمدرب =====
            الصورة بتتحفظ في مستند اللاعب نفسه (avatar) بحجم صغير جداً، وصورة المدرب
@@ -6060,29 +6060,10 @@ window.plhDebugRole = () => {
             try { switchSec("homeSec"); } catch (e) {}
         };
         /* زرار «رجوع» ظاهر في كل شاشة غير الرئيسية — نفس شكل زرار الديالوج */
-        window.plhBackPill = (secId) => {
-            try {
-                let b = document.getElementById("plhBackPill");
-                const sec = document.getElementById(secId || "");
-                const home = (secId || "homeSec") === "homeSec";
-                /* v378: الزرار بيقعد جوه الشاشة في أولها — مش طاير فوق المحتوى.
-                   ولو الشاشة عندها رجوع في هيدرها أصلاً، مش بنحط واحد تاني. */
-                if (home || !sec || sec.querySelector(".mk-back, .plh-has-back")) { if (b) b.remove(); return; }
-                if (!b) {
-                    b = document.createElement("button");
-                    b.id = "plhBackPill";
-                    b.type = "button";
-                    b.className = "plh-back-pill";
-                    b.setAttribute("aria-label", "رجوع");
-                    b.innerHTML = '<span class="plh-back-x">✕</span><span>رجوع</span>';
-                    b.addEventListener("click", () => { try { window.plhGoBack(); } catch (e) {} });
-                }
-                /* v380: مكانه في صف الهيدر نفسه، جنب زرار القائمة — مش فوق المحتوى ولا في النص */
-                const bar = document.querySelector("header.topbar") || document.querySelector("header");
-                const drawerBtn = document.getElementById("openDrawer");
-                if (bar && drawerBtn) { if (b.parentElement !== bar || b.previousElementSibling !== drawerBtn) bar.insertBefore(b, drawerBtn.nextSibling); }
-                b.style.display = "inline-flex";
-            } catch (e) {}
+        /* v385: مفيش زرار «رجوع» ظاهر في الشاشات العادية — البوتوم ناف هي المخرج،
+           والرجوع في أندرويد شغّال زي ما هو. الزرار باقي بس في الديالوجات والطبقات اللي بتغطي الناف. */
+        window.plhBackPill = () => {
+            try { const b = document.getElementById("plhBackPill"); if (b) b.remove(); } catch (e) {}
         };
         /* زر الرجوع في أندرويد: يرجع خطوة جوه التطبيق، وميقفلش غير من الرئيسية */
         var plhNavStack = [{ sec: "homeSec", comp: null }];

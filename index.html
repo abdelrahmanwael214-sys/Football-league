@@ -5,7 +5,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.25.429">
+    <meta name="plh-build" content="2026.12.25.430">
 <script>
 /* الوضع محفوظ على الجهاز وبيتطبّق قبل أول رسم — مفيش وميض أبيض بعد اختياره */
 (function(){try{var t=localStorage.getItem("plh_theme");if(t!=="dark"&&t!=="light")t="light";document.documentElement.setAttribute("data-theme",t);if(t==="dark")document.documentElement.classList.add("plh-dark");}catch(e){}})();
@@ -3265,6 +3265,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
 .plh-wallet-table .team-cell { min-width: 0; justify-content: flex-start; }
 .plh-wallet-table .plh-nm-top { font-size: 11.5px; white-space: normal; overflow: visible; text-overflow: clip; }
 .plh-wallet-table td > .badge { vertical-align: middle; }
+.plh-wallet-table .plh-nm-sub { direction: ltr; unicode-bidi: isolate; display: inline-block; }
 .table-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; }
 .plh-wallet-table .btn-sm { padding: 3px 7px; font-size: 11px; }
 .plh-wallet-table .plh-nm, .plh-wallet-table .plh-nm-top, .plh-wallet-table .plh-nm-sub { max-width: 100%; }
@@ -4708,8 +4709,8 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
     <script type="module">
         import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js';
         import { getAuth, signInWithCustomToken, signOut } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js';
-        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.429';
-        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.429';
+        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.430';
+        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.430';
         /* ===== store switch: ?store=pg -> Supabase, ?store=firestore -> the old path ===== */
         const PLH_STORE = new URLSearchParams(location.search).get("store")
             || localStorage.getItem("plh_store") || "pg";
@@ -4924,7 +4925,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.25.429";
+        const PLH_APP_VERSION = "2026.12.25.430";
 
         /* ===== صور اللاعب والمدرب =====
            الصورة بتتحفظ في مستند اللاعب نفسه (avatar) بحجم صغير جداً، وصورة المدرب
@@ -11799,8 +11800,8 @@ window.renderRRAdmin = renderRRAdmin;
                 <tr>
                     <td><div class="rank ${i<3 ? "rank-"+(i+1) : ""}">${i+1}</div></td>
                     <td><div class="team-cell">${crestHTML(p.name || p.username || p.id)}${plhNameBlock(p.name || p.username || p.id, p.username)}</div></td>
-                    <td><span class="badge badge-gold">${p.points || 0} نقطة</span></td>
-                    <td><span class="badge badge-emerald">${p.trophies || 0} 🏆</span></td>
+                    <td><span class="badge badge-gold" style="font-variant-numeric:tabular-nums;">${p.points || 0}</span></td>
+                    <td><span class="badge badge-emerald">${p.trophies || 0}</span></td>
                     ${admin ? `<td>${p.id === ADMIN_ID ? `<span class="badge badge-purple">المدير</span>` : `<button class="btn btn-danger btn-sm" onclick="deletePlayerForever('${p.id}')">حذف</button>`}</td>` : ""}
                 </tr>`).join("");
         }

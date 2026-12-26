@@ -1,7 +1,7 @@
 {
-  "version": "2026.12.25.429",
-  "build": "2026.12.25.429",
-  "built": "2026-12-26T17:25:59Z",
-  "note": "Members table header fits at 360dp: plain «البطولات» header and a wider trophies column.",
-  "at": "2026-12-26T17:25:59.000000Z"
+  "version": "2026.12.25.430",
+  "build": "2026.12.25.430",
+  "built": "2026-12-26T17:27:41Z",
+  "note": "Members table cells show the plain number (no ellipsis) and usernames render LTR as @name.",
+  "at": "2026-12-26T17:27:41.000000Z"
 }

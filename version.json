@@ -1,7 +1,7 @@
 {
-  "version": "2026.12.25.446",
-  "build": "2026.12.25.446",
-  "built": "2026-12-26T19:38:00Z",
-  "note": "Build 446: the app name on the entry screen was drawn in the page's dark text colour on a dark background - now white (Pro League) with the Arabic name in gold.",
-  "at": "2026-12-26T19:38:00Z"
+  "version": "2026.12.25.447",
+  "build": "2026.12.25.447",
+  "built": "2026-12-26T19:40:00Z",
+  "note": "Build 447: the entry screen logo is now the artwork embedded in the page itself (no file request, no substitute image); the drawn fallback is gone.",
+  "at": "2026-12-26T19:40:00Z"
 }

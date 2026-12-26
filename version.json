@@ -1,7 +1,7 @@
 {
-  "version": "2026.12.25.433",
-  "build": "2026.12.25.433",
-  "built": "2026-12-26T17:50:25Z",
-  "note": "Build 433: named Arabic errors everywhere (no generic message), archived instead of deleted notifications/join requests, maintenance screen lifts itself, score dialog reads home:away, market request no longer reports failure after a successful write, notification dot clears on open.",
-  "at": "2026-12-26T17:50:25Z"
+  "version": "2026.12.25.434",
+  "build": "2026.12.25.434",
+  "built": "2026-12-26T17:54:08Z",
+  "note": "Build 434: clips tell the truth when the video bytes are not on the server, and a new clip can no longer be saved unless its media actually landed (chunk read-back and inline read-back).",
+  "at": "2026-12-26T17:54:08Z"
 }

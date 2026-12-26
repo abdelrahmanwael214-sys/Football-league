@@ -5,7 +5,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.25.433">
+    <meta name="plh-build" content="2026.12.25.434">
 <script>
 /* الوضع محفوظ على الجهاز وبيتطبّق قبل أول رسم — مفيش وميض أبيض بعد اختياره */
 (function(){try{var t=localStorage.getItem("plh_theme");if(t!=="dark"&&t!=="light")t="light";document.documentElement.setAttribute("data-theme",t);if(t==="dark")document.documentElement.classList.add("plh-dark");}catch(e){}})();
@@ -4719,8 +4719,8 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
     <script type="module">
         import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js';
         import { getAuth, signInWithCustomToken, signOut } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js';
-        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.433';
-        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.433';
+        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.434';
+        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.434';
         /* ===== store switch: ?store=pg -> Supabase, ?store=firestore -> the old path ===== */
         const PLH_STORE = new URLSearchParams(location.search).get("store")
             || localStorage.getItem("plh_store") || "pg";
@@ -4935,7 +4935,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.25.433";
+        const PLH_APP_VERSION = "2026.12.25.434";
 
         /* ===== صور اللاعب والمدرب =====
            الصورة بتتحفظ في مستند اللاعب نفسه (avatar) بحجم صغير جداً، وصورة المدرب
@@ -16155,7 +16155,7 @@ async function clipFetchChunks(c, onProgress) {
             const i = next++;
             if (i >= n) return;
             const cs = await getDoc(doc(db, "clip_chunks", clipChunkId(c.id, i)));
-            if (!cs.exists()) throw new Error("chunk " + i);
+            if (!cs.exists()) { const e = new Error("clip_media_missing"); e.code = "clip_media_missing"; throw e; }
             parts[i] = plhB64ToBytes(cs.data().data);
             done++;
             if (onProgress) { try { onProgress(done / n); } catch (e) {} }
@@ -16210,7 +16210,7 @@ async function clipResolveSrc(c, onProgress) {
         const snap = await getDoc(doc(db, "clip_media", c.id));
         if (snap.exists()) src = snap.data().data || "";
     }
-    if (!src) throw new Error("empty");
+    if (!src) { const e = new Error("clip_media_missing"); e.code = "clip_media_missing"; throw e; }
     if (revoke) { clipCacheSet(c.id, revoke); return { src: revoke, revoke: null }; }
     return { src: clipFixDataUrl(src), revoke: null };
 }
@@ -16602,7 +16602,10 @@ window.clipsPlay = async (clipId) => {
     } catch (e) {
         console.error(e);
         try { loader.remove(); } catch (_) {}
-        showToast("مش قادرين نحمّل الكليب — جرّب تاني", true);
+        const _miss = String((e && (e.code || e.message)) || "").includes("clip_media_missing");
+        showToast(_miss
+            ? "فيديو الكليب ده مش محفوظ على السيرفر — الملف نفسه ناقص، وكلّم المدير يرفعه تاني"
+            : ("مش قادرين نحمّل الكليب — السبب: " + String((e && (e.message || e)) || "غير معروف").slice(0, 90)), true);
     } finally {
         clipPlayBusy = false;
     }
@@ -16789,6 +16792,10 @@ async function clipUploadMedia(clipId, blob) {
         await setDoc(doc(db, "clip_media", clipId), plhPlain({
             data: dataUrl, mime: cleanType, bytes: blob.size, createdAt: serverTimestamp()
         }));
+        try {
+            const _chk = await getDoc(doc(db, "clip_media", clipId));
+            if (!_chk.exists() || String((_chk.data() || {}).data || "").length < 100) throw new Error("clip_media_not_saved");
+        } catch (e) { throw new Error("فيديو الكليب ما اتسجلش على السيرفر — الكليب ما اتحفظش، جرّب تاني"); }
         return { mediaMode: "inline", videoUrl: "", media: { kind: "inline", bytes: blob.size, mime: cleanType } };
     }
 
@@ -16804,6 +16811,17 @@ async function clipUploadMedia(clipId, blob) {
             createdAt: serverTimestamp()
         }));
         window.__plhChunksWritten = i + 1;
+    }
+    /* v434: بنقرا آخر جزء تاني — مفيش كليب بيتكتب وفيديوه مش على السيرفر.
+       الكليبات القديمة كلها كانت مكتوبة «chunks» ومفيش ولا جزء موجود، فمكانتش بتتشغّل خالص. */
+    try {
+        const _last = await getDoc(doc(db, "clip_chunks", clipChunkId(clipId, total - 1)));
+        const _first = await getDoc(doc(db, "clip_chunks", clipChunkId(clipId, 0)));
+        if (!_last.exists() || !_first.exists() || !String((_last.data() || {}).data || "").length) {
+            throw new Error("clip_chunks_not_saved");
+        }
+    } catch (e) {
+        throw new Error("أجزاء الفيديو ما اتسجلتش على السيرفر — الكليب ما اتحفظش، جرّب تاني");
     }
     return { mediaMode: "chunks", videoUrl: "", media: { kind: "chunks", chunks: total, bytes: bytes.length, mime: cleanType } };
 }

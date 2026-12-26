@@ -5,7 +5,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.25.388">
+    <meta name="plh-build" content="2026.12.25.389">
 <script>
 /* الوضع محفوظ على الجهاز وبيتطبّق قبل أول رسم — مفيش وميض أبيض بعد اختياره */
 (function(){try{var t=localStorage.getItem("plh_theme");if(t!=="dark"&&t!=="light")t="light";document.documentElement.setAttribute("data-theme",t);if(t==="dark")document.documentElement.classList.add("plh-dark");}catch(e){}})();
@@ -3523,6 +3523,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
                         <div class="field"><label>الدور / الجولة</label><input id="mRound" value="الجولة 1"></div>
                         <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
                             <div class="field"><label>وقت البداية (اختياري)</label><input id="mStartTime" placeholder="الجمعة 8م"></div>
+                            <div class="field"><label>موعد الماتش الفعلي (للتذكير قبلها بساعة)</label><input id="mStartAt" type="datetime-local"></div>
                             <div class="field"><label>تنتهي في (اختياري)</label><input id="mEndTime" placeholder="السبت 11م"></div>
                         </div>
                         <div class="field"><label>الفريق الأول</label><select id="mHomeSel"></select></div>
@@ -4652,8 +4653,8 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
     <script type="module">
         import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js';
         import { getAuth, signInWithCustomToken, signOut } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js';
-        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.388';
-        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.388';
+        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.389';
+        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.389';
         /* ===== store switch: ?store=pg -> Supabase, ?store=firestore -> the old path ===== */
         const PLH_STORE = new URLSearchParams(location.search).get("store")
             || localStorage.getItem("plh_store") || "pg";
@@ -4868,7 +4869,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.25.388";
+        const PLH_APP_VERSION = "2026.12.25.389";
 
         /* ===== صور اللاعب والمدرب =====
            الصورة بتتحفظ في مستند اللاعب نفسه (avatar) بحجم صغير جداً، وصورة المدرب
@@ -8179,7 +8180,7 @@ window.plhDebugRole = () => {
                                 <span class="plh-chip"><span class="d"></span>${statusLabel}</span>
                                 <span class="plh-comp-cup"></span>
                             </div>
-                            <h3>${esc(c.name)}</h3>
+                            <h3>${esc(plhCompTitle(c))}</h3>
                             <div class="plh-comp-prize">+${r1}<small>نقاط المركز الأول</small></div>
                             <div class="plh-comp-meta">${typeLabels[c.type] || esc(c.type || "")} · ${parts.length}${maxT ? "/" + maxT : ""} فريق</div>
                             <div class="plh-comp-rows">
@@ -8221,7 +8222,7 @@ window.plhDebugRole = () => {
                 chBox.innerHTML = !crownedComps.length ? `<div class="empty">لم يُتوَّج بطل بعد.</div>` : crownedComps.slice(0, 4).map(c => `
                     <div class="plh-champ">
                         <div class="plh-champ-top">
-                            <strong>${esc(c.name)}</strong>
+                            <strong>${esc(plhCompTitle(c))}</strong>
                             <span class="badge ${isCompSpecial(c) ? "badge-purple" : "badge-gold"}">${isCompSpecial(c) ? "✨ خاصة" : "🏆 موسم"}</span>
                         </div>
                         <div class="plh-champ-who">
@@ -8269,6 +8270,213 @@ window.plhDebugRole = () => {
             }
         }
         // ===== 2. COMPETITIONS, CUP MODAL & CERTIFICATE =====
+        function plhAskText(msg, cur) {
+            return new Promise((resolve) => {
+                let done = false;
+                const fin = (v) => { if (done) return; done = true; try { mkDialogClose(); } catch (e) {} resolve(v); };
+                const id = "askt" + Date.now() + Math.floor(Math.random() * 1000);
+                window["__plhAskText_" + id] = () => {
+                    const el = document.getElementById("plhAskTextIn");
+                    fin(el ? String(el.value || "").trim().slice(0, 24) : "");
+                };
+                try {
+                    mkDialog(`<div class="mk-dlg-h">اسم الراعي</div>
+                      <div class="mk-prev" style="font-size:12.5px;color:#cbd5e1;text-align:center;line-height:1.7">${plhAskRaw(msg)}</div>
+                      <input id="plhAskTextIn" type="text" maxlength="24" value="${plhAskRaw(cur || "")}" style="width:100%;box-sizing:border-box;padding:11px 12px;border-radius:12px;border:1px solid rgba(148,163,184,.35);background:#0b1220;color:#e8eefc;font-family:inherit;font-size:14px;text-align:center;margin:8px 0 10px" />
+                      <div class="mk-dlg-actions">
+                        <button class="mk-btn mk-btn-ghost" type="button" onclick="mkDialogClose()">إلغاء</button>
+                        <button class="mk-btn mk-btn-gold" type="button" onclick="window['__plhAskText_${id}']()">حفظ</button>
+                      </div>`);
+                } catch (e) { return resolve(null); }
+                const obs = setInterval(() => { if (!document.querySelector(".mk-dlg-bg")) { clearInterval(obs); if (!done) fin(null); } }, 250);
+                setTimeout(() => { clearInterval(obs); if (!done) fin(null); }, 120000);
+            });
+        }
+        /* v389 — اللاعب بيسجل نتيجته بنفسه: الكتابة pending بس، والمدير هو اللي بيأكد.
+           النقاط والترتيب بيتحسبوا على status === "completed" فمفيش حاجة بتتحسب قبل تأكيد المدير. */
+        window.plhReportMatch = (matchId) => {
+            try {
+                const m = (matchesCache || []).find(x => x && String(x.id) === String(matchId));
+                if (!m) return showToast("الماتش مش موجود", true);
+                const me = getCurrentPlayerDoc();
+                if (!me) return showToast("سجّل دخول الأول", true);
+                const nm = String(me.name || "").trim().toLowerCase();
+                const inIt = String(m.homeName || "").trim().toLowerCase() === nm || String(m.awayName || "").trim().toLowerCase() === nm;
+                if (!inIt) return showToast("مش مسموح تسجل نتيجة ماتش مش بتاعك", true);
+                if (String(m.status || "") === "completed") return showToast("النتيجة معتمدة خلاص — كلّم المدير لو فيها غلط", true);
+                if (document.getElementById("plhRepDlg")) return;
+                const el = document.createElement("div");
+                el.id = "plhRepDlg";
+                el.style.cssText = "position:fixed;inset:0;z-index:6000;background:rgba(3,7,18,.72);display:flex;align-items:center;justify-content:center;padding:18px;direction:rtl";
+                el.innerHTML = '<div style="max-width:340px;width:100%;background:linear-gradient(160deg,#0b1220,#12203a);border:1px solid rgba(148,163,184,.35);border-radius:20px;padding:18px">'
+                    + '<div style="font-size:15px;font-weight:900;color:#f5c453;text-align:center;margin-bottom:4px">سجّل نتيجة الماتش</div>'
+                    + '<div style="font-size:12px;color:#cbd5e1;text-align:center;line-height:1.7;margin-bottom:12px">' + esc(String(m.homeName || "")) + ' ضد ' + esc(String(m.awayName || "")) + '<br><span style="color:#94a3b8;font-size:11px">المدير بيراجعها قبل ما تتحسب</span></div>'
+                    + '<div style="display:flex;gap:8px;align-items:center;justify-content:center;margin-bottom:14px">'
+                    + '<input id="plhRepH" type="number" min="0" max="99" placeholder="0" style="width:70px;padding:11px;border-radius:12px;border:1px solid rgba(148,163,184,.35);background:#0b1220;color:#e8eefc;font-size:18px;text-align:center;font-family:inherit">'
+                    + '<span style="color:#94a3b8;font-weight:900">:</span>'
+                    + '<input id="plhRepA" type="number" min="0" max="99" placeholder="0" style="width:70px;padding:11px;border-radius:12px;border:1px solid rgba(148,163,184,.35);background:#0b1220;color:#e8eefc;font-size:18px;text-align:center;font-family:inherit">'
+                    + '</div>'
+                    + '<div style="display:flex;gap:8px">'
+                    + '<button id="plhRepNo" type="button" style="flex:1;border:0;border-radius:12px;padding:11px;background:#1e293b;color:#cbd5e1;font-weight:900;font-family:inherit">إلغاء</button>'
+                    + '<button id="plhRepYes" type="button" style="flex:1;border:0;border-radius:12px;padding:11px;background:linear-gradient(90deg,#f5c453,#e0a92b);color:#0b1220;font-weight:900;font-family:inherit">ابعت للمدير</button>'
+                    + '</div></div>';
+                document.body.appendChild(el);
+                document.getElementById("plhRepNo").onclick = () => el.remove();
+                document.getElementById("plhRepYes").onclick = async () => {
+                    const h = parseInt(document.getElementById("plhRepH").value, 10);
+                    const a = parseInt(document.getElementById("plhRepA").value, 10);
+                    if (!Number.isFinite(h) || !Number.isFinite(a) || h < 0 || a < 0) return showToast("اكتب النتيجة بالأرقام", true);
+                    try {
+                        await PLH_D.rpc("report_match_result", { p_match: String(matchId), p_home: h, p_away: a });
+                        el.remove();
+                        showToast("اتبعتت للمدير — هتتحسب بعد تأكيده ✅");
+                        try { if (window.plhGo) window.plhGo("matchesSec"); } catch (e) {}
+                    } catch (e) {
+                        showToast("مش قادر أبعت النتيجة — جرّب تاني", true);
+                    }
+                };
+            } catch (e) { showToast("حصلت مشكلة — جرّب تاني", true); }
+        };
+        /* v389 — موعد الماتش الحقيقي: المدير بيحدده من كارت الماتش، والتذكير بيقرأه */
+        function plhStartAtLocal(m) {
+            try {
+                const ms = Number((m && m.startAt) || 0);
+                if (!ms) return "";
+                const d = new Date(ms);
+                const p2 = (x) => String(x).padStart(2, "0");
+                return d.getFullYear() + "-" + p2(d.getMonth() + 1) + "-" + p2(d.getDate()) + "T" + p2(d.getHours()) + ":" + p2(d.getMinutes());
+            } catch (e) { return ""; }
+        }
+        window.plhSetMatchStart = async (matchId, val) => {
+            try {
+                if (!isAdminUser()) return showToast("ده للمدير بس", true);
+                const ms = val ? (new Date(val).getTime() || 0) : 0;
+                await updateDoc(doc(db, "comp_matches", matchId), { startAt: ms });
+                showToast(ms ? "تم حفظ الموعد — التذكير هيشتغل قبلها بساعة ⏰" : "تم شيل الموعد");
+            } catch (e) { showToast("مش قادر أحفظ الموعد — جرّب تاني", true); }
+        };
+        /* v389 — تحديث التطبيق من جوه التطبيق. الكارت بيظهر بس لو نسخة الريبو أحدث من المثبتة. */
+        const PLH_APK_VERSION = "1.0.0";
+        async function plhApkCheck() {
+            try {
+                if (localStorage.getItem("plh_apk_dismiss") === "1") return;
+                const r = await fetch("apk-version.json?cb=" + Date.now(), { cache: "no-store" });
+                if (!r.ok) return;
+                const j = await r.json();
+                const remote = String((j && j.version) || "").trim();
+                const num = (v) => Number(String(v).replace(/[^0-9]/g, "")) || 0;
+                if (!remote || num(remote) <= num(PLH_APK_VERSION)) return;   /* مفيش نسخة أحدث فعلاً */
+                plhApkCard(j, remote);
+            } catch (e) {}
+        }
+        function plhApkCard(j, remote) {
+            if (document.getElementById("plhApkCard")) return;
+            const url = String(j.url || "ProLeagueHub.apk");
+            const el = document.createElement("div");
+            el.id = "plhApkCard";
+            el.style.cssText = "position:fixed;left:12px;right:12px;bottom:84px;z-index:5000;background:linear-gradient(160deg,#0b1220,#12203a);border:1px solid rgba(245,196,83,.5);border-radius:18px;padding:13px;display:flex;gap:10px;align-items:center;direction:rtl;box-shadow:0 12px 30px rgba(0,0,0,.45)";
+            el.innerHTML = '<div style="font-size:22px;line-height:1">⬇️</div>'
+                + '<div style="flex:1;min-width:0"><div style="font-weight:900;color:#f5c453;font-size:14px">في نسخة جديدة من التطبيق</div>'
+                + '<div style="font-size:11.5px;color:#cbd5e1;margin-top:3px">' + esc(String(j.sizeText || "")) + (j.notes ? " • " + esc(String(j.notes).slice(0, 60)) : "") + '</div></div>'
+                + '<button id="plhApkGo" style="border:0;border-radius:12px;padding:10px 14px;background:linear-gradient(90deg,#f5c453,#e0a92b);color:#0b1220;font-weight:900;font-family:inherit">تنزيل</button>'
+                + '<button id="plhApkX" style="border:0;background:transparent;color:#94a3b8;font-size:16px;padding:4px 6px">✕</button>';
+            document.body.appendChild(el);
+            document.getElementById("plhApkX").onclick = () => { try { localStorage.setItem("plh_apk_dismiss", "1"); } catch (e) {} el.remove(); };
+            document.getElementById("plhApkGo").onclick = () => {
+                let opened = false;
+                try { if (window.AndroidApp && typeof window.AndroidApp.downloadApk === "function") { window.AndroidApp.downloadApk(url); opened = true; } } catch (e) {}
+                try { if (window.PLH_BRIDGE && typeof window.PLH_BRIDGE.downloadApk === "function") { window.PLH_BRIDGE.downloadApk(url); opened = true; } } catch (e) {}
+                if (!opened) {
+                    try { window.open(url, "_blank", "noopener"); } catch (e) {}
+                    try { showToast("التنزيل بدأ — افتح الإشعار أو ملفات التنزيل وثبّت الملف", false); } catch (e) {}
+                }
+                try { el.remove(); } catch (e) {}
+            };
+        }
+        window.plhApkCheck = plhApkCheck;
+        /* v389 — الإشعارات بقت زي الماسنجر: لكل إشعار مقروء/مش مقروء، والضغط بيفتح الشاشة الصح */
+        const PLH_NREAD_KEY = "plh_notif_read_v1";
+        function plhNotifReadMap() { try { return JSON.parse(localStorage.getItem(PLH_NREAD_KEY) || "{}") || {}; } catch (e) { return {}; } }
+        function plhNotifIsRead(id) { try { return !!plhNotifReadMap()[String(id)]; } catch (e) { return false; } }
+        function plhNotifMarkRead(id) {
+            try {
+                const o = plhNotifReadMap(); o[String(id)] = 1;
+                const ks = Object.keys(o); if (ks.length > 600) ks.slice(0, 300).forEach(k => delete o[k]);
+                localStorage.setItem(PLH_NREAD_KEY, JSON.stringify(o));
+            } catch (e) {}
+        }
+        window.plhNotifIsRead = plhNotifIsRead;
+        window.plhNotifOpen = (id, type) => {
+            try { plhNotifMarkRead(id); } catch (e) {}
+            const map = { match: "matchesSec", result: "matchesSec", comp: "compsSec", pack: "packsSec", clip: "clipsSec", market: "storeSec", points: "storeSec", quiz: "quizSec", request: "notifsSec", join: "notifsSec" };
+            const sec = map[String(type || "")] || "notifsSec";
+            try { if (typeof switchSec === "function") switchSec(sec); else if (window.plhGo) window.plhGo(sec); } catch (e) {}
+            try { if (window.renderNotifs) window.renderNotifs(); } catch (e) {}
+            try { updateTopAlertDot(); } catch (e) {}
+        };
+        /* v389 — تذكير قبل الماتش بساعة، للاعبين الاتنين، مرة واحدة بس لكل ماتش.
+           المصدر: startAt (ميلي ثانية) اللي المدير بيحطه وقت إنشاء الماتش. لو مش موجود مفيش تذكير. */
+        const PLH_REM_KEY = "plh_match_rem_v1";
+        function plhRemSent(id) { try { const raw = localStorage.getItem(PLH_REM_KEY); const o = raw ? JSON.parse(raw) : {}; return !!o[id]; } catch (e) { return false; } }
+        function plhRemMark(id) { try { const raw = localStorage.getItem(PLH_REM_KEY); const o = raw ? JSON.parse(raw) : {}; o[id] = 1; const ks = Object.keys(o); if (ks.length > 400) ks.slice(0, 200).forEach(k => delete o[k]); localStorage.setItem(PLH_REM_KEY, JSON.stringify(o)); } catch (e) {} }
+        function plhMatchReminderTick() {
+            try {
+                const me = (typeof getCurrentPlayerDoc === "function") ? getCurrentPlayerDoc() : null;
+                if (!me) return;
+                const myId = String(me.id || ""), myName = String(me.name || "").trim().toLowerCase();
+                const now = Date.now();
+                (matchesCache || []).forEach((m) => {
+                    if (!m || !m.id) return;
+                    const at = Number(m.startAt || 0);
+                    if (!at) return;
+                    const left = at - now;
+                    if (left <= 0 || left > 3600000) return;                 /* النافذة: آخر ساعة قبل الماتش */
+                    const done = String(m.status || "") === "completed" || m.homeGoals != null || m.awayGoals != null;
+                    if (done) return;
+                    const inIt = (String(m.homeName || "").trim().toLowerCase() === myName) || (String(m.awayName || "").trim().toLowerCase() === myName);
+                    if (!inIt) return;
+                    if (plhRemSent(m.id)) return;
+                    plhRemMark(m.id);
+                    const opp = (String(m.homeName || "").trim().toLowerCase() === myName) ? m.awayName : m.homeName;
+                    const mins = Math.max(1, Math.round(left / 60000));
+                    try {
+                        pushNotification("match", "ماتشك بعد " + mins + " دقيقة ⏰", "ماتشك ضد " + (opp || "الخصم") + " — اتفق على الميعاد وادخل في الوقت.", myId);
+                    } catch (e) { console.warn("match reminder", e); }
+                });
+            } catch (e) {}
+        }
+        window.plhMatchReminderTick = plhMatchReminderTick;
+        /* v389 — اسم الراعي بيظهر في كل مكان بيتكتب فيه اسم البطولة */
+        function plhCompTitle(c) {
+            try { const sp = String((c && c.sponsorName) || "").trim(); return sp ? ("بطولة " + sp) : ((c && c.name) || ""); }
+            catch (e) { return (c && c.name) || ""; }
+        }
+        window.plhCompTitle = plhCompTitle;
+        /* v389 — راعي البطولة: برو ماكس بس. الاسم بيتكتب على البطولة وبيبان على الكارت والجدول. */
+        function plhSponsorEligible(p) {
+            try {
+                if (isAdminUser()) return true;
+                const pl = p && p.coach && p.coach.plan;
+                if (!pl || String(pl.id) !== "p30") return false;
+                let end = pl.endsAt;
+                if (end && typeof end === "object") end = (typeof end.toMillis === "function") ? end.toMillis() : (end.seconds ? end.seconds * 1000 : 0);
+                end = Number(end) || 0;
+                return end > Date.now();
+            } catch (e) { return false; }
+        }
+        window.plhSponsorEligible = plhSponsorEligible;
+        window.plhSetSponsor = async (compId) => {
+            const me = getCurrentPlayerDoc();
+            if (!plhSponsorEligible(me)) return showToast("اسم البطولة متاح لبرو ماكس بس", true);
+            const c = (compsCache || []).find(x => x && String(x.id) === String(compId));
+            if (!c) return showToast("البطولة مش موجودة", true);
+            const cur = String(c.sponsorName || "");
+            const name = await plhAskText("اكتب اسمك اللي يظهر على البطولة (سيبه فاضي لو عايز تشيله)", cur);
+            if (name === null || name === undefined) return;
+            const clean = String(name).trim().slice(0, 24);
+            await updateDoc(doc(db, "competitions", compId), { sponsorName: clean });
+            showToast(clean ? `تم — البطولة بقت «بطولة ${clean}» ✅` : "تم شيل اسم الراعي");
+        };
         function renderCompsGrid() {
             const grid = $("compsGrid");
             const filtered = compsCache.filter(c => {
@@ -8296,7 +8504,7 @@ window.plhDebugRole = () => {
                 return `
                     <div class="comp-card ${c.id === activeCompId ? "selected" : ""} ${isCompSpecial(c) ? "special-scope" : "seasonal-scope"}">
                         <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;">
-                            <h3 style="font-size:16px;font-weight:900;">${esc(c.name)}</h3>
+                            <h3 style="font-size:16px;font-weight:900;">${esc(plhCompTitle(c))}</h3>
                             <div style="display:flex;gap:4px;flex-wrap:wrap;justify-content:flex-end;">
                                 <span class="badge ${isCompSpecial(c) ? "badge-purple" : "badge-gold"}">${isCompSpecial(c) ? "خاصة" : (sObj ? esc(sObj.name) : "موسم")}</span>
                                 <span class="badge">${typeLabels[c.type] || c.type}</span>
@@ -8317,6 +8525,7 @@ window.plhDebugRole = () => {
                             <button class="btn btn-cyan btn-sm" style="flex:1;" onclick="openComp('${c.id}')">فتح</button>
                             <button class="btn btn-gold btn-sm" onclick="openCupModal('${c.id}')">الكأس</button>
                             ${admin ? `<button class="btn btn-ghost btn-sm" onclick="openEditCompModal('${c.id}')">تعديل</button>` : ""}
+                            ${plhSponsorEligible(getCurrentPlayerDoc()) ? `<button class="btn btn-ghost btn-sm" onclick="plhSetSponsor('${c.id}')">اسم الراعي</button>` : ""}
                             ${!isCompArchived(c) ? (joined ? `<button class="btn btn-ghost btn-sm" disabled>مشارك</button>` : ((c.proOnly === true || c.proOnly === "true") && !admin && !(window.plhProActive && window.plhProActive())) ? `<button class="btn btn-gold btn-sm" onclick="plhProCompJoinLock('${c.id}')">اشترك في برو للدخول</button>` : regPaused ? `<button class="btn btn-ghost btn-sm" disabled>موقوف</button>` : isFull ? `<button class="btn btn-ghost btn-sm" disabled>مكتمل</button>` : `<button class="btn ${myPts >= fee ? "btn-emerald" : "btn-danger"} btn-sm" onclick="joinComp('${c.id}')">انضمام (${fee})</button>`) : ""}
                         </div>
                     </div>`;
@@ -8429,7 +8638,7 @@ window.plhDebugRole = () => {
             const compMatches = matchesCache.filter(m => m.compId === c.id), doneCount = compMatches.filter(m => m.status === "completed").length;
             const r1 = Number(c.reward1 ?? c.winnerPoints ?? 0), r2 = Number(c.reward2 || 0), r3 = Number(c.reward3 || 0);
             $("cupModalBody").innerHTML = `
-                <div style="text-align:center;padding:10px 0 14px;"><div style="font-size:50px;line-height:1;">🏆</div><h2 style="font-size:21px;font-weight:900;margin-top:6px;">${esc(c.name)}</h2><div style="display:flex;justify-content:center;gap:7px;flex-wrap:wrap;margin-top:8px;"><span class="badge ${isCompSpecial(c) ? "badge-purple" : "badge-gold"}">${isCompSpecial(c) ? "✨ بطولة خاصة" : "🏆 بطولة موسم"}</span><span class="badge badge-purple">${typeLabels[c.type] || c.type}</span><span class="badge">الفرق: ${(c.participants||[]).length}${c.maxTeams ? "/" + c.maxTeams : ""}</span><span class="badge badge-emerald">المباريات: ${doneCount}/${compMatches.length}</span></div>${c.prize ? `<div class="prize-box" style="margin-top:10px;">الجائزة: ${esc(c.prize)}</div>` : ""}</div>
+                <div style="text-align:center;padding:10px 0 14px;"><div style="font-size:50px;line-height:1;">🏆</div><h2 style="font-size:21px;font-weight:900;margin-top:6px;">${esc(plhCompTitle(c))}</h2><div style="display:flex;justify-content:center;gap:7px;flex-wrap:wrap;margin-top:8px;"><span class="badge ${isCompSpecial(c) ? "badge-purple" : "badge-gold"}">${isCompSpecial(c) ? "✨ بطولة خاصة" : "🏆 بطولة موسم"}</span><span class="badge badge-purple">${typeLabels[c.type] || c.type}</span><span class="badge">الفرق: ${(c.participants||[]).length}${c.maxTeams ? "/" + c.maxTeams : ""}</span><span class="badge badge-emerald">المباريات: ${doneCount}/${compMatches.length}</span></div>${c.prize ? `<div class="prize-box" style="margin-top:10px;">الجائزة: ${esc(c.prize)}</div>` : ""}</div>
                 <div class="podium-grid">
                     <div class="podium-box p1"><span class="badge badge-gold">🥇 المركز الأول</span>${c.championName ? crestHTML(c.championName, "lg") : `<div style="font-size:26px;">👑</div>`}<strong>${c.championName ? esc(c.championName) : "لم يُحدد"}</strong><span style="font-size:11.5px;color:#6b5302;">+${r1} نقطة</span>${c.championName ? `<button class="btn btn-gold btn-sm" onclick="openCert('${escJs(c.championName)}','${escJs(c.name)}','البطل - المركز الأول')">الشهادة</button>` : ""}</div>
                     <div class="podium-box p2"><span class="badge">🥈 المركز الثاني</span>${c.secondName ? crestHTML(c.secondName, "lg") : `<div style="font-size:26px;">🥈</div>`}<strong>${c.secondName ? esc(c.secondName) : "لم يُحدد"}</strong><span style="font-size:11.5px;color:#dbe4f5;">+${r2} نقطة</span>${c.secondName ? `<button class="btn btn-cyan btn-sm" onclick="openCert('${escJs(c.secondName)}','${escJs(c.name)}','الوصيف - المركز الثاني')">الشهادة</button>` : ""}</div>
@@ -8831,7 +9040,7 @@ function renderRoundRobinTable(comp, boxId) {
     const rounds = Object.keys(byRound).sort((a, b) => roundSortWeight(a) - roundSortWeight(b) || String(a).localeCompare(String(b), "ar"));
     const doneN = ms.filter(m => m.status === "completed").length;
     box.innerHTML = `<div class="rr-wrap">
-        <div class="rr-top"><span class="rr-top-t">${esc(comp.name)}</span><span class="rr-top-b">${ms.length} مباراة • ${rounds.length} جولة • خلص ${doneN}</span></div>
+        <div class="rr-top"><span class="rr-top-t">${esc(plhCompTitle(comp))}</span><span class="rr-top-b">${ms.length} مباراة • ${rounds.length} جولة • خلص ${doneN}</span></div>
         ${rounds.map(r => `<div class="rr-round">
             <div class="rr-round-h"><span>${esc(r)}</span><span class="rr-round-c">${byRound[r].length} مباراة</span></div>
             ${byRound[r].map(m => {
@@ -8866,11 +9075,11 @@ window.renderRRAdmin = renderRRAdmin;
             if (!comp) { champArea.innerHTML = ""; area.innerHTML = `<div class="panel"><div class="empty">اختر أو أنشئ بطولة أولاً.</div></div>`; return; }
 
             const _pod = (n, m, cls, rank) => n ? `<span class="plh-podium-i ${cls}"><span class="plh-podium-m">${m}</span><span class="plh-podium-n">${esc(n)}</span><span class="plh-podium-r">${rank}</span></span>` : "";
-            champArea.innerHTML = comp.championName ? `<div class="champ-banner"><div><div class="plh-podium-h">منصة التتويج: ${esc(comp.name)}</div><div class="plh-podium">${_pod(comp.championName, "🥇", "gold", "الأول")}${_pod(comp.secondName, "🥈", "silver", "الثاني")}${_pod(comp.thirdName, "🥉", "bronze", "الثالث")}</div></div><div style="display:flex;gap:7px;"><button class="btn btn-gold btn-sm" onclick="openCupModal('${comp.id}')">الكأس 🏆</button><button class="btn btn-emerald btn-sm" onclick="openCert('${escJs(comp.championName)}','${escJs(comp.name)}','البطل - المركز الأول')">الشهادة</button></div></div>` : "";
+            champArea.innerHTML = comp.championName ? `<div class="champ-banner"><div><div class="plh-podium-h">منصة التتويج: ${esc(plhCompTitle(comp))}</div><div class="plh-podium">${_pod(comp.championName, "🥇", "gold", "الأول")}${_pod(comp.secondName, "🥈", "silver", "الثاني")}${_pod(comp.thirdName, "🥉", "bronze", "الثالث")}</div></div><div style="display:flex;gap:7px;"><button class="btn btn-gold btn-sm" onclick="openCupModal('${comp.id}')">الكأس 🏆</button><button class="btn btn-emerald btn-sm" onclick="openCert('${escJs(comp.championName)}','${escJs(comp.name)}','البطل - المركز الأول')">الشهادة</button></div></div>` : "";
 
             const admin = isAdminUser(), compMatches = matchesCache.filter(m => m.compId === comp.id), parts = plhArr(comp.participants);
             if (comp.type === "league") {
-                area.innerHTML = `<div class="panel"><div class="sec-head"><div class="sec-title"><i data-lucide="trophy" style="color:#10b981;"></i><span>جدول الدوري: ${esc(comp.name)}</span></div><span class="badge">${parts.length} فرق</span></div>${tableHTML(calcTable(parts.map(p => p.name), compMatches), admin, comp.id)}</div>`;
+                area.innerHTML = `<div class="panel"><div class="sec-head"><div class="sec-title"><i data-lucide="trophy" style="color:#10b981;"></i><span>جدول الدوري: ${esc(plhCompTitle(comp))}</span></div><span class="badge">${parts.length} فرق</span></div>${tableHTML(calcTable(parts.map(p => p.name), compMatches), admin, comp.id)}</div>`;
             } else if (comp.type === "groups_knockout") {
                 const letters = Number(comp.groupsCount) === 4 ? ["A","B","C","D"] : ["A","B"];
                 const groupsHTML = letters.map(g => {
@@ -8880,7 +9089,7 @@ window.renderRRAdmin = renderRRAdmin;
                 area.innerHTML = groupsHTML + renderKnockoutBracketHTML(compMatches.filter(m => m.stage === "knockout"));
             } else {
                 const teamsBadges = parts.length ? `<div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px;">${parts.map(p => `<span class="badge" style="display:inline-flex;align-items:center;gap:6px;padding:6px 11px;font-size:12.5px;color:#fff;">${styledNameHTML(p.name)}${admin ? `<button style="background:none;border:none;color:#fca5a5;cursor:pointer;font-weight:900;" onclick="removePart('${comp.id}','${escJs(p.name)}')">✕</button>` : ""}</span>`).join("")}</div>` : `<div class="empty">لا توجد فرق مسجلة بعد.</div>`;
-                area.innerHTML = `<div class="panel"><div class="sec-head"><div class="sec-title"><i data-lucide="users" style="color:#8b5cf6;"></i><span>الفرق المشاركة في ${esc(comp.name)}</span></div><span class="badge badge-purple">${parts.length} فريق</span></div>${teamsBadges}</div>` + renderKnockoutBracketHTML(compMatches);
+                area.innerHTML = `<div class="panel"><div class="sec-head"><div class="sec-title"><i data-lucide="users" style="color:#8b5cf6;"></i><span>الفرق المشاركة في ${esc(plhCompTitle(comp))}</span></div><span class="badge badge-purple">${parts.length} فريق</span></div>${teamsBadges}</div>` + renderKnockoutBracketHTML(compMatches);
             }
             /* الوصلات بتترسم بعد ما العناصر تاخد مكانها */
             try { setTimeout(plhBkWires, 50); setTimeout(plhBkWires, 300); } catch (e) {}
@@ -9798,9 +10007,15 @@ window.renderRRAdmin = renderRRAdmin;
                                 ${timeWindowHTML(m)}
                             </div>
                             ${(plhLiveOn(m) || plhLiveCanSet(m)) ? plhLiveRoomHTML(m, plhLiveCanSet(m)) : ""}
+                            ${(m.resultStatus === "pending") ? `<div style="margin-top:6px;padding:8px 10px;border-radius:12px;background:rgba(245,196,83,.10);border:1px solid rgba(245,196,83,.4);font-size:11.5px;font-weight:800;color:#a16207;">📝 سجّلها ${esc(m.reportedByName || "لاعب")}: ${Number(m.homeGoals)} - ${Number(m.awayGoals)} — بانتظار تأكيد المدير</div>` : ""}
+                            ${(!admin && m.resultStatus !== "pending" && String(m.status || "") !== "completed" && currentUser && (normId(m.homeName) === normId(currentUser.name) || normId(m.awayName) === normId(currentUser.name))) ? `<button class="btn btn-gold btn-sm" style="margin-top:6px;width:100%;" onclick="plhReportMatch('${m.id}')">سجّل النتيجة</button>` : ""}
                             ${predictionWidgetHTML(m)}
                             ${pressConferenceHTML(m, admin)}
                             ${admin ? `<div class="fx-actions"><span class="fx-outcome">${matchMetaTag(m)}</span><button class="btn btn-danger btn-sm" onclick="delMatch('${m.id}')">حذف</button></div>` : ""}
+                            ${admin ? `<div style="display:flex;gap:6px;align-items:center;justify-content:center;flex-wrap:wrap;margin-top:6px;padding:7px 8px;border-radius:12px;background:${Number(m.startAt||0) ? "rgba(16,185,129,.08)" : "rgba(220,38,38,.10)"};border:1px solid ${Number(m.startAt||0) ? "rgba(16,185,129,.35)" : "rgba(220,38,38,.45)"};">
+                                <span style="font-size:11px;font-weight:800;color:${Number(m.startAt||0) ? "var(--muted)" : "#dc2626"};">${Number(m.startAt||0) ? "⏰ موعد التذكير" : "⚠️ مفيش وقت — التذكير مش هيشتغل"}</span>
+                                <input type="datetime-local" class="mini-in" style="font-size:11px;padding:5px 7px;" value="${plhStartAtLocal(m)}" onchange="plhSetMatchStart('${m.id}', this.value)">
+                            </div>` : ""}
                             ${admin ? `
                                 <div class="admin-bar">
                                     <div class="admin-bar-row">
@@ -11567,8 +11782,8 @@ window.renderRRAdmin = renderRRAdmin;
             const myNotifs = (notifsCache || []).filter(n => !n || !n.toId || !currentUser || normId(n.toId) === normId(currentUser.id));
             $("notifsTotalBadge").textContent = `${myNotifs.length}`;
             $("notifsList").innerHTML = !myNotifs.length ? `<div class="empty">لا توجد إشعارات بعد.</div>` : myNotifs.slice(0, 40).map(n => `
-                <div class="notif-card ${esc(n.type || "")}">
-                    <div><div style="font-size:14px;font-weight:900;">${esc(n.title)}</div><div style="font-size:12.5px;color:#526d8e;margin-top:2px;">${esc(n.body)}</div><div class="notif-time">${formatTime(n.createdAt)}</div></div>
+                <div class="notif-card ${esc(n.type || "")}${plhNotifIsRead(n.id) ? "" : " plh-unread"}" onclick="plhNotifOpen('${n.id}','${esc(n.type || "")}')" style="cursor:pointer;${plhNotifIsRead(n.id) ? "" : "border-right:3px solid #f5c453;"}">
+                    <div><div style="font-size:14px;font-weight:900;">${plhNotifIsRead(n.id) ? "" : '<span style="display:inline-block;width:7px;height:7px;border-radius:50%;background:#f5c453;margin-left:6px;vertical-align:middle"></span>'}${esc(n.title)}</div><div style="font-size:12.5px;color:#526d8e;margin-top:2px;">${esc(n.body)}</div><div class="notif-time">${formatTime(n.createdAt)}</div></div>
                     ${admin ? `<button class="btn btn-danger btn-sm" onclick="delNotif('${n.id}')">✕</button>` : ""}
                 </div>`).join("");
             updateTopAlertDot();
@@ -11658,7 +11873,7 @@ window.renderRRAdmin = renderRRAdmin;
         function plhUnreadNotifs() {
             const list = plhMyNotifs();
             if (!plhNotifSeenAt) return 0;
-            return list.filter(n => plhNotifMs(n) > plhNotifSeenAt).length;
+            return list.filter(n => plhNotifMs(n) > plhNotifSeenAt && !plhNotifIsRead(n.id)).length;
         }
         /* كارت الاعتذار: بيظهر مرة واحدة لكل لاعب، لما يكون على مستنده apology5 وما اتقفلش بعد.
            مفيش أي قراءة زيادة — البيانات جاية مع مستند اللاعب، والقفل بيتكتب مرة واحدة عند الإغلاق. */
@@ -13137,12 +13352,13 @@ window.renderRRAdmin = renderRRAdmin;
             if (!homeName || !awayName || homeName === awayName) return showToast("اختر فريقين مختلفين!", true);
             const stage = $("mStage").value, groupName = stage === "group" ? $("mGroupSel").value : "";
             const roundName = $("mRound").value.trim() || "مباراة", startTime = $("mStartTime").value.trim(), endTime = $("mEndTime").value.trim();
+            const _saEl = $("mStartAt"), startAt = (_saEl && _saEl.value) ? (new Date(_saEl.value).getTime() || 0) : 0;
             const isPeak = $("mIsPeakChk").checked, legsCount = parseInt($("mLegsCount").value, 10) || 1;
             if (legsCount === 2) {
-                await addDoc(collection(db, "comp_matches"), { compId: comp.id, stage, groupName, roundName, startTime, endTime, isPeak, leg: 1, homeName, awayName, status: "scheduled", createdAt: serverTimestamp() });
-                await addDoc(collection(db, "comp_matches"), { compId: comp.id, stage, groupName, roundName, startTime, endTime, isPeak, leg: 2, homeName: awayName, awayName: homeName, status: "scheduled", createdAt: serverTimestamp() });
+                await addDoc(collection(db, "comp_matches"), { compId: comp.id, stage, groupName, roundName, startTime, endTime, startAt, isPeak, leg: 1, homeName, awayName, status: "scheduled", createdAt: serverTimestamp() });
+                await addDoc(collection(db, "comp_matches"), { compId: comp.id, stage, groupName, roundName, startTime, endTime, startAt, isPeak, leg: 2, homeName: awayName, awayName: homeName, status: "scheduled", createdAt: serverTimestamp() });
             } else {
-                await addDoc(collection(db, "comp_matches"), { compId: comp.id, stage, groupName, roundName, startTime, endTime, isPeak, leg: 0, homeName, awayName, status: "scheduled", createdAt: serverTimestamp() });
+                await addDoc(collection(db, "comp_matches"), { compId: comp.id, stage, groupName, roundName, startTime, endTime, startAt, isPeak, leg: 0, homeName, awayName, status: "scheduled", createdAt: serverTimestamp() });
             }
             await pushNotification("match", `${isPeak ? "⭐ ماتش القمة" : "⚽ مباراة جديدة"} (${comp.name})`, `${homeName} ضد ${awayName} • ${roundName}`);
             $("mStartTime").value = ""; $("mEndTime").value = ""; $("mIsPeakChk").checked = false;
@@ -27681,7 +27897,9 @@ Object.assign(window, {
       paintFormationCards();
     } catch (e) { console.warn("coach profile card", e); }
   }
-  function boot() { mountNav(); mountProfileCard(); setTimeout(mountProfileCard, 2500); try { if (localStorage.getItem("plh_last_sec") === "coachSec") setTimeout(() => { try { coachOpen(); } catch (e) {} }, 1400); } catch (e) {} }
+  function boot() { mountNav(); mountProfileCard(); setTimeout(mountProfileCard, 2500);
+    try { setTimeout(() => { try { window.plhApkCheck && window.plhApkCheck(); } catch (e) {} }, 9000); } catch (e) {}
+    try { setInterval(() => { try { window.plhMatchReminderTick && window.plhMatchReminderTick(); } catch (e) {} }, 60000); setTimeout(() => { try { window.plhMatchReminderTick && window.plhMatchReminderTick(); } catch (e) {} }, 12000); } catch (e) {} try { if (localStorage.getItem("plh_last_sec") === "coachSec") setTimeout(() => { try { coachOpen(); } catch (e) {} }, 1400); } catch (e) {} }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot); else boot();
   setTimeout(mountNav, 2500);
   setTimeout(mountNav, 6000);

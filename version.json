@@ -1,7 +1,7 @@
 {
-  "version": "2026.12.25.388",
-  "build": "2026.12.25.388",
-  "built": "2026-12-26T06:57:10Z",
-  "note": "Reopen build: maintenance flag removed. Shim: fsOnly getDocs/onSnapshot now build real SDK refs (the last path that could throw \"Expected type 'ta'\"), and shadow writes send SDK-safe values.",
-  "at": "2026-12-26T06:57:10.223163Z"
+  "version": "2026.12.25.389",
+  "build": "2026.12.25.389",
+  "built": "2026-12-26T07:07:24Z",
+  "note": "Sponsor name for Pro Max on tournaments, one-hour match reminders for both players with an admin datetime picker per fixture, messenger-style notification read state and tap routing, player-recorded results pending admin confirmation, in-app APK update card.",
+  "at": "2026-12-26T07:07:24.644329Z"
 }

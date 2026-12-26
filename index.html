@@ -5,7 +5,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.25.473">
+    <meta name="plh-build" content="2026.12.25.474">
 <script>
 /* الوضع محفوظ على الجهاز وبيتطبّق قبل أول رسم — مفيش وميض أبيض بعد اختياره */
 (function(){try{var t=localStorage.getItem("plh_theme");if(t!=="dark"&&t!=="light")t="light";document.documentElement.setAttribute("data-theme",t);if(t==="dark")document.documentElement.classList.add("plh-dark");}catch(e){}})();
@@ -4802,8 +4802,8 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
     <script type="module">
         import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js';
         import { getAuth, signInWithCustomToken, signOut } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js';
-        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.473';
-        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.473';
+        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.474';
+        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.474';
         try { window.__PLH_MODULE_OK = true; } catch (e) {}
         /* ===== store switch: ?store=pg -> Supabase, ?store=firestore -> the old path ===== */
         const PLH_STORE = new URLSearchParams(location.search).get("store")
@@ -5019,7 +5019,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.25.473";
+        const PLH_APP_VERSION = "2026.12.25.474";
 
         /* ===== صور اللاعب والمدرب =====
            الصورة بتتحفظ في مستند اللاعب نفسه (avatar) بحجم صغير جداً، وصورة المدرب
@@ -9047,7 +9047,7 @@ window.plhDebugRole = () => {
 
         window.openCupModal = (compId) => {
             const c = compsCache.find(x => x.id === compId); if (!c) return;
-            const compMatches = matchesCache.filter(m => m.compId === c.id), doneCount = compMatches.filter(m => m.status === "completed").length;
+            const compMatches = matchesCache.filter(m => m.compId === c.id && plhMatchAlive(m)), doneCount = compMatches.filter(m => m.status === "completed").length;
             const r1 = Number(c.reward1 ?? c.winnerPoints ?? 0), r2 = Number(c.reward2 || 0), r3 = Number(c.reward3 || 0);
             $("cupModalBody").innerHTML = `
                 <div style="text-align:center;padding:10px 0 14px;"><div style="font-size:50px;line-height:1;">🏆</div><h2 style="font-size:21px;font-weight:900;margin-top:6px;">${esc(plhCompTitle(c))}</h2><div style="display:flex;justify-content:center;gap:7px;flex-wrap:wrap;margin-top:8px;"><span class="badge ${isCompSpecial(c) ? "badge-purple" : "badge-gold"}">${isCompSpecial(c) ? "✨ بطولة خاصة" : "🏆 بطولة موسم"}</span><span class="badge badge-purple">${typeLabels[c.type] || c.type}</span><span class="badge">الفرق: ${(c.participants||[]).length}${c.maxTeams ? "/" + c.maxTeams : ""}</span><span class="badge badge-emerald">المباريات: ${doneCount}/${compMatches.length}</span></div>${c.prize ? `<div class="prize-box" style="margin-top:10px;">الجائزة: ${esc(c.prize)}</div>` : ""}</div>
@@ -9314,7 +9314,7 @@ window.plhDebugRole = () => {
 
 /* ===== جدول خروج المغلوب: دور ورا دور، لتحت، ومقروء على 390px ===== */
 function renderBracketVerticalHTML(comp) {
-    const koMatches = matchesCache.filter(m => m && m.compId === comp.id && (comp.type === "knockout" ? m.stage === "knockout" : m.stage === "knockout"));
+    const koMatches = matchesCache.filter(m => m && m.compId === comp.id && plhMatchAlive(m) && (comp.type === "knockout" ? m.stage === "knockout" : m.stage === "knockout"));
     if (!koMatches.length) {
         return `<div class="bk-wrap"><div class="bk-empty">مفيش مواجهات خروج مغلوب لسه — ابدأ بالقرعة أو ولّد الدور الأول.</div></div>`;
     }
@@ -10650,7 +10650,7 @@ window.renderRRAdmin = renderRRAdmin;
                 $("schedList").innerHTML = `<div class="empty">اختر مسابقة لعرض مبارياتها.</div>`;
                 $("doneList").innerHTML = `<div class="empty">لا توجد نتائج بعد.</div>`;
             } else {
-                const cMatches = matchesCache.filter(m => m.compId === comp.id);
+                const cMatches = matchesCache.filter(m => m.compId === comp.id && plhMatchAlive(m));
                 const sched = cMatches.filter(m => m.status === "scheduled"), done = cMatches.filter(m => m.status === "completed");
                 $("schedCount").textContent = `${sched.length} قادمة`; $("doneCount").textContent = `${done.length} مكتملة`;
                 try { const _h = $("plhFxHero"); if (_h) _h.innerHTML = fxHeroHTML(comp, cMatches, done); } catch (e) {}
@@ -14049,7 +14049,7 @@ window.renderRRAdmin = renderRRAdmin;
             if (!comp) return showToast("اختار مسابقة الأول", true);
             const names = plhArr(comp.participants).map(p => p && p.name).filter(Boolean);
             if (names.length < 2) return showToast("لازم لاعبين على الأقل في المسابقة", true);
-            const existing = new Set(matchesCache.filter(m => m.compId === comp.id).map(m => pairKeyOf(m.homeName, m.awayName)));
+            const existing = new Set(matchesCache.filter(m => m.compId === comp.id && plhMatchAlive(m)).map(m => pairKeyOf(m.homeName, m.awayName)));
             const rounds = rrRounds(names);
             const todo = [];
             rounds.forEach((pairs, i) => pairs.forEach(([a, b]) => {
@@ -14124,7 +14124,7 @@ window.renderRRAdmin = renderRRAdmin;
             if (!isAdminUser()) return;
             const comp = adminSelectedComp(); if (!comp || comp.type !== "groups_knockout") return;
             const topN = parseInt($("qualifyTopN").value, 10) || 2, letters = Number(comp.groupsCount) === 4 ? ["A","B","C","D"] : ["A","B"];
-            const compMatches = matchesCache.filter(m => m.compId === comp.id), parts = plhArr(comp.participants), qualifiers = {};
+            const compMatches = matchesCache.filter(m => m.compId === comp.id && plhMatchAlive(m)), parts = plhArr(comp.participants), qualifiers = {};
             letters.forEach(g => { qualifiers[g] = calcTable(parts.filter(p => (p.group || "A") === g).map(p => p.name), compMatches.filter(m => m.stage === "group" && m.groupName === g)).slice(0, topN).map(r => r.name); });
             const pairs = [];
             if (letters.length === 2 && topN === 2) {
@@ -14181,7 +14181,7 @@ window.renderRRAdmin = renderRRAdmin;
         $("deleteCompBtn").onclick = async () => {
             if (!isAdminUser()) return;
             const comp = adminSelectedComp(); if (!comp) return;
-            const rel = matchesCache.filter(m => m.compId === comp.id);
+            const rel = matchesCache.filter(m => m.compId === comp.id && plhMatchAlive(m));
             if (!await plhAsk(`إلغاء "${comp.name}" ومبارياتها (${rel.length})؟ هتتشال من الجداول وسجلها كله يفضل محفوظ.`)) return;
             for (const m of rel) await deleteDoc(doc(db, "comp_matches", m.id));
             await deleteDoc(doc(db, "competitions", comp.id));

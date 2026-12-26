@@ -1,7 +1,7 @@
 {
-  "version": "2026.12.25.402",
-  "build": "2026.12.25.402",
-  "built": "2026-12-26T08:26:22Z",
-  "note": "Notifications carry to_id and section; every write sets them, and a trigger fills them for existing writers.",
-  "at": "2026-12-26T08:26:22.116485Z"
+  "version": "2026.12.25.403",
+  "build": "2026.12.25.403",
+  "built": "2026-12-26T08:41:20Z",
+  "note": "Notifications carry actor_id; join requests notify the admin; every event notification already in the app now says who did it.",
+  "at": "2026-12-26T08:41:20.643378Z"
 }

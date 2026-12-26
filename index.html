@@ -5,7 +5,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.25.451">
+    <meta name="plh-build" content="2026.12.25.452">
 <script>
 /* الوضع محفوظ على الجهاز وبيتطبّق قبل أول رسم — مفيش وميض أبيض بعد اختياره */
 (function(){try{var t=localStorage.getItem("plh_theme");if(t!=="dark"&&t!=="light")t="light";document.documentElement.setAttribute("data-theme",t);if(t==="dark")document.documentElement.classList.add("plh-dark");}catch(e){}})();
@@ -4731,8 +4731,8 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
     <script type="module">
         import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js';
         import { getAuth, signInWithCustomToken, signOut } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js';
-        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.451';
-        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.451';
+        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.452';
+        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.452';
         /* ===== store switch: ?store=pg -> Supabase, ?store=firestore -> the old path ===== */
         const PLH_STORE = new URLSearchParams(location.search).get("store")
             || localStorage.getItem("plh_store") || "pg";
@@ -4947,7 +4947,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.25.451";
+        const PLH_APP_VERSION = "2026.12.25.452";
 
         /* ===== صور اللاعب والمدرب =====
            الصورة بتتحفظ في مستند اللاعب نفسه (avatar) بحجم صغير جداً، وصورة المدرب
@@ -13667,6 +13667,19 @@ window.renderRRAdmin = renderRRAdmin;
                     throw new Error(plhExplainServer((result && result.code), (result && (result.error || result.message)) || ("الخادم رفض الطلب (HTTP " + response.status + ")."), "admin_create_player"));
                 }
                 plhPendingCreateRequest = null;
+                /* v452: السيرفر بيعمل حساب الدخول بس، وصف اللاعب في قاعدة البيانات ما كانش بيتكتب —
+                   فالحساب الجديد كان بيتعمل وبعدها الدخول بيقول «الحساب مش موجود في قاعدة البيانات».
+                   بنكتب الصف هنا بنفس الحقول اللي باقي التطبيق متوقعها. */
+                try {
+                    const rowId = (result && result.playerId) ? String(result.playerId) : pid;
+                    const nowIso = new Date().toISOString();
+                    await PLH_D.setDoc(PLH_D.doc(PLH_D.db, "players", rowId), {
+                        id: rowId, name: name, points: Number(pts) || 0, freePacks: 0,
+                        trophies: 0, trophyBonus: {}, banned: false, muted: false,
+                        ownedFrames: [], activeFrameId: null, checkinStreak: 0,
+                        lastCheckinDate: null, createdAt: nowIso
+                    }, { merge: true });
+                } catch (e) { console.warn("create player row", e); showToast("الحساب اتعمل بس صف اللاعب ما اتكتبش — قول للتطوير", true); }
                 $("newPlayerName").value = ""; $("newPlayerPts").value = "0"; $("newPlayerPin").value = "";
                 try { plhWatchRefresh("players"); plhWatchRefresh("points_log"); } catch (_) {}
                 showToast(result.duplicate ? `الحساب مسجل بالفعل: ${name}.` : `تم إنشاء حساب "${name}" وحفظ PIN بشكل آمن.`);

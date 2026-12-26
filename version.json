@@ -1,7 +1,7 @@
 {
-  "version": "2026.12.25.451",
-  "build": "2026.12.25.451",
-  "built": "2026-12-26T19:57:30Z",
-  "note": "Build 451: the trophy hall counted pack openings from only the newest 40 rows, so it showed 9 instead of 35; it now reads the whole (small) table.",
-  "at": "2026-12-26T19:57:30Z"
+  "version": "2026.12.25.452",
+  "build": "2026.12.25.452",
+  "built": "2026-12-26T20:15:00Z",
+  "note": "Build 452: adding a player now writes the player row as well as the login, so the new account can actually sign in (it used to be created and then refused with «الحساب مش موجود في قاعدة البيانات»).",
+  "at": "2026-12-26T20:15:00Z"
 }

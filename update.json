@@ -1,8 +1,8 @@
 {
-  "versionCode": 8,
-  "versionName": "2.6",
+  "versionCode": 10,
+  "versionName": "2.8",
   "apkUrl": "https://abdelrahmanwael214-sys.github.io/Football-league/ProLeagueHub.apk",
-  "sha256": "9b892353b92cf7626f44b5852042e247d2fd15cb539808af410962fc2d325cf0",
-  "size": 1222967,
-  "note": "نسخة 2.6: الأيقونة الجديدة BEDO PRO LEAGUE."
+  "sha256": "3a22cd4dda0ca6ea5f20aee888000729fe67ff0984294244d78855421d109074",
+  "size": 4019768,
+  "note": "نسخة 2.8: إصلاح بدء التشغيل — الإشعارات متوقفة مؤقتًا لحد ما نصلّحها."
 }

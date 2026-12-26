@@ -5,7 +5,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.25.396">
+    <meta name="plh-build" content="2026.12.25.397">
 <script>
 /* الوضع محفوظ على الجهاز وبيتطبّق قبل أول رسم — مفيش وميض أبيض بعد اختياره */
 (function(){try{var t=localStorage.getItem("plh_theme");if(t!=="dark"&&t!=="light")t="light";document.documentElement.setAttribute("data-theme",t);if(t==="dark")document.documentElement.classList.add("plh-dark");}catch(e){}})();
@@ -3399,6 +3399,17 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
             <div id="coachRoot"></div>
         </section>
         <section id="adminSec" class="sec hidden">
+            <div class="panel" id="plhTaxPanel" style="margin-bottom:12px;">
+                <div class="sec-title"><i data-lucide="percent" style="color:#f59e0b;"></i><span>ضريبة النقاط</span></div>
+                <div id="plhTaxBody" style="font-size:12.5px;line-height:1.9;color:#203650;margin-top:6px;">بيتحمّل…</div>
+                <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px;">
+                    <input id="plhTaxRate" type="number" min="0" max="100" class="mini-in" style="width:82px" placeholder="النسبة %">
+                    <input id="plhTaxDays" type="number" min="1" max="90" class="mini-in" style="width:96px" placeholder="كل كام يوم">
+                    <button class="btn btn-emerald btn-sm" type="button" onclick="plhTaxSave()">حفظ</button>
+                    <button class="btn btn-gold btn-sm" type="button" onclick="plhTaxRunNow()">تشغيل الآن</button>
+                    <button class="btn btn-ghost btn-sm" type="button" onclick="plhTaxToggle()">إيقاف / تشغيل</button>
+                </div>
+            </div>
             <div class="admin-tabs">
                 <button class="admin-tab-btn active" data-atab="aTabInbox" type="button"><i data-lucide="inbox" style="width:15px;height:15px;"></i>الطلبات الموحدة <span id="aInboxBadge" class="notif-count hidden">0</span></button>
                 <button class="admin-tab-btn" data-atab="aTabSeasons" type="button"><i data-lucide="crown" style="width:15px;height:15px;color:#f59e0b;"></i>المواسم ونهائي الأبطال</button>
@@ -4664,8 +4675,8 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
     <script type="module">
         import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js';
         import { getAuth, signInWithCustomToken, signOut } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js';
-        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.396';
-        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.396';
+        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.397';
+        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.397';
         /* ===== store switch: ?store=pg -> Supabase, ?store=firestore -> the old path ===== */
         const PLH_STORE = new URLSearchParams(location.search).get("store")
             || localStorage.getItem("plh_store") || "pg";
@@ -4880,7 +4891,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.25.396";
+        const PLH_APP_VERSION = "2026.12.25.397";
 
         /* ===== صور اللاعب والمدرب =====
            الصورة بتتحفظ في مستند اللاعب نفسه (avatar) بحجم صغير جداً، وصورة المدرب
@@ -18880,6 +18891,89 @@ window.plhPgOpenPack = async (packId, useFree) => {
         return r;
     } catch (e) { showToast(await plhPgError(e), true); return null; }
 };
+        /* v397 — ضريبة النقاط: الخصم بيتحسب على السيرفر من أرصدة اللاعبين نفسها، بمفتاح تكرار لكل فترة */
+        async function plhTaxGet() {
+            try {
+                const snap = await PLH_D.getDoc(PLH_D.doc(PLH_D.db, "app_settings", "points_tax"));
+                return (snap && snap.exists && snap.exists()) ? (snap.data() || {}) : null;
+            } catch (e) { console.warn("tax get", e); return null; }
+        }
+        function plhTaxDate(ms) {
+            try { return new Intl.DateTimeFormat("ar-EG", { timeZone: "Africa/Cairo", day: "numeric", month: "long", year: "numeric" }).format(new Date(Number(ms) || 0)); } catch (e) { return ""; }
+        }
+        window.plhTaxRender = async () => {
+            try {
+                const box = document.getElementById("plhTaxBody");
+                if (!box) return;
+                const t = await plhTaxGet();
+                if (!t) { box.innerHTML = "مفيش إعدادات ضريبة لحد دلوقتي."; return; }
+                const last = t.lastRun || null;
+                box.innerHTML = "النسبة: <b>" + (Number(t.rate) || 0) + "%</b> كل <b>" + (Number(t.intervalDays) || 0) + "</b> يوم"
+                    + " • الحالة: <b>" + (t.enabled ? "شغالة" : "موقوفة") + "</b>"
+                    + "<br>الخصم الجاي: <b>" + (t.nextRunAt ? plhTaxDate(t.nextRunAt) : "—") + "</b>"
+                    + (last ? "<br>آخر خصم: <b>" + (Number(last.total) || 0) + " نقطة</b> من " + (Number(last.players) || 0) + " لاعب"
+                        + " بنسبة " + (Number(last.rate) || 0) + "% — " + plhTaxDate(last.at)
+                        + "<br><span style="color:#64748b">" + (last.period || "") + "</span>" : "");
+                const r = document.getElementById("plhTaxRate"), d = document.getElementById("plhTaxDays");
+                if (r && !r.value) r.value = String(Number(t.rate) || 10);
+                if (d && !d.value) d.value = String(Number(t.intervalDays) || 14);
+            } catch (e) { console.warn("tax render", e); }
+        };
+        window.plhTaxSave = async () => {
+            if (!isAdminUser()) return showToast("ده للمدير بس", true);
+            try {
+                const rate = Math.max(0, Math.min(100, Number((document.getElementById("plhTaxRate") || {}).value) || 0));
+                const days = Math.max(1, Math.min(90, Number((document.getElementById("plhTaxDays") || {}).value) || 14));
+                const cur = (await plhTaxGet()) || {};
+                const nextRunAt = Number(cur.nextRunAt) || (Date.now() + days * 86400000);
+                await PLH_D.setDoc(PLH_D.doc(PLH_D.db, "app_settings", "points_tax"), { rate, intervalDays: days, nextRunAt, enabled: cur.enabled !== false, lastRun: cur.lastRun || null, updatedAt: Date.now() }, { merge: true });
+                showToast("تم حفظ إعدادات الضريبة");
+                plhTaxRender();
+            } catch (e) { console.warn("tax save", e); showToast("الإعدادات ما اتحفظتش، جرّب تاني", true); }
+        };
+        window.plhTaxToggle = async () => {
+            if (!isAdminUser()) return showToast("ده للمدير بس", true);
+            try {
+                const cur = (await plhTaxGet()) || {};
+                await PLH_D.setDoc(PLH_D.doc(PLH_D.db, "app_settings", "points_tax"), { enabled: cur.enabled === false, updatedAt: Date.now() }, { merge: true });
+                showToast(cur.enabled === false ? "الضريبة اشتغلت" : "الضريبة اتوقفت");
+                plhTaxRender();
+            } catch (e) { showToast("ما قدرناش نغيّر الحالة، جرّب تاني", true); }
+        };
+        window.plhTaxRunNow = async () => {
+            if (!isAdminUser()) return showToast("ده للمدير بس", true);
+            try {
+                const t = (await plhTaxGet()) || {};
+                const rate = Number(t.rate) || 10;
+                const period = "run-" + new Date().toISOString().slice(0, 19).replace(/[:T]/g, "");
+                const r = await PLH_D.rpc("run_points_tax", { p_period: period, p_rate: rate, p_interval_days: Number(t.intervalDays) || 14, p_kind: "manual" });
+                if (r && r.already) return showToast("الفترة دي اتخصمت قبل كده");
+                showToast("تم الخصم: " + (Number(r && r.total) || 0) + " نقطة من " + (Number(r && r.players) || 0) + " لاعب");
+                try {
+                    const nextRunAt = Date.now() + (Number(t.intervalDays) || 14) * 86400000;
+                    await PLH_D.setDoc(PLH_D.doc(PLH_D.db, "app_settings", "points_tax"), { nextRunAt, lastRun: { period, rate, total: Number(r && r.total) || 0, players: Number(r && r.players) || 0, at: Date.now() }, updatedAt: Date.now() }, { merge: true });
+                } catch (e2) {}
+                plhTaxRender();
+            } catch (e) { console.warn("tax run", e); showToast("الخصم ما تمّش، جرّب تاني", true); }
+        };
+        /* بيتنادى من أي جهاز: لو الموعد عدّى، أول لاعب يفتح التطبيق بيشغّله مرة واحدة بس (مفتاح الفترة بيمنع التكرار) */
+        window.plhTaxTick = async () => {
+            try {
+                const t = await plhTaxGet();
+                if (!t || t.enabled === false) return;
+                const next = Number(t.nextRunAt) || 0;
+                if (!next || next > Date.now()) return;
+                const period = "auto-" + new Date(next).toISOString().slice(0, 10);
+                const rate = Number(t.rate) || 10;
+                const r = await PLH_D.rpc("run_points_tax", { p_period: period, p_rate: rate, p_interval_days: Number(t.intervalDays) || 14, p_kind: "auto" });
+                if (r && !r.already) {
+                    const nextRunAt = Number(next) + (Number(t.intervalDays) || 14) * 86400000;
+                    await PLH_D.setDoc(PLH_D.doc(PLH_D.db, "app_settings", "points_tax"), { nextRunAt, lastRun: { period, rate, total: Number(r.total) || 0, players: Number(r.players) || 0, at: Date.now() }, updatedAt: Date.now() }, { merge: true });
+                }
+            } catch (e) { console.warn("tax tick", e); }
+        };
+        try { setTimeout(() => { try { window.plhTaxTick && window.plhTaxTick(); } catch (e) {} }, 15000); } catch (e) {}
+        try { setInterval(() => { try { if (!document.getElementById("adminSec") || document.getElementById("adminSec").classList.contains("hidden")) return; window.plhTaxRender && window.plhTaxRender(); } catch (e) {} }, 8000); } catch (e) {}
 window.plhPgCheckin = async () => {
     try {
         const r = await PLH_D.rpc('daily_checkin', {});

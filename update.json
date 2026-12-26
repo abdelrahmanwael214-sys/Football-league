@@ -1,8 +1,8 @@
 {
-  "versionCode": 20,
-  "versionName": "2.18",
+  "versionCode": 21,
+  "versionName": "2.19",
   "apkUrl": "https://abdelrahmanwael214-sys.github.io/Football-league/ProLeagueHub.apk",
-  "sha256": "817665d3385eae4545b0067a30011837b5fdf6c10d4eaff413450abd354baa55",
-  "size": 1551530,
-  "note": "نسخة 2.18: التحديث بيجيب نفسه أول ما تفتح البرنامج، وكل لاعب يقدر يحدّث."
+  "sha256": "aeb4052ca89cedac0a38821115a120ed49abd6d83386f28c1520e89d17d14ce6",
+  "size": 1555626,
+  "note": "نسخة 2.19: إذن الميكروفون بيتطلب أول ما تفتح البرنامج، والتسجيل بقى شغال جوه التطبيق."
 }

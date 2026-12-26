@@ -5,7 +5,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.25.479">
+    <meta name="plh-build" content="2026.12.25.480">
 <script>
 /* الوضع محفوظ على الجهاز وبيتطبّق قبل أول رسم — مفيش وميض أبيض بعد اختياره */
 (function(){try{var t=localStorage.getItem("plh_theme");if(t!=="dark"&&t!=="light")t="light";document.documentElement.setAttribute("data-theme",t);if(t==="dark")document.documentElement.classList.add("plh-dark");}catch(e){}})();
@@ -4802,8 +4802,8 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
     <script type="module">
         import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js';
         import { getAuth, signInWithCustomToken, signOut } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js';
-        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.479';
-        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.479';
+        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.480';
+        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.480';
         try { window.__PLH_MODULE_OK = true; } catch (e) {}
         /* v478: التعريفات دي بتتقرا من رسم ممكن يحصل أثناء تحميل الموديول نفسه (المراقب بيرسم أول
            قراءة فوراً)، وكانت معرّفة تحت، فكانت بترمي «Cannot access X before initialization»
@@ -5031,7 +5031,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.25.479";
+        const PLH_APP_VERSION = "2026.12.25.480";
 
         /* ===== صور اللاعب والمدرب =====
            الصورة بتتحفظ في مستند اللاعب نفسه (avatar) بحجم صغير جداً، وصورة المدرب
@@ -25210,21 +25210,36 @@ async function mkAdminApproveReq(id) {
     if (!AB.isAdmin()) return;
     if (mkDecideBusy.has(id)) return;
     mkDecideBusy.add(id);
-    try { window.mkMarkBusy && window.mkMarkBusy(id, "approved"); } catch (e) {}
-    B.showToast("بينفذ الموافقة…");
-    try { await M.approveRequest(id); }
-    catch (e) { console.warn("approve", e); B.showToast("الموافقة ماحصلتش — جرّب تاني", true); }
-    finally { mkDecideBusy.delete(id); const _r = ((window.MKT && window.MKT.S && window.MKT.S.requests) || []).find(x => x && x.id === id); if (!_r || !_r._executing) { try { window.mkMarkBusy && window.mkMarkBusy(id, ""); } catch (e) {} } try { mkAdminRender(); } catch (e) {} }
+    try {
+        try { window.mkMarkBusy && window.mkMarkBusy(id, "approved"); } catch (e) {}
+        try { AB.showToast("بينفذ الموافقة…"); } catch (e) {}
+        await M.approveRequest(id);
+    } catch (e) {
+        console.warn("approve", e);
+        try { AB.showToast("الموافقة ماحصلتش — جرّب تاني", true); } catch (e2) {}
+    } finally {
+        mkDecideBusy.delete(id);
+        const _r = ((window.MKT && window.MKT.S && window.MKT.S.requests) || []).find(x => x && x.id === id);
+        if (!_r || !_r._executing) { try { window.mkMarkBusy && window.mkMarkBusy(id, ""); } catch (e) {} }
+        try { mkAdminRender(); } catch (e) {}
+    }
 }
 async function mkAdminRejectReq(id) {
     if (!AB.isAdmin()) return;
     if (mkDecideBusy.has(id)) return;
     mkDecideBusy.add(id);
-    try { window.mkMarkBusy && window.mkMarkBusy(id, "rejected"); } catch (e) {}
-    B.showToast("بيترفض…");
-    try { await M.rejectRequest(id); }
-    catch (e) { console.warn("reject", e); B.showToast("الرفض ماحصلش — جرّب تاني", true); }
-    finally { mkDecideBusy.delete(id); const _r = ((window.MKT && window.MKT.S && window.MKT.S.requests) || []).find(x => x && x.id === id); if (!_r || !_r._executing) { try { window.mkMarkBusy && window.mkMarkBusy(id, ""); } catch (e) {} } try { mkAdminRender(); } catch (e) {} }
+    try {
+        try { window.mkMarkBusy && window.mkMarkBusy(id, "rejected"); } catch (e) {}
+        try { AB.showToast("بيترفض…"); } catch (e) {}
+        await M.rejectRequest(id);
+    } catch (e) {
+        console.warn("reject", e);
+        try { AB.showToast("الرفض ماحصلش — جرّب تاني", true); } catch (e2) {}
+    } finally {
+        mkDecideBusy.delete(id);
+        try { window.mkMarkBusy && window.mkMarkBusy(id, ""); } catch (e) {}
+        try { mkAdminRender(); } catch (e) {}
+    }
 }
 
 Object.assign(window, {

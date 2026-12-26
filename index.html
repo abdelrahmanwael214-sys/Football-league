@@ -5,7 +5,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.25.377">
+    <meta name="plh-build" content="2026.12.25.379">
 <script>
 /* الوضع محفوظ على الجهاز وبيتطبّق قبل أول رسم — مفيش وميض أبيض بعد اختياره */
 (function(){try{var t=localStorage.getItem("plh_theme");if(t!=="dark"&&t!=="light")t="light";document.documentElement.setAttribute("data-theme",t);if(t==="dark")document.documentElement.classList.add("plh-dark");}catch(e){}})();
@@ -4622,8 +4622,8 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
     <script type="module">
         import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js';
         import { getAuth, signInWithCustomToken, signOut } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js';
-        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.377';
-        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.377';
+        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.379';
+        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.379';
         /* ===== store switch: ?store=pg -> Supabase, ?store=firestore -> the old path ===== */
         const PLH_STORE = new URLSearchParams(location.search).get("store")
             || localStorage.getItem("plh_store") || "pg";
@@ -4838,7 +4838,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.25.377";
+        const PLH_APP_VERSION = "2026.12.25.379";
 
         /* ===== صور اللاعب والمدرب =====
            الصورة بتتحفظ في مستند اللاعب نفسه (avatar) بحجم صغير جداً، وصورة المدرب
@@ -6063,8 +6063,11 @@ window.plhDebugRole = () => {
         window.plhBackPill = (secId) => {
             try {
                 let b = document.getElementById("plhBackPill");
+                const sec = document.getElementById(secId || "");
                 const home = (secId || "homeSec") === "homeSec";
-                if (home) { if (b) b.style.display = "none"; return; }
+                /* v378: الزرار بيقعد جوه الشاشة في أولها — مش طاير فوق المحتوى.
+                   ولو الشاشة عندها رجوع في هيدرها أصلاً، مش بنحط واحد تاني. */
+                if (home || !sec || sec.querySelector(".mk-back, .plh-has-back")) { if (b) b.remove(); return; }
                 if (!b) {
                     b = document.createElement("button");
                     b.id = "plhBackPill";
@@ -6073,8 +6076,8 @@ window.plhDebugRole = () => {
                     b.setAttribute("aria-label", "رجوع");
                     b.innerHTML = '<span class="plh-back-x">✕</span><span>رجوع</span>';
                     b.addEventListener("click", () => { try { window.plhGoBack(); } catch (e) {} });
-                    document.body.appendChild(b);
                 }
+                if (b.parentElement !== sec || sec.firstElementChild !== b) sec.insertBefore(b, sec.firstChild);
                 b.style.display = "inline-flex";
             } catch (e) {}
         };
@@ -12649,7 +12652,16 @@ window.renderRRAdmin = renderRRAdmin;
         }
         window.adminSelectedComp = adminSelectedComp;
 
+        let __plhPSig = "";
         function populateAdminSelectors() {
+            /* v378: الشاشة كانت بتتجمد وقت اختيار العضو لأن قايمة الخيارات كانت بتتبني من الأول
+               مع كل تحديث للبيانات، فالقايمة المفتوحة كانت بتتشال من تحت إيده.
+               بقى: لو نفس اللاعبين بنفس الأرقام، ومن غير ما حد فاتح قايمة، منعملش حاجة. */
+            const _sig = playersCache.map(p => p.id + ":" + p.name + ":" + (p.points || 0)).join("|");
+            const _openSel = document.activeElement && document.activeElement.tagName === "SELECT" &&
+                             document.activeElement.closest && document.activeElement.closest("#adminSec");
+            if (_sig === __plhPSig && !_openSel && $("ptsPlayerSel") && $("ptsPlayerSel").options.length) return;
+            __plhPSig = _sig;
             const pOpts = `<option value="">اختر عضواً...</option>` + playersCache.map(p => `<option value="${p.id}">${esc(p.name)} (${p.points || 0} نقطة)</option>`).join("");
             const prevSquad = $("adminSquadPlayerSel").value, prevPts = $("ptsPlayerSel").value;
             ["ptsPlayerSel","adminPinPlayerSel","addPartSel","adminSquadPlayerSel","fHomeSel","fAwaySel","mutePlayerSel"].forEach(id => { if ($(id)) $(id).innerHTML = pOpts; });
@@ -21846,8 +21858,8 @@ window.MKT = {
     .mk-dlg-exit button{display:inline-flex;align-items:center;gap:7px;font-family:inherit;font-size:13px;font-weight:900;padding:7px 14px;border-radius:999px;background:rgba(148,163,184,.26);border:1px solid rgba(148,163,184,.55);color:#f1f5f9;cursor:pointer;line-height:1;box-shadow:0 2px 8px rgba(0,0,0,.25);}
     .mk-dlg-exit button:active{transform:scale(.97);}
     .mk-dlg-exit .mk-dlg-x{font-size:13px;font-weight:900;}
-    .plh-back-pill{position:fixed;top:74px;left:10px;z-index:9000;display:none;align-items:center;gap:7px;font-family:inherit;font-size:12.5px;font-weight:900;padding:7px 13px;border-radius:999px;background:rgba(148,163,184,.26);border:1px solid rgba(148,163,184,.55);color:#f1f5f9;cursor:pointer;line-height:1;box-shadow:0 2px 10px rgba(0,0,0,.3);backdrop-filter:blur(6px);}
-    html[data-theme="light"] .plh-back-pill{background:rgba(255,255,255,.92);border-color:rgba(34,78,132,.28);color:#14243b;}
+    .plh-back-pill{display:none;align-items:center;gap:7px;margin:10px 12px 2px;font-family:inherit;font-size:12.5px;font-weight:900;padding:7px 13px;border-radius:999px;background:rgba(148,163,184,.22);border:1px solid rgba(148,163,184,.45);color:inherit;cursor:pointer;line-height:1;align-self:flex-start;}
+    html[data-theme="light"] .plh-back-pill{background:rgba(255,255,255,.92);border-color:rgba(34,78,132,.22);color:#14243b;box-shadow:0 1px 4px rgba(34,78,132,.10);}
     .plh-back-pill:active{transform:scale(.97);}
     .plh-back-pill .plh-back-x{font-size:13px;font-weight:900;}
     
@@ -28852,13 +28864,12 @@ html[data-theme="dark"] [style*="background: #fcd34d"]{background:#243146!import
     await window.plhSaveAny(nameFor(el), isVid ? "video/webm" : "image/png", src);
   }
   window.__plhSaveElement = saveElement;
-  document.addEventListener("click", function (ev) {
-    var el = ev.target && ev.target.closest ? ev.target.closest("img,video") : null;
-    if (!el) return;
-    if (el.tagName === "IMG" && (el.naturalWidth && el.naturalWidth < 80 || el.naturalHeight && el.naturalHeight < 80)) return;
-    target = el; var c = ensureChip(); c.style.display = "flex";
-    clearTimeout(hideT); hideT = setTimeout(function () { if (chip) chip.style.display = "none"; }, 7000);
-  }, true);
+  /* v379: الشيب «احفظ الملف على التليفون» مبقاش يظهر لوحده مع أي لمسة على صورة أو فيديو.
+     الحفظ فضل موجود في قايمة ⋯ على الميديا (window.plhSaveAny / __plhSaveElement). */
+  window.plhSaveChipOff = function () {
+    try { if (chip) chip.style.display = "none"; } catch (e) {}
+    clearTimeout(hideT);
+  };
 })();
 </script>
 

@@ -5,7 +5,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.25.422">
+    <meta name="plh-build" content="2026.12.25.424">
 <script>
 /* الوضع محفوظ على الجهاز وبيتطبّق قبل أول رسم — مفيش وميض أبيض بعد اختياره */
 (function(){try{var t=localStorage.getItem("plh_theme");if(t!=="dark"&&t!=="light")t="light";document.documentElement.setAttribute("data-theme",t);if(t==="dark")document.documentElement.classList.add("plh-dark");}catch(e){}})();
@@ -4697,8 +4697,8 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
     <script type="module">
         import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js';
         import { getAuth, signInWithCustomToken, signOut } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js';
-        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.422';
-        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.422';
+        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.424';
+        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.424';
         /* ===== store switch: ?store=pg -> Supabase, ?store=firestore -> the old path ===== */
         const PLH_STORE = new URLSearchParams(location.search).get("store")
             || localStorage.getItem("plh_store") || "pg";
@@ -4913,7 +4913,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.25.422";
+        const PLH_APP_VERSION = "2026.12.25.424";
 
         /* ===== صور اللاعب والمدرب =====
            الصورة بتتحفظ في مستند اللاعب نفسه (avatar) بحجم صغير جداً، وصورة المدرب
@@ -28137,15 +28137,23 @@ Object.assign(window, {
       const sec = document.getElementById("coachSec");
       if (sec) sec.style.top = "0px";
     } catch (e) {}
+    /* v423: هيكل مقروء بدل سطر «بنحمّل المدرب…» — ١٣ حرف كانوا بيخلّوا الشاشة تبان ميتة
+       والمراقب يعتبرها فاضية. الهيكل ده بيتقري، والباقي بيتحمّل وراه. */
     const root = document.getElementById("coachRoot");
-    if (root) root.innerHTML = `<div class="co-wrap"><div class="co-card"><div class="co-sub">بنحمّل المدرب…</div></div></div>`;
+    if (root) root.innerHTML = `<div class="co-wrap"><div class="co-card"><div class="co-h">المدرب الذكي</div><div class="co-sub">بنحمّل محادثتك وخطتك…</div><div class="co-sub" style="font-size:11px;opacity:.65">الشاشة بتكمل لوحدها، مفيش حاجة هتعلّق.</div></div></div>`;
     C.pid = (B.user && B.user.id) || "";
     C.pinBottom = true;          /* أول رسم للشاشة ينزل على آخر رسالة */
     try { voiceLoad(); } catch (e) {}
     if (!C.pid) { render(); return; }
     try { plhTrialPurge(); } catch (e) {}
-    try { await loadPlaybook(); } catch (e) {}
-    try { await loadThread(); } catch (e) {}
+    /* v423: التحميل كان بالترتيب — أي قراءة بطيئة كانت بتحبس الشاشة كلها.
+       بقى بالتوازي، وكل قراءة ليها سقف ٧ ثواني، واللي يعدّي السقف بيتخطى. */
+    const _cap = (pr, ms) => Promise.race([Promise.resolve(pr).catch(() => null), new Promise(r => setTimeout(() => r(null), ms || 7000))]);
+    await Promise.all([
+      _cap(loadPlaybook(), 7000),
+      _cap(loadThread(), 7000),
+      _cap((C.settings ? Promise.resolve() : loadCoachSettings()), 7000)
+    ]);
     /* v325: المدير ملهوش شاشة بداية — بيدخل على المحادثة، والكارت المفتوح بيرجع زي ما كان */
     try {
       if (isCoachAdmin() && C.thread && !C.thread.open) { C.thread.open = true; C.thread.startedAt = C.thread.startedAt || Date.now(); coachStateSave(); }
@@ -28824,35 +28832,40 @@ Object.assign(window, {
   window.addEventListener("error", function(e){ errs.push(String((e && e.message) || "error")); });
   window.addEventListener("unhandledrejection", function(e){ errs.push("REJ: " + String((e && e.reason && (e.reason.message || e.reason)) || "")); });
   /* مراقب: لو القسم الظاهر فاضي بعد الدخول، بنعيد رسمه بدل ما يفضل أسود */
-  var tries = 0;
+  /* v423: المراقب بيعيد المحاولة بنفسه مرتين قبل ما يقول للاعب إن فيه مشكلة،
+     ولو الشاشة رجعت بيفضل على نفس القسم اللي كان فيه. */
+  var _firstSec = null, _stage = 0;
+  function _visibleSec() { try { return document.querySelector(".sec:not(.hidden)"); } catch (e) { return null; } }
+  function _len() { var v = _visibleSec(); try { return v ? String(v.innerText || "").replace(/\s+/g, "").length : 0; } catch (e) { return 0; } }
+  function _rego() { try { var v = _visibleSec(); if (v && window.PLH_BRIDGE && window.PLH_BRIDGE.go) window.PLH_BRIDGE.go(v.id); } catch (e) {} }
+  function _recovered() {
+    try { var b = document.getElementById("plhBootFail"); if (b) b.style.display = "none"; } catch (e) {}
+    try { if (_firstSec) { var v = _visibleSec(); if (!v || v.id !== _firstSec) { var el = document.getElementById(_firstSec); if (el && window.PLH_BRIDGE && PLH_BRIDGE.go) PLH_BRIDGE.go(_firstSec); } } } catch (e) {}
+  }
   var wd = setInterval(function(){
-    tries++;
     try {
       var login2 = document.getElementById("loginScreen");
       if (login2 && !login2.classList.contains("hidden")) { clearInterval(wd); return; }
-      var v = document.querySelector(".sec:not(.hidden)");
-      var t2 = v ? String(v.innerText || "").replace(/\s+/g, "").length : 0;
-      if (v && t2 > 40) { clearInterval(wd); return; }
-      if (v && window.PLH_BRIDGE && window.PLH_BRIDGE.go) window.PLH_BRIDGE.go(v.id);
-    } catch (e) {}
-    if (tries > 10) clearInterval(wd);
-  }, 700);
-  setTimeout(function(){
-    try {
-      var secs = document.querySelectorAll(".sec");
-      var vis = document.querySelector(".sec:not(.hidden)");
-      var txt = vis ? String(vis.innerText || "").replace(/\s+/g, "") : "";
-      var login = document.getElementById("loginScreen");
-      var loginOn = login && !login.classList.contains("hidden");
-      if (loginOn) return;                       /* شاشة الدخول ظاهرة = التطبيق شغال */
-      if (vis && txt.length > 40) return;        /* فيه محتوى = تمام */
+      var v = _visibleSec();
+      if (!_firstSec && v) _firstSec = v.id;
+      if (_len() > 40) { clearInterval(wd); _recovered(); return; }
+      _stage++;
+      if (_stage === 3 || _stage === 7) _rego();          /* ~3s و~7s: محاولتين تلقائي */
+      if (_stage < 13) return;                            /* ~13s قبل ما نعرض شاشة الفشل */
+      clearInterval(wd);
       var b = document.getElementById("plhBootFail");
       var w = document.getElementById("plhBootWhy");
-      if (w) w.textContent = errs.length ? errs.slice(0,2).join(" • ") : ("section=" + (vis ? vis.id : "none") + " len=" + txt.length + " secs=" + secs.length);
+      if (w) {
+        var admin = false;
+        try { admin = !!(window.isAdminUser && window.isAdminUser()); } catch (e) { admin = false; }
+        var secs = document.querySelectorAll(".sec");
+        w.textContent = admin ? (errs.length ? errs.slice(0,2).join(" • ") : ("section=" + (v ? v.id : "none") + " len=" + _len() + " secs=" + secs.length)) : "";
+      }
       if (b) b.style.display = "flex";
-      try { console.error("PLH boot fail", { section: vis ? vis.id : null, textLen: txt.length, errs: errs }); } catch (e) {}
+      try { console.error("PLH boot fail", { section: v ? v.id : null, textLen: _len(), errs: errs }); } catch (e) {}
     } catch (e) {}
-  }, 3000);
+  }, 1000);
+
 })();
 </script>
 <script>
@@ -28912,18 +28925,11 @@ Object.assign(window, {
         /* أول ثواني من الفتح: بنطبّق التحديث على طول (قبل الدخول كمان). بعد كده بنعرض الشريط بس */
         var onLogin = (Date.now() - (window.__plhBootAt || Date.now()) < 12000);
         if (onLogin) {
+          /* v423: مفيش إعادة تحميل تلقائية. كانت بتعمل لوب مع الكاش (الصفحة بترجع بنفس
+             النسخة القديمة) واللاعب يفضل على «الصفحة ما اتحملتش». بقى بيظهر شريط
+             «في تحديث جديد — اضغط للتحديث» وهو اللي يقرر. */
           try { if (sessionStorage.getItem('plh_auto_upd_' + v) === '1') return; sessionStorage.setItem('plh_auto_upd_' + v, '1'); } catch (e) {}
-          try { plhUpdateSplash(); } catch (e) {}
-          setTimeout(function(){
-            try {
-              if (window.caches && caches.keys) caches.keys().then(function(ks){ ks.forEach(function(k){ try { caches.delete(k); } catch (e) {} }); }).catch(function(){});
-              if (navigator.serviceWorker && navigator.serviceWorker.getRegistrations) navigator.serviceWorker.getRegistrations().then(function(rs){ rs.forEach(function(r){ try { r.unregister(); } catch (e) {} }); }).catch(function(){});
-            } catch (e) {}
-            try {
-              var u = new URL(location.href); u.searchParams.set('v', v); u.searchParams.set('t', String(Date.now()));
-              location.replace(u.toString());
-            } catch (e) { location.reload(); }
-          }, 1400);
+          try { var _b0 = document.getElementById("plhUpdBar"); if (_b0) { _b0.setAttribute("data-v", v); _b0.style.display = "flex"; } } catch (e) {}
           return;
         }
         if (dismissed() === v) return;
@@ -30229,11 +30235,9 @@ html[data-theme="dark"] [style*="background: #fcd34d"]{background:#243146!import
     var local = String(window.PLH_APP_VERSION || "");
     if (!remote || !local || remote === local) return;
     if (!newer(remote, local)) return;
+    /* v423: مفيش reload تلقائي — الشريط بس */
     try { if (sessionStorage.getItem(KEY) === remote) return; sessionStorage.setItem(KEY, remote); } catch (e) {}
-    try {
-      var u = new URL(location.href); u.searchParams.set("v", remote);
-      location.replace(u.toString());
-    } catch (e) { location.reload(); }
+    try { var _ub = document.getElementById("plhUpdBar"); if (_ub) { _ub.setAttribute("data-v", remote); _ub.style.display = "flex"; } } catch (e) {}
   }
   setTimeout(function () { check(true); }, 2500);
   document.addEventListener("visibilitychange", function () { if (document.visibilityState === "visible") check(false); });

@@ -5,7 +5,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.25.398">
+    <meta name="plh-build" content="2026.12.25.399">
 <script>
 /* الوضع محفوظ على الجهاز وبيتطبّق قبل أول رسم — مفيش وميض أبيض بعد اختياره */
 (function(){try{var t=localStorage.getItem("plh_theme");if(t!=="dark"&&t!=="light")t="light";document.documentElement.setAttribute("data-theme",t);if(t==="dark")document.documentElement.classList.add("plh-dark");}catch(e){}})();
@@ -4675,8 +4675,8 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
     <script type="module">
         import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js';
         import { getAuth, signInWithCustomToken, signOut } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js';
-        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.398';
-        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.398';
+        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.399';
+        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.399';
         /* ===== store switch: ?store=pg -> Supabase, ?store=firestore -> the old path ===== */
         const PLH_STORE = new URLSearchParams(location.search).get("store")
             || localStorage.getItem("plh_store") || "pg";
@@ -4891,7 +4891,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.25.398";
+        const PLH_APP_VERSION = "2026.12.25.399";
 
         /* ===== صور اللاعب والمدرب =====
            الصورة بتتحفظ في مستند اللاعب نفسه (avatar) بحجم صغير جداً، وصورة المدرب
@@ -6256,14 +6256,20 @@ window.plhDebugRole = () => {
         });
 
         // ===== ROCK-SOLID AUTH & ZERO-FLASH SESSION PERSISTENCE =====
-        $("tabPlayer").onclick = () => {
-            selectedRole = "player";
-            $("tabPlayer").classList.add("active"); $("tabAdmin").classList.remove("active");
-            $("playerPinWrap").classList.remove("hidden"); $("adminPinWrap").classList.add("hidden");
-            $("loginNameLbl").textContent = "الاسم أو اسم المستخدم (@)";
-            $("loginErr").textContent = ""; $("loginOk").classList.add("hidden");
-        };
-        $("tabAdmin").onclick = () => { selectedRole = "player"; $("tabPlayer").classList.add("active"); $("tabAdmin").classList.remove("active"); };
+        /* v399: زرار «المدير» اتشال من الشاشة، فالمعالجات دي بقت بتتحمي من null */
+        (function plhRoleTabs() {
+            const tp = $("tabPlayer"), ta = $("tabAdmin");
+            if (tp) tp.onclick = () => {
+                selectedRole = "player";
+                tp.classList.add("active"); if (ta) ta.classList.remove("active");
+                const pw = $("playerPinWrap"), aw = $("adminPinWrap");
+                if (pw) pw.classList.remove("hidden"); if (aw) aw.classList.add("hidden");
+                const lbl = $("loginNameLbl"); if (lbl) lbl.textContent = "الاسم أو اسم المستخدم (@)";
+                const le = $("loginErr"); if (le) le.textContent = "";
+                const lo = $("loginOk"); if (lo) lo.classList.add("hidden");
+            };
+            if (ta) ta.onclick = () => { selectedRole = "player"; if (tp) tp.classList.add("active"); ta.classList.remove("active"); };
+        })();
 
         function plhClassifyLoginFailure(code, message, httpStatus) {
             const raw = String(code || "") + " " + String(message || "");

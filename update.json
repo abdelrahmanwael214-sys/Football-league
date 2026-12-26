@@ -1,8 +1,8 @@
 {
-  "versionCode": 12,
-  "versionName": "2.10",
+  "versionCode": 13,
+  "versionName": "2.11",
   "apkUrl": "https://abdelrahmanwael214-sys.github.io/Football-league/ProLeagueHub.apk",
-  "sha256": "86695e3b056fdc0b5841234101d033516bd89dc36bffb7acc2833b7dbc5409a1",
-  "size": 4023864,
-  "note": "نسخة 2.10: الأذونات كاملة، الإشعارات، والأيقونة المتوسّطة."
+  "sha256": "7e66a15d43b847601ebc123952e56ab88826f2407a3da3d0706f2e1906058bbc",
+  "size": 4027960,
+  "note": "نسخة 2.11: بتوضّح سبب مشكلة الإشعارات على الشاشة."
 }

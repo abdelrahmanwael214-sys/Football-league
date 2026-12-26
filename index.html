@@ -5,7 +5,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.25.381">
+    <meta name="plh-build" content="2026.12.25.382">
 <script>
 /* الوضع محفوظ على الجهاز وبيتطبّق قبل أول رسم — مفيش وميض أبيض بعد اختياره */
 (function(){try{var t=localStorage.getItem("plh_theme");if(t!=="dark"&&t!=="light")t="light";document.documentElement.setAttribute("data-theme",t);if(t==="dark")document.documentElement.classList.add("plh-dark");}catch(e){}})();
@@ -4622,8 +4622,8 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
     <script type="module">
         import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js';
         import { getAuth, signInWithCustomToken, signOut } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js';
-        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.381';
-        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.381';
+        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.382';
+        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.382';
         /* ===== store switch: ?store=pg -> Supabase, ?store=firestore -> the old path ===== */
         const PLH_STORE = new URLSearchParams(location.search).get("store")
             || localStorage.getItem("plh_store") || "pg";
@@ -4838,7 +4838,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.25.381";
+        const PLH_APP_VERSION = "2026.12.25.382";
 
         /* ===== صور اللاعب والمدرب =====
            الصورة بتتحفظ في مستند اللاعب نفسه (avatar) بحجم صغير جداً، وصورة المدرب
@@ -16050,14 +16050,24 @@ function plhStoragePathOf(v) {
 async function plhStorageUpload(path, blob) {
     const tk = await plhStorageToken();
     if (!tk) throw new Error("محتاج تسجيل دخول من جديد");
-    const res = await fetch(`${PLH_STORE_URL}/storage/v1/object/${path}`, {
+    /* v382: كان بيبعت x-upsert: true — والـ upsert محتاج سياسة UPDATE على storage.objects
+       والباكدج معندهاش غير SELECT/INSERT/DELETE، فالرفع بيرجع 403 وبنقع على فرع Firebase.
+       المسار فيه معرّف الكليب فهو فريد أصلاً، فمفيش داعي للـ upsert. */
+    const put = async (upsert) => fetch(`${PLH_STORE_URL}/storage/v1/object/${path}`, {
         method: "POST",
-        headers: { apikey: PLH_STORE_KEY, Authorization: "Bearer " + tk, "Content-Type": blob.type || "video/webm", "x-upsert": "true" },
+        headers: { apikey: PLH_STORE_KEY, Authorization: "Bearer " + tk, "Content-Type": blob.type || "video/webm" },
         body: blob
     });
+    let res = await put(false);
+    if (res.status === 409) {
+        /* الملف موجود من محاولة قديمة: بنمسحه (سياسة DELETE موجودة) ونرفع تاني */
+        try { await fetch(`${PLH_STORE_URL}/storage/v1/object/${path}`, { method: "DELETE", headers: { apikey: PLH_STORE_KEY, Authorization: "Bearer " + tk } }); } catch (e) {}
+        res = await put(false);
+    }
     if (!res.ok) {
         let m = "";
         try { m = (await res.json()).message || ""; } catch (e) {}
+        console.error("[clips] storage upload failed", { status: res.status, message: m, path: path, ctype: blob.type, bytes: blob.size });
         throw new Error("storage " + res.status + " " + m);
     }
     return "storage:" + path;

@@ -1,7 +1,7 @@
 {
-  "version": "2026.12.25.381",
-  "build": "2026.12.25.381",
-  "built": "2026-12-26T06:38:28Z",
-  "note": "Clip upload: the Firebase-storage fallback no longer hands the shim app to the real SDK (that was the «Expected type ta» error); it only runs on a real Firebase store, and a guard at the upload entry logs the offending object key instead of failing with an SDK message.",
-  "at": "2026-12-26T06:38:28.321742Z"
+  "version": "2026.12.25.382",
+  "build": "2026.12.25.382",
+  "built": "2026-12-26T06:38:52Z",
+  "note": "Clip upload root cause: the storage POST sent x-upsert, which needs an UPDATE policy the clips bucket does not have, so every upload was refused and fell through to the Firebase branch that produced the «Expected type ta» error. Upsert removed, 409 handled by delete+retry, and the real status/message is logged.",
+  "at": "2026-12-26T06:38:52.711238Z"
 }

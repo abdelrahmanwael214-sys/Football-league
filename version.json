@@ -1,7 +1,7 @@
 {
-  "version": "2026.12.25.427",
-  "build": "2026.12.25.427",
-  "built": "2026-12-26T17:20:48Z",
-  "note": "Members/points/trophies table fits 360dp and 411dp with RTL (proportional columns, wrapping instead of clipping) and no phantom row for a player without a name.",
-  "at": "2026-12-26T17:20:48.000000Z"
+  "version": "2026.12.25.428",
+  "build": "2026.12.25.428",
+  "built": "2026-12-26T17:24:02Z",
+  "note": "Members table: shorter delete column header and smaller delete button so nothing clips at 360dp or 411dp.",
+  "at": "2026-12-26T17:24:02.000000Z"
 }

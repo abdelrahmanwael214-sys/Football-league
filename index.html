@@ -5,7 +5,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.25.472">
+    <meta name="plh-build" content="2026.12.25.473">
 <script>
 /* الوضع محفوظ على الجهاز وبيتطبّق قبل أول رسم — مفيش وميض أبيض بعد اختياره */
 (function(){try{var t=localStorage.getItem("plh_theme");if(t!=="dark"&&t!=="light")t="light";document.documentElement.setAttribute("data-theme",t);if(t==="dark")document.documentElement.classList.add("plh-dark");}catch(e){}})();
@@ -3363,6 +3363,25 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         .plh-nm-line > .clickable-name { flex: 1 1 auto; min-width: 22px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; overflow-wrap: normal; }
         .plh-nm-line > .title-chip, .plh-nm-line > .bounty-chip { flex: 0 0 auto; white-space: nowrap; margin: 0; align-self: center; max-width: 52%; overflow: hidden; text-overflow: ellipsis; font-size: 9px; }
         .plh-nm-line > .role-chip { flex: 0 0 auto; margin: 0 2px 0 0; font-size: 8.5px; padding: 1px 5px; }
+        /* v473: كارت نهائي الأبطال على الموبايل: عمودين والنتيجة في النص، والاسم سطر واحد بيتقصّر،
+           والشارات تحت الاسم وبتلف — مفيش حاجة فوق النتيجة. */
+        .final-arena-card .match-row { grid-template-columns: minmax(0,1fr) auto minmax(0,1fr); gap: 10px; align-items: center; }
+        .final-arena-card .m-side { min-width: 0; max-width: 100%; overflow: visible; }
+        .final-arena-card .m-side > span { display: block; max-width: 100%; min-width: 0; }
+        .final-arena-card .plh-nm-line { flex-wrap: wrap; justify-content: center; row-gap: 4px; column-gap: 4px; }
+        .final-arena-card .plh-nm-line .plh-nm-name,
+        .final-arena-card .plh-nm-line > .clickable-name { flex: 0 1 auto; max-width: 100%; }
+        .final-arena-card .plh-nm-line > .role-chip,
+        .final-arena-card .plh-nm-line > .title-chip,
+        .final-arena-card .plh-nm-line > .bounty-chip { max-width: 100%; flex: 0 0 auto; }
+        .final-arena-card .score-box { position: relative; z-index: 2; align-self: center; }
+        @media (max-width: 430px) {
+            .final-arena-card .match-row { gap: 6px; }
+            .final-arena-card .m-side .av-shell, .final-arena-card .m-side .av-shell .av-inner { width: 64px !important; height: 64px !important; }
+            .final-arena-card .m-side > span { font-size: 12.5px !important; }
+            .final-arena-card .score-box { font-size: 18px !important; padding: 8px 12px !important; }
+        }
+
         .role-chip.pro-av { display: inline-flex; align-items: center; gap: 3px; padding: 1px 6px 1px 2px; }
         .role-chip.pro-av img { width: 14px; height: 14px; border-radius: 50%; object-fit: cover; display: block; border: 1px solid rgba(255,255,255,.55); }
         .plh-nm-line .plh-nm-name { min-width: 22px; }
@@ -4783,8 +4802,8 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
     <script type="module">
         import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js';
         import { getAuth, signInWithCustomToken, signOut } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js';
-        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.472';
-        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.472';
+        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.473';
+        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.473';
         try { window.__PLH_MODULE_OK = true; } catch (e) {}
         /* ===== store switch: ?store=pg -> Supabase, ?store=firestore -> the old path ===== */
         const PLH_STORE = new URLSearchParams(location.search).get("store")
@@ -5000,7 +5019,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.25.472";
+        const PLH_APP_VERSION = "2026.12.25.473";
 
         /* ===== صور اللاعب والمدرب =====
            الصورة بتتحفظ في مستند اللاعب نفسه (avatar) بحجم صغير جداً، وصورة المدرب
@@ -9112,6 +9131,11 @@ window.plhDebugRole = () => {
         function plhRoundIsLeague(n) { return Number(n) >= 3 && Number(n) % 2 === 1; }
         window.plhRoundIsLeague = plhRoundIsLeague;
 
+        /* v473: الماتش المحذوف بيتعلّم archived/cancelled — لازم يختفي من كل حتة، وإلا الدور
+           يفضل شايفه وما يتولّدش من جديد. */
+        function plhMatchAlive(m) { return !!m && m.status !== "cancelled" && m.archived !== true; }
+        window.plhMatchAlive = plhMatchAlive;
+
         function buildKnockoutTies(koMatches) {
             const ties = {};
             [...koMatches].sort((a, b) => (a.createdAt?.seconds || 0) - (b.createdAt?.seconds || 0)).forEach(m => {
@@ -9431,7 +9455,7 @@ function renderRoundRobinTable(comp, boxId) {
     const box = $(boxId || "rrTableBox");
     if (!box) return;
     if (!comp) { box.innerHTML = `<div class="empty">اختار مسابقة الأول.</div>`; return; }
-    const ms = matchesCache.filter(m => m && m.compId === comp.id && m.compId !== FRIENDLY_COMP_ID && m.status !== "cancelled" && m.archived !== true);
+    const ms = matchesCache.filter(m => m && m.compId === comp.id && m.compId !== FRIENDLY_COMP_ID && plhMatchAlive(m));
     if (!ms.length) { box.innerHTML = `<div class="empty">مفيش مباريات في المسابقة دي لسه.</div>`; return; }
     const byRound = {};
     ms.forEach(m => { const r = m.roundName || "بدون جولة"; (byRound[r] = byRound[r] || []).push(m); });
@@ -9475,7 +9499,7 @@ window.renderRRAdmin = renderRRAdmin;
             const _pod = (n, m, cls, rank) => n ? `<span class="plh-podium-i ${cls}"><span class="plh-podium-m">${m}</span><span class="plh-podium-n">${esc(n)}</span><span class="plh-podium-r">${rank}</span></span>` : "";
             champArea.innerHTML = comp.championName ? `<div class="champ-banner"><div><div class="plh-podium-h">منصة التتويج: ${esc(plhCompTitle(comp))}</div><div class="plh-podium">${_pod(comp.championName, "🥇", "gold", "الأول")}${_pod(comp.secondName, "🥈", "silver", "الثاني")}${_pod(comp.thirdName, "🥉", "bronze", "الثالث")}</div></div><div style="display:flex;gap:7px;"><button class="btn btn-gold btn-sm" onclick="openCupModal('${comp.id}')">الكأس 🏆</button><button class="btn btn-emerald btn-sm" onclick="openCert('${escJs(comp.championName)}','${escJs(comp.name)}','البطل - المركز الأول')">الشهادة</button></div></div>` : "";
 
-            const admin = isAdminUser(), compMatches = matchesCache.filter(m => m.compId === comp.id), parts = plhArr(comp.participants);
+            const admin = isAdminUser(), compMatches = matchesCache.filter(m => m.compId === comp.id && plhMatchAlive(m)), parts = plhArr(comp.participants);
             if (comp.type === "league") {
                 area.innerHTML = `<div class="panel"><div class="sec-head"><div class="sec-title"><i data-lucide="trophy" style="color:#10b981;"></i><span>جدول الدوري: ${esc(plhCompTitle(comp))}</span></div><span class="badge">${parts.length} فرق</span></div>${tableHTML(calcTable(parts.map(p => p.name), compMatches), admin, comp.id)}</div>`;
             } else if (comp.type === "groups_knockout") {
@@ -13979,7 +14003,7 @@ window.renderRRAdmin = renderRRAdmin;
             if (!isAdminUser()) return;
             const comp = adminSelectedComp();
             if (!comp || comp.type === "league") return showToast("هذه الميزة لبطولات خروج المغلوب فقط!", true);
-            const koMatches = matchesCache.filter(m => m.compId === comp.id && (comp.type === "knockout" || m.stage === "knockout"));
+            const koMatches = matchesCache.filter(m => m.compId === comp.id && plhMatchAlive(m) && (comp.type === "knockout" || m.stage === "knockout"));
             if (!koMatches.length) return showToast("لا توجد مباريات خروج مغلوب حالية!", true);
             const ties = buildKnockoutTies(koMatches);
             const rounds = [...new Set(ties.map(t => t.round))].sort((a, b) => roundSortWeight(a) - roundSortWeight(b));

@@ -5,7 +5,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.25.414">
+    <meta name="plh-build" content="2026.12.25.415">
 <script>
 /* الوضع محفوظ على الجهاز وبيتطبّق قبل أول رسم — مفيش وميض أبيض بعد اختياره */
 (function(){try{var t=localStorage.getItem("plh_theme");if(t!=="dark"&&t!=="light")t="light";document.documentElement.setAttribute("data-theme",t);if(t==="dark")document.documentElement.classList.add("plh-dark");}catch(e){}})();
@@ -4697,8 +4697,8 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
     <script type="module">
         import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js';
         import { getAuth, signInWithCustomToken, signOut } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js';
-        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.414';
-        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.414';
+        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.415';
+        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.415';
         /* ===== store switch: ?store=pg -> Supabase, ?store=firestore -> the old path ===== */
         const PLH_STORE = new URLSearchParams(location.search).get("store")
             || localStorage.getItem("plh_store") || "pg";
@@ -4913,7 +4913,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.25.414";
+        const PLH_APP_VERSION = "2026.12.25.415";
 
         /* ===== صور اللاعب والمدرب =====
            الصورة بتتحفظ في مستند اللاعب نفسه (avatar) بحجم صغير جداً، وصورة المدرب
@@ -7295,8 +7295,31 @@ window.plhDebugRole = () => {
             try { plhLocalUpsert(name, id, patch || {}, "merge"); } catch (err) { console.warn("optimistic update", name, err); }
             return fsUpdateDoc(ref, patch).catch(err => { console.warn("write confirm (update)", name, err); throw err; });
         }
+        /* ===== v415: السجل ما بيتمسحش =====
+           أي مجموعة فيها تاريخ بقت أرشفة (علامة + وقت + مين عملها) مش حذف: الصف بيفضل في
+           قاعدة البيانات ومقروء، والقوايم بتفلتر المؤرشف فالشاشة زي ما هي بالظبط. */
+        const PLH_KEEP_COLS = { points_log: 1, pack_history: 1, comp_matches: 1, competitions: 1, seasons: 1, champions_finals: 1, store_orders: 1, friendly_requests: 1, active_cards: 1, packs: 1, reward_store: 1, clip_awards: 1 };
+        function plhWhoNow() { try { return String((currentUser && (currentUser.name || currentUser.id)) || "النظام"); } catch (e) { return "النظام"; } }
+        async function plhArchiveRef(ref, name, id) {
+            const who = plhWhoNow(), nowMs = Date.now();
+            const patch = { archived: true, archivedAtMs: nowMs, archivedBy: who };
+            if (name === "comp_matches") { patch.status = "cancelled"; patch.cancelledAt = nowMs; patch.cancelledBy = who; }
+            else if (name === "competitions") patch.status = "cancelled";
+            else if (name === "seasons") patch.status = "deleted";
+            else if (name === "champions_finals") patch.status = "cancelled";
+            else if (name === "store_orders") patch.status = "cancelled";
+            else if (name === "friendly_requests") patch.status = "rejected";
+            else if (name === "active_cards") patch.status = "revoked";
+            else if (name === "packs") patch.active = false;
+            else if (name === "reward_store") patch.active = false;
+            try { await updateDoc(ref, patch); }
+            catch (err) { console.warn("archive", name, id, err); throw err; }
+            return { id, path: name + "/" + id, archived: true };
+        }
+        window.plhArchiveRef = plhArchiveRef;
         function deleteDoc(ref) {
             const name = plhColOf(ref), id = plhIdOf(ref);
+            if (PLH_KEEP_COLS[name]) return plhArchiveRef(ref, name, id);
             try { plhLocalUpsert(name, id, null, "remove"); } catch (err) { console.warn("optimistic delete", name, err); }
             return fsDeleteDoc(ref).catch(err => { console.warn("write confirm (delete)", name, err); throw err; });
         }
@@ -7339,7 +7362,7 @@ window.plhDebugRole = () => {
 
         function watchSeasons() {
             plhLazy("seasons", () => plhWatch("seasons", collection(db, "seasons"), (snap) => {
-            seasonsCache = snap.docs.map(d => ({ id: d.id, ...d.data() }))
+            seasonsCache = snap.docs.map(d => ({ id: d.id, ...d.data() })).filter(x => !(x && x.archived === true))
                 .sort((a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0));
             if (seasonsCache.length && (activeSeasonId === "ALL" || !seasonsCache.some(s => s.id === activeSeasonId))) {
                 const openSeason = seasonsCache.find(s => s.status !== "closed");
@@ -7351,7 +7374,7 @@ window.plhDebugRole = () => {
 
         function watchChampionsFinals() {
             plhLazy("champions_finals", () => plhWatch("champions_finals", collection(db, "champions_finals"), (snap) => {
-            finalsCache = snap.docs.map(d => ({ id: d.id, ...d.data() }))
+            finalsCache = snap.docs.map(d => ({ id: d.id, ...d.data() })).filter(x => !(x && x.archived === true))
                 .sort((a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0));
             scheduleFullRender();
             }));
@@ -7438,25 +7461,25 @@ window.plhDebugRole = () => {
         }
         function watchRewardStore() {
             plhLazy("reward_store", () => plhWatch("reward_store", collection(db, "reward_store"), (snap) => {
-            storeItemsCache = snap.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => (a.cost || 0) - (b.cost || 0));
+            storeItemsCache = snap.docs.map(d => ({ id: d.id, ...d.data() })).filter(x => !(x && x.archived === true)).sort((a, b) => (a.cost || 0) - (b.cost || 0));
             scheduleFullRender();
             }));
         }
         function watchStoreOrders() {
             plhLazy("store_orders", () => plhWatch("store_orders", collection(db, "store_orders"), (snap) => {
-                storeOrdersCache = snap.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0));
+                storeOrdersCache = snap.docs.map(d => ({ id: d.id, ...d.data() })).filter(x => !(x && x.archived === true)).sort((a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0));
                 if (typeof renderAdminInbox === "function") renderAdminInbox();
             }));
         }
         function watchActiveCards() {
             plhLazy("active_cards", () => plhWatch("active_cards", collection(db, "active_cards"), (snap) => {
-                activeCardsCache = snap.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0));
+                activeCardsCache = snap.docs.map(d => ({ id: d.id, ...d.data() })).filter(x => !(x && x.archived === true)).sort((a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0));
                 renderActiveCardsBoards();
             }));
         }
         function watchFriendlyReqs() {
             plhLazy("friendly_requests", () => plhWatch("friendly_requests", collection(db, "friendly_requests"), (snap) => {
-                friendlyReqsCache = snap.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0));
+                friendlyReqsCache = snap.docs.map(d => ({ id: d.id, ...d.data() })).filter(x => !(x && x.archived === true)).sort((a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0));
                 if (typeof renderNotifications === "function") renderNotifications();
                 if (typeof renderAdminInbox === "function") renderAdminInbox();
             }));
@@ -7480,7 +7503,7 @@ window.plhDebugRole = () => {
         try { window.watchPredictions = watchPredictions; } catch (e) {}
         function watchPacks() {
             plhLazy("packs", () => plhWatch("packs", collection(db, "packs"), (snap) => {
-            packsCache = snap.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => (a.price || 0) - (b.price || 0));
+            packsCache = snap.docs.map(d => ({ id: d.id, ...d.data() })).filter(x => !(x && x.archived === true)).sort((a, b) => (a.price || 0) - (b.price || 0));
             scheduleFullRender();
             }));
         }
@@ -8830,7 +8853,7 @@ window.plhDebugRole = () => {
             else panel.classList.add("hidden");
             $("storeActiveCardsList").innerHTML = !activeCardsCache.length ? `<div class="empty" style="padding:14px;">لم يتم تفعيل أي كروت حتى الآن.</div>` : activeCardsCache.slice(0, 15).map(itemHTML).join("");
         }
-        window.delActiveCard = async (id) => { if (!isAdminUser()) return; await deleteDoc(doc(db, "active_cards", id)); showToast("تم حذف الكارت."); };
+        window.delActiveCard = async (id) => { if (!isAdminUser()) return; await deleteDoc(doc(db, "active_cards", id)); showToast("اتلغى الكارت — سجله محفوظ."); };
 
         // ===== 3. STANDINGS & KNOCKOUT BRACKET TREE =====
         function calcTable(teamNames, relevantMatches) {
@@ -9173,7 +9196,7 @@ function renderRoundRobinTable(comp, boxId) {
     const box = $(boxId || "rrTableBox");
     if (!box) return;
     if (!comp) { box.innerHTML = `<div class="empty">اختار مسابقة الأول.</div>`; return; }
-    const ms = matchesCache.filter(m => m && m.compId === comp.id && m.compId !== FRIENDLY_COMP_ID);
+    const ms = matchesCache.filter(m => m && m.compId === comp.id && m.compId !== FRIENDLY_COMP_ID && m.status !== "cancelled" && m.archived !== true);
     if (!ms.length) { box.innerHTML = `<div class="empty">مفيش مباريات في المسابقة دي لسه.</div>`; return; }
     const byRound = {};
     ms.forEach(m => { const r = m.roundName || "بدون جولة"; (byRound[r] = byRound[r] || []).push(m); });
@@ -10481,7 +10504,7 @@ window.renderRRAdmin = renderRRAdmin;
         };
 
         window.delMatch = async (matchId) => {
-            if (!isAdminUser() || !await plhAsk("حذف هذه المباراة نهائياً؟ سيتم إعادة حساب الجداول والأرقام أوتوماتيك.")) return;
+            if (!isAdminUser() || !await plhAsk("إلغاء هذه المباراة؟ هتتشال من الجداول ويفضل سجلها محفوظ.")) return;
             const m = matchesCache.find(x => x.id === matchId);
             if (m && Number(m.wager || 0) > 0 && m.wagerEscrowed && !m.wagerSettled) {
                 const w = Number(m.wager), hPl = findPlayerByName(m.homeName), aPl = findPlayerByName(m.awayName);
@@ -10489,7 +10512,7 @@ window.renderRRAdmin = renderRRAdmin;
                 if (aPl) await adjustPoints(aPl.id, aPl.name, w, `استرجاع رهان لحذف المباراة ضد ${m.homeName}`, false);
             }
             await deleteDoc(doc(db, "comp_matches", matchId));
-            showToast("تم حذف المباراة وإعادة حساب الجداول والأرقام تلقائياً ✅");
+            showToast("اتلغت المباراة واتشالت من الجداول — سجلها محفوظ ✅");
         };
 
         // ===== FRIENDLY / WAGER 1v1 REQUESTS =====
@@ -11551,7 +11574,7 @@ window.renderRRAdmin = renderRRAdmin;
             showToast("تم إرسال طلبك للمدير!");
         };
         $("closeCardOrderModal").onclick = () => $("cardOrderModal").classList.add("hidden");
-        window.delStoreItem = async (id) => { if (!isAdminUser()) return; await deleteDoc(doc(db, "reward_store", id)); showToast("تم الحذف."); };
+        window.delStoreItem = async (id) => { if (!isAdminUser()) return; await deleteDoc(doc(db, "reward_store", id)); showToast("اتأرشف من المتجر — السجل محفوظ."); };
 
         window.approveStoreOrder = async (orderId) => {
             if (PLH_STORE === "pg") return await window.plhPgApproveOrder(orderId);
@@ -11983,7 +12006,7 @@ window.renderRRAdmin = renderRRAdmin;
             if (!pid) return showToast("اختر العضو الأول.", true);
             if (pid === ADMIN_ID) return showToast("لا يمكن حذف حساب المدير!", true);
             const pl = playersCache.find(p => p.id === pid), name = pl ? pl.name : pid;
-            if (!await plhAsk(`حذف "${name}" نهائياً من قاعدة البيانات؟`)) return;
+            if (!await plhAsk(`حذف "${name}"؟ (سجله في النقاط والباكدجات والمباريات هيفضل محفوظ)`)) return;
             try {
                 await deleteDoc(doc(db, "players", pid));
             } catch (e) {
@@ -12396,9 +12419,9 @@ window.renderRRAdmin = renderRRAdmin;
         };
 
         window.deleteChampionsFinal = async (finId) => {
-            if (!isAdminUser() || !await plhAsk("حذف نهائي الأبطال هذا؟ سيتم تحديث قاعة الأساطير أوتوماتيك.")) return;
+            if (!isAdminUser() || !await plhAsk("أرشفة نهائي الأبطال هذا؟ هيتشال من قاعة الأساطير ويفضل سجله محفوظ.")) return;
             await deleteDoc(doc(db, "champions_finals", finId));
-            showToast("تم حذف النهائي وتحديث الأرقام تلقائياً ✅");
+            showToast("اتأرشف النهائي — سجله محفوظ ✅");
         };
 
         window.reopenSeason = async (sid) => {
@@ -12431,11 +12454,11 @@ window.renderRRAdmin = renderRRAdmin;
         };
 
         window.deleteSeason = async (sid) => {
-            if (!isAdminUser() || !await plhAsk("حذف هذا الموسم؟ (البطولات المرتبطة به ستظل محفوظة ويمكن ربطها بموسم آخر)")) return;
+            if (!isAdminUser() || !await plhAsk("أرشفة هذا الموسم؟ (البطولات المرتبطة به تفضل محفوظة ويمكن ربطها بموسم آخر)")) return;
             for (const f of finalsCache.filter(x => x.seasonId === sid)) await deleteDoc(doc(db, "champions_finals", f.id));
             await deleteDoc(doc(db, "seasons", sid));
             if (activeSeasonId === sid) activeSeasonId = "ALL";
-            showToast("تم حذف الموسم وإعادة حساب التاريخ في ثانية ✅");
+            showToast("اتأرشف الموسم — تاريخه محفوظ ✅");
         };
 
         window.openEditCompModal = (compId) => {
@@ -12697,9 +12720,9 @@ window.renderRRAdmin = renderRRAdmin;
         };
 
         window.delPack = async (packId) => {
-            if (!isAdminUser() || !await plhAsk("حذف هذا الباكدج نهائياً؟")) return;
+            if (!isAdminUser() || !await plhAsk("أرشفة هذا الباكدج؟ (تاريخ فتحاته يفضل محفوظ)")) return;
             await deleteDoc(doc(db, "packs", packId));
-            showToast("تم حذف الباكدج.");
+            showToast("اتأرشف الباكدج — تاريخ فتحاته محفوظ.");
         };
 
         // ===== ADMIN LUXURY FRAMES FULL CONTROL =====
@@ -13740,21 +13763,21 @@ window.renderRRAdmin = renderRRAdmin;
             if (!isAdminUser()) return;
             const comp = adminSelectedComp(); if (!comp) return;
             const rel = matchesCache.filter(m => m.compId === comp.id);
-            if (!await plhAsk(`حذف "${comp.name}" وجميع مبارياتها (${rel.length}) نهائياً؟ سيتم إعادة حساب الجداول والأرقام أوتوماتيك.`)) return;
+            if (!await plhAsk(`إلغاء "${comp.name}" ومبارياتها (${rel.length})؟ هتتشال من الجداول وسجلها كله يفضل محفوظ.`)) return;
             for (const m of rel) await deleteDoc(doc(db, "comp_matches", m.id));
             await deleteDoc(doc(db, "competitions", comp.id));
             activeCompId = null;
             adminCompId = ""; try { localStorage.removeItem(PLH_ADMIN_COMP_KEY); } catch (e) {}
-            showToast("تم الحذف وإعادة حساب الجداول والأرقام أوتوماتيك ✅");
+            showToast("اتلغت المسابقة ومبارياتها — السجل محفوظ ✅");
         };
 
         $("cleanOrphansBtn").onclick = async () => {
             if (!isAdminUser()) return;
             const orphans = getOrphanedMatches();
             if (!orphans.length) return showToast("قاعدة البيانات نظيفة تماماً!");
-            if (!await plhAsk(`حذف ${orphans.length} مباراة قديمة نهائياً؟`)) return;
+            if (!await plhAsk(`أرشفة ${orphans.length} مباراة يتيمة؟ (بتفضل محفوظة، وبتتشال من الشاشة)`)) return;
             for (const m of orphans) await deleteDoc(doc(db, "comp_matches", m.id));
-            showToast(`تم تنظيف ${orphans.length} مباراة قديمة!`);
+            showToast(`اتأرشف ${orphans.length} مباراة — محفوظة في السجل`);
         };
 
         $("addStoreItemBtn").onclick = async () => {
@@ -15030,6 +15053,17 @@ window.renderRRAdmin = renderRRAdmin;
                 const p = playersCache.find(x => x.id === ($("trhAdminPlayerSel") || {}).value);
                 if (!p) return showToast("اختر العضو أولاً!", true);
                 if (!await plhAsk(`تصفير كل المنح اليدوي لـ ${p.name}؟ (الكؤوس المحسوبة تلقائياً مش هتتأثر)`)) return;
+                /* v415: التصفير بيكتب سطر في السجل بالرقم القديم قبل ما يمسحه */
+                try {
+                    const _oldManual = Number((p.trophyBonus && p.trophyBonus.manual) || 0);
+                    await addDoc(collection(db, "points_log"), {
+                        playerId: p.id, playerName: p.name, delta: 0,
+                        reason: `تصفير المنح اليدوي — كان ${_oldManual} كأس`,
+                        actorId: (currentUser && currentUser.id) || "", actorName: plhWhoNow(),
+                        createdAt: serverTimestamp()
+                    });
+                    try { plhWatchRefresh("points_log"); } catch (e) {}
+                } catch (e) { console.warn("trophy clear log", e); }
                 if (PLH_STORE === "pg") {
                     try {
                         await PLH_D.rpc('set_trophy_override', { p_player_id: p.id, p_award_id: 'manual', p_count: 0 });

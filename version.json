@@ -1,7 +1,7 @@
 {
-  "version": "2026.12.25.385",
-  "build": "2026.12.25.385",
-  "built": "2026-12-26T06:48:23Z",
-  "note": "Removed the visible «رجوع» pill from ordinary sections; the bottom nav is the exit and the Android back gesture still walks dialogs then sections then the home guard. Header is back to avatar, balance, bell, moon, menu. Close controls stay on dialogs, the poster viewer and the clip player.",
-  "at": "2026-12-26T06:48:23.539480Z"
+  "version": "2026.12.25.386",
+  "build": "2026.12.25.386",
+  "built": "2026-12-26T06:50:10Z",
+  "note": "Link guard: dropped the phantom manifest.json (404 on the site) from the allow list, and non-page files (json/md/apk/png/js) now open in a new tab instead of replacing the app with a 404 page.",
+  "at": "2026-12-26T06:50:10.195966Z"
 }

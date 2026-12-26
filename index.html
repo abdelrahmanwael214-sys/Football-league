@@ -5,7 +5,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.25.435">
+    <meta name="plh-build" content="2026.12.25.436">
 <script>
 /* الوضع محفوظ على الجهاز وبيتطبّق قبل أول رسم — مفيش وميض أبيض بعد اختياره */
 (function(){try{var t=localStorage.getItem("plh_theme");if(t!=="dark"&&t!=="light")t="light";document.documentElement.setAttribute("data-theme",t);if(t==="dark")document.documentElement.classList.add("plh-dark");}catch(e){}})();
@@ -4719,8 +4719,8 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
     <script type="module">
         import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js';
         import { getAuth, signInWithCustomToken, signOut } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js';
-        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.435';
-        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.435';
+        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.436';
+        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.436';
         /* ===== store switch: ?store=pg -> Supabase, ?store=firestore -> the old path ===== */
         const PLH_STORE = new URLSearchParams(location.search).get("store")
             || localStorage.getItem("plh_store") || "pg";
@@ -4935,7 +4935,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.25.435";
+        const PLH_APP_VERSION = "2026.12.25.436";
 
         /* ===== صور اللاعب والمدرب =====
            الصورة بتتحفظ في مستند اللاعب نفسه (avatar) بحجم صغير جداً، وصورة المدرب
@@ -6134,6 +6134,8 @@ window.plhDebugRole = () => {
             }
             try { plhStopGateVideo(); } catch (e) {}
             try { if (typeof clpState !== "undefined" && clpState) clpStop(); } catch (e) {}
+            /* v436: البوابة بتترسم من أي شاشة، مش بس لما قسم الكليبس يفتح */
+            try { if (currentUser && typeof plhVoteGateRefresh === "function" && !plhVoteGateOpen) setTimeout(function(){ try { plhVoteGateRefresh(); } catch (e) {} }, 40); } catch (e) {}
             document.querySelectorAll(".sec").forEach(s => s.classList.add("hidden"));
             $(secId).classList.remove("hidden");
             try { if (window.plhBackPill) window.plhBackPill(secId); } catch (e) {}
@@ -18402,6 +18404,16 @@ function plhVoteGateRender() {
 }
 
 /* بتتنادى من أي تحديث للكليبات أو الأصوات — كله من الكاش، مفيش أي قراءة */
+/* v436: نفس السبب — اللاعب اللي مش بيفتح قسم الكليبس ما كانش بيشوف البوابة خالص */
+try {
+    setInterval(function () {
+        try {
+            if (!currentUser || plhVoteGateOpen || plhVoteGateBusy) return;
+            if (document.hidden) return;
+            plhVoteGateRefresh();
+        } catch (e) {}
+    }, 20000);
+} catch (e) {}
 function plhVoteGateRefresh() {
     try { if (!plhVotesFull && !plhGateReady) plhGateLoad(); } catch (e) {}
     try { plhVoteGateRender(); } catch (e) { console.warn("vote gate", e); }

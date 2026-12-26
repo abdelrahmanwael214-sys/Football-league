@@ -1,7 +1,7 @@
 {
-  "version": "2026.12.25.435",
-  "build": "2026.12.25.435",
-  "built": "2026-12-26T17:57:14Z",
-  "note": "Build 435: a clip whose video file is missing says so, and its owner or the admin can re-upload the video onto the same clip instead of losing it. New uploads are read back from the server before the clip is saved.",
-  "at": "2026-12-26T17:57:14Z"
+  "version": "2026.12.25.436",
+  "build": "2026.12.25.436",
+  "built": "2026-12-26T17:58:38Z",
+  "note": "Build 436: the vote gate now appears from any screen, not only after opening the clips section, so a player can no longer use the whole app without voting.",
+  "at": "2026-12-26T17:58:38Z"
 }

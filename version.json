@@ -1,7 +1,7 @@
 {
-  "version": "2026.12.25.452",
-  "build": "2026.12.25.452",
-  "built": "2026-12-26T20:15:00Z",
-  "note": "Build 452: adding a player now writes the player row as well as the login, so the new account can actually sign in (it used to be created and then refused with «الحساب مش موجود في قاعدة البيانات»).",
-  "at": "2026-12-26T20:15:00Z"
+  "version": "2026.12.25.453",
+  "build": "2026.12.25.453",
+  "built": "2026-12-26T20:25:00Z",
+  "note": "Build 453: opening the shop, the quiz or the coach re-reads your own account first, so a plan approved a minute ago shows immediately instead of after a reload.",
+  "at": "2026-12-26T20:25:00Z"
 }

@@ -5,7 +5,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.25.450">
+    <meta name="plh-build" content="2026.12.25.451">
 <script>
 /* الوضع محفوظ على الجهاز وبيتطبّق قبل أول رسم — مفيش وميض أبيض بعد اختياره */
 (function(){try{var t=localStorage.getItem("plh_theme");if(t!=="dark"&&t!=="light")t="light";document.documentElement.setAttribute("data-theme",t);if(t==="dark")document.documentElement.classList.add("plh-dark");}catch(e){}})();
@@ -4731,8 +4731,8 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
     <script type="module">
         import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js';
         import { getAuth, signInWithCustomToken, signOut } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js';
-        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.450';
-        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.450';
+        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.451';
+        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.451';
         /* ===== store switch: ?store=pg -> Supabase, ?store=firestore -> the old path ===== */
         const PLH_STORE = new URLSearchParams(location.search).get("store")
             || localStorage.getItem("plh_store") || "pg";
@@ -4947,7 +4947,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.25.450";
+        const PLH_APP_VERSION = "2026.12.25.451";
 
         /* ===== صور اللاعب والمدرب =====
            الصورة بتتحفظ في مستند اللاعب نفسه (avatar) بحجم صغير جداً، وصورة المدرب
@@ -7586,7 +7586,9 @@ window.plhDebugRole = () => {
             }));
         }
         function watchPackHistory() {
-            plhLazy("pack_history", () => plhWatch("pack_history", query(collection(db, "pack_history"), orderBy("createdAt", "desc"), limit(PLH_GROWING_LIMIT)), (snap) => {
+            /* v451: عدّاد «الباكدجات» في قاعة الجوائز كان بيعد من آخر ٤٠ صف بس (PLH_GROWING_LIMIT)،
+               فكان بيقول ٩ بدل ٣٥ لأي لاعب عنده فتحات أقدم من الـ٤٠ الأخيرة. الجدول صغير (١٧٤ صف). */
+            plhLazy("pack_history", () => plhWatch("pack_history", query(collection(db, "pack_history"), orderBy("createdAt", "desc"), limit(500)), (snap) => {
                 packHistoryCache = snap.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0));
                 if (typeof renderPackHistory === "function") renderPackHistory();
             }));

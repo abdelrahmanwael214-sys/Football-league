@@ -16,7 +16,9 @@
 
 /* v317: the data layer is versioned with the page — a cached copy of this file under a new
    index.html was silently writing rows without their document (presence looked dead). */
-import { MAP } from './map.js?v=2026.12.25.325';
+const PLH_SHIM_V = (() => { try { return new URL(import.meta.url).searchParams.get('v') || ''; } catch (e) { return ''; } })();
+/* v394: خريطة الجداول بتتحمّل بنفس نسخة الصفحة — قبل كده كان الرقم مكتوب بالإيد ويفضل قديم للأبد */
+const { MAP } = await import('./map.js' + (PLH_SHIM_V ? '?v=' + encodeURIComponent(PLH_SHIM_V) : ''));
 
 // ---------------------------------------------------------------------------
 // config
@@ -369,14 +371,15 @@ async function readRow(name, spec, id) {
   return (rows || [])[0] || null;
 }
 
-function resolveSentinels(row, existing) {
+function resolveSentinels(row, existing, incsOut) {
   const nowIso = new Date().toISOString();
   const out = { ...row };
   for (const k of Object.keys(out)) {
     const v = out[k];
     if (v && typeof v === 'object' && v.__op === 'increment') {
-      const base = Number((existing || {})[k] || 0);
-      out[k] = base + Number(v.n || 0);
+      /* v394: الزيادة بتحصل في SQL (plh_incr) مش على العميل — قراءة قديمة كانت بتضيّع تغيير من جهازين */
+      if (incsOut) { incsOut[k] = Number(v.n || 0); delete out[k]; }
+      else { out[k] = Number(v.n || 0); }   /* مستند جديد: الزيادة من صفر */
     } else if (v && typeof v === 'object' && v.__op === 'arrayUnion') {
       const base = Array.isArray((existing || {})[k]) ? existing[k] : [];
       out[k] = Array.from(new Set([...base, ...v.a]));
@@ -427,18 +430,22 @@ async function put(name, spec, id, docData, { merge }) {
   for (const [parts, v] of deep) applyDeep(finalDoc, parts, v);
   let row = docToRow(name, spec, finalDoc, nowIso);
   if (!spec.autoId) row[spec.id] = id;
+  const incs = {};
   if (existing) {
-    const resolved = resolveSentinels(row, existing);
+    const resolved = resolveSentinels(row, existing, incs);
     row = resolved.row;
     /* v316: sentinels inside the stored document are resolved on UPDATE too, against the
        document that is already there — an arrayUnion field was being stored as a raw object. */
     if (spec.hasData && row.data && typeof row.data === 'object') {
       const baseDoc = (existing && existing.data && typeof existing.data === 'object') ? revive(existing.data) : {};
-      row.data = resolveSentinels(row.data, baseDoc).row;
+      row.data = resolveSentinels(row.data, baseDoc, incs).row;
     }
     /* v315: an UPDATE never sends a null timestamp — created_at is not ours to clear. */
     for (const k of Object.keys(row)) { if (row[k] == null && /(_at)$/.test(k)) delete row[k]; }
-    await http('PATCH', '/rest/v1/' + spec.table + '?' + spec.id + '=eq.' + enc(id), { body: row, prefer: 'return=minimal' });
+    /* v394: return=minimal كان بيخلي تحديث مستند مش موجود يعدّي كنجاح (204 من غير أي صف) */
+    const _patched = await http('PATCH', '/rest/v1/' + spec.table + '?' + spec.id + '=eq.' + enc(id), { body: row, prefer: 'return=representation' });
+    if (Array.isArray(_patched) && _patched.length === 0) throw new Error('plh-shim: no row updated for ' + name + '/' + id);
+    if (Object.keys(incs || {}).length) await http('POST', '/rest/v1/rpc/plh_incr', { body: { p_table: spec.table, p_id: id, p_incs: incs } });
   } else {
     /* v313: a create never sends an empty timestamp column — a not-null created_at with no
        value was refusing the whole insert (the buy request hit this: 400 null value in
@@ -553,12 +560,30 @@ let timer = null;
 
 function schedule() {
   if (timer || !listeners.size) return;
-  timer = setInterval(tick, CFG.pollMs);
+  timer = setInterval(() => { if (typeof window !== 'undefined' && window.PLH_MAINT) return; tick(); }, CFG.pollMs);
   if (timer.unref) timer.unref();
 }
 
 function sig(snap) {
   try { return JSON.stringify(snap.docs.map((d) => [d.id, d.data()])); } catch (e) { return String(Math.random()); }
+}
+
+
+/* v394: لو القراءة فشلت ومفيش معالج خطأ، اللاعب لازم يعرف إن الشاشة على بيانات قديمة */
+let staleOn = false;
+function staleBanner(on) {
+  try {
+    if (on === staleOn) return;
+    staleOn = on;
+    let el = document.getElementById('plhStaleBanner');
+    if (!on) { if (el) el.remove(); return; }
+    if (el) return;
+    el = document.createElement('div');
+    el.id = 'plhStaleBanner';
+    el.setAttribute('style', 'position:fixed;left:0;right:0;top:0;z-index:2147483000;background:#b45309;color:#fff;font:800 12px/1.6 system-ui,sans-serif;text-align:center;padding:6px 10px;direction:rtl');
+    el.textContent = 'البيانات مش محدثة — بنحاول نرجع الاتصال';
+    (document.body || document.documentElement).appendChild(el);
+  } catch (e) {}
 }
 
 async function tick() {
@@ -567,8 +592,9 @@ async function tick() {
       const snap = l.isDoc ? await getDoc(l.ref) : await getDocs(l.ref);
       const s = sig(l.isDoc ? { docs: [snap] } : snap);
       if (s !== l.last) { l.last = s; l.cb(snap); }
+      staleBanner(false);
     } catch (e) {
-      if (l.err) { try { l.err(e); } catch (x) {} } else CFG.log('listener error', l.name, e && e.message);
+      if (l.err) { try { l.err(e); } catch (x) {} } else { CFG.log('listener error', l.name, e && e.message); staleBanner(true); }
     }
   }
 }

@@ -5,7 +5,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.25.393">
+    <meta name="plh-build" content="2026.12.25.394">
 <script>
 /* الوضع محفوظ على الجهاز وبيتطبّق قبل أول رسم — مفيش وميض أبيض بعد اختياره */
 (function(){try{var t=localStorage.getItem("plh_theme");if(t!=="dark"&&t!=="light")t="light";document.documentElement.setAttribute("data-theme",t);if(t==="dark")document.documentElement.classList.add("plh-dark");}catch(e){}})();
@@ -34,14 +34,19 @@
       if(document.body) put(); else document.addEventListener('DOMContentLoaded', put);
     }catch(e){}
   }
-  try{
-    var ctl=(window.AbortController?new AbortController():null);
-    var timer=setTimeout(function(){ try{ if(ctl) ctl.abort(); }catch(e){} },3000);
-    fetch('maintenance.json?cb='+Date.now(),{cache:'no-store',signal:ctl?ctl.signal:undefined})
-      .then(function(r){ return r.ok?r.json():null; })
-      .then(function(j){ clearTimeout(timer); if(done) return; if(j && j.on===true){ done=true; window.PLH_MAINT=true; show(j); } })
-      .catch(function(){ clearTimeout(timer); });
-  }catch(e){}
+  function check(){
+    try{
+      var ctl=(window.AbortController?new AbortController():null);
+      var timer=setTimeout(function(){ try{ if(ctl) ctl.abort(); }catch(e){} },3000);
+      fetch('maintenance.json?cb='+Date.now(),{cache:'no-store',signal:ctl?ctl.signal:undefined})
+        .then(function(r){ return r.ok?r.json():null; })
+        .then(function(j){ clearTimeout(timer); if(j && j.on===true && !done){ done=true; window.PLH_MAINT=true; show(j); } })
+        .catch(function(){ clearTimeout(timer); });
+    }catch(e){}
+  }
+  check();
+  /* v394: لاعب فاتح التطبيق قبل الصيانة كان بيكمل شغال تحتها — بنعيد الفحص كل دقيقة */
+  try { setInterval(check, 60000); } catch (e) {}
 })();
 </script>
     <title>دوري المحترفين | Pro League Hub</title>
@@ -4659,8 +4664,8 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
     <script type="module">
         import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js';
         import { getAuth, signInWithCustomToken, signOut } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js';
-        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.393';
-        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.393';
+        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.394';
+        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.394';
         /* ===== store switch: ?store=pg -> Supabase, ?store=firestore -> the old path ===== */
         const PLH_STORE = new URLSearchParams(location.search).get("store")
             || localStorage.getItem("plh_store") || "pg";
@@ -4875,7 +4880,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.25.393";
+        const PLH_APP_VERSION = "2026.12.25.394";
 
         /* ===== صور اللاعب والمدرب =====
            الصورة بتتحفظ في مستند اللاعب نفسه (avatar) بحجم صغير جداً، وصورة المدرب
@@ -5507,7 +5512,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
             plhRoleUILast = admin;
             /* v336: لما الدور يتحوّل لمدير بعد ما الصفحة اترسمت، شبكة الباكدجات والمسابقات
                بتترسم تاني — عشان قفل «اشترك في برو» مايفضلش مرسوم من قبل الجلسة. */
-            if (admin) { try { renderPacks(); } catch (e) {} try { renderComps && renderComps(); } catch (e) {} }
+            if (admin) { try { renderPacks(); } catch (e) {} try { if (window.renderCompsGrid) window.renderCompsGrid(); } catch (e) {} }
             if ($("topAdminChip")) $("topAdminChip").classList.toggle("hidden", !admin);
             if ($("topRole")) { $("topRole").textContent = admin ? "المدير" : "عضو"; $("topRole").className = "role-tag desktop-only" + (admin ? " admin" : ""); }
             ["deskAdminBtn", "mobAdminBtn", "adminAnnouncePanel", "clearNotifsBtn", "walletDelHead"].forEach(id => {
@@ -8557,7 +8562,7 @@ window.plhDebugRole = () => {
                 try { mkDialogClose(); } catch (e) {}
                 showToast(mode === "list" ? `مسموح ${picked.length} لاعب بس` : "مفتوح للكل");
                 try { renderPacks(); } catch (e) {}
-                try { renderComps && renderComps(); } catch (e) {}
+                try { if (window.renderCompsGrid) window.renderCompsGrid(); } catch (e) {}
             } catch (e) { showToast("الحفظ ماحصلش — جرّب تاني", true); }
         };
         /* فحص الدخول — بيتنادى من نقطة الدخول نفسها، مش من الواجهة بس */
@@ -9480,7 +9485,7 @@ window.renderRRAdmin = renderRRAdmin;
                 LV_LEAGUE_CH = ch; LV_LEAGUE_PLATFORM = pf;
                 showToast(ch ? "قناة البث اتحفظت: " + ch + " على " + (LV_PLATFORM_LABEL[pf] || pf) : "قناة البث اتشالت");
                 renderMatches();
-            } catch (e) { showToast("مش قادر أحفظ القناة: " + String((e && (e.message || e.code)) || e), true); }
+            } catch (e) { console.warn("live channel", e); showToast("قناة البث ما اتحفظتش، جرّب تاني", true); }
         };
         function plhLiveChannel(m) {
             const own = String((m && (m.liveChannel || "")) || "").trim().replace(/^#/, "").toLowerCase();
@@ -9592,7 +9597,7 @@ window.renderRRAdmin = renderRRAdmin;
                 showToast(on ? "البث اتفعّل على الماتش" : "البث اتقفل");
                 renderMatches();
             } catch (e) {
-                showToast("مش قادر أحفظ البث: " + String((e && (e.message || e.code)) || e), true);
+                console.warn("live set", e); showToast("البث ما اتحفظش، جرّب تاني", true);
             }
         };
         window.plhLiveSend = async (id) => {
@@ -9735,7 +9740,7 @@ window.renderRRAdmin = renderRRAdmin;
                 const keep = lvEventsOf(m).list.filter(e => String(e && e.id || "") !== String(eventId));
                 await updateDoc(doc(db, "comp_matches", id), { liveEvents: keep });
                 renderMatches();
-            } catch (e) { showToast("الحدث ما اتشالش: " + String((e && (e.message || e.code)) || e), true); }
+            } catch (e) { console.warn("live event del", e); showToast("الحدث ما اتشالش، جرّب تاني", true); }
         };
         function lvClockMinute(m, delayMs) {
             const start = Number(m && m.liveClockStart);
@@ -9803,7 +9808,7 @@ window.renderRRAdmin = renderRRAdmin;
                 if (whoEl) whoEl.value = "";
                 renderMatches();
             } catch (e) {
-                showToast("الحدث ما اتسجلش: " + String((e && (e.message || e.code)) || e), true);
+                console.warn("live event", e); showToast("الحدث ما اتسجلش، جرّب تاني", true);
             } finally {
                 LV_EV_BUSY[key] = false;
                 lockAll(false);
@@ -9827,7 +9832,7 @@ window.renderRRAdmin = renderRRAdmin;
                 }
                 lvClockTick();
                 renderMatches();
-            } catch (e) { showToast("الساعة ما اتظبطتش: " + String((e && (e.message || e.code)) || e), true); }
+            } catch (e) { console.warn("live clock", e); showToast("ساعة الماتش ما اتظبطتش، جرّب تاني", true); }
         };
         function plhLiveRoomHTML(m, admin) {
             const ch = plhLiveChannel(m), on = plhLiveOn(m), title = String(m.liveTitle || "").trim();
@@ -10888,7 +10893,7 @@ window.renderRRAdmin = renderRRAdmin;
                 isOpeningPack = false;
                 plhPackBusy(packId, false);
                 $("packOpenModal").classList.add("hidden");
-                showToast("حدث خطأ أثناء فتح الباكدج!", true);
+                showToast("الباكدج ما اتفتحش، رصيدك زي ما هو، جرّب تاني", true);
             }
         };
         $("closePackModalBtn").onclick = () => {
@@ -11107,7 +11112,7 @@ window.renderRRAdmin = renderRRAdmin;
                 currentSessionPin = "";
                 $("profileNewPinInput").value = "";
                 showToast("تم تحديث رمزك السري بأمان 🔒");
-            } catch (e) { showToast(e.message || "فشل تحديث الرمز السري.", true); }
+            } catch (e) { console.warn("pin change", e); showToast("الرمز السري ما اتغيرش، جرّب تاني", true); }
         };
 
         function renderProfileSelector() {
@@ -11689,7 +11694,7 @@ window.renderRRAdmin = renderRRAdmin;
                 await deleteDoc(doc(db, "players", pid));
             } catch (e) {
                 console.error("delete player", e);
-                return showToast("الحذف فشل: " + ((e && (e.message || e.code)) || "خطأ غير معروف"), true);
+                return console.warn("delete player", e); showToast("العضو ما اتحذفش، جرّب تاني", true);
             }
             /* بنتأكد بالقراءة إن الصف مشي فعلاً قبل ما نقول إنه اتحذف */
             let still = false;
@@ -11916,7 +11921,7 @@ window.renderRRAdmin = renderRRAdmin;
                 if (result.pinSetupRequired) return showToast(`تم قبول "${req.name}" وإنشاء الحساب. عيّن له PIN من لوحة الإدارة قبل أول تسجيل دخول.`);
                 return showToast(result.duplicate ? `الطلب مقبول بالفعل: ${req.name}.` : `تم قبول "${req.name}" وإنشاء حسابه بأمان.`);
             } catch (e) {
-                showToast((e && e.message) || "تعذر تأكيد العملية من الخادم — لم نعرض نجاحًا وهميًا.", true);
+                console.warn("join decision", e); showToast("الطلب ما اتأكدش من الخادم، جرّب تاني", true);
             }
         }
         window.approveJoinRequest = (reqId) => plhAdminJoinDecision(reqId, "approve");
@@ -12495,7 +12500,7 @@ window.renderRRAdmin = renderRRAdmin;
                     showToast(`اتقصّوا ${plhPendingSlices.length} إطار — راجعهم واحفظ.`);
                 } catch (e) {
                     console.error(e);
-                    showToast("مش قادر يقطع الصورة: " + e.message, true);
+                    console.warn("slice", e); showToast("الصورة ما اتقصتش، جرّب صورة تانية", true);
                 }
             }, 40);
         };
@@ -12521,7 +12526,7 @@ window.renderRRAdmin = renderRRAdmin;
                     saved++;
                 } catch (e) {
                     console.error(e);
-                    showToast("مرفوض من قواعد Firestore — راجع صلاحيات avatar_frames.", true);
+                    showToast("الصورة ما اتحفظتش، جرّب تاني أو كلم المدير", true);
                     break;
                 }
             }
@@ -12622,7 +12627,7 @@ window.renderRRAdmin = renderRRAdmin;
                 }
             } catch (e) {
                 console.warn("gift pack", e);
-                showToast("الهدية ما اتبعتتش: " + (e && e.message ? e.message : e), true);
+                console.warn("gift", e); showToast("الهدية ما اتبعتتش، جرّب تاني", true);
             } finally {
                 btn.dataset.busy = ""; btn.disabled = false;
             }
@@ -12633,7 +12638,7 @@ window.renderRRAdmin = renderRRAdmin;
             if (!isAdminUser()) return;
             const streakTarget = Math.max(2, parseInt($("bountyStreakIn").value, 10) || 3), reward = Math.max(1, parseInt($("bountyRewardIn").value, 10) || 3);
             await setDoc(doc(db, "app_settings", "bounty"), { streakTarget, reward });
-            showToast(`تم حفظ الـ Bounty: بعد ${streakTarget} فوز متتالي = +${reward} نقاط 🎯`);
+            showToast(`تم حفظ المطلوب للعدالة: بعد ${streakTarget} فوز متتالي = +${reward} نقاط 🎯`);
         };
 
         $("adminCommentsLockBtn").onclick = async () => {
@@ -13135,7 +13140,7 @@ window.renderRRAdmin = renderRRAdmin;
                 $("ptsDelta").value = ""; $("ptsReason").value = "";
                 try { plhWatchRefresh("players"); plhWatchRefresh("points_log"); } catch (_) {}
                 showToast(result.duplicate ? "العملية مسجلة بالفعل؛ لم يتم تكرارها." : (delta > 0 ? `تمت إضافة +${delta} نقطة!` : `تم خصم ${Math.abs(delta)} نقطة!`));
-            } catch (e) { showToast(e.message || "تعذر تعديل النقاط بأمان.", true); }
+            } catch (e) { console.warn("adjust points", e); showToast("النقاط ما اتعدلتش، جرّب تاني", true); }
         };
         $("deletePlayerForeverBtn").onclick = () => deletePlayerForever($("ptsPlayerSel").value);
 
@@ -13170,7 +13175,7 @@ window.renderRRAdmin = renderRRAdmin;
                 $("newPlayerName").value = ""; $("newPlayerPts").value = "0"; $("newPlayerPin").value = "";
                 try { plhWatchRefresh("players"); plhWatchRefresh("points_log"); } catch (_) {}
                 showToast(result.duplicate ? `الحساب مسجل بالفعل: ${name}.` : `تم إنشاء حساب "${name}" وحفظ PIN بشكل آمن.`);
-            } catch (e) { showToast((e && e.message) || "تعذر إنشاء اللاعب بأمان.", true); }
+            } catch (e) { console.warn("create player", e); showToast("الحساب ما اتعملش، جرّب تاني", true); }
         };
 
         $("saveBonusSettingsBtn").onclick = async () => {
@@ -13611,8 +13616,8 @@ window.renderRRAdmin = renderRRAdmin;
                         v: TRH_CFG_VERSION, thresholds: trhCfg.thresholds,
                         compAwards: trhCfg.compAwards, overrides: trhCfg.overrides,
                         updatedAt: serverTimestamp()
-                    }, { merge: true }).catch(e => console.warn("trophy config save", e));
-                } catch (e) { console.warn("trophy config save", e); }
+                    }, { merge: true }).catch(e => { console.warn("trophy config save", e); showToast("إعدادات الكؤوس ما اتحفظتش، جرّب تاني", true); });
+                } catch (e) { console.warn("trophy config save", e); showToast("إعدادات الكؤوس ما اتحفظتش، جرّب تاني", true); }
             }, 500);
         }
         function trhOverrideFor(playerId, awardId) {
@@ -14623,7 +14628,7 @@ window.renderRRAdmin = renderRRAdmin;
                 showToast("تم حذف نوع الكأس.");
             } catch (e) {
                 console.error(e);
-                showToast("مرفوض من قواعد Firestore — راجع صلاحيات app_settings/trophy_awards.", true);
+                showToast("التعديل ما اتحفظش، جرّب تاني", true);
             }
         };
 
@@ -14715,7 +14720,7 @@ window.renderRRAdmin = renderRRAdmin;
                     showToast("تم تصفير المنح اليدوي.");
                 } catch (e) {
                     console.error(e);
-                    showToast("مرفوض من قواعد Firestore!", true);
+                    showToast("التعديل ما اتحفظش، جرّب تاني", true);
                 }
             };
         }
@@ -14774,7 +14779,7 @@ window.renderRRAdmin = renderRRAdmin;
                     showToast(`تمت إضافة كأس "${label}" لكل القاعات 🏆`);
                 } catch (e) {
                     console.error(e);
-                    showToast("مرفوض من قواعد Firestore — راجع صلاحيات app_settings/trophy_awards.", true);
+                    showToast("التعديل ما اتحفظش، جرّب تاني", true);
                 }
             };
         }
@@ -14789,7 +14794,7 @@ window.renderRRAdmin = renderRRAdmin;
             });
             if (awardId && !list.some(a => a.id === awardId)) return;
             try { await setDoc(doc(db, "app_settings", "trophy_awards"), { list }, { merge: true }); }
-            catch (e) { console.error(e); }
+            catch (e) { console.warn("trophy awards save", e); showToast("الكأس ما اتربطش بالبطولة، جرّب تاني", true); }
         }
 
         function trhFillEditCompTrophy(compId) {
@@ -16471,7 +16476,7 @@ window.clipsPost = async () => {
             }
         } catch (_) {}
         window.__plhChunksWritten = 0;
-        showToast(e.message || "فشل نشر الكليب", true);
+        console.warn("clips post", e); showToast("الكليب ما اتنشرش، جرّب تاني", true);
         if (btn) { btn.disabled = false; btn.textContent = "انشر الكليب"; }
     }
 };
@@ -21349,7 +21354,7 @@ try {
             const now = Date.now();
             if (window.__plhLastRej && window.__plhLastRej.msg === msg && now - window.__plhLastRej.at < 3000) return;
             window.__plhLastRej = { msg: msg, at: now };
-            showToast("خطأ غير متوقع: " + msg, true);
+            console.warn("unhandled rejection", msg); showToast((function(){ try { return plhPgError(msg) || "حصلت مشكلة مؤقتة، جرّب تاني"; } catch (e) { return "حصلت مشكلة مؤقتة، جرّب تاني"; } })(), true);
         } catch (_) {}
     });
 } catch (e) {}
@@ -27833,7 +27838,7 @@ Object.assign(window, {
   window.plhReportDismiss = async (id) => {
     if (!plhIsAdm()) return;
     try { await updateDoc(doc(db, "reports", id), { status: "dismissed", handledAt: Date.now(), handledBy: currentUser && currentUser.id || "" }); plhReportsRender(); showToast("الإبلاغ اتقفل"); }
-    catch (e) { showToast("ما اتقفلش — " + String((e && (e.message || e.code)) || "جرّب تاني"), true); }
+    catch (e) { console.warn("report dismiss", e); showToast("البلاغ ما اتقفلش، جرّب تاني", true); }
   };
   window.plhReportBan = async (id, ownerId, ownerName) => {
     if (!plhIsAdm()) return;
@@ -27850,7 +27855,7 @@ Object.assign(window, {
   window.plhUnban = async (pid) => {
     if (!plhIsAdm()) return;
     try { await updateDoc(doc(db, "players", pid), { banned: false, unbannedAt: Date.now() }); showToast("الحظر اترفع"); }
-    catch (e) { showToast("ما اترفعش — " + String((e && (e.message || e.code)) || "جرّب تاني"), true); }
+    catch (e) { console.warn("unban", e); showToast("الحظر ما اترفعش، جرّب تاني", true); }
   };
   function mountProfileCard() {
     try {

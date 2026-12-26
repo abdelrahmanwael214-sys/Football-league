@@ -1,7 +1,7 @@
 {
-  "version": "2026.12.25.443",
-  "build": "2026.12.25.443",
-  "built": "2026-12-26T18:17:28Z",
-  "note": "Build 443: the admin market panel can no longer stay empty — the market load has a 4-second cap and the panel always draws, with a retry button if it ever comes up blank.",
-  "at": "2026-12-26T18:17:28Z"
+  "version": "2026.12.25.444",
+  "build": "2026.12.25.444",
+  "built": "2026-12-26T18:19:19Z",
+  "note": "Build 444: 20 points to whoever broadcasts a match (one per match, reversible), the pro badge shows the subscriber's own photo, and broadcasting is pro-only.",
+  "at": "2026-12-26T18:19:19Z"
 }

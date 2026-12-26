@@ -5,7 +5,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.25.443">
+    <meta name="plh-build" content="2026.12.25.444">
 <script>
 /* الوضع محفوظ على الجهاز وبيتطبّق قبل أول رسم — مفيش وميض أبيض بعد اختياره */
 (function(){try{var t=localStorage.getItem("plh_theme");if(t!=="dark"&&t!=="light")t="light";document.documentElement.setAttribute("data-theme",t);if(t==="dark")document.documentElement.classList.add("plh-dark");}catch(e){}})();
@@ -3302,6 +3302,8 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         .plh-nm-line > .clickable-name { flex: 1 1 auto; min-width: 22px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; overflow-wrap: normal; }
         .plh-nm-line > .title-chip, .plh-nm-line > .bounty-chip { flex: 0 0 auto; white-space: nowrap; margin: 0; align-self: center; max-width: 52%; overflow: hidden; text-overflow: ellipsis; font-size: 9px; }
         .plh-nm-line > .role-chip { flex: 0 0 auto; margin: 0 2px 0 0; font-size: 8.5px; padding: 1px 5px; }
+        .role-chip.pro-av { display: inline-flex; align-items: center; gap: 3px; padding: 1px 6px 1px 2px; }
+        .role-chip.pro-av img { width: 14px; height: 14px; border-radius: 50%; object-fit: cover; display: block; border: 1px solid rgba(255,255,255,.55); }
         .plh-nm-line .plh-nm-name { min-width: 22px; }
         .table-wrap .plh-nm-line .plh-nm-name, .table-wrap .plh-nm-line > .clickable-name { max-width: 88px; }
         .plh-nm-top .plh-nm-line { max-width: 100%; }
@@ -4720,8 +4722,8 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
     <script type="module">
         import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js';
         import { getAuth, signInWithCustomToken, signOut } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js';
-        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.443';
-        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.443';
+        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.444';
+        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.444';
         /* ===== store switch: ?store=pg -> Supabase, ?store=firestore -> the old path ===== */
         const PLH_STORE = new URLSearchParams(location.search).get("store")
             || localStorage.getItem("plh_store") || "pg";
@@ -4936,7 +4938,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.25.443";
+        const PLH_APP_VERSION = "2026.12.25.444";
 
         /* ===== صور اللاعب والمدرب =====
            الصورة بتتحفظ في مستند اللاعب نفسه (avatar) بحجم صغير جداً، وصورة المدرب
@@ -5729,8 +5731,11 @@ window.plhDebugRole = () => {
             const proStyle = ((_pro || _isAdmin) && !activeFr?.nameColor) ? `style="color:${_isAdmin ? "#f5c453" : "#c4b5fd"};font-weight:900;"` : "";
             const _style = nameStyle || proStyle;
             const _plabel = (() => { try { const P = window.__PLH_PRO || {}; return (P.labels || {})[_nm] || "برو"; } catch (e) { return "برو"; } })();
+            /* v444: المشترك في برو أيقونته صورته هو، وبتظهر للكل — طلبه 26 ديسمبر 9:00 */
+            const _proAv = _pro ? String((pl && (pl.avatar || pl.squadImg)) || "") : "";
+            const _proAvImg = (_proAv && /^(data:image\/|https?:\/\/)/.test(_proAv)) ? `<img src="${esc(_proAv)}" alt="">` : "";
             const proChip = _isAdmin ? `<span class="role-chip admin" title="مدير">مدير</span>`
-              : _pro ? `<span class="role-chip pro" title="اشتراك">${esc(_plabel)}</span>`
+              : _pro ? `<span class="role-chip pro${_proAvImg ? " pro-av" : ""}" title="اشتراك">${_proAvImg}${esc(_plabel)}</span>`
               : `<span class="role-chip free" title="حساب مجاني">مجاني</span>`;
             /* المدير مبياخدش أي شارة تانية */
             const _chipFinal = _isAdmin ? proChip : proChip;
@@ -9833,7 +9838,9 @@ window.renderRRAdmin = renderRRAdmin;
         function plhLiveCanSet(m) {
             if (!currentUser) return false;
             try { if (isAdminUser()) return true; } catch (e) {}
-            return plhLiveIsHost();
+            /* v444: البث للبرو بس (كلامه 26 ديسمبر 9:00) — مش أي لاعب */
+            try { if (window.plhProActive && window.plhProActive()) return true; } catch (e) {}
+            return false;
         }
         window.plhLiveCanSet = plhLiveCanSet;
         window.plhLiveSet = async (id, on) => {

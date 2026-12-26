@@ -1,7 +1,7 @@
 {
-  "version": "2026.12.25.449",
-  "build": "2026.12.25.449",
-  "built": "2026-12-26T19:50:00Z",
-  "note": "Build 449: the market screen paints its shell immediately instead of sitting on a spinner for 6-9 seconds while it loads.",
-  "at": "2026-12-26T19:50:00Z"
+  "version": "2026.12.25.450",
+  "build": "2026.12.25.450",
+  "built": "2026-12-26T19:56:00Z",
+  "note": "Build 450: a finished quiz shows its points instead of «النقط لسه ما اتسجلتش» when the server had already paid it - the screen now checks with the server once on its own.",
+  "at": "2026-12-26T19:56:00Z"
 }

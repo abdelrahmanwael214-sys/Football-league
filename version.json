@@ -1,7 +1,7 @@
 {
-  "version": "2026.12.25.403",
-  "build": "2026.12.25.403",
-  "built": "2026-12-26T08:41:20Z",
-  "note": "Notifications carry actor_id; join requests notify the admin; every event notification already in the app now says who did it.",
-  "at": "2026-12-26T08:41:20.643378Z"
+  "version": "2026.12.25.404",
+  "build": "2026.12.25.404",
+  "built": "2026-12-26T08:51:43Z",
+  "note": "Notifications now store their type in the kind column (page writes it, DB trigger fills it); event kinds normalised to cup/clip/pack/match/market/points.",
+  "at": "2026-12-26T08:51:43.514038Z"
 }

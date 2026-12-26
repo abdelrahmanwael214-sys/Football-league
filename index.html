@@ -5,7 +5,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.25.403">
+    <meta name="plh-build" content="2026.12.25.404">
 <script>
 /* الوضع محفوظ على الجهاز وبيتطبّق قبل أول رسم — مفيش وميض أبيض بعد اختياره */
 (function(){try{var t=localStorage.getItem("plh_theme");if(t!=="dark"&&t!=="light")t="light";document.documentElement.setAttribute("data-theme",t);if(t==="dark")document.documentElement.classList.add("plh-dark");}catch(e){}})();
@@ -4675,8 +4675,8 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
     <script type="module">
         import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js';
         import { getAuth, signInWithCustomToken, signOut } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js';
-        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.403';
-        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.403';
+        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.404';
+        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.404';
         /* ===== store switch: ?store=pg -> Supabase, ?store=firestore -> the old path ===== */
         const PLH_STORE = new URLSearchParams(location.search).get("store")
             || localStorage.getItem("plh_store") || "pg";
@@ -4891,7 +4891,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.25.403";
+        const PLH_APP_VERSION = "2026.12.25.404";
 
         /* ===== صور اللاعب والمدرب =====
            الصورة بتتحفظ في مستند اللاعب نفسه (avatar) بحجم صغير جداً، وصورة المدرب
@@ -5838,10 +5838,12 @@ window.plhDebugRole = () => {
             try {
                 if (plhNotifDup(type, title, body, toId)) return;   /* نفس الإشعار تاني = مش بنكتبه */
                 /* v402: to_id بيفضل null بس لما الإشعار لكل اللاعبين فعلاً — مش كقيمة افتراضية */
-                const secMap = { clips: "clipsSec", result: "matchesSec", market: "marketSec", coach: "notifsSec", pack: "packsSec", quiz: "quizSec", comp: "compsSec", points: "storeSec", match: "matchesSec", checkin: "notifsSec", tax: "storeSec" };
+                const secMap = { clip: "clipsSec", clips: "clipsSec", result: "matchesSec", match: "matchesSec", market: "marketSec", coach: "notifsSec", pack: "packsSec", quiz: "quizSec", comp: "compsSec", cup: "compsSec", points: "storeSec", checkin: "notifsSec", tax: "storeSec", join: "adminSec" };
                 /* v403: actorId = اللاعب اللي عمل الفعل، عشان جهاز اللي عمل الفعل ما يزعجهوش بإشعاره */
                 const _actor = (typeof currentUser !== "undefined" && currentUser && currentUser.id) ? String(currentUser.id) : null;
-                const row = { type, title, body, createdAt: serverTimestamp(), section: secMap[String(type || "")] || null, toId: toId ? String(toId) : null, actorId: _actor };
+                /* v404: العمود في الجدول اسمه kind — كان النوع بيتكتب في type بس فالعمود يفضل فاضي
+                   وكل إشعار حقيقي ياخد النغمة الافتراضية بدل نغمته */
+                const row = { type, kind: String(type || "") || null, title, body, createdAt: serverTimestamp(), section: secMap[String(type || "")] || null, toId: toId ? String(toId) : null, actorId: _actor };
                 await addDoc(collection(db, "notifications"), row);
             } catch (e) { console.error(e); }
         }
@@ -10359,7 +10361,7 @@ window.renderRRAdmin = renderRRAdmin;
             if (matchObj) {
                 const cName = matchObj.compId === FRIENDLY_COMP_ID ? "ودية" : (compsCache.find(c => c.id === matchObj.compId)?.name || "");
                 const penTxt = penHome !== "" ? ` • 🥅 ترجيح (${penHome}-${penAway})` : "";
-                await pushNotification("result", isEdit ? `تعديل نتيجة (${cName})` : `نتيجة مباراة (${cName})`, `${matchObj.homeName} (${hg}) - (${ag}) ${matchObj.awayName}${penTxt}`);
+                await pushNotification("match", isEdit ? `تعديل نتيجة (${cName})` : `نتيجة مباراة (${cName})`, `${matchObj.homeName} (${hg}) - (${ag}) ${matchObj.awayName}${penTxt}`);
                 if (!isEdit) await settleBountyAndWager(matchObj, winnerName, loserName);
                 matchObj.status = "completed"; matchObj.homeGoals = hg; matchObj.awayGoals = ag; matchObj.penHome = penHome; matchObj.penAway = penAway;
                 if (!matchObj.completedAt) matchObj.completedAt = { seconds: Math.floor(Date.now() / 1000) };
@@ -10422,7 +10424,7 @@ window.renderRRAdmin = renderRRAdmin;
                 }
             } catch (e) { console.warn("market result", e); }
             const cName = m.compId === FRIENDLY_COMP_ID ? "ودية" : (compsCache.find(c => c.id === m.compId)?.name || "");
-            await pushNotification("result", `فوز اعتباري (${cName})`, `فوز ${winner} اعتبارياً (3-0) ضد ${loser}.`);
+            await pushNotification("match", `فوز اعتباري (${cName})`, `فوز ${winner} اعتبارياً (3-0) ضد ${loser}.`);
             await settleBountyAndWager(m, winner, loser);
             m.status = "completed"; m.homeGoals = hg; m.awayGoals = ag;
             await settleMatchPredictions(m, hg, ag);
@@ -10986,7 +10988,7 @@ window.renderRRAdmin = renderRRAdmin;
                     packAnnounced = true;
                     try {
                         if (won.type === "deduct_points") pushNotification("request", `💸 فخ باكدج!`, `فتح ${me.name} (${pk.name}) وطلعله (${won.label})!`);
-                        else if (won.type !== "nothing") pushNotification("points", `🎁 تفتيح باكدج ناري!`, `كسب ${me.name} جائزة (${won.label}) من ${pk.name}!`);
+                        else if (won.type !== "nothing") pushNotification("pack", `🎁 تفتيح باكدج ناري!`, `كسب ${me.name} جائزة (${won.label}) من ${pk.name}!`);
                     } catch (e) { console.warn("pack announce", e); }
                 };
                 /* احتياطي: لو الأنيميشن ما اشتغلتش لأي سبب، الإعلان بيطلع مرة واحدة بعد ٦ ثواني */
@@ -13351,7 +13353,7 @@ window.renderRRAdmin = renderRRAdmin;
                     if (legs === 2) await addDoc(collection(db, "comp_matches"), { compId: comp.id, stage: "league", groupName: "", roundName: "الدوري", leg: 2, homeName: parts[j].name, awayName: parts[i].name, status: "scheduled", createdAt: serverTimestamp() });
                 }
             }
-            await pushNotification("match", `🎲 القرعة العشوائية (${comp.name})`, "تم توزيع الفرق وجدولة المباريات!");
+            await pushNotification("cup", `🎲 القرعة العشوائية (${comp.name})`, "تم توزيع الفرق وجدولة المباريات!");
             showToast("تمت القرعة بنجاح!"); switchSec("matchesSec");
         };
 
@@ -16576,7 +16578,7 @@ window.clipsPost = async () => {
         await setDoc(doc(db, "clips", clipId), plhPlain(_clipDoc));
         /* الكليب اتكتب: دلوقتي بنخصم المقعد الأسبوعي */
         try { if (window.plhUsageCharge) await window.plhUsageCharge("clips"); } catch (e) { console.warn("clips usage charge", e); }
-        await pushNotification("clips", `كليب ${CLIP_TYPE_LABEL[type]} جديد`, `${currentUser.name} رفع كليب ${CLIP_TYPE_LABEL[type]}${matchLabel ? " من " + matchLabel : ""} — ادخل صوّت.`);
+        await pushNotification("clip", `كليب ${CLIP_TYPE_LABEL[type]} جديد`, `${currentUser.name} رفع كليب ${CLIP_TYPE_LABEL[type]}${matchLabel ? " من " + matchLabel : ""} — ادخل صوّت.`);
         /* رابط جديد للنسخة المحلية — clipsCloseUpload بيلغي رابط المعاينة، فمينفعش نستخدمه */
         if (clipDraft && clipDraft.blob) { try { clipLocalUrls[clipId] = URL.createObjectURL(clipDraft.blob); } catch (e) {} }
         showToast("الكليب اتنشر 🎬");
@@ -16748,7 +16750,7 @@ window.clipsAdminOpenRound = async () => {
             createdBy: currentUser ? currentUser.name : "admin",
             createdAt: serverTimestamp()
         });
-        await pushNotification("clips", `${title} فتحت`, `ارفع كليب هدفك أو تصديك — التصويت مفتوح ${days} يوم.`);
+        await pushNotification("clip", `${title} فتحت`, `ارفع كليب هدفك أو تصديك — التصويت مفتوح ${days} يوم.`);
         if ($("clRoundTitle")) $("clRoundTitle").value = "";
         showToast("الجولة فتحت 🎬");
     } catch (e) {
@@ -16837,7 +16839,7 @@ window.clipsAdminSettle = async (roundId) => {
             status: "settled", winners: out, settledAt: Date.now(), settledBy: currentUser ? currentUser.name : "admin"
         });
         const names = Object.keys(out).filter(k => out[k]).map(k => `${CLIP_TYPE_LABEL[k]}: ${out[k].playerName} (+${out[k].points} نقطة)`).join(" • ");
-        await pushNotification("clips", `نتيجة ${round.title || "جولة الكليبس"}`, names);
+        await pushNotification("clip", `نتيجة ${round.title || "جولة الكليبس"}`, names);
         showToast("النتيجة اتعتمدت والنقاط اتوزعت 🏆");
     } catch (e) {
         console.error(e);

@@ -1,7 +1,7 @@
 {
-  "version": "2026.12.25.431",
-  "build": "2026.12.25.431",
-  "built": "2026-12-26T17:29:47Z",
-  "note": "A quiz attempt with zero answers is never finalised as a 0/20 result: it is dropped and the round goes back to «لسه مابدأتش — ابدأ الكويز».",
-  "at": "2026-12-26T17:29:47.000000Z"
+  "version": "2026.12.25.432",
+  "build": "2026.12.25.432",
+  "built": "2026-12-26T17:31:11Z",
+  "note": "Members table: wider points column so the full number always fits, and the destructive delete is a small quiet ✕ that archives (confirm says «أرشفة»).",
+  "at": "2026-12-26T17:31:11.000000Z"
 }

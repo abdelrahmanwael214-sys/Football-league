@@ -5,7 +5,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.25.431">
+    <meta name="plh-build" content="2026.12.25.432">
 <script>
 /* الوضع محفوظ على الجهاز وبيتطبّق قبل أول رسم — مفيش وميض أبيض بعد اختياره */
 (function(){try{var t=localStorage.getItem("plh_theme");if(t!=="dark"&&t!=="light")t="light";document.documentElement.setAttribute("data-theme",t);if(t==="dark")document.documentElement.classList.add("plh-dark");}catch(e){}})();
@@ -3254,10 +3254,10 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
    عمود «البطولات» كان بيتقص من الحرف الأول. بقى تخطيط بنسب + لف النص بدل القص. */
 .plh-wallet-table { min-width: 0 !important; width: 100%; table-layout: fixed; }
 .plh-wallet-table th:nth-child(1), .plh-wallet-table td:nth-child(1) { width: 9%; }
-.plh-wallet-table th:nth-child(2), .plh-wallet-table td:nth-child(2) { width: 31%; }
+.plh-wallet-table th:nth-child(2), .plh-wallet-table td:nth-child(2) { width: 38%; }
 .plh-wallet-table th:nth-child(3), .plh-wallet-table td:nth-child(3) { width: 24%; }
 .plh-wallet-table th:nth-child(4), .plh-wallet-table td:nth-child(4) { width: 22%; }
-.plh-wallet-table th:last-child, .plh-wallet-table td:last-child { width: 15%; }
+.plh-wallet-table th:last-child, .plh-wallet-table td:last-child { width: 10%; }
 .plh-wallet-table .btn-sm { padding: 2px 5px; font-size: 10px; }
 .plh-wallet-table th { font-size: 10px; padding: 5px 3px; white-space: normal; text-align: center; line-height: 1.35; }
 .plh-wallet-table tbody td { padding: 3px; white-space: normal; text-align: center; word-break: break-word; }
@@ -3266,6 +3266,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
 .plh-wallet-table .plh-nm-top { font-size: 11.5px; white-space: normal; overflow: visible; text-overflow: clip; }
 .plh-wallet-table td > .badge { vertical-align: middle; }
 .plh-wallet-table .plh-nm-sub { direction: ltr; unicode-bidi: isolate; display: inline-block; }
+.plh-del-quiet { background: none; border: 1px solid rgba(248,113,113,.4); color: #f87171; border-radius: 8px; font-size: 11px; font-weight: 900; padding: 1px 6px; line-height: 1.4; cursor: pointer; }
 .table-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; }
 .plh-wallet-table .btn-sm { padding: 3px 7px; font-size: 11px; }
 .plh-wallet-table .plh-nm, .plh-wallet-table .plh-nm-top, .plh-wallet-table .plh-nm-sub { max-width: 100%; }
@@ -4709,8 +4710,8 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
     <script type="module">
         import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js';
         import { getAuth, signInWithCustomToken, signOut } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js';
-        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.431';
-        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.431';
+        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.432';
+        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.432';
         /* ===== store switch: ?store=pg -> Supabase, ?store=firestore -> the old path ===== */
         const PLH_STORE = new URLSearchParams(location.search).get("store")
             || localStorage.getItem("plh_store") || "pg";
@@ -4925,7 +4926,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.25.431";
+        const PLH_APP_VERSION = "2026.12.25.432";
 
         /* ===== صور اللاعب والمدرب =====
            الصورة بتتحفظ في مستند اللاعب نفسه (avatar) بحجم صغير جداً، وصورة المدرب
@@ -11802,7 +11803,7 @@ window.renderRRAdmin = renderRRAdmin;
                     <td><div class="team-cell">${crestHTML(p.name || p.username || p.id)}${plhNameBlock(p.name || p.username || p.id, p.username)}</div></td>
                     <td><span class="badge badge-gold" style="font-variant-numeric:tabular-nums;">${p.points || 0}</span></td>
                     <td><span class="badge badge-emerald">${p.trophies || 0}</span></td>
-                    ${admin ? `<td>${p.id === ADMIN_ID ? `<span class="badge badge-purple">المدير</span>` : `<button class="btn btn-danger btn-sm" onclick="deletePlayerForever('${p.id}')">حذف</button>`}</td>` : ""}
+                    ${admin ? `<td>${p.id === ADMIN_ID ? `<span class="badge badge-purple">المدير</span>` : `<button class="plh-del-quiet" type="button" title="أرشفة العضو" onclick="deletePlayerForever('${p.id}')">✕</button>`}</td>` : ""}
                 </tr>`).join("");
         }
 

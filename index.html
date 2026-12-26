@@ -5,7 +5,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.25.465">
+    <meta name="plh-build" content="2026.12.25.466">
 <script>
 /* الوضع محفوظ على الجهاز وبيتطبّق قبل أول رسم — مفيش وميض أبيض بعد اختياره */
 (function(){try{var t=localStorage.getItem("plh_theme");if(t!=="dark"&&t!=="light")t="light";document.documentElement.setAttribute("data-theme",t);if(t==="dark")document.documentElement.classList.add("plh-dark");}catch(e){}})();
@@ -2042,6 +2042,9 @@ table{color:#263e59!important}th{background:#edf5ff!important;color:#24527f!impo
 .pk-unit{position:relative;font-size:13px;font-weight:800;opacity:.9;margin-top:-2px}
 .pk-sub{position:relative;font-size:11px;color:#cbd5e1;text-align:center;padding:0 14px;line-height:1.5}
 .pk-when{position:absolute;bottom:10px;left:0;right:0;text-align:center;font-size:10px;color:rgba(255,255,255,.55)}
+        /* v466: سطر وقت الفتحة كان لابس كلاس .pk-when (اللي مخصص لاسم الباكدج فوق الكارت ومكانه absolute)،
+           فكان بيطير من الكارت ويتحط في آخر الصفحة — التاريخ كان موجود في الداتا ومش باين على الشاشة. */
+        .plh-when{position:static;font-size:11px;font-weight:800;line-height:1.5;margin-top:3px;text-align:right;color:#5b6a80;}
 /* هالة خلف الكارت */
 .pk-burst{position:absolute;left:50%;top:42%;width:150%;aspect-ratio:1;transform:translate(-50%,-50%) scale(.4);border-radius:50%;background:radial-gradient(circle,var(--glow,#94a3b8) 0%,transparent 62%);opacity:0;pointer-events:none;z-index:0}
 .pk-fx.beat .pk-burst{animation:pkBurst .9s ease-out 1 both}
@@ -4754,8 +4757,8 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
     <script type="module">
         import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js';
         import { getAuth, signInWithCustomToken, signOut } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js';
-        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.465';
-        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.465';
+        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.466';
+        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.466';
         try { window.__PLH_MODULE_OK = true; } catch (e) {}
         /* ===== store switch: ?store=pg -> Supabase, ?store=firestore -> the old path ===== */
         const PLH_STORE = new URLSearchParams(location.search).get("store")
@@ -4971,7 +4974,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.25.465";
+        const PLH_APP_VERSION = "2026.12.25.466";
 
         /* ===== صور اللاعب والمدرب =====
            الصورة بتتحفظ في مستند اللاعب نفسه (avatar) بحجم صغير جداً، وصورة المدرب
@@ -11079,7 +11082,7 @@ window.renderRRAdmin = renderRRAdmin;
                     <div class="notif-card ${isBad ? "request" : "comp"}" style="padding:10px 12px;">
                         <div>
                             <div style="font-size:13.5px;font-weight:900;">${esc(h.icon || "🎁")} ${esc(h.playerName)} فتح (${esc(h.packName)}) ← <span style="color:${isBad ? "#fca5a5" : "#fcd34d"};">${esc(h.rewardLabel)}</span></div>
-                            <div class="notif-time pk-when">${esc(plhRelWhen(h.createdAt))}${h.usedFree ? " · هدية مجانية 🎁" : ""}</div>
+                            <div class="notif-time plh-when">${esc(plhRelWhen(h.createdAt))}${h.usedFree ? " · هدية مجانية 🎁" : ""}</div>
                         </div>
                     </div>`;
             }).join("");

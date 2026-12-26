@@ -1,1 +1,1 @@
-{"version": "2026.12.25.465", "build": "2026.12.25.465", "built": "2026-12-26T20:50:00Z", "note": "Build 465: stored timestamps in their {iso} shape are read again - that was why event lists could show no date at all.", "at": "2026-12-26T20:50:00Z"}
+{"version": "2026.12.25.466", "build": "2026.12.25.466", "built": "2026-12-26T20:50:00Z", "note": "Build 466: the pack history time line was borrowing an absolutely-positioned class, so the date was rendered off the card. It now sits under each entry.", "at": "2026-12-26T20:50:00Z"}

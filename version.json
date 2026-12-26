@@ -1,7 +1,7 @@
 {
-  "version": "2026.12.25.405",
-  "build": "2026.12.25.405",
-  "built": "2026-12-26T09:05:00Z",
-  "note": "Dialog/market/quiz/coach modules wait for the data bridge instead of being skipped; ranking row «تحليل» opens a real per-player analysis panel.",
-  "at": "2026-12-26T09:05:00.000000Z"
+  "version": "2026.12.25.406",
+  "build": "2026.12.25.406",
+  "built": "2026-12-26T09:20:00Z",
+  "note": "Pack reset now renews the claim generation and restores the pro pack opening for every pro subscriber and the admin.",
+  "at": "2026-12-26T09:20:00.000000Z"
 }

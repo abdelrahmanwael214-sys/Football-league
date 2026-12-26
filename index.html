@@ -5,7 +5,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.25.405">
+    <meta name="plh-build" content="2026.12.25.406">
 <script>
 /* الوضع محفوظ على الجهاز وبيتطبّق قبل أول رسم — مفيش وميض أبيض بعد اختياره */
 (function(){try{var t=localStorage.getItem("plh_theme");if(t!=="dark"&&t!=="light")t="light";document.documentElement.setAttribute("data-theme",t);if(t==="dark")document.documentElement.classList.add("plh-dark");}catch(e){}})();
@@ -4693,8 +4693,8 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
     <script type="module">
         import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js';
         import { getAuth, signInWithCustomToken, signOut } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js';
-        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.405';
-        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.405';
+        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.406';
+        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.406';
         /* ===== store switch: ?store=pg -> Supabase, ?store=firestore -> the old path ===== */
         const PLH_STORE = new URLSearchParams(location.search).get("store")
             || localStorage.getItem("plh_store") || "pg";
@@ -4909,7 +4909,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.25.405";
+        const PLH_APP_VERSION = "2026.12.25.406";
 
         /* ===== صور اللاعب والمدرب =====
            الصورة بتتحفظ في مستند اللاعب نفسه (avatar) بحجم صغير جداً، وصورة المدرب
@@ -12449,8 +12449,36 @@ window.renderRRAdmin = renderRRAdmin;
             if (!pk) return showToast("اختار الباكدج الأول من القايمة", true);
             if (btn) { btn.dataset.busy = "1"; btn.disabled = true; btn.textContent = "بيصفّر…"; }
             try {
-                await updateDoc(doc(db, "packs", pk.id), { openedCounts: {}, maxOpens: n });
-                pk.openedCounts = {}; pk.maxOpens = n;
+                /* v406: الجيل بيتزوّد مع كل تصفير. من غيره اسم الـclaim بيرجع لنفس الاسم القديم
+                   اللي لسه محجوز في pack_history وpoints_log، فاللاعب اللي فتح قبل كده بيتقفل
+                   عليه ومش بيقدر يفتح تاني — ده اللي حصل مع Hamza في باكدج pro. */
+                const _gen = (Number(pk.resetGen) || 0) + 1;
+                await updateDoc(doc(db, "packs", pk.id), { openedCounts: {}, maxOpens: n, resetGen: _gen });
+                pk.openedCounts = {}; pk.maxOpens = n; pk.resetGen = _gen;
+                /* v406: التصفير الإداري بيرجّع فتحة الباكدجات اللي لبرو كمان — لكل لاعب على خطة
+                   برو دلوقتي، وللمدير اللي بيعمل التصفير. المشترك اللي دفع ما يخسرش حقه بتصفير. */
+                try {
+                    const _isProDoc = (p) => {
+                        try {
+                            const pl = (p && p.coach && p.coach.plan) || null;
+                            if (!pl) return false;
+                            const end = Number(pl.endsAt) || 0;
+                            return end > Date.now() && (pl.pro === true || Number(pl.price) > 0);
+                        } catch (e) { return false; }
+                    };
+                    const _meId = (typeof currentUser !== "undefined" && currentUser && currentUser.id) ? String(currentUser.id) : "";
+                    const _ids = (playersCache || []).filter(p => p && p.id && (String(p.id) === _meId || _isProDoc(p))).map(p => String(p.id));
+                    const _proPacks = (packsCache || []).filter(pp => pp && pp.id && (pp.proOnly === true || pp.proOnly === "true") && String(pp.id) !== String(pk.id));
+                    for (const pp of _proPacks) {
+                        const oc = Object.assign({}, pp.openedCounts || {});
+                        let touched = false;
+                        _ids.forEach(id => { if (Object.prototype.hasOwnProperty.call(oc, id)) { delete oc[id]; touched = true; } });
+                        if (!touched) continue;
+                        const _g2 = (Number(pp.resetGen) || 0) + 1;
+                        await updateDoc(doc(db, "packs", pp.id), { openedCounts: oc, resetGen: _g2 });
+                        pp.openedCounts = oc; pp.resetGen = _g2;
+                    }
+                } catch (e) { console.warn("pro pack reset", e); }
                 /* v374: الشاشة كانت بتقرا نسخة كاش قديمة بعد التصفير، فكانت لسه بتقول
                    «تم استخدام جميع فتحاتك». بنسقط كاش الباكدجات ونرفع نسخة الداتا. */
                 try { plhCacheDrop(["packs"]); } catch (e) {}

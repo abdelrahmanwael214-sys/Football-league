@@ -5,7 +5,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.25.411">
+    <meta name="plh-build" content="2026.12.25.412">
 <script>
 /* الوضع محفوظ على الجهاز وبيتطبّق قبل أول رسم — مفيش وميض أبيض بعد اختياره */
 (function(){try{var t=localStorage.getItem("plh_theme");if(t!=="dark"&&t!=="light")t="light";document.documentElement.setAttribute("data-theme",t);if(t==="dark")document.documentElement.classList.add("plh-dark");}catch(e){}})();
@@ -4693,8 +4693,8 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
     <script type="module">
         import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js';
         import { getAuth, signInWithCustomToken, signOut } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js';
-        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.411';
-        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.411';
+        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.412';
+        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.412';
         /* ===== store switch: ?store=pg -> Supabase, ?store=firestore -> the old path ===== */
         const PLH_STORE = new URLSearchParams(location.search).get("store")
             || localStorage.getItem("plh_store") || "pg";
@@ -4909,7 +4909,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.25.411";
+        const PLH_APP_VERSION = "2026.12.25.412";
 
         /* ===== صور اللاعب والمدرب =====
            الصورة بتتحفظ في مستند اللاعب نفسه (avatar) بحجم صغير جداً، وصورة المدرب
@@ -11782,6 +11782,29 @@ window.renderRRAdmin = renderRRAdmin;
             return t || String(reason || "");
         }
         let PLH_LOG_END = false;
+        let PLH_LOG_SHOW = 120;
+        let PLH_LOG_FKEY = "";
+        /* v412: نفس الفلترة للرسم ولـ«عرض المزيد» — عشان العرض ما يخفيش حركات موجودة */
+        function plhLogJoinRows() {
+            return (typeof requestsCache !== "undefined" ? requestsCache : []).map(r => {
+                const st = String(r && r.status || "pending");
+                const stTxt = st === "approved" ? "تمت الموافقة" : st === "rejected" ? "مرفوض" : "مستني قرار";
+                return {
+                    _join: true, playerId: String(r && (r.id || "")), playerName: String((r && (r.name || r.playerName || r.id)) || ""),
+                    delta: 0, reason: `طلب انضمام — ${stTxt}`,
+                    actorName: String((r && (r.decidedBy || r.reviewedBy || "")) || ""),
+                    createdAt: (r && (r.createdAt || r.at)) || 0
+                };
+            });
+        }
+        function plhLogFiltered(pv, tv) {
+            const all = (typeof plhPlogRows === "function" ? plhPlogRows() : (pointsLogCache || [])).concat(plhLogJoinRows());
+            return all
+                .filter(l => l && (!pv || String(l.playerId) === pv))
+                .filter(l => !tv || (l._join ? tv === "admin" : logTypeOf(l.reason).key === tv))
+                .slice()
+                .sort((a, b) => plhTsMs(b && b.createdAt) - plhTsMs(a && a.createdAt));
+        }
         function renderActivityLog() {
             const box = $("logList");
             if (!box) return;
@@ -11795,25 +11818,12 @@ window.renderRRAdmin = renderRRAdmin;
                 });
             }
             const pv = sel ? sel.value : "", tv = tsel ? tsel.value : "";
-            /* v318: طلبات الانضمام بقت سطور في السجل كمان — مش حركات نقاط بس */
-            const joinRows = (typeof requestsCache !== "undefined" ? requestsCache : []).map(r => {
-                const st = String(r && r.status || "pending");
-                const stTxt = st === "approved" ? "تمت الموافقة" : st === "rejected" ? "مرفوض" : "مستني قرار";
-                return {
-                    _join: true, playerId: String(r && (r.id || "")), playerName: String((r && (r.name || r.playerName || r.id)) || ""),
-                    delta: 0, reason: `طلب انضمام — ${stTxt}`,
-                    actorName: String((r && (r.decidedBy || r.reviewedBy || "")) || ""),
-                    createdAt: (r && (r.createdAt || r.at)) || 0
-                };
-            });
-            /* v410: السجل بيقرا من المدمج (الحيّ + اللي اتقرا بـ«عرض المزيد») مش من آخر ٢٠ بس */
-            const all = (typeof plhPlogRows === "function" ? plhPlogRows() : (pointsLogCache || [])).concat(joinRows);
-            const rows = all
-                .filter(l => l && (!pv || String(l.playerId) === pv))
-                .filter(l => !tv || (l._join ? tv === "admin" : logTypeOf(l.reason).key === tv))
-                .slice()
-                .sort((a, b) => plhTsMs(b && b.createdAt) - plhTsMs(a && a.createdAt))
-                .slice(0, 120);
+            /* v412: ما فيش قص صامت — بنعرض من اللي اتقرا كله، والعدد مكتوب فوق */
+            const fkey = String(pv) + "|" + String(tv);
+            if (fkey !== PLH_LOG_FKEY) { PLH_LOG_FKEY = fkey; PLH_LOG_SHOW = 120; }
+            const filtered = plhLogFiltered(pv, tv);
+            const total = filtered.length;
+            const rows = filtered.slice(0, PLH_LOG_SHOW);
             if (!rows.length) { box.innerHTML = `<div class="empty">مفيش حركات في السجل للفلتر ده.</div>`; return; }
             box.innerHTML = rows.map(l => {
                 const t = l._join ? { key: "admin", label: "طلب انضمام", col: "#c4b5fd" } : logTypeOf(l.reason);
@@ -11829,8 +11839,8 @@ window.renderRRAdmin = renderRRAdmin;
                 </div>`;
             }).join("")
                 + `<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 2px 2px;font-size:11.5px;color:#64748b;font-weight:800;">
-                       <span>بيظهر ${rows.length} حركة${(pv || tv) ? " بالفلتر ده" : ""}${PLH_LOG_END ? " — ده السجل كله" : ""}</span>
-                       ${PLH_LOG_END ? "" : `<button class="btn btn-ghost btn-sm" type="button" onclick="plhLogMore()">عرض المزيد</button>`}
+                       <span>${rows.length < total ? `بيظهر ${rows.length} من ${total} حركة` : `بيظهر ${rows.length} حركة`}${(pv || tv) ? " بالفلتر ده" : ""}${(rows.length >= total && PLH_LOG_END) ? " — ده السجل كله" : " — فيه الأقدم كمان"}</span>
+                       ${(rows.length < total || !PLH_LOG_END) ? `<button class="btn btn-ghost btn-sm" type="button" onclick="plhLogMore()">عرض المزيد</button>` : ""}
                    </div>`;
         }
         window.renderActivityLog = renderActivityLog;
@@ -11840,7 +11850,14 @@ window.renderRRAdmin = renderRRAdmin;
         window.plhLogMore = async () => {
             const sel = $("logPlayerSel");
             const pv = sel ? String(sel.value || "") : "";
-            if (pv !== PLH_LOG_PID) { PLH_LOG_WIN = 0; PLH_LOG_END = false; PLH_LOG_PID = pv; }
+            const tsel0 = $("logTypeSel");
+            const tv0 = tsel0 ? String(tsel0.value || "") : "";
+            const fkey = pv + "|" + tv0;
+            if (fkey !== PLH_LOG_PID) { PLH_LOG_WIN = 0; PLH_LOG_END = false; PLH_LOG_PID = fkey; PLH_LOG_SHOW = 120; }
+            /* v412: اللي اتقرا أكتر من المعروض؟ نوسّع العرض الأول قبل أي قراءة جديدة */
+            try {
+                if (plhLogFiltered(pv, tv0).length > PLH_LOG_SHOW) { PLH_LOG_SHOW += 120; renderActivityLog(); return; }
+            } catch (e) {}
             const next = PLH_LOG_WIN ? PLH_LOG_WIN * 2 : 200;
             try {
                 let rows = [];
@@ -11860,6 +11877,7 @@ window.renderRRAdmin = renderRRAdmin;
                 PLH_PLOG_EXTRA = Array.from(byId.values());
                 PLH_LOG_WIN = next;
                 PLH_LOG_END = rows.length < next;
+                PLH_LOG_SHOW += 120;
                 renderActivityLog();
             } catch (e) { console.warn("log more", e); showToast("مش قادرين نجيب باقي السجل دلوقتي — جرّب تاني", true); }
         };

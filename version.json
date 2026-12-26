@@ -1,7 +1,1 @@
-{
-  "version": "2026.12.25.457",
-  "build": "2026.12.25.457",
-  "built": "2026-12-26T20:50:00Z",
-  "note": "Build 457: the camera clearance is applied once instead of twice - no empty band above the header, and with no notch the top looks exactly as it did before.",
-  "at": "2026-12-26T20:50:00Z"
-}
+{"version": "2026.12.25.458", "build": "2026.12.25.458", "built": "2026-12-26T20:50:00Z", "note": "Build 458: one safe-area rule everywhere - the top inset is applied once by the header on every page, and every fixed screen (login, modals, sheets, gates, clip player, coach, drawer, maintenance) clears the camera too.", "at": "2026-12-26T20:50:00Z"}

@@ -5,7 +5,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.25.457">
+    <meta name="plh-build" content="2026.12.25.458">
 <script>
 /* الوضع محفوظ على الجهاز وبيتطبّق قبل أول رسم — مفيش وميض أبيض بعد اختياره */
 (function(){try{var t=localStorage.getItem("plh_theme");if(t!=="dark"&&t!=="light")t="light";document.documentElement.setAttribute("data-theme",t);if(t==="dark")document.documentElement.classList.add("plh-dark");}catch(e){}})();
@@ -4754,8 +4754,8 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
     <script type="module">
         import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js';
         import { getAuth, signInWithCustomToken, signOut } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js';
-        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.457';
-        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.457';
+        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.458';
+        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.458';
         try { window.__PLH_MODULE_OK = true; } catch (e) {}
         /* ===== store switch: ?store=pg -> Supabase, ?store=firestore -> the old path ===== */
         const PLH_STORE = new URLSearchParams(location.search).get("store")
@@ -4971,7 +4971,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.25.457";
+        const PLH_APP_VERSION = "2026.12.25.458";
 
         /* ===== صور اللاعب والمدرب =====
            الصورة بتتحفظ في مستند اللاعب نفسه (avatar) بحجم صغير جداً، وصورة المدرب
@@ -22967,7 +22967,20 @@ window.MKT = {
     /* v457: مساحة الكاميرا بتتطبق مرة واحدة بس — على السپيسر اللي فوق. body كان بيضيف نفس المسافة كمان،
        فطلعت شريط فاضي ~٩٠ بكسل فوق الهيدر. لو الإنسِت = ٠ مفيش أي فرق عن الأول. */
     body { padding-bottom: var(--plh-sab); }
-    #plhTopSpacer { height: calc(2px + var(--plh-sat)) !important; }
+    /* v458: نفس قاعدة المساحة الآمنة على كل صفحة وكل شاشة — الحافة العلوية بتتطبق مرة واحدة بس
+       الهيدر (.plh-top) هو اللي بيغطي شريط الحالة/الكاميرا بمسافة env، فالسپيسر مبقاش يضيفها كمان
+       (كانت بتتحسب مرتين = شريط فاضي فوق الهيدر). الشاشات المثبتة (fixed) بتاخد نفس الحافة جوه نفسها. */
+    #plhTopSpacer { height: 2px !important; }
+    .login-wrap { padding-top: calc(18px + var(--plh-sat)) !important; }
+    .modal-bg { padding-top: calc(14px + var(--plh-sat)) !important; }
+    .plh-gate { padding-top: calc(18px + var(--plh-sat)) !important; }
+    .plh-newsx { padding-top: calc(22px + var(--plh-sat)) !important; }
+    .cab-detail { padding-top: calc(16px + var(--plh-sat)) !important; }
+    .cab-detail-card { max-height: calc(88dvh - var(--plh-sat)) !important; }
+    .cl-modal-bg { padding-top: var(--plh-sat) !important; }
+    .plh-sheet-bg, .mk-sheet-bg { padding-top: var(--plh-sat) !important; }
+    .plh-poster-full { padding-top: var(--plh-sat) !important; }
+    .clp-top { padding-top: calc(12px + var(--plh-sat)) !important; }
     .mk-dlg-bg { padding-top: calc(18px + var(--plh-sat)) !important; padding-bottom: calc(18px + var(--plh-sab)) !important; }
     #coachSec:not(.hidden) { padding-top: var(--plh-sat) !important; padding-bottom: var(--plh-sab) !important; }
     .drawer { padding-top: calc(6px + var(--plh-sat)) !important; padding-bottom: calc(6px + var(--plh-sab)) !important; }

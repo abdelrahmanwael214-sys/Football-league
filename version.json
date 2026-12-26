@@ -1,7 +1,7 @@
 {
-  "version": "2026.12.25.412",
-  "build": "2026.12.25.412",
-  "built": "2026-12-26T16:17:25Z",
-  "note": "Activity log shows every loaded row: no silent 120 cap, footer shows shown-of-total and «عرض المزيد» stays until the log really ends.",
-  "at": "2026-12-26T16:17:25.000000Z"
+  "version": "2026.12.25.413",
+  "build": "2026.12.25.413",
+  "built": "2026-12-26T16:23:18Z",
+  "note": "Pro wins card lists every pro pack win (Hamza 35 on 25 Dec + Abdelrahman 30) newest first with a count; pack cards show the reset/last-open time and whether an opening is available; a pack reset no longer overwrites an older opening row.",
+  "at": "2026-12-26T16:23:18.000000Z"
 }

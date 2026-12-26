@@ -5,7 +5,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.25.412">
+    <meta name="plh-build" content="2026.12.25.413">
 <script>
 /* الوضع محفوظ على الجهاز وبيتطبّق قبل أول رسم — مفيش وميض أبيض بعد اختياره */
 (function(){try{var t=localStorage.getItem("plh_theme");if(t!=="dark"&&t!=="light")t="light";document.documentElement.setAttribute("data-theme",t);if(t==="dark")document.documentElement.classList.add("plh-dark");}catch(e){}})();
@@ -4546,6 +4546,10 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
     .plh-pw-n{color:#0f172a;font-weight:900;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:34%}
     .plh-pw-w{color:#b45309;font-weight:900;flex:1 1 auto;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
     .plh-pw-where{color:#64748b;font-size:10.5px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:32%}
+    .plh-pw-c{margin-inline-start:auto;font-size:10.5px;font-weight:900;color:#8a5a00;background:rgba(245,196,83,.28);border-radius:999px;padding:1px 8px}
+    .plh-pw-more{font-size:10.5px;font-weight:800;color:#8a5a00;text-align:center;padding:2px 0 3px}
+    .pack-whenline{font-size:10.5px;font-weight:800;color:#94a3b8;text-align:center;margin:5px 0 1px;line-height:1.6}
+    .pack-whenline b{color:#e2e8f0;font-variant-numeric:tabular-nums}
     .plh-reddot{position:absolute;top:6px;right:6px;width:9px;height:9px;border-radius:50%;background:#ef4444;box-shadow:0 0 0 2px rgba(255,255,255,.9)}
     .plh-reddot.hidden{display:none}
     #plhDhikr{position:fixed;left:12px;right:12px;bottom:calc(84px + env(safe-area-inset-bottom,0px));z-index:900;background:#0f172a;color:#f8fafc;border:1px solid rgba(255,255,255,.16);border-radius:14px;padding:12px 14px;font-size:13.5px;font-weight:800;line-height:1.8;text-align:center;box-shadow:0 10px 30px rgba(0,0,0,.28);font-family:'Cairo',sans-serif;cursor:pointer;opacity:0;transform:translateY(10px);transition:opacity .3s ease,transform .3s ease}
@@ -4693,8 +4697,8 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
     <script type="module">
         import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js';
         import { getAuth, signInWithCustomToken, signOut } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js';
-        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.412';
-        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.412';
+        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.413';
+        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.413';
         /* ===== store switch: ?store=pg -> Supabase, ?store=firestore -> the old path ===== */
         const PLH_STORE = new URLSearchParams(location.search).get("store")
             || localStorage.getItem("plh_store") || "pg";
@@ -4909,7 +4913,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.25.412";
+        const PLH_APP_VERSION = "2026.12.25.413";
 
         /* ===== صور اللاعب والمدرب =====
            الصورة بتتحفظ في مستند اللاعب نفسه (avatar) بحجم صغير جداً، وصورة المدرب
@@ -8091,18 +8095,40 @@ window.plhDebugRole = () => {
         // ===== 1. HOME DASHBOARD =====
         /* ===== كسبوا من برو: استعلام واحد صغير (٥ سجلات) وبيتخزن للجلسة كلها ===== */
         let PLH_PRO_WINS = null, PLH_PRO_WINS_BUSY = false;
+        window.plhProWinsReset = () => { PLH_PRO_WINS = null; };
+        /* v413: الفلتر واحد للقراءة وللكاش — أي فتحة برو بتبان، سواء اتكتبت بعلم proOnly
+           أو باسم باكدج برو، وأي مسار قديم بيكتب اسم الباكدج بس */
+        function plhProWinsRows(list) {
+            const proNames = new Set((packsCache || []).filter(p => p && (p.proOnly === true || p.proOnly === "true" || String(p.id) === "pro")).map(p => String(p.name || "")));
+            const seen = new Set(), out = [];
+            (list || []).forEach(r => {
+                if (!r || !r.id || seen.has(r.id)) return;
+                if (!r.playerName || !r.rewardLabel || !r.packName) return;
+                const isPro = r.proOnly === true || r.proOnly === "true" || proNames.has(String(r.packName)) || /(^|\s)pro(\s|$)|برو/i.test(String(r.packName));
+                if (!isPro) return;
+                seen.add(r.id); out.push(r);
+            });
+            return out.sort((a, b) => (plhTsMs(b.createdAt) || 0) - (plhTsMs(a.createdAt) || 0));
+        }
         function plhProWinsLoad() {
             if (PLH_PRO_WINS !== null) return Promise.resolve(PLH_PRO_WINS);
             if (PLH_PRO_WINS_BUSY) return Promise.resolve([]);
             PLH_PRO_WINS_BUSY = true;
-            return getDocs(query(collection(db, "pack_history"), orderBy("createdAt", "desc"), limit(5)))
-                .then(snap => {
-                    const rows = snap.docs.map(d => ({ id: d.id, ...(d.data() || {}) }));
-                    PLH_PRO_WINS = rows.filter(r => r && r.proOnly === true && r.playerName && r.rewardLabel && r.packName);
-                    PLH_PRO_WINS_BUSY = false;
-                    return PLH_PRO_WINS;
-                })
-                .catch(e => { console.warn("pro wins query", e); PLH_PRO_WINS = []; PLH_PRO_WINS_BUSY = false; return []; });
+            /* v413: البطاقة كانت بتقرا آخر ٥ فتحات من أي باكدج وبعدين تفلتر برو — ففتحة Hamza
+               يوم ٢٥ ديسمبر ما دخلتش النافذة أصلاً وكانت باينة كأنها مش موجودة.
+               بقت بتقرا فتحات برو نفسها (proOnly = true) بحد ٢٠، وبتضم كاش تاريخ الباكدجات
+               كمان عشان أي فتحة قديمة مكتوبة بمسار تاني تبان برضه. */
+            const fromSnap = (snap) => (snap && snap.docs ? snap.docs.map(d => ({ id: d.id, ...(d.data() || {}) })) : []);
+            const extra = () => (typeof packHistoryCache !== "undefined" && packHistoryCache ? packHistoryCache : []);
+            const done = (rows) => { PLH_PRO_WINS = plhProWinsRows(rows); PLH_PRO_WINS_BUSY = false; return PLH_PRO_WINS; };
+            return getDocs(query(collection(db, "pack_history"), where("proOnly", "==", true), orderBy("createdAt", "desc"), limit(20)))
+                .then(snap => done(fromSnap(snap).concat(extra())))
+                .catch(e => {
+                    console.warn("pro wins query", e);
+                    return getDocs(query(collection(db, "pack_history"), orderBy("createdAt", "desc"), limit(200)))
+                        .then(snap => done(fromSnap(snap).concat(extra())))
+                        .catch(e2 => { console.warn("pro wins fallback", e2); return done(extra()); });
+                });
         }
         window.plhProWinOpen = (packName) => {
             try { if (window.PLH_BRIDGE && PLH_BRIDGE.go) PLH_BRIDGE.go("packsSec"); } catch (e) {}
@@ -8118,16 +8144,20 @@ window.plhDebugRole = () => {
             const box = document.getElementById("proWinsStrip");
             if (!box) return;
             plhProWinsLoad().then(rows => {
-                if (!rows || !rows.length) { box.innerHTML = ""; box.classList.add("hidden"); return; }
+                const list = rows || [];
+                if (!list.length) { box.innerHTML = ""; box.classList.add("hidden"); return; }
+                const show = list.slice(0, 6);
                 box.classList.remove("hidden");
                 box.innerHTML = '<div class="plh-pw"><div class="plh-pw-h">'
                     + '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M3 8l4 3 5-6 5 6 4-3-2 11H5L3 8z"/></svg>'
-                    + '<span>كسبوا من برو</span></div>'
-                    + rows.map(r => '<button class="plh-pw-row" type="button" onclick="plhProWinOpen(\'' + escJs(String(r.packName)) + '\')">'
+                    + '<span>كسبوا من برو</span>'
+                    + '<span class="plh-pw-c">' + list.length + ' فوز</span></div>'
+                    + show.map(r => '<button class="plh-pw-row" type="button" onclick="plhProWinOpen(\'' + escJs(String(r.packName)) + '\')">'
                         + '<span class="plh-pw-n">' + esc(String(r.playerName)) + '</span>'
                         + '<span class="plh-pw-w">' + esc(String(r.rewardLabel)) + '</span>'
                         + '<span class="plh-pw-where">' + esc(String(r.packName)) + '</span>'
                         + '</button>').join("")
+                    + (list.length > show.length ? '<div class="plh-pw-more">و ' + (list.length - show.length) + ' فوز تاني محفوظين في السجل</div>' : "")
                     + '</div>';
             });
         }
@@ -10730,6 +10760,22 @@ window.renderRRAdmin = renderRRAdmin;
                                 return `<div><span style="color:${isBad ? "#fca5a5" : "#f1f5f9"};">• ${esc(it.label)}${durTxt}</span><span style="color:${isBad ? "#f87171" : "#6ee7b7"};font-weight:800;">${pct}%</span></div>`;
                             }).join("")}`;
 
+                /* v413: الوقت تحت كل باكدج — نفس شكل الوقت اللي في سجل الفتحات (formatTime + plhRelWhen) */
+                const _resetAt = Number(plhTsMs(pk.resetAt) || 0);
+                let _lastOpen = 0;
+                try {
+                    (packHistoryCache || []).forEach(h => {
+                        if (!h || String(h.packName) !== String(pk.name)) return;
+                        const t = Number(plhTsMs(h.createdAt) || 0);
+                        if (t > _lastOpen) _lastOpen = t;
+                    });
+                } catch (e) {}
+                const _whenTxt = _resetAt
+                    ? `آخر تصفير: <b>${esc(formatTime(_resetAt))}</b> · ${esc(plhRelWhen(_resetAt))}`
+                    : (_lastOpen ? `آخر فتحة: <b>${esc(formatTime(_lastOpen))}</b> · ${esc(plhRelWhen(_lastOpen))}` : `لسه ما اتصفّرش`);
+                const whenLine = `<div class="pack-whenline">${_whenTxt}`
+                    + ` · ` + (reachedLimit ? `الفتحة الجاية بعد التصفير` : `فتحتك الجاية متاحة دلوقتي`)
+                    + `</div>`;
                 return `
                     <div class="pack-card theme-${esc(pk.theme || "gold")}${pkProOnly ? " plh-pack-pro" : ""}" id="pkCard_${esc(pk.id)}">
                         <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;">
@@ -10746,6 +10792,7 @@ window.renderRRAdmin = renderRRAdmin;
                             ${pk.desc ? `<p style="font-size:12px;color:#cbd5e1;margin-top:3px;">${esc(pk.desc)}</p>` : ""}
                             ${(pkProOnly && pk.prizeLine) ? `<div class="plh-prize-line">${esc(pk.prizeLine)}</div>` : ""}
                         </div>
+                        ${whenLine}
                         <div class="pack-odds">${oddsHTML}</div>
                         <div style="display:flex;flex-direction:column;gap:7px;margin-top:auto;">
                             ${pkLocked
@@ -10855,7 +10902,11 @@ window.renderRRAdmin = renderRRAdmin;
                 }
                 if (opensSoFar >= maxOpens) { isOpeningPack = false; plhPackBusy(packId, false); return showToast("لقد فتحت هذا الباكدج بالفعل!", true); }
                 /* بصمة الفتحة على السيرفر: نفس الفتحة ما تتنفذش مرتين لو حد داس مرتين أو أعاد المحاولة */
-                const claimId = `${pk.id}__${meDocId}__${opensSoFar}`;
+                /* v413: جيل التصفير جزء من اسم المطالبة وسطر التاريخ. قبل كده اسم المطالبة
+                   كان ثابت عبر التصفير، ففتحة جديدة كانت بتكتب فوق سطر فتحة قديمة لنفس اللاعب
+                   (سطر Hamza يوم ٢٥ ديسمبر) — تاريخ الباكدج ما يتمسحش. */
+                const _claimGen = Math.max(0, Number(pk.resetGen) || 0);
+                const claimId = `${pk.id}__${meDocId}__g${_claimGen}__${opensSoFar}`;
                 const claimRef = doc(db, "pack_claims", claimId);
                 let claimSnap = null;
                 try { claimSnap = await getDoc(claimRef); } catch (ce) { console.warn("pack claim read", ce); }
@@ -10979,6 +11030,7 @@ window.renderRRAdmin = renderRRAdmin;
                     playerId: meDocId, playerName: me.name, packName: pk.name, icon: pk.icon || "🎁",
                     rewardLabel: won.label, itemType: won.type, usedFree: Boolean(useFree), proOnly: pkProOnly, at: Date.now(), createdAt: serverTimestamp()
                 }, { merge: true });
+                try { if (window.plhProWinsReset) window.plhProWinsReset(); } catch (e) {}
                 } catch (awErr) {
                     console.warn("pack award", awErr);
                     try { if (!useFree && price > 0) await adjustPoints(meDocId, me.name, price, `استرجاع سعر باكدج (${pk.name}) — الفتحة ما اتمتش`, false); } catch (_) {}
@@ -12557,7 +12609,7 @@ window.renderRRAdmin = renderRRAdmin;
                    اللي لسه محجوز في pack_history وpoints_log، فاللاعب اللي فتح قبل كده بيتقفل
                    عليه ومش بيقدر يفتح تاني — ده اللي حصل مع Hamza في باكدج pro. */
                 const _gen = (Number(pk.resetGen) || 0) + 1;
-                await updateDoc(doc(db, "packs", pk.id), { openedCounts: {}, maxOpens: n, resetGen: _gen });
+                await updateDoc(doc(db, "packs", pk.id), { openedCounts: {}, maxOpens: n, resetGen: _gen, resetAt: Date.now() });
                 pk.openedCounts = {}; pk.maxOpens = n; pk.resetGen = _gen;
                 /* v406: التصفير الإداري بيرجّع فتحة الباكدجات اللي لبرو كمان — لكل لاعب على خطة
                    برو دلوقتي، وللمدير اللي بيعمل التصفير. المشترك اللي دفع ما يخسرش حقه بتصفير. */
@@ -12579,7 +12631,7 @@ window.renderRRAdmin = renderRRAdmin;
                         _ids.forEach(id => { if (Object.prototype.hasOwnProperty.call(oc, id)) { delete oc[id]; touched = true; } });
                         if (!touched) continue;
                         const _g2 = (Number(pp.resetGen) || 0) + 1;
-                        await updateDoc(doc(db, "packs", pp.id), { openedCounts: oc, resetGen: _g2 });
+                        await updateDoc(doc(db, "packs", pp.id), { openedCounts: oc, resetGen: _g2, resetAt: Date.now() });
                         pp.openedCounts = oc; pp.resetGen = _g2;
                     }
                 } catch (e) { console.warn("pro pack reset", e); }

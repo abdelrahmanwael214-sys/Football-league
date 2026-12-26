@@ -1,8 +1,8 @@
 {
-  "versionCode": 15,
-  "versionName": "2.13",
+  "versionCode": 16,
+  "versionName": "2.14",
   "apkUrl": "https://abdelrahmanwael214-sys.github.io/Football-league/ProLeagueHub.apk",
-  "sha256": "451bdb5ddff010fd4c3d5aea038336cc43f55aed599c3a8b299992ccadc856db",
-  "size": 1157505,
-  "note": "نسخة 2.13: الإشعارات بقت لكل لاعب لوحده (to_id) وبيفتح الشاشة المطلوبة (section)، ومن غير فايربيز."
+  "sha256": "f810f8adbb594c46dd06b456bcadd4036792c1cea6056617833f022bdbf96231",
+  "size": 1161601,
+  "note": "نسخة 2.14: إشعارات حقيقية على الموبايل والتطبيق مقفول، لكل لاعب لوحده، والضغط بيفتح الشاشة."
 }

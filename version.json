@@ -1,7 +1,7 @@
 {
-  "version": "2026.12.25.399",
-  "build": "2026.12.25.399",
-  "built": "2026-12-26T07:50:46Z",
-  "note": "Guard the login role-tab handlers after removing the manager tab; no console exceptions on load.",
-  "at": "2026-12-26T07:50:46.051594Z"
+  "version": "2026.12.25.400",
+  "build": "2026.12.25.400",
+  "built": "2026-12-26T07:52:33Z",
+  "note": "Speed: identical concurrent reads share one request; polling stops while the app is in the background.",
+  "at": "2026-12-26T07:52:33.813772Z"
 }

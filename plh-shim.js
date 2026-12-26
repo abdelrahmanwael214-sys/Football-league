@@ -182,7 +182,20 @@ async function token(force) {
   try { return (await CFG.getToken(!!force)) || ''; } catch (e) { return ''; }
 }
 
+/* v400: نفس القراءة بالظبط اللي بتتطلب في نفس اللحظة بتتنفذ مرة واحدة — كان بيحصل players?select=* مرتين */
+const PLH_INFLIGHT = new Map();
 async function http(method, path, { body, prefer, retry = true, forceToken = false } = {}) {
+  if (method === 'GET' && body === undefined) {
+    const k = path;
+    const hit = PLH_INFLIGHT.get(k);
+    if (hit) return hit;
+    const p = httpRaw(method, path, { body, prefer, retry, forceToken });
+    PLH_INFLIGHT.set(k, p);
+    try { return await p; } finally { PLH_INFLIGHT.delete(k); }
+  }
+  return httpRaw(method, path, { body, prefer, retry, forceToken });
+}
+async function httpRaw(method, path, { body, prefer, retry = true, forceToken = false } = {}) {
   const tk = await token(forceToken);
   const headers = {
     apikey: CFG.key,
@@ -196,7 +209,7 @@ async function http(method, path, { body, prefer, retry = true, forceToken = fal
   if (res.status === 401 && retry) {
     // the ID token expires hourly; ask for a fresh one once
     try { await CFG.getToken(true); } catch (e) {}
-    return http(method, path, { body, prefer, retry: false });
+    return httpRaw(method, path, { body, prefer, retry: false });
   }
   const text = await res.text();
   if (!res.ok) {
@@ -560,7 +573,8 @@ let timer = null;
 
 function schedule() {
   if (timer || !listeners.size) return;
-  timer = setInterval(() => { if (typeof window !== 'undefined' && window.PLH_MAINT) return; tick(); }, CFG.pollMs);
+  /* v400: مش بنقرا والتطبيق في الخلفية — ده كان بيستهلك قراءات وهو مش على الشاشة */
+  timer = setInterval(() => { if (typeof window !== 'undefined' && window.PLH_MAINT) return; try { if (document.hidden) return; } catch (e) {} tick(); }, CFG.pollMs);
   if (timer.unref) timer.unref();
 }
 

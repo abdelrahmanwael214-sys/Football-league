@@ -1,7 +1,7 @@
 {
-  "version": "2026.12.25.394",
-  "build": "2026.12.25.394",
-  "built": "2026-12-26T07:23:30Z",
-  "note": "Audit pass: map.js version bound to the build, PATCH proves a row changed, increments done in SQL, no raw error text to players, silent failures now toast, comps grid re-renders, stale-data banner, maintenance re-checked and polling paused.",
-  "at": "2026-12-26T07:23:30.665473Z"
+  "version": "2026.12.25.395",
+  "build": "2026.12.25.395",
+  "built": "2026-12-26T07:25:59Z",
+  "note": "Ledger fixes: attendance reward in one place, check-in notice every day, stuck quiz attempt heals, score direction matched, manager wording removed, pinned posts first, coach failure honest, raw error text gone.",
+  "at": "2026-12-26T07:25:59.211126Z"
 }

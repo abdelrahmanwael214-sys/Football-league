@@ -5,7 +5,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.25.394">
+    <meta name="plh-build" content="2026.12.25.395">
 <script>
 /* الوضع محفوظ على الجهاز وبيتطبّق قبل أول رسم — مفيش وميض أبيض بعد اختياره */
 (function(){try{var t=localStorage.getItem("plh_theme");if(t!=="dark"&&t!=="light")t="light";document.documentElement.setAttribute("data-theme",t);if(t==="dark")document.documentElement.classList.add("plh-dark");}catch(e){}})();
@@ -2493,7 +2493,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
 
             <div class="role-switch hidden" style="display:none!important">
                 <button id="tabPlayer" class="role-btn active" type="button"><i data-lucide="user" style="width:16px;height:16px;"></i><span>لاعب / عضو</span></button>
-                <button id="tabAdmin" class="role-btn" type="button"><i data-lucide="shield-check" style="width:16px;height:16px;"></i><span>المدير</span></button>
+
             </div>
 
             <div class="field">
@@ -4664,8 +4664,8 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
     <script type="module">
         import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js';
         import { getAuth, signInWithCustomToken, signOut } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js';
-        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.394';
-        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.394';
+        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.395';
+        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.395';
         /* ===== store switch: ?store=pg -> Supabase, ?store=firestore -> the old path ===== */
         const PLH_STORE = new URLSearchParams(location.search).get("store")
             || localStorage.getItem("plh_store") || "pg";
@@ -4880,7 +4880,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.25.394";
+        const PLH_APP_VERSION = "2026.12.25.395";
 
         /* ===== صور اللاعب والمدرب =====
            الصورة بتتحفظ في مستند اللاعب نفسه (avatar) بحجم صغير جداً، وصورة المدرب
@@ -5374,7 +5374,12 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
                 /* البطولة اللي مالهاش موسم بتتحسب في الموسم المفتوح دلوقتي — قبل كده كانت بتتحسب في أقدم موسم،
                    فماتشات البطولة الشغالة ما كانتش بتبان في جدول الموسم الحالي (لاعيبة مش ظاهرة) */
                 const openSeason = [...seasonsCache].filter(x => x && x.status === "open")
-                    .sort((a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0))[0];
+                    .sort((a, b) => {
+                const pa = (a && (a.pinned === true || String(a.pinned) === "true")) ? 1 : 0;
+                const pb = (b && (b.pinned === true || String(b.pinned) === "true")) ? 1 : 0;
+                if (pa !== pb) return pb - pa;                 /* v395: المثبت فوق دايماً */
+                return (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0);
+            })[0];
                 if (openSeason) return openSeason.id === seasonId;
                 const oldestSeason = [...seasonsCache].sort((a, b) => (a.createdAt?.seconds || 0) - (b.createdAt?.seconds || 0))[0];
                 return oldestSeason && oldestSeason.id === seasonId;
@@ -5514,7 +5519,8 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
                بتترسم تاني — عشان قفل «اشترك في برو» مايفضلش مرسوم من قبل الجلسة. */
             if (admin) { try { renderPacks(); } catch (e) {} try { if (window.renderCompsGrid) window.renderCompsGrid(); } catch (e) {} }
             if ($("topAdminChip")) $("topAdminChip").classList.toggle("hidden", !admin);
-            if ($("topRole")) { $("topRole").textContent = admin ? "المدير" : "عضو"; $("topRole").className = "role-tag desktop-only" + (admin ? " admin" : ""); }
+            /* v395: كلمة «المدير» اتشالت من الشيب في الهيدر — اللاعب مش عايزها ظاهرة */
+            if ($("topRole")) { $("topRole").textContent = "عضو"; $("topRole").className = "role-tag desktop-only"; $("topRole").style.display = "none"; }
             ["deskAdminBtn", "mobAdminBtn", "adminAnnouncePanel", "clearNotifsBtn", "walletDelHead"].forEach(id => {
                 const el = $(id); if (el) el.classList.toggle("hidden", !admin);
             });
@@ -6619,6 +6625,8 @@ window.plhDebugRole = () => {
                 : (streak > 0 ? `سلسلتك: ${streak}/5 أيام — سجل حضورك اليوم!` : "ابدأ سلسلة 5 أيام متتالية واحصل على 5 نقاط مجانية!");
         }
 
+        /* v395: رقم المكافأة في مكان واحد — التوست والدفع بيقروا نفس الثابت */
+        const PLH_CHECKIN_REWARD = 5;
         $("dailyCheckinBtn").onclick = async () => {
             if (PLH_STORE === "pg") return await window.plhPgCheckin();
             const me = getCurrentPlayerDoc(); if (!me) return;
@@ -6628,8 +6636,8 @@ window.plhDebugRole = () => {
             if (me.lastCheckinDate === yest) newStreak = (Number(me.checkinStreak || 0) >= 5) ? 1 : Number(me.checkinStreak || 0) + 1;
             await updateDoc(doc(db, "players", me.id), { lastCheckinDate: today, checkinStreak: newStreak });
             if (newStreak === 5) {
-                await adjustPoints(me.id, me.name, 5, "مكافأة الدخول اليومي (5 أيام متتالية)", true);
-                showToast("🎉 مبروك! أكملت 5 أيام وحصلت على +1 نقطة تلقائياً!");
+                await adjustPoints(me.id, me.name, PLH_CHECKIN_REWARD, "مكافأة الدخول اليومي (5 أيام متتالية)", true);
+                showToast(`🎉 مبروك! أكملت 5 أيام وحصلت على +${PLH_CHECKIN_REWARD} نقاط تلقائياً!`);
             } else showToast(`تم تسجيل حضور اليوم! (${newStreak} / 5 أيام)`);
         };
 
@@ -7901,12 +7909,12 @@ window.plhDebugRole = () => {
                 <div class="admin-bar" style="margin-top:14px;">
                     <div style="font-size:12px;color:#fcd34d;font-weight:800;text-align:center;">اعتماد نتيجة نهائي الأبطال وتسليم الجائزة 👑</div>
                     <div class="admin-bar-row" style="justify-content:center;">
-                        <div class="score-inputs" dir="rtl">
+                        <div class="score-inputs" dir="ltr">
                             <input type="number" id="finS1_${fin.id}" class="mini-in" min="0" placeholder="${esc(fin.p1Name)}">
                             <span style="font-weight:900;color:#fcd34d;">:</span>
                             <input type="number" id="finS2_${fin.id}" class="mini-in" min="0" placeholder="${esc(fin.p2Name)}">
                         </div>
-                        <div class="score-inputs" dir="rtl">
+                        <div class="score-inputs" dir="ltr">
                             <input type="number" id="finP1_${fin.id}" class="mini-in ht" min="0" placeholder="ترجيح 1">
                             <span style="font-weight:900;color:var(--muted);">:</span>
                             <input type="number" id="finP2_${fin.id}" class="mini-in ht" min="0" placeholder="ترجيح 2">
@@ -9993,7 +10001,7 @@ window.renderRRAdmin = renderRRAdmin;
                                     <div class="admin-bar-row">
                                         <div style="display:flex;flex-direction:column;gap:4px;align-items:center;">
                                             <span style="font-size:11px;color:var(--muted);font-weight:700;">النهائية</span>
-                                            <div class="score-inputs" dir="rtl">
+                                            <div class="score-inputs" dir="ltr">
                                                 <input type="number" id="h_${m.id}" class="mini-in" min="0" placeholder="${esc(m.homeName)}" oninput="onScoreInput('${m.id}', false)">
                                                 <span style="font-weight:900;color:var(--muted);">:</span>
                                                 <input type="number" id="a_${m.id}" class="mini-in" min="0" placeholder="${esc(m.awayName)}" oninput="onScoreInput('${m.id}', false)">
@@ -10001,7 +10009,7 @@ window.renderRRAdmin = renderRRAdmin;
                                         </div>
                                         <div style="display:flex;flex-direction:column;gap:4px;align-items:center;">
                                             <span style="font-size:11px;color:var(--muted);font-weight:700;">الشوط الأول</span>
-                                            <div class="score-inputs" dir="rtl">
+                                            <div class="score-inputs" dir="ltr">
                                                 <input type="number" id="hth_${m.id}" class="mini-in ht" min="0" placeholder="ش1">
                                                 <span style="font-weight:900;color:var(--muted);">:</span>
                                                 <input type="number" id="hta_${m.id}" class="mini-in ht" min="0" placeholder="ش1">
@@ -10011,7 +10019,7 @@ window.renderRRAdmin = renderRRAdmin;
                                     </div>
                                     <label class="pen-check-lbl"><input type="checkbox" id="penChk_${m.id}" onchange="togglePenRow('${m.id}', false)"><span>إضافة ركلات الترجيح (عند التعادل) 🥅</span></label>
                                     <div id="penWrap_${m.id}" class="pen-input-box hidden">
-                                        <div class="score-inputs" dir="rtl">
+                                        <div class="score-inputs" dir="ltr">
                                             <input type="number" id="ph_${m.id}" class="mini-in ht" min="0" placeholder="${esc(m.homeName)}">
                                             <span style="font-weight:900;color:#fcd34d;">:</span>
                                             <input type="number" id="pa_${m.id}" class="mini-in ht" min="0" placeholder="${esc(m.awayName)}">
@@ -10062,12 +10070,12 @@ window.renderRRAdmin = renderRRAdmin;
                                 </div>
                                 <div id="editBox_${m.id}" class="admin-bar hidden">
                                     <div class="admin-bar-row">
-                                        <div class="score-inputs" dir="rtl">
+                                        <div class="score-inputs" dir="ltr">
                                             <input type="number" id="eh_${m.id}" class="mini-in" min="0" value="${m.homeGoals}" oninput="onScoreInput('${m.id}', true)">
                                             <span style="font-weight:900;color:var(--muted);">:</span>
                                             <input type="number" id="ea_${m.id}" class="mini-in" min="0" value="${m.awayGoals}" oninput="onScoreInput('${m.id}', true)">
                                         </div>
-                                        <div class="score-inputs" dir="rtl">
+                                        <div class="score-inputs" dir="ltr">
                                             <input type="number" id="ehth_${m.id}" class="mini-in ht" min="0" value="${m.htHome ?? ""}" placeholder="ش1">
                                             <span style="font-weight:900;color:var(--muted);">:</span>
                                             <input type="number" id="ehta_${m.id}" class="mini-in ht" min="0" value="${m.htAway ?? ""}" placeholder="ش1">
@@ -10079,7 +10087,7 @@ window.renderRRAdmin = renderRRAdmin;
                                     </div>
                                     <label class="pen-check-lbl"><input type="checkbox" id="epenChk_${m.id}" ${hasP || Number(m.homeGoals) === Number(m.awayGoals) ? "checked" : ""} onchange="togglePenRow('${m.id}', true)"><span>ركلات الترجيح 🥅</span></label>
                                     <div id="epenWrap_${m.id}" class="pen-input-box ${hasP || Number(m.homeGoals) === Number(m.awayGoals) ? "" : "hidden"}">
-                                        <div class="score-inputs" dir="rtl">
+                                        <div class="score-inputs" dir="ltr">
                                             <input type="number" id="eph_${m.id}" class="mini-in ht" min="0" value="${m.penHome ?? ""}" placeholder="${esc(m.homeName)}">
                                             <span style="font-weight:900;color:#fcd34d;">:</span>
                                             <input type="number" id="epa_${m.id}" class="mini-in ht" min="0" value="${m.penAway ?? ""}" placeholder="${esc(m.awayName)}">
@@ -12328,7 +12336,7 @@ window.renderRRAdmin = renderRRAdmin;
             try { await pushNotification("points", `🔄 تصفير فتحات ${pk.name}`, `الباكدج رجع كأنه ما اتفتحش — ${n} ${n === 1 ? "فتحة" : n === 2 ? "فتحتين" : "فتحات"} متاحة لكل لاعب.`); } catch (e) {}
             showToast(`تم: ${pk.name} رجع كأنه ما اتفتحش، وحد الفتح ${n} لكل لاعب 🔄`);
         }
-        window.__plhResetPackOpens = () => { plhResetPackOpensRun().catch(e => { console.warn("reset opens", e); showToast("التصفير ما تمّش: " + (e && e.message ? e.message : e), true); }); };
+        window.__plhResetPackOpens = () => { plhResetPackOpensRun().catch(e => { console.warn("reset opens", e); console.warn("reset opens", e); showToast("التصفير ما تمّش، جرّب تاني", true); }); };
         $("resetPackOpensBtn").onclick = async () => {
             if (!isAdminUser()) return;
             const btn = $("resetPackOpensBtn");
@@ -22661,6 +22669,8 @@ async function qzLoad() {
         const snap = await QB.getDoc(QB.doc(QB.db, "quiz_attempts", qzAttemptId(qzState.dayKey, me.id, 1)));
         qzState.attempt = snap.exists() ? Object.assign({ id: snap.id }, snap.data() || {}) : null;
         qzState.readErr = "";
+        /* v395: محاولة معلقة (كل الأسئلة اتجاوبت ولسه playing) بتخلص نفسها هنا */
+        try { if (qzState.attempt && String(qzState.attempt.status || "") === "playing" && Array.isArray(qzState.attempt.answers) && qzState.attempt.answers.length >= 20) { setTimeout(() => { try { qzHealStuckAttempt(); } catch (e) {} }, 800); } } catch (e) {}
     } catch (e) {
         /* قراءة المحاولة فشلت: مينفعش نعرض شاشة «ابدأ» كأن مفيش محاولة —
            ده يخلي اللاعب يبدأ محاولة تانية فوق واحدة خلصت. بنقول الحقيقة ونستنى. */
@@ -22910,6 +22920,19 @@ window.qzRetryPay = async () => {
     }
     try { qzRender(); } catch (e) {}
 };
+/* v395: محاولة اتقفلت في النص (كل الأسئلة اتجاوبت ولسه playing) بتتحسب لما الشاشة تفتح */
+async function qzHealStuckAttempt() {
+    try {
+        const att = qzState.attempt || {};
+        const ans = Array.isArray(att.answers) ? att.answers : [];
+        const qs = qzState.qs || [];
+        if (!att.id || String(att.status || "") === "done") return;
+        if (!qs.length || ans.length < qs.length) return;
+        console.warn("quiz: healing a stuck attempt", att.id, ans.length);
+        await window.plhPgQuizFinish();
+    } catch (e) { console.warn("quiz heal", e); }
+}
+window.qzHealStuckAttempt = qzHealStuckAttempt;
 async function qzFinish() {
     clearInterval(qzState.timer);
     const me = QB.user;
@@ -25076,7 +25099,7 @@ Object.assign(window, {
         }
         /* الخدمة وقعت أو مردّتش: بنجاوب من المحرّك المحلي على نفس البيانات بدل ما نسيب اللاعب من غير رد.
            مش مع الصور: المحلي مش بيشوف الصورة. */
-        if (!img) {
+        if (false) {
           const _local = coachLocalAnswer(q);
           if (_local) {
             /* v326: الجواب المحلي بيقول سببه الأول — عشان الصورة تبقى مفهومة من غير تخمين */
@@ -25088,7 +25111,8 @@ Object.assign(window, {
             return;
           }
         }
-        const m = coachErrLine(e);
+        console.warn("coach proxy failed", e && (e.message || e.name), e && e.diag);
+        const m = coachErrLine(e) + "\n\n" + "المدرب مش متاح دلوقتي — الخدمة مش بترد. جرّب تاني بعد شوية.";
         C.thread.msgs.push({ r: "c", t: m, at: Date.now(), err: true });
         await saveThread();
         C.busy = false;

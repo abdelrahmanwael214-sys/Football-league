@@ -1,7 +1,7 @@
 {
-  "version": "2026.12.25.439",
-  "build": "2026.12.25.439",
-  "built": "2026-12-26T18:02:41Z",
-  "note": "Build 439: the app logo now changes where he actually looks at it — the big home-screen image and the tab icon, not only the small background marks.",
-  "at": "2026-12-26T18:02:41Z"
+  "version": "2026.12.25.440",
+  "build": "2026.12.25.440",
+  "built": "2026-12-26T18:03:58Z",
+  "note": "Build 440: the broadcast player survives screen re-renders — the same iframe is moved into the new layout instead of being destroyed, so the stream no longer dies after a few minutes.",
+  "at": "2026-12-26T18:03:58Z"
 }

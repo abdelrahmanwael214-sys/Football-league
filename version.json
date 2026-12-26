@@ -1,7 +1,7 @@
 {
-  "version": "2026.12.25.415",
-  "build": "2026.12.25.415",
-  "built": "2026-12-26T16:26:48Z",
-  "note": "History is append-only: deleting a match, competition, season, final, pack, store item, card, order or request archives the row (archived + who + when, plus a cancelled/revoked status) instead of removing it.",
-  "at": "2026-12-26T16:26:48.000000Z"
+  "version": "2026.12.25.416",
+  "build": "2026.12.25.416",
+  "built": "2026-12-26T16:29:23Z",
+  "note": "Deleting a player archives the row instead of removing it (the database cascade was erasing his points and pack history), archived players drop out of lists, standings and market, and a restore function brings them back; closing a confirm dialog no longer moves the user to another screen.",
+  "at": "2026-12-26T16:29:23.000000Z"
 }

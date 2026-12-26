@@ -5,7 +5,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.25.415">
+    <meta name="plh-build" content="2026.12.25.416">
 <script>
 /* الوضع محفوظ على الجهاز وبيتطبّق قبل أول رسم — مفيش وميض أبيض بعد اختياره */
 (function(){try{var t=localStorage.getItem("plh_theme");if(t!=="dark"&&t!=="light")t="light";document.documentElement.setAttribute("data-theme",t);if(t==="dark")document.documentElement.classList.add("plh-dark");}catch(e){}})();
@@ -4697,8 +4697,8 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
     <script type="module">
         import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js';
         import { getAuth, signInWithCustomToken, signOut } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js';
-        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.415';
-        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.415';
+        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.416';
+        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.416';
         /* ===== store switch: ?store=pg -> Supabase, ?store=firestore -> the old path ===== */
         const PLH_STORE = new URLSearchParams(location.search).get("store")
             || localStorage.getItem("plh_store") || "pg";
@@ -4913,7 +4913,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.25.415";
+        const PLH_APP_VERSION = "2026.12.25.416";
 
         /* ===== صور اللاعب والمدرب =====
            الصورة بتتحفظ في مستند اللاعب نفسه (avatar) بحجم صغير جداً، وصورة المدرب
@@ -6225,6 +6225,8 @@ window.plhDebugRole = () => {
         window.addEventListener("popstate", (ev) => {
             try {
                 /* v375: الرجوع بيقفل الطبقة العليا الأول: ديالوج، وبعده عارض البوستر، وبعد كده الأقسام */
+                /* v416: الرجوع اللي جاي من قفل ديالوج ما يغيّرش الشاشة */
+                if (window.__plhDlgClosing > 0) { window.__plhDlgClosing--; return; }
                 if (window.__plhDlgClose && window.__plhDlgClose()) return;
                 const _pfv = document.getElementById("plhPosterFull");
                 if (_pfv) { try { _pfv.remove(); } catch (e) {} return; }
@@ -7298,7 +7300,9 @@ window.plhDebugRole = () => {
         /* ===== v415: السجل ما بيتمسحش =====
            أي مجموعة فيها تاريخ بقت أرشفة (علامة + وقت + مين عملها) مش حذف: الصف بيفضل في
            قاعدة البيانات ومقروء، والقوايم بتفلتر المؤرشف فالشاشة زي ما هي بالظبط. */
-        const PLH_KEEP_COLS = { points_log: 1, pack_history: 1, comp_matches: 1, competitions: 1, seasons: 1, champions_finals: 1, store_orders: 1, friendly_requests: 1, active_cards: 1, packs: 1, reward_store: 1, clip_awards: 1 };
+        /* v416: players كمان — حذف صف اللاعب في قاعدة البيانات بيمسح سجله كله بـ CASCADE
+           (points_log, pack_history, market, clips…) فالحذف بقى أرشفة والصف بيفضل موجود. */
+        const PLH_KEEP_COLS = { players: 1, points_log: 1, pack_history: 1, comp_matches: 1, competitions: 1, seasons: 1, champions_finals: 1, store_orders: 1, friendly_requests: 1, active_cards: 1, packs: 1, reward_store: 1, clip_awards: 1 };
         function plhWhoNow() { try { return String((currentUser && (currentUser.name || currentUser.id)) || "النظام"); } catch (e) { return "النظام"; } }
         async function plhArchiveRef(ref, name, id) {
             const who = plhWhoNow(), nowMs = Date.now();
@@ -7312,6 +7316,7 @@ window.plhDebugRole = () => {
             else if (name === "active_cards") patch.status = "revoked";
             else if (name === "packs") patch.active = false;
             else if (name === "reward_store") patch.active = false;
+            else if (name === "players") { patch.status = "archived"; patch.hidden = true; }
             try { await updateDoc(ref, patch); }
             catch (err) { console.warn("archive", name, id, err); throw err; }
             return { id, path: name + "/" + id, archived: true };
@@ -7330,6 +7335,7 @@ window.plhDebugRole = () => {
         plhWatch("players", collection(db, "players"), (snap) => {
             setTimeout(() => { try { plhApplyRoleUI(); } catch (e) {} }, 0);
             playersCache = snap.docs.map(d => ({ id: d.id, ...d.data() }))
+                .filter(p => !(p && (p.archived === true || p.status === "archived")))   /* v416: المؤرشف بره القوايم والجداول والسوق */
                 .sort((a, b) => (b.points || 0) - (a.points || 0) || (b.trophies || 0) - (a.trophies || 0));
             /* اللي لسه بيتأكد على الشاشة مش بيترجع للقديم لو القراءة سبقت الكتابة */
             Object.keys(plhPendingSync).forEach(pid => {
@@ -12000,24 +12006,39 @@ window.renderRRAdmin = renderRRAdmin;
                    </div>`;
         }
 
+        window.plhRestorePlayer = async (pid) => {
+            if (!isAdminUser()) return showToast("الاسترجاع للمدير بس", true);
+            if (!pid) return;
+            try {
+                await updateDoc(doc(db, "players", pid), { archived: false, status: "active", hidden: false, restoredAtMs: Date.now(), restoredBy: plhWhoNow() });
+                try { plhWatchRefresh("players"); } catch (e) {}
+                try { scheduleFullRender(); } catch (e) {}
+                showToast("تم استرجاع العضو — ظاهر تاني في القوايم");
+            } catch (e) { console.warn("restore player", e); showToast("الاسترجاع ما تمّش، جرّب تاني", true); }
+        };
         window.deletePlayerForever = async (pid) => {
             /* v307: مفيش return صامت ومفيش "تم الحذف" من غير تأكيد بالقراءة */
             if (!isAdminUser()) return showToast("الحذف للمدير بس — الجلسة مش متعرفة كمدير.", true);
             if (!pid) return showToast("اختر العضو الأول.", true);
             if (pid === ADMIN_ID) return showToast("لا يمكن حذف حساب المدير!", true);
             const pl = playersCache.find(p => p.id === pid), name = pl ? pl.name : pid;
-            if (!await plhAsk(`حذف "${name}"؟ (سجله في النقاط والباكدجات والمباريات هيفضل محفوظ)`)) return;
+            if (!await plhAsk(`أرشفة "${name}"؟ هيختفي من الجداول والسوق وقوايم اللاعبين، وسجله كله (نقاط، باكدجات، مباريات) يفضل محفوظ وتقدر ترجّعه.`)) return;
+            /* v416: أرشفة مش حذف — حذف صف اللاعب كان بيمسح سجله كله بـ CASCADE في قاعدة البيانات */
             try {
                 await deleteDoc(doc(db, "players", pid));
             } catch (e) {
-                console.error("delete player", e);
-                return console.warn("delete player", e); showToast("العضو ما اتحذفش، جرّب تاني", true);
+                console.error("archive player", e);
+                return showToast("الأرشفة ما تمّتش — " + (String(e && (e.message || e)) || "جرّب تاني"), true);
             }
-            /* بنتأكد بالقراءة إن الصف مشي فعلاً قبل ما نقول إنه اتحذف */
-            let still = false;
-            try { const after = await getDoc(doc(db, "players", pid)); still = !!(after && after.exists && after.exists()); }
-            catch (e) { console.warn("verify delete", e); }
-            if (still) return showToast("الحذف ماوصلش لقاعدة البيانات — الصف لسه موجود. جرّب تاني.", true);
+            /* بنتأكد بالقراءة إن الصف اتأرشف فعلاً (موجود + archived) قبل ما نقول إنه اختفى */
+            let still = false, isArch = false;
+            try {
+                const after = await getDoc(doc(db, "players", pid));
+                still = !!(after && after.exists && after.exists());
+                const d = (still && after.data && after.data()) || {};
+                isArch = d.archived === true || d.status === "archived";
+            } catch (e) { console.warn("verify archive", e); }
+            if (!isArch) return showToast("الأرشفة ماوصلتش لقاعدة البيانات — العضو لسه زي ما هو. جرّب تاني.", true);
             try { await deleteDoc(doc(db, "join_requests", pid)); } catch (_) {}
             for (const c of compsCache) {
                 const parts = plhArr(c.participants);
@@ -12030,15 +12051,16 @@ window.renderRRAdmin = renderRRAdmin;
             try {
                 await addDoc(collection(db, "points_log"), {
                     playerId: pid, playerName: name, delta: 0,
-                    reason: `حذف العضو نهائياً من قاعدة البيانات بواسطة ${(currentUser && (currentUser.name || currentUser.id)) || "المدير"}`,
+                    reason: `أرشفة العضو ${name} بواسطة ${(currentUser && (currentUser.name || currentUser.id)) || "المدير"} — سجله محفوظ`,
                     actorId: (currentUser && currentUser.id) || "", actorName: (currentUser && (currentUser.name || currentUser.id)) || "المدير",
                     createdAt: serverTimestamp()
                 });
                 try { plhWatchRefresh("points_log"); } catch (e) {}
             } catch (e) { console.warn("delete activity log", e); }
             try { playersCache = playersCache.filter(p => p.id !== pid); } catch (e) {}
+            try { plhWatchRefresh("players"); } catch (e) {}
             try { scheduleFullRender(); } catch (e) {}
-            showToast(`تم حذف "${name}" نهائياً.`);
+            showToast(`اتأرشف ${name} — سجله محفوظ، وتقدر ترجّعه من السجل.`);
         };
 
         // ===== 9. NOTIFICATIONS & UNIFIED ADMIN INBOX =====
@@ -21784,10 +21806,15 @@ function mkMarketHTML() {
 
 /* ===== ديالوج في نص الشاشة: بيفتح فوراً من البيانات اللي معانا، والسيرفر بيتأكد بعد التأكيد ===== */
 let __plhDlgHist = 0;
+/* v416: قفل الديالوج بينده history.back() — والمستمع العام كان بيعتبره رجوع تنقّل
+   ويرجّعه لشاشة تانية (كل حركة فيها تأكيد كانت بتوديه لصفحة تانية). العدّاد ده
+   بيقول للمستمع: الرجوع ده بتاع الديالوج، مش تنقّل. */
+let __plhDlgClosing = 0;
 function mkDialogRemove() {
     try { document.querySelectorAll(".mk-dlg-bg").forEach(x => x.remove()); } catch (e) {}
 }
 window.plhDialogRemove = mkDialogRemove;
+try { Object.defineProperty(window, "__plhDlgClosing", { get: () => __plhDlgClosing, set: (v) => { __plhDlgClosing = Math.max(0, Number(v) || 0); }, configurable: true }); } catch (e) { window.__plhDlgClosing = 0; }
 function mkDialog(html) {
     mkDialogRemove();
     const bg = document.createElement("div");
@@ -21805,7 +21832,7 @@ function mkDialog(html) {
 function mkDialogClose() {
     const had = __plhDlgHist > 0;
     mkDialogRemove();
-    if (had) { __plhDlgHist--; try { history.back(); } catch (e) {} }
+    if (had) { __plhDlgHist--; try { __plhDlgClosing++; history.back(); } catch (e) { __plhDlgClosing = Math.max(0, __plhDlgClosing - 1); } }
 }
 /* v375: الرجوع بيتعامل معاه في مستمع واحد بس (مستمع التنقّل) — ده المخرج اللي بينده عليه */
 window.__plhDlgClose = () => {

@@ -5,7 +5,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.25.397">
+    <meta name="plh-build" content="2026.12.25.398">
 <script>
 /* الوضع محفوظ على الجهاز وبيتطبّق قبل أول رسم — مفيش وميض أبيض بعد اختياره */
 (function(){try{var t=localStorage.getItem("plh_theme");if(t!=="dark"&&t!=="light")t="light";document.documentElement.setAttribute("data-theme",t);if(t==="dark")document.documentElement.classList.add("plh-dark");}catch(e){}})();
@@ -4675,8 +4675,8 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
     <script type="module">
         import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js';
         import { getAuth, signInWithCustomToken, signOut } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js';
-        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.397';
-        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.397';
+        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.398';
+        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.398';
         /* ===== store switch: ?store=pg -> Supabase, ?store=firestore -> the old path ===== */
         const PLH_STORE = new URLSearchParams(location.search).get("store")
             || localStorage.getItem("plh_store") || "pg";
@@ -4891,7 +4891,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.25.397";
+        const PLH_APP_VERSION = "2026.12.25.398";
 
         /* ===== صور اللاعب والمدرب =====
            الصورة بتتحفظ في مستند اللاعب نفسه (avatar) بحجم صغير جداً، وصورة المدرب
@@ -18913,7 +18913,7 @@ window.plhPgOpenPack = async (packId, useFree) => {
                     + "<br>الخصم الجاي: <b>" + (t.nextRunAt ? plhTaxDate(t.nextRunAt) : "—") + "</b>"
                     + (last ? "<br>آخر خصم: <b>" + (Number(last.total) || 0) + " نقطة</b> من " + (Number(last.players) || 0) + " لاعب"
                         + " بنسبة " + (Number(last.rate) || 0) + "% — " + plhTaxDate(last.at)
-                        + "<br><span style="color:#64748b">" + (last.period || "") + "</span>" : "");
+                        + "<br><span style='color:#64748b'>" + (last.period || "") + "</span>" : "");
                 const r = document.getElementById("plhTaxRate"), d = document.getElementById("plhTaxDays");
                 if (r && !r.value) r.value = String(Number(t.rate) || 10);
                 if (d && !d.value) d.value = String(Number(t.intervalDays) || 14);

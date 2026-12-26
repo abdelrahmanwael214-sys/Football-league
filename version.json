@@ -1,7 +1,7 @@
 {
-  "version": "2026.12.25.397",
-  "build": "2026.12.25.397",
-  "built": "2026-12-26T07:44:10Z",
-  "note": "Points tax: server-side run with per-period idempotency, admin panel (rate, interval, next run, last run, run now, on/off), auto-run when due.",
-  "at": "2026-12-26T07:44:10.038281Z"
+  "version": "2026.12.25.398",
+  "build": "2026.12.25.398",
+  "built": "2026-12-26T07:49:29Z",
+  "note": "Fix a broken string in the tax panel that killed its script block; no console exceptions on load.",
+  "at": "2026-12-26T07:49:29.545397Z"
 }

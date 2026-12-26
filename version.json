@@ -1,7 +1,7 @@
 {
-  "version": "2026.12.25.379",
-  "build": "2026.12.25.379",
-  "built": "2026-12-26T06:33:05Z",
-  "note": "Back pill moved into the section flow instead of floating over content, and skipped where a screen already has its own back. Admin member list no longer rebuilds while a select is open, so picking a member is instant. The automatic «احفظ الملف على التليفون» chip no longer appears; download stays in the ⋮ menu.",
-  "at": "2026-12-26T06:33:05.013966Z"
+  "version": "2026.12.25.380",
+  "build": "2026.12.25.380",
+  "built": "2026-12-26T06:35:59Z",
+  "note": "Back control now sits in the header row beside the menu button, aligned with the app's own controls and off the content. Admin member list no longer rebuilds while a select is open. The automatic save-to-phone chip no longer appears over media.",
+  "at": "2026-12-26T06:35:59.011186Z"
 }

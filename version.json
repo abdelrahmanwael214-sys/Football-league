@@ -1,7 +1,7 @@
 {
-  "version": "2026.12.25.438",
-  "build": "2026.12.25.438",
-  "built": "2026-12-26T18:01:34Z",
-  "note": "Build 438: broadcast watch minutes are actually claimed now — the client was calling an object that does not exist, so every watch minute was silently lost. Verified against the live match on the server.",
-  "at": "2026-12-26T18:01:34Z"
+  "version": "2026.12.25.439",
+  "build": "2026.12.25.439",
+  "built": "2026-12-26T18:02:41Z",
+  "note": "Build 439: the app logo now changes where he actually looks at it — the big home-screen image and the tab icon, not only the small background marks.",
+  "at": "2026-12-26T18:02:41Z"
 }

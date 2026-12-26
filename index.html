@@ -5,7 +5,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.25.455">
+    <meta name="plh-build" content="2026.12.25.456">
 <script>
 /* الوضع محفوظ على الجهاز وبيتطبّق قبل أول رسم — مفيش وميض أبيض بعد اختياره */
 (function(){try{var t=localStorage.getItem("plh_theme");if(t!=="dark"&&t!=="light")t="light";document.documentElement.setAttribute("data-theme",t);if(t==="dark")document.documentElement.classList.add("plh-dark");}catch(e){}})();
@@ -4754,8 +4754,8 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
     <script type="module">
         import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js';
         import { getAuth, signInWithCustomToken, signOut } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js';
-        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.455';
-        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.455';
+        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.456';
+        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.456';
         try { window.__PLH_MODULE_OK = true; } catch (e) {}
         /* ===== store switch: ?store=pg -> Supabase, ?store=firestore -> the old path ===== */
         const PLH_STORE = new URLSearchParams(location.search).get("store")
@@ -4971,7 +4971,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.25.455";
+        const PLH_APP_VERSION = "2026.12.25.456";
 
         /* ===== صور اللاعب والمدرب =====
            الصورة بتتحفظ في مستند اللاعب نفسه (avatar) بحجم صغير جداً، وصورة المدرب
@@ -5422,7 +5422,10 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         /* زرار التحديث في الرئيسية: بيمسح الكاش والسيرفس وركر ويفتح الصفحة من الشبكة */
         window.plhForceRefresh = async () => {
             try { showToast("بنحدّث…"); } catch (e) {}
-            try { if (window.caches && caches.keys) { const ks = await caches.keys(); await Promise.all(ks.map(k => caches.delete(k))); } } catch (e) {}
+            try {
+                const _clean = (async () => { if (window.caches && caches.keys) { const ks = await caches.keys(); await Promise.all(ks.map(k => caches.delete(k))); } })();
+                await Promise.race([_clean, new Promise(r => setTimeout(r, 1200))]);   /* v456: مفيش انتظار مفتوح */
+            } catch (e) {}
             try {
                 if (navigator.serviceWorker && navigator.serviceWorker.getRegistrations) {
                     const regs = await navigator.serviceWorker.getRegistrations();
@@ -29188,7 +29191,7 @@ Object.assign(window, {
 </script>
 
 <div id="plhUpdBar" style="display:none;position:fixed;left:0;right:0;bottom:78px;z-index:900;justify-content:center;align-items:center;gap:8px;pointer-events:none">
-  <button type="button" onclick="(function(b){try{var v=b.getAttribute('data-v')||'';if(v)localStorage.setItem('plh_upd_dismissed',v);}catch(e){}location.reload();})(document.getElementById('plhUpdBar'))" style="pointer-events:auto;border:0;border-radius:999px;padding:9px 16px;font-size:12px;font-weight:900;background:#7c3aed;color:#fff;box-shadow:0 8px 24px rgba(0,0,0,.45)">في تحديث جديد — اضغط للتحديث</button>
+  <button type="button" onclick="window.plhUpdGo && window.plhUpdGo(this)" style="pointer-events:auto;border:0;border-radius:999px;padding:9px 16px;font-size:12px;font-weight:900;background:#7c3aed;color:#fff;box-shadow:0 8px 24px rgba(0,0,0,.45)">في تحديث جديد — اضغط للتحديث</button>
   <button type="button" aria-label="بعدين" onclick="(function(b){try{var v=b.getAttribute('data-v')||'';if(v)localStorage.setItem('plh_upd_dismissed',v);}catch(e){}b.style.display='none';})(document.getElementById('plhUpdBar'))" style="pointer-events:auto;border:0;border-radius:999px;width:32px;height:32px;background:rgba(148,163,184,.28);color:#e2e8f0;font-size:14px;font-weight:900">✕</button>
 </div>
 <div id="plhBootFail" style="display:none;position:fixed;left:0;right:0;top:0;bottom:0;z-index:9500;background:#070b14;align-items:center;justify-content:center;flex-direction:column;gap:14px;padding:28px;text-align:center">
@@ -29269,6 +29272,47 @@ Object.assign(window, {
   var last = 0, busy = false;
   try { window.__plhBootAt = Date.now(); } catch (e) {}
   /* شاشة تحديث واضحة — التحديث بيحصل قبل الدخول كمان */
+  /* v456: زرار التحديث كان بيعمل location.reload() عادي، وجيت‌هب بيخزّن index.html عشر دقايق،
+     فالريلود بيرجّع نفس النسخة القديمة والشريط يفضل زي ما هو — اللاعب بيشوفها «هنج».
+     بقى: تنظيف كاش بمهلة، وبعدها فتح الصفحة بباراميتر جديد يخترق الكاش، ومهلة ظاهرة لو فشل. */
+  window.plhUpdGo = function (btn) {
+    var v = "";
+    try { v = (btn && btn.getAttribute && btn.getAttribute("data-v")) || ""; } catch (e) {}
+    try { if (v) localStorage.setItem("plh_upd_dismissed", v); } catch (e) {}
+    try { if (btn) { btn.textContent = "بنحدّث… ثانية واحدة"; btn.disabled = true; } } catch (e) {}
+    var done = false;
+    function go() {
+      if (done) return; done = true;
+      try {
+        var u = new URL(location.href);
+        u.searchParams.set("v", String(Date.now()));
+        location.replace(u.toString());
+      } catch (e) { try { location.href = location.pathname + "?v=" + Date.now(); } catch (e2) { try { location.reload(); } catch (e3) {} } }
+    }
+    var clean = new Promise(function (resolve) {
+      try {
+        if (!(window.caches && caches.keys)) return resolve();
+        caches.keys().then(function (ks) { return Promise.all(ks.map(function (k) { return caches.delete(k); })); }).then(resolve).catch(resolve);
+      } catch (e) { resolve(); }
+    });
+    var cap = new Promise(function (r) { setTimeout(r, 1200); });
+    Promise.race([clean, cap]).then(go);
+    setTimeout(function () {
+      if (done) return;
+      go();
+    }, 4000);
+    setTimeout(function () {
+      try {
+        if (document.getElementById("plhUpdStuck")) return;
+        var d = document.createElement("div");
+        d.id = "plhUpdStuck";
+        d.setAttribute("dir", "rtl");
+        d.style.cssText = "position:fixed;left:12px;right:12px;bottom:130px;z-index:2147483646;background:#7f1d1d;color:#fff;border-radius:14px;padding:12px 14px;font-family:Cairo,sans-serif;font-weight:800;font-size:13px;text-align:center;box-shadow:0 10px 30px rgba(0,0,0,.4)";
+        d.innerHTML = 'التحديث ماحصلش — اقفل التطبيق وافتحه من الأول<br><button type="button" onclick="location.replace(location.pathname+'?v='+Date.now())" style="margin-top:8px;border:0;border-radius:999px;padding:8px 16px;font-weight:900;background:#fff;color:#7f1d1d">جرّب تاني</button>';
+        document.body.appendChild(d);
+      } catch (e) {}
+    }, 9000);
+  };
   function plhUpdateSplash(){
     try {
       if (document.getElementById('plhUpdSplash')) return;

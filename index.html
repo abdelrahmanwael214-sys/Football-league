@@ -5,7 +5,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.25.458">
+    <meta name="plh-build" content="2026.12.25.459">
 <script>
 /* الوضع محفوظ على الجهاز وبيتطبّق قبل أول رسم — مفيش وميض أبيض بعد اختياره */
 (function(){try{var t=localStorage.getItem("plh_theme");if(t!=="dark"&&t!=="light")t="light";document.documentElement.setAttribute("data-theme",t);if(t==="dark")document.documentElement.classList.add("plh-dark");}catch(e){}})();
@@ -4754,8 +4754,8 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
     <script type="module">
         import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js';
         import { getAuth, signInWithCustomToken, signOut } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js';
-        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.458';
-        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.458';
+        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.459';
+        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.459';
         try { window.__PLH_MODULE_OK = true; } catch (e) {}
         /* ===== store switch: ?store=pg -> Supabase, ?store=firestore -> the old path ===== */
         const PLH_STORE = new URLSearchParams(location.search).get("store")
@@ -4971,7 +4971,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.25.458";
+        const PLH_APP_VERSION = "2026.12.25.459";
 
         /* ===== صور اللاعب والمدرب =====
            الصورة بتتحفظ في مستند اللاعب نفسه (avatar) بحجم صغير جداً، وصورة المدرب
@@ -10434,6 +10434,37 @@ window.renderRRAdmin = renderRRAdmin;
             } catch (e) {}
         }
         window.lvKeepFrames = lvKeepFrames;
+        /* v459: صندوق تعديل النتيجة كان بيتلغى لوحده. أي تحديث بيانات (استطلاع، تعليق، توقع من
+           لاعب تاني) كان بيعيد رسم الكروت، فالصندوق يتقفل والقيم ترجع للقديمة — وبعدها «حفظ»
+           يسجّل القديم. اللي بيتكتب لازم يفضل هو اللي بيتسجل. */
+        function plhEditSnapshot() {
+            const st = {};
+            document.querySelectorAll('[id^="editBox_"]').forEach(box => {
+                if (!box || box.classList.contains("hidden")) return;
+                if (box.offsetParent === null) return;          /* الشاشة مقفولة: مفيش حاجة نحميها */
+                const id = box.id.slice("editBox_".length);
+                const g = (p) => { const e = document.getElementById(p + id); return e ? e.value : ""; };
+                const chk = document.getElementById("epenChk_" + id);
+                st[id] = { h: g("eh_"), a: g("ea_"), hth: g("ehth_"), hta: g("ehta_"),
+                           ph: g("eph_"), pa: g("epa_"), pen: !!(chk && chk.checked) };
+            });
+            return st;
+        }
+        function plhEditRestore(st) {
+            Object.keys(st || {}).forEach(id => {
+                const s = st[id], box = document.getElementById("editBox_" + id);
+                if (!box) return;
+                const set = (p, v) => { const e = document.getElementById(p + id); if (e) e.value = v; };
+                set("eh_", s.h); set("ea_", s.a); set("ehth_", s.hth); set("ehta_", s.hta);
+                set("eph_", s.ph); set("epa_", s.pa);
+                const chk = document.getElementById("epenChk_" + id); if (chk) chk.checked = s.pen;
+                const wrap = document.getElementById("epenWrap_" + id); if (wrap) wrap.classList.toggle("hidden", !s.pen);
+                box.classList.remove("hidden");
+                const trig = document.getElementById("editTrig_" + id); if (trig) trig.classList.add("hidden");
+            });
+        }
+        window.plhEditSnapshot = plhEditSnapshot;
+
         function renderMatches() {
             const comp = getActiveComp(), admin = isAdminUser();
             try {
@@ -10446,6 +10477,8 @@ window.renderRRAdmin = renderRRAdmin;
                     if (_pf) _pf.value = LV_LEAGUE_PLATFORM === "kick" ? "kick" : "twitch";
                 }
             } catch (e) {}
+            const _edits = plhEditSnapshot();
+            const _editing = Object.keys(_edits).length > 0;
             if (!comp) {
                 $("schedCount").textContent = "0"; $("doneCount").textContent = "0";
                 $("schedList").innerHTML = `<div class="empty">اختر مسابقة لعرض مبارياتها.</div>`;
@@ -10455,16 +10488,21 @@ window.renderRRAdmin = renderRRAdmin;
                 const sched = cMatches.filter(m => m.status === "scheduled"), done = cMatches.filter(m => m.status === "completed");
                 $("schedCount").textContent = `${sched.length} قادمة`; $("doneCount").textContent = `${done.length} مكتملة`;
                 try { const _h = $("plhFxHero"); if (_h) _h.innerHTML = fxHeroHTML(comp, cMatches, done); } catch (e) {}
-                $("schedList").innerHTML = renderMatchCardsList(sched, false, admin);
-                $("doneList").innerHTML = renderMatchCardsList(done, true, admin);
+                if (!_editing) {
+                    $("schedList").innerHTML = renderMatchCardsList(sched, false, admin);
+                    $("doneList").innerHTML = renderMatchCardsList(done, true, admin);
+                }
                 try { renderRoundRobinTable(comp, "rrPublicBox"); } catch (e) { console.warn("rrPublic", e); }
             }
 
             const fMatches = matchesCache.filter(m => m.compId === FRIENDLY_COMP_ID);
             const fSched = fMatches.filter(m => m.status === "scheduled"), fDone = fMatches.filter(m => m.status === "completed");
             $("fSchedCount").textContent = `${fSched.length} قادمة`; $("fDoneCount").textContent = `${fDone.length} مكتملة`;
-            $("fSchedList").innerHTML = renderMatchCardsList(fSched, false, admin);
-            $("fDoneList").innerHTML = renderMatchCardsList(fDone, true, admin);
+            if (!_editing) {
+                $("fSchedList").innerHTML = renderMatchCardsList(fSched, false, admin);
+                $("fDoneList").innerHTML = renderMatchCardsList(fDone, true, admin);
+            }
+            plhEditRestore(_edits);
             /* النتيجة في غرفة اللايف بتتأخر بمقدار التأخير المضبوط على الماتش */
             try {
                 (matchesCache || []).forEach(mm => {
@@ -10566,8 +10604,12 @@ window.renderRRAdmin = renderRRAdmin;
             }
 
             const mkPrev = matchObj ? { homeGoals: matchObj.homeGoals, awayGoals: matchObj.awayGoals, penHome: matchObj.penHome, penAway: matchObj.penAway, status: matchObj.status } : null;
+            /* v459: "" كان بيتحول 0 في العمود — يعني شوط أول ٠-٠ وترجيح ٠-٠ من غير ما حد يكتبهم */
             await updateDoc(doc(db, "comp_matches", matchId), {
-                homeGoals: hg, awayGoals: ag, htHome, htAway, penHome, penAway, isWalkover: false, status: "completed",
+                homeGoals: hg, awayGoals: ag,
+                htHome: htHome === "" ? null : htHome, htAway: htAway === "" ? null : htAway,
+                penHome: penHome === "" ? null : penHome, penAway: penAway === "" ? null : penAway,
+                isWalkover: false, status: "completed",
                 completedAt: (matchObj && matchObj.completedAt) ? matchObj.completedAt : serverTimestamp()
             });
 
@@ -10590,6 +10632,8 @@ window.renderRRAdmin = renderRRAdmin;
                 await settleMatchPredictions(matchObj, hg, ag);
                 if (winnerName) await checkAndGrantWinBonus(winnerName);
             }
+            /* v459: البوكس يتقفل بعد الحفظ، وإلا القايمة تفضل موقوفة عن الرسم */
+            try { if (typeof window.toggleEdit === "function") window.toggleEdit(matchId, false); } catch (e) {}
             showToast(isEdit ? "تم تعديل النتيجة وإعادة حساب الجداول في ثانية!" : "تم اعتماد النتيجة وتحديث الجداول وقاعة الأساطير!");
             return { ok: true, matchId, hg, ag, penHome, penAway, winner: winnerName };
         };
@@ -10639,7 +10683,7 @@ window.renderRRAdmin = renderRRAdmin;
             if (!await plhAsk(`اعتماد فوز اعتباري (3-0) لصالح "${winner}"؟`)) return;
             const hg = side === "home" ? 3 : 0, ag = side === "away" ? 3 : 0;
             const mkPrevW = { homeGoals: m.homeGoals, awayGoals: m.awayGoals, penHome: m.penHome, penAway: m.penAway, status: m.status };
-            await updateDoc(doc(db, "comp_matches", matchId), { homeGoals: hg, awayGoals: ag, htHome: "", htAway: "", penHome: "", penAway: "", isWalkover: true, status: "completed" });
+            await updateDoc(doc(db, "comp_matches", matchId), { homeGoals: hg, awayGoals: ag, htHome: null, htAway: null, penHome: null, penAway: null, isWalkover: true, status: "completed" });
             try {
                 if (window.MKT && window.MKT.applyMatchToMatch) {
                     await window.MKT.applyMatchToMatch({ homeName: m.homeName, awayName: m.awayName, homeGoals: hg, awayGoals: ag, penHome: "", penAway: "", compId: m.compId, prev: mkPrevW });

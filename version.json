@@ -1,7 +1,7 @@
 {
-  "version": "2026.12.25.456",
-  "build": "2026.12.25.456",
-  "built": "2026-12-26T20:49:00Z",
-  "note": "Build 456: the update button always finishes - it clears caches with a cap, then opens the page with a fresh cache-busting URL, and says so in Arabic if it could not.",
-  "at": "2026-12-26T20:49:00Z"
+  "version": "2026.12.25.457",
+  "build": "2026.12.25.457",
+  "built": "2026-12-26T20:50:00Z",
+  "note": "Build 457: the camera clearance is applied once instead of twice - no empty band above the header, and with no notch the top looks exactly as it did before.",
+  "at": "2026-12-26T20:50:00Z"
 }

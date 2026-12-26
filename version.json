@@ -1,7 +1,7 @@
 {
-  "version": "2026.12.25.368",
-  "build": "2026.12.25.368",
-  "built": "2026-12-26T04:27:20Z",
-  "note": "Match card rebuilt into one consistent row: home name flush left, score box fixed width and centred, away name flush right, status chip bottom-left and round label bottom-right, duplicate avatar row removed. Scores now read left to right (alshewe 5:2 Body), and a long name is cut at its end instead of its start.",
-  "at": "2026-12-26T04:27:20.702237Z"
+  "version": "2026.12.25.373",
+  "build": "2026.12.25.373",
+  "built": "2026-12-26T05:43:37Z",
+  "note": "Match cards: player photos and «ضد» back, on the same three-part grid, names flush to the edges. Quiz retry: the server call sent the next round number instead of the attempt's own, so submit_quiz answered attempt_id_mismatch; the payload now comes from the attempt id, and a stored paid attempt shows as paid instead of «ما اتسجلتش». Every dialog has an X + «رجوع» in its header and the phone back gesture closes it. Pro badge shows the days left for that player, and the admin activation takes the day count the admin types.",
+  "at": "2026-12-26T05:43:37.883148Z"
 }

@@ -5,7 +5,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.25.436">
+    <meta name="plh-build" content="2026.12.25.437">
 <script>
 /* الوضع محفوظ على الجهاز وبيتطبّق قبل أول رسم — مفيش وميض أبيض بعد اختياره */
 (function(){try{var t=localStorage.getItem("plh_theme");if(t!=="dark"&&t!=="light")t="light";document.documentElement.setAttribute("data-theme",t);if(t==="dark")document.documentElement.classList.add("plh-dark");}catch(e){}})();
@@ -4719,8 +4719,8 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
     <script type="module">
         import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js';
         import { getAuth, signInWithCustomToken, signOut } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js';
-        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.436';
-        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.436';
+        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.437';
+        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.437';
         /* ===== store switch: ?store=pg -> Supabase, ?store=firestore -> the old path ===== */
         const PLH_STORE = new URLSearchParams(location.search).get("store")
             || localStorage.getItem("plh_store") || "pg";
@@ -4935,7 +4935,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.25.436";
+        const PLH_APP_VERSION = "2026.12.25.437";
 
         /* ===== صور اللاعب والمدرب =====
            الصورة بتتحفظ في مستند اللاعب نفسه (avatar) بحجم صغير جداً، وصورة المدرب
@@ -25533,9 +25533,11 @@ Object.assign(window, {
   async function coachMsgsFetch(pid) {
     if (!pid) return [];
     try {
-      const snap = await getDocs(query(collection(db, "coach_messages"), where("playerId", "==", String(pid)), orderBy("at", "asc"), limit(200)));
+      /* v437: كان بيقرا الأقدم 200 — أي محادثة أطول من كده كانت بترجع لأول رسالة ومفيش جديد بيظهر */
+      const snap = await getDocs(query(collection(db, "coach_messages"), where("playerId", "==", String(pid)), orderBy("at", "desc"), limit(200)));
       const out = [];
-      ((snap && snap.docs) || []).forEach(d => {
+      const _docs = ((snap && snap.docs) || []).slice().reverse();   /* v437: الأحدث اتقرا الأول — بنعكسه للعرض */
+      _docs.forEach(d => {
         const v = (d && typeof d.data === "function") ? (d.data() || {}) : {};
         const _a = v.at;
         const at = (_a && typeof _a.toMillis === "function") ? _a.toMillis()
@@ -25924,7 +25926,12 @@ Object.assign(window, {
   }
   async function uploadImage(img) {
     const id = "ci_" + String(C.pid || "x") + "_" + Date.now();
-    const row = { playerId: C.pid, mime: img.mime, b64: img.b64, bytes: (img.b64 || "").length, at: Date.now(), createdAt: serverTimestamp() };
+    /* v437: مستند واحد ليه حد — بنختار النسخة الصغيرة قبل الكتابة بدل ما نفشل ونقول «مش بتترفع» */
+    const _CAP = 900000;
+    let _b64 = String(img.b64 || "");
+    if (_b64.length > _CAP) _b64 = String(img.smallB64 || "");
+    if (_b64.length > _CAP) throw new Error("الصورة كبيرة على الحفظ (" + Math.round(_b64.length / 1024) + " كيلو) — جرّب صورة أصغر");
+    const row = { playerId: C.pid, mime: img.mime, b64: _b64, bytes: _b64.length, at: Date.now(), createdAt: serverTimestamp() };
     try {
       await setDoc(doc(db, "coach_images", id), row);
       return id;

@@ -1,7 +1,7 @@
 {
-  "version": "2026.12.25.436",
-  "build": "2026.12.25.436",
-  "built": "2026-12-26T17:58:38Z",
-  "note": "Build 436: the vote gate now appears from any screen, not only after opening the clips section, so a player can no longer use the whole app without voting.",
-  "at": "2026-12-26T17:58:38Z"
+  "version": "2026.12.25.437",
+  "build": "2026.12.25.437",
+  "built": "2026-12-26T17:59:59Z",
+  "note": "Build 437: coach chat loads the newest 200 messages instead of the oldest (long threads no longer jump back to the first message), and a coach image that is too large is shrunk before saving instead of failing silently.",
+  "at": "2026-12-26T17:59:59Z"
 }

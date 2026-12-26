@@ -1,1 +1,1 @@
-{"version": "2026.12.25.461", "build": "2026.12.25.461", "built": "2026-12-26T20:50:00Z", "note": "Build 461: the update button works again - a quote inside a string had broken the whole update script, so pressing the bar did nothing.", "at": "2026-12-26T20:50:00Z"}
+{"version": "2026.12.25.462", "build": "2026.12.25.462", "built": "2026-12-26T20:50:00Z", "note": "Build 462: penalties only stay on a draw - editing a drawn knockout match into a win no longer keeps the old shootout numbers.", "at": "2026-12-26T20:50:00Z"}

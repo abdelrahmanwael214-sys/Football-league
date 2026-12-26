@@ -5,7 +5,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.25.434">
+    <meta name="plh-build" content="2026.12.25.435">
 <script>
 /* الوضع محفوظ على الجهاز وبيتطبّق قبل أول رسم — مفيش وميض أبيض بعد اختياره */
 (function(){try{var t=localStorage.getItem("plh_theme");if(t!=="dark"&&t!=="light")t="light";document.documentElement.setAttribute("data-theme",t);if(t==="dark")document.documentElement.classList.add("plh-dark");}catch(e){}})();
@@ -4719,8 +4719,8 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
     <script type="module">
         import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js';
         import { getAuth, signInWithCustomToken, signOut } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js';
-        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.434';
-        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.434';
+        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.435';
+        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.435';
         /* ===== store switch: ?store=pg -> Supabase, ?store=firestore -> the old path ===== */
         const PLH_STORE = new URLSearchParams(location.search).get("store")
             || localStorage.getItem("plh_store") || "pg";
@@ -4935,7 +4935,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.25.434";
+        const PLH_APP_VERSION = "2026.12.25.435";
 
         /* ===== صور اللاعب والمدرب =====
            الصورة بتتحفظ في مستند اللاعب نفسه (avatar) بحجم صغير جداً، وصورة المدرب
@@ -16112,6 +16112,16 @@ async function clipIdbPut(key, blob) {
         }
     } catch (e) {}
 }
+async function clipIdbDel(key) {
+    try {
+        const db = await clipIdbOpen();
+        await new Promise((res) => {
+            const tx = db.transaction(CLIP_IDB_STORE, "readwrite");
+            try { tx.objectStore(CLIP_IDB_STORE).delete(key); } catch (e) {}
+            tx.oncomplete = res; tx.onerror = res; tx.onabort = res;
+        });
+    } catch (e) {}
+}
 function clipIdbKey(c) {
     const n = Number((c.media && c.media.chunks) || 0);
     const b = Number((c.media && c.media.bytes) || 0);
@@ -16604,8 +16614,25 @@ window.clipsPlay = async (clipId) => {
         try { loader.remove(); } catch (_) {}
         const _miss = String((e && (e.code || e.message)) || "").includes("clip_media_missing");
         showToast(_miss
-            ? "فيديو الكليب ده مش محفوظ على السيرفر — الملف نفسه ناقص، وكلّم المدير يرفعه تاني"
+            ? "فيديو الكليب ده مش محفوظ على السيرفر — الملف نفسه ناقص"
             : ("مش قادرين نحمّل الكليب — السبب: " + String((e && (e.message || e)) || "غير معروف").slice(0, 90)), true);
+        /* v435: زرار رفع تاني في مكانه — لصاحب الكليب أو المدير */
+        if (_miss) {
+            try {
+                const _me = currentUser || {};
+                const _mine = String(c.playerId || "") === String(_me.id || "");
+                const _card = document.querySelector(`[data-clip="${clipId}"]`);
+                const _h = _card ? _card.querySelector(".cl-thumb") : null;
+                if (_h && (_mine || isAdminUser()) && !_h.querySelector(".cl-reup")) {
+                    const _b = document.createElement("button");
+                    _b.type = "button"; _b.className = "cl-reup";
+                    _b.style.cssText = "position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:5;border:0;border-radius:999px;padding:9px 14px;font-size:11.5px;font-weight:900;background:#7c3aed;color:#fff;font-family:inherit";
+                    _b.textContent = "ارفع الفيديو تاني";
+                    _b.onclick = (ev) => { try { ev.stopPropagation(); } catch (_) {} window.clipReuploadPrompt(clipId); };
+                    _h.appendChild(_b);
+                }
+            } catch (_) {}
+        }
     } finally {
         clipPlayBusy = false;
     }
@@ -16864,6 +16891,47 @@ window.plhMigrateClips = async () => {
         if (btn) btn.textContent = "ترحيل الكليبات للسوبابيز";
         try { clipsRenderAll(); } catch (e) {}
     }
+};
+
+/* v435: كليب اتكتب من غير ما فيديوهاته تتسجل (زي الـ10 القدام) — صاحبه أو المدير يرفع الفيديو تاني
+   على نفس الكليب، بدل ما نطلب منه يسجّل من الأول ونضيّع النقاط والتصويتات اللي عليه. */
+window.clipReuploadPrompt = (clipId) => {
+    try {
+        const c = (clipsCache || []).find(x => x && String(x.id) === String(clipId));
+        if (!c) return showToast("الكليب مش موجود", true);
+        const me = currentUser || {};
+        const mine = String(c.playerId || "") === String(me.id || "");
+        if (!mine && !isAdminUser()) return showToast("صاحب الكليب أو المدير بس", true);
+        const inp = document.createElement("input");
+        inp.type = "file"; inp.accept = "video/*";
+        inp.style.display = "none";
+        document.body.appendChild(inp);
+        inp.onchange = async () => {
+            const f = inp.files && inp.files[0];
+            try { inp.remove(); } catch (e) {}
+            if (!f) return;
+            if (f.size > 40 * 1024 * 1024) return showToast("الفيديو أكبر من 40 ميجا — قصّره وجرّب تاني", true);
+            try {
+                showToast("بنرفع الفيديو... استنى");
+                const media = await clipUploadMedia(c.id, f);
+                await updateDoc(doc(db, "clips", c.id), {
+                    mediaMode: media.mediaMode,
+                    videoUrl: media.videoUrl || "",
+                    media: media.media,
+                    mediaFixedAt: Date.now(),
+                    mediaFixedBy: String(me.id || "")
+                });
+                try { clipCacheDel(c.id); } catch (e) {}
+                try { await clipIdbDel(clipIdbKey(c)); } catch (e) {}
+                try { clipsRenderAll(); } catch (e) {}
+                showToast("الفيديو اترفع تاني — الكليب بقى شغال ✅");
+            } catch (e) {
+                console.warn("clip reupload", e);
+                showToast("الرفع ما تمّش — السبب: " + String((e && (e.message || e)) || "غير معروف").slice(0, 110), true);
+            }
+        };
+        inp.click();
+    } catch (e) { showToast("مش قادرين نفتح اختيار الفيديو", true); }
 };
 
 window.clipsPost = async () => {

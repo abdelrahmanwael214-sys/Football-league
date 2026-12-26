@@ -1,7 +1,7 @@
 {
-  "version": "2026.12.25.390",
-  "build": "2026.12.25.390",
-  "built": "2026-12-26T07:09:33Z",
-  "note": "Maintenance card wording: back shortly. Batch behind the screen.",
-  "at": "2026-12-26T07:09:33.994210Z"
+  "version": "2026.12.25.391",
+  "build": "2026.12.25.391",
+  "built": "2026-12-26T07:12:01Z",
+  "note": "Closing build: web push (service worker, VAPID, push_subscriptions, Edge Function sender), push opt-in on the notifications screen, maintenance off.",
+  "at": "2026-12-26T07:12:01.334188Z"
 }

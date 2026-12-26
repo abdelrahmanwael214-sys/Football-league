@@ -5,7 +5,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.25.470">
+    <meta name="plh-build" content="2026.12.25.472">
 <script>
 /* الوضع محفوظ على الجهاز وبيتطبّق قبل أول رسم — مفيش وميض أبيض بعد اختياره */
 (function(){try{var t=localStorage.getItem("plh_theme");if(t!=="dark"&&t!=="light")t="light";document.documentElement.setAttribute("data-theme",t);if(t==="dark")document.documentElement.classList.add("plh-dark");}catch(e){}})();
@@ -4783,8 +4783,8 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
     <script type="module">
         import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js';
         import { getAuth, signInWithCustomToken, signOut } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js';
-        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.470';
-        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.470';
+        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.472';
+        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.472';
         try { window.__PLH_MODULE_OK = true; } catch (e) {}
         /* ===== store switch: ?store=pg -> Supabase, ?store=firestore -> the old path ===== */
         const PLH_STORE = new URLSearchParams(location.search).get("store")
@@ -5000,7 +5000,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.25.470";
+        const PLH_APP_VERSION = "2026.12.25.472";
 
         /* ===== صور اللاعب والمدرب =====
            الصورة بتتحفظ في مستند اللاعب نفسه (avatar) بحجم صغير جداً، وصورة المدرب
@@ -9107,6 +9107,11 @@ window.plhDebugRole = () => {
             }).join("")}</tbody></table></div>`;
         }
 
+        /* v472: شكل الدور بيتحدد بالعدد: فردي = دوري بنقاط (كل واحد يلعب مع التاني)، زوجي = مواجهات.
+           العدد الفردي مش محتاج «باى» لأن الكل بيلعب مع الكل، فمفيش حد بيفضل من غير خصم. */
+        function plhRoundIsLeague(n) { return Number(n) >= 3 && Number(n) % 2 === 1; }
+        window.plhRoundIsLeague = plhRoundIsLeague;
+
         function buildKnockoutTies(koMatches) {
             const ties = {};
             [...koMatches].sort((a, b) => (a.createdAt?.seconds || 0) - (b.createdAt?.seconds || 0)).forEach(m => {
@@ -9236,7 +9241,7 @@ window.plhDebugRole = () => {
                     else if (t.winner && t.aPen !== null) winnerHTML = `المتأهل: ${esc(t.winner)} • 🥅 ترجيح (<span style="display:inline-flex;direction:ltr;gap:4px;color:#fcd34d;"><span>${t.aPen}</span><span>:</span><span>${t.bPen}</span></span>)`;
                     else winnerHTML = "تعادل في المجموع (أضف ركلات الترجيح)";
                 }
-                return `<div class="match-card"><div class="match-top"><span>${esc(t.round)}</span><span>${t.matches.length > 1 ? `ذهاب وعودة (${t.matches.length})` : "مباراة واحدة"}</span></div><div class="match-row"><div class="m-side">${crestHTML(t.teamA)}<span class="m-name">${esc(t.teamA)}</span></div><div class="score-box ${t.doneCount ? "" : "vs"}" dir="ltr">${t.doneCount ? `<span>${t.aTotal}</span><span style="color:var(--emerald);">:</span><span>${t.bTotal}</span>` : "VS"}</div><div class="m-side away"><span class="m-name">${esc(t.teamB)}</span>${crestHTML(t.teamB)}</div></div><div class="agg-bar">${winnerHTML}</div></div>`;
+                return `<div class="match-card"><div class="match-top"><span>${esc(t.round)}</span><span>${t.matches.length > 1 ? `ذهاب وعودة (${t.matches.length})` : "مباراة واحدة"}</span></div><div class="match-row" dir="ltr"><div class="m-side">${crestHTML(t.teamA)}<span class="m-name">${esc(t.teamA)}</span></div><div class="score-box ${t.doneCount ? "" : "vs"}" dir="ltr">${t.doneCount ? `<span>${t.aTotal}</span><span style="color:var(--emerald);">:</span><span>${t.bTotal}</span>` : "VS"}</div><div class="m-side away"><span class="m-name">${esc(t.teamB)}</span>${crestHTML(t.teamB)}</div></div><div class="agg-bar">${winnerHTML}</div></div>`;
             }).join("");
 
             return `<div class="panel"><div class="sec-head"><div class="sec-title"><i data-lucide="git-branch" style="color:#8b5cf6;"></i><span>شجرة خروج المغلوب التفاعلية 🌳</span></div><span class="badge badge-purple">${rounds.length} أدوار</span></div>${bracketHTML}</div><div class="panel"><div class="sec-head"><div class="sec-title"><i data-lucide="swords" style="color:#06b6d4;"></i><span>ملخص المواجهات الإقصائية</span></div><span class="badge">${ties.length} مواجهة</span></div>${cardsHTML}</div>`;
@@ -9482,7 +9487,23 @@ window.renderRRAdmin = renderRRAdmin;
                 area.innerHTML = groupsHTML + renderKnockoutBracketHTML(compMatches.filter(m => m.stage === "knockout"));
             } else {
                 const teamsBadges = parts.length ? `<div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px;">${parts.map(p => `<span class="badge" style="display:inline-flex;align-items:center;gap:6px;padding:6px 11px;font-size:12.5px;color:#fff;">${styledNameHTML(p.name)}${admin ? `<button style="background:none;border:none;color:#fca5a5;cursor:pointer;font-weight:900;" onclick="removePart('${comp.id}','${escJs(p.name)}')">✕</button>` : ""}</span>`).join("")}</div>` : `<div class="empty">لا توجد فرق مسجلة بعد.</div>`;
-                area.innerHTML = `<div class="panel"><div class="sec-head"><div class="sec-title"><i data-lucide="users" style="color:#8b5cf6;"></i><span>الفرق المشاركة في ${esc(plhCompTitle(comp))}</span></div><span class="badge badge-purple">${parts.length} فريق</span></div>${teamsBadges}</div>` + renderKnockoutBracketHTML(compMatches);
+                /* v471: لو الدور الأخير فيه ٣ فرق أو أكتر، يتحسب دوري مصغّر بنقاط من مبارياتهم هم بس —
+                   نفس calcTable/tableHTML بتاعة جدول الدوري، فالأرقام مصدرها نفس صفوف الماتشات. */
+                let miniLeague = "";
+                try {
+                    const _ko = compMatches.filter(m => m && m.stage === "knockout");
+                    const _ties = buildKnockoutTies(_ko);
+                    const _rounds = [...new Set(_ties.map(t => t.round))].sort((a, b) => roundSortWeight(a) - roundSortWeight(b));
+                    const _last = _rounds.length ? _rounds[_rounds.length - 1] : "";
+                    const _teams = [...new Set(_ties.filter(t => t.round === _last).flatMap(t => [t.teamA, t.teamB]).filter(Boolean))];
+                    if (plhRoundIsLeague(_teams.length)) {
+                        const _set = new Set(_teams.map(n => String(n).trim()));
+                        const _among = _ko.filter(m => _set.has(String(m.homeName || "").trim()) && _set.has(String(m.awayName || "").trim()));
+                        const _done = _among.filter(m => m.status === "completed").length;
+                        miniLeague = `<div class="panel"><div class="sec-head"><div class="sec-title"><i data-lucide="list-ordered" style="color:#10b981;"></i><span>دوري الـ ${_teams.length} — ${esc(_last)}</span></div><span class="badge">${_done} من ${_among.length} مباراة</span></div>${tableHTML(calcTable(_teams, _among))}</div>`;
+                    }
+                } catch (e) { console.warn("mini league", e); }
+                area.innerHTML = `<div class="panel"><div class="sec-head"><div class="sec-title"><i data-lucide="users" style="color:#8b5cf6;"></i><span>الفرق المشاركة في ${esc(plhCompTitle(comp))}</span></div><span class="badge badge-purple">${parts.length} فريق</span></div>${teamsBadges}</div>` + miniLeague + renderKnockoutBracketHTML(compMatches);
             }
             /* الوصلات بتترسم بعد ما العناصر تاخد مكانها */
             try { setTimeout(plhBkWires, 50); setTimeout(plhBkWires, 300); } catch (e) {}
@@ -13966,19 +13987,21 @@ window.renderRRAdmin = renderRRAdmin;
             if (latestTies.some(t => !t.winner)) return showToast("أكمل جميع مواجهات الدور الحالي وحدد الفائز أولاً!", true);
             const winners = latestTies.map(t => t.winner);
             if (winners.length < 2) return showToast("تم الوصول للنهائي بالفعل!", true);
-            /* 3 متأهلين = نهائي بنظام الدوري المصغّر: كل واحد يلعب مع التاني */
-            if (winners.length === 3) {
-                const rName = "النهائي — 3 لاعبين";
-                const pairs = [[0, 1], [0, 2], [1, 2]];
+            /* v472: عدد فردي (٣، ٥، ٧…) = دوري مصغّر — كل واحد يلعب مع التاني، والبطل متصدر الجدول.
+               عدد زوجي = مواجهات عادية زي الأول. */
+            if (plhRoundIsLeague(winners.length)) {
+                const rName = winners.length === 3 ? "النهائي — 3 لاعبين" : `دوري الـ ${winners.length} — ${winners.length <= 4 ? "نصف النهائي" : winners.length <= 8 ? "ربع النهائي" : "الدور التالي"}`;
+                const pairs = [];
+                for (let i = 0; i < winners.length; i++) for (let j = i + 1; j < winners.length; j++) pairs.push([i, j]);
                 const existing = new Set(koMatches.filter(m => m.roundName === rName).map(m => pairKeyOf(m.homeName, m.awayName)));
                 const todo = pairs.filter(([i, j]) => !existing.has(pairKeyOf(winners[i], winners[j])));
-                if (!todo.length) return showToast("مواجهات الثلاثة موجودة بالفعل!", true);
-                if (!(await plhConfirmDlg("النهائي — 3 لاعبين", `المتأهلون: <b>${winners.map(w => esc(w)).join(" • ")}</b><br>هيتم توليد ${todo.length} مواجهة بينهم، والبطل هو اللي على قمة الجدول.`, "ولّد المواجهات"))) return;
+                if (!todo.length) return showToast("مواجهات الدور ده موجودة بالفعل!", true);
+                if (!(await plhConfirmDlg(rName, `المتأهلون: <b>${winners.map(w => esc(w)).join(" • ")}</b><br>العدد فردي، فهيتولّد دوري بينهم: ${todo.length} مواجهة، وكل واحد يلعب مع التاني. البطل هو متصدر الجدول.`, "ولّد المواجهات"))) return;
                 for (const [i, j] of todo) {
                     await addDoc(collection(db, "comp_matches"), { compId: comp.id, stage: "knockout", groupName: "", roundName: rName, leg: 0, homeName: winners[i], awayName: winners[j], isPeak: false, status: "scheduled", createdAt: serverTimestamp() });
                 }
-                await pushNotification("match", `⚡ النهائي بين 3 لاعبين (${comp.name})`, `المتأهلون: ${winners.join(" - ")}`);
-                showToast("تم توليد مواجهات النهائي الثلاثي — البطل هو متصدر الجدول!");
+                await pushNotification("match", `⚡ ${rName} (${comp.name})`, `المتأهلون: ${winners.join(" - ")}`);
+                showToast(`تم توليد دوري ${winners.length} لاعبين — البطل هو متصدر الجدول!`);
                 switchSec("standingsSec");
                 return;
             }

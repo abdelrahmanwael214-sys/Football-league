@@ -5,7 +5,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.25.363">
+    <meta name="plh-build" content="2026.12.25.364">
 <script>
 /* الوضع محفوظ على الجهاز وبيتطبّق قبل أول رسم — مفيش وميض أبيض بعد اختياره */
 (function(){try{var t=localStorage.getItem("plh_theme");if(t!=="dark"&&t!=="light")t="light";document.documentElement.setAttribute("data-theme",t);if(t==="dark")document.documentElement.classList.add("plh-dark");}catch(e){}})();
@@ -896,7 +896,7 @@
         .m-side { display: flex; align-items: center; gap: 8px; min-width: 0; }
         .m-side.away { justify-content: flex-end; text-align: left; }
         .m-name { font-size: 14px; font-weight: 800; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-        .score-box { display: flex; align-items: center; justify-content: center; direction: rtl; unicode-bidi: isolate; gap: 8px; padding: 7px 14px; border-radius: 12px; background: rgba(30, 41, 59, 0.94); border: 1.5px solid #334155; font-size: 20px; font-weight: 900; min-width: 84px; }
+        .score-box { display: flex; align-items: center; justify-content: center; direction: ltr; unicode-bidi: isolate; gap: 8px; padding: 7px 14px; border-radius: 12px; background: rgba(30, 41, 59, 0.94); border: 1.5px solid #334155; font-size: 20px; font-weight: 900; min-width: 84px; }
         .score-box.vs { background: rgba(6,182,212,0.14); border-color: rgba(6,182,212,0.45); color: #38bdf8; font-size: 13px; min-width: 60px; }
         .ht-tag { text-align: center; font-size: 11.5px; color: var(--muted); margin-top: 7px; font-weight: 700; }
         .pen-tag { margin-top: 8px; padding: 6px 10px; border-radius: 10px; background: rgba(245, 158, 11, 0.14); border: 1px solid rgba(245, 158, 11, 0.35); color: #fde68a; font-size: 12px; font-weight: 800; text-align: center; }
@@ -4613,8 +4613,8 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
     <script type="module">
         import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js';
         import { getAuth, signInWithCustomToken, signOut } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js';
-        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.363';
-        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.363';
+        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.364';
+        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.364';
         /* ===== store switch: ?store=pg -> Supabase, ?store=firestore -> the old path ===== */
         const PLH_STORE = new URLSearchParams(location.search).get("store")
             || localStorage.getItem("plh_store") || "pg";
@@ -4829,7 +4829,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.25.363";
+        const PLH_APP_VERSION = "2026.12.25.364";
 
         /* ===== صور اللاعب والمدرب =====
            الصورة بتتحفظ في مستند اللاعب نفسه (avatar) بحجم صغير جداً، وصورة المدرب
@@ -7829,7 +7829,7 @@ window.plhDebugRole = () => {
                             <span style="font-weight:900;font-size:14px;">${styledNameHTML(fin.p1Name)}</span>
                             <span class="badge badge-gold">المتأهل #1</span>
                         </div>
-                        <div class="score-box ${isDone ? "" : "vs"}" dir="rtl" style="font-size:22px;padding:10px 18px;border-color:rgba(245,158,11,0.65);">
+                        <div class="score-box ${isDone ? "" : "vs"}" dir="ltr" style="font-size:22px;padding:10px 18px;border-color:rgba(245,158,11,0.65);">
                             ${isDone ? `<span>${fin.s1}</span><span style="color:#f59e0b;">:</span><span>${fin.s2}</span>` : "VS"}
                         </div>
                         <div class="m-side away" style="flex-direction:column;gap:6px;text-align:center;">
@@ -8401,7 +8401,7 @@ window.plhDebugRole = () => {
             if (!rows.length) return `<div class="empty">لا توجد فرق مشاركة بعد.</div>`;
             return `<div class="table-wrap"><table><thead><tr><th>#</th><th>الفريق</th><th>لعب</th><th>فوز</th><th>تعادل</th><th>خسارة</th><th>له:عليه</th><th>الفارق</th><th>النقاط</th>${admin ? "<th>حذف</th>" : ""}</tr></thead><tbody>${rows.map((r, i) => {
                 const gd = r.gf - r.ga;
-                return `<tr><td><div class="rank ${i<3 ? "rank-"+(i+1) : ""}">${i+1}</div></td><td><div class="team-cell">${crestHTML(r.name)}<div class="plh-nm"><span class="plh-nm-top">${styledNameHTML(r.name)}</span></div>${(window.plhOppBtn ? window.plhOppBtn(r.name) : "")}</div></td><td>${r.p}</td><td style="color:#34d399;">${r.w}</td><td>${r.d}</td><td style="color:#f87171;">${r.l}</td><td><span style="display:inline-flex;direction:rtl;gap:4px;align-items:center;"><span>${r.gf}</span><span>:</span><span>${r.ga}</span></span></td><td style="color:${gd>0?'#34d399':gd<0?'#f87171':'#94a3b8'};" dir="ltr">${gd>0?'+'+gd:gd}</td><td><span class="pts-pill">${r.pts}</span></td>${admin ? `<td><button class="btn btn-danger btn-sm" onclick="removePart('${compId}','${escJs(r.name)}')">✕</button></td>` : ""}</tr>`;
+                return `<tr><td><div class="rank ${i<3 ? "rank-"+(i+1) : ""}">${i+1}</div></td><td><div class="team-cell">${crestHTML(r.name)}<div class="plh-nm"><span class="plh-nm-top">${styledNameHTML(r.name)}</span></div>${(window.plhOppBtn ? window.plhOppBtn(r.name) : "")}</div></td><td>${r.p}</td><td style="color:#34d399;">${r.w}</td><td>${r.d}</td><td style="color:#f87171;">${r.l}</td><td><span style="display:inline-flex;direction:ltr;gap:4px;align-items:center;"><span>${r.gf}</span><span>:</span><span>${r.ga}</span></span></td><td style="color:${gd>0?'#34d399':gd<0?'#f87171':'#94a3b8'};" dir="ltr">${gd>0?'+'+gd:gd}</td><td><span class="pts-pill">${r.pts}</span></td>${admin ? `<td><button class="btn btn-danger btn-sm" onclick="removePart('${compId}','${escJs(r.name)}')">✕</button></td>` : ""}</tr>`;
             }).join("")}</tbody></table></div>`;
         }
 
@@ -8531,10 +8531,10 @@ window.plhDebugRole = () => {
                 let winnerHTML = "المواجهة لم تكتمل بعد";
                 if (t.allDone) {
                     if (t.winner && t.aTotal !== t.bTotal) winnerHTML = `المتأهل: ${esc(t.winner)}`;
-                    else if (t.winner && t.aPen !== null) winnerHTML = `المتأهل: ${esc(t.winner)} • 🥅 ترجيح (<span style="display:inline-flex;direction:rtl;gap:4px;color:#fcd34d;"><span>${t.aPen}</span><span>:</span><span>${t.bPen}</span></span>)`;
+                    else if (t.winner && t.aPen !== null) winnerHTML = `المتأهل: ${esc(t.winner)} • 🥅 ترجيح (<span style="display:inline-flex;direction:ltr;gap:4px;color:#fcd34d;"><span>${t.aPen}</span><span>:</span><span>${t.bPen}</span></span>)`;
                     else winnerHTML = "تعادل في المجموع (أضف ركلات الترجيح)";
                 }
-                return `<div class="match-card"><div class="match-top"><span>${esc(t.round)}</span><span>${t.matches.length > 1 ? `ذهاب وعودة (${t.matches.length})` : "مباراة واحدة"}</span></div><div class="match-row"><div class="m-side">${crestHTML(t.teamA)}<span class="m-name">${esc(t.teamA)}</span></div><div class="score-box ${t.doneCount ? "" : "vs"}" dir="rtl">${t.doneCount ? `<span>${t.aTotal}</span><span style="color:var(--emerald);">:</span><span>${t.bTotal}</span>` : "VS"}</div><div class="m-side away"><span class="m-name">${esc(t.teamB)}</span>${crestHTML(t.teamB)}</div></div><div class="agg-bar">${winnerHTML}</div></div>`;
+                return `<div class="match-card"><div class="match-top"><span>${esc(t.round)}</span><span>${t.matches.length > 1 ? `ذهاب وعودة (${t.matches.length})` : "مباراة واحدة"}</span></div><div class="match-row"><div class="m-side">${crestHTML(t.teamA)}<span class="m-name">${esc(t.teamA)}</span></div><div class="score-box ${t.doneCount ? "" : "vs"}" dir="ltr">${t.doneCount ? `<span>${t.aTotal}</span><span style="color:var(--emerald);">:</span><span>${t.bTotal}</span>` : "VS"}</div><div class="m-side away"><span class="m-name">${esc(t.teamB)}</span>${crestHTML(t.teamB)}</div></div><div class="agg-bar">${winnerHTML}</div></div>`;
             }).join("");
 
             return `<div class="panel"><div class="sec-head"><div class="sec-title"><i data-lucide="git-branch" style="color:#8b5cf6;"></i><span>شجرة خروج المغلوب التفاعلية 🌳</span></div><span class="badge badge-purple">${rounds.length} أدوار</span></div>${bracketHTML}</div><div class="panel"><div class="sec-head"><div class="sec-title"><i data-lucide="swords" style="color:#06b6d4;"></i><span>ملخص المواجهات الإقصائية</span></div><span class="badge">${ties.length} مواجهة</span></div>${cardsHTML}</div>`;
@@ -8738,7 +8738,7 @@ function renderRoundRobinTable(comp, boxId) {
                 const done = m.status === "completed";
                 const sc = done ? `${m.homeGoals ?? 0} - ${m.awayGoals ?? 0}` : "–";
                 return `<div class="rr-tie ${done ? "done" : "wait"}">
-                    <div class="rr-line">
+                    <div class="rr-line" dir="ltr">
                         <span class="rr-nm rr-h">${esc(m.homeName || "—")}</span>
                         <span class="rr-sc">${sc}</span>
                         <span class="rr-nm rr-a">${esc(m.awayName || "—")}</span>
@@ -9677,7 +9677,7 @@ window.renderRRAdmin = renderRRAdmin;
                 if (!isDone) {
                     return `
                         <div class="fx-card">
-                            <div class="fx-line">
+                            <div class="fx-line" dir="ltr">
                                 <div class="fx-name"><span>${esc(m.homeName)}</span></div>
                                 <div class="fx-score">-</div>
                                 <div class="fx-name away"><span>${esc(m.awayName)}</span></div>
@@ -9735,9 +9735,9 @@ window.renderRRAdmin = renderRRAdmin;
                 } else {
                     return `
                         <div class="fx-card">
-                            <div class="fx-line">
+                            <div class="fx-line" dir="ltr">
                                 <div class="fx-name"><span>${esc(m.homeName)}</span></div>
-                                <div class="fx-score played" dir="rtl"><span>${m.homeGoals}</span><span style="opacity:.5;">:</span><span>${m.awayGoals}</span></div>
+                                <div class="fx-score played" dir="ltr"><span>${m.homeGoals}</span><span style="opacity:.5;">:</span><span>${m.awayGoals}</span></div>
                                 <div class="fx-name away"><span>${esc(m.awayName)}</span></div>
                             </div>
                             <div class="fx-foot">
@@ -9753,7 +9753,7 @@ window.renderRRAdmin = renderRRAdmin;
                                 ${timeWindowHTML(m)}
                             </div>
                             ${(plhLiveOn(m) || plhLiveCanSet(m)) ? plhLiveRoomHTML(m, plhLiveCanSet(m)) : ""}
-                            ${(m.htHome !== undefined && m.htHome !== null && m.htHome !== "") ? `<div class="ht-tag">الشوط الأول: <span style="display:inline-flex;direction:rtl;gap:4px;color:#cbd5e1;"><span>${m.htHome}</span><span>:</span><span>${m.htAway}</span></span></div>` : ""}
+                            ${(m.htHome !== undefined && m.htHome !== null && m.htHome !== "") ? `<div class="ht-tag">الشوط الأول: <span style="display:inline-flex;direction:ltr;gap:4px;color:#cbd5e1;"><span>${m.htHome}</span><span>:</span><span>${m.htAway}</span></span></div>` : ""}
                             ${penDisplayHTML(m)}
                             ${pressConferenceHTML(m, admin)}
                             ${(window.plhReportBtn ? window.plhReportBtn(m) : "")}
@@ -10911,7 +10911,7 @@ window.renderRRAdmin = renderRRAdmin;
                         else if (hasPenalties(m)) rb = Number(isH ? m.penHome : m.penAway) > Number(isH ? m.penAway : m.penHome) ? `<span class="badge badge-emerald">فوز (ترجيح) 🥅</span>` : `<span class="badge badge-red">خسارة (ترجيح) 🥅</span>`;
                         else rb = `<span class="badge badge-gold">تعادل</span>`;
                     }
-                    return `<div class="match-card"><div class="match-top"><span>${esc(cName)} • ${esc(m.roundName || "")}</span>${rb}</div><div class="match-row"><div class="m-side">${crestHTML(m.homeName)}<span class="m-name">${esc(m.homeName)}</span></div><div class="score-box ${m.status === "completed" ? "" : "vs"}" dir="rtl">${m.status === "completed" ? `<span>${m.homeGoals}</span><span style="color:var(--emerald);">:</span><span>${m.awayGoals}</span>` : "VS"}</div><div class="m-side away"><span class="m-name">${esc(m.awayName)}</span>${crestHTML(m.awayName)}</div></div>${penDisplayHTML(m)}</div>`;
+                    return `<div class="match-card"><div class="match-top"><span>${esc(cName)} • ${esc(m.roundName || "")}</span>${rb}</div><div class="match-row" dir="ltr"><div class="m-side">${crestHTML(m.homeName)}<span class="m-name">${esc(m.homeName)}</span></div><div class="score-box ${m.status === "completed" ? "" : "vs"}" dir="rtl">${m.status === "completed" ? `<span>${m.homeGoals}</span><span style="color:var(--emerald);">:</span><span>${m.awayGoals}</span>` : "VS"}</div><div class="m-side away"><span class="m-name">${esc(m.awayName)}</span>${crestHTML(m.awayName)}</div></div>${penDisplayHTML(m)}</div>`;
                 }).join("")}`;
         }
 

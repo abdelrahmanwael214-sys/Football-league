@@ -5,7 +5,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.25.380">
+    <meta name="plh-build" content="2026.12.25.381">
 <script>
 /* الوضع محفوظ على الجهاز وبيتطبّق قبل أول رسم — مفيش وميض أبيض بعد اختياره */
 (function(){try{var t=localStorage.getItem("plh_theme");if(t!=="dark"&&t!=="light")t="light";document.documentElement.setAttribute("data-theme",t);if(t==="dark")document.documentElement.classList.add("plh-dark");}catch(e){}})();
@@ -4622,8 +4622,8 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
     <script type="module">
         import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js';
         import { getAuth, signInWithCustomToken, signOut } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js';
-        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.380';
-        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.380';
+        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.381';
+        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.381';
         /* ===== store switch: ?store=pg -> Supabase, ?store=firestore -> the old path ===== */
         const PLH_STORE = new URLSearchParams(location.search).get("store")
             || localStorage.getItem("plh_store") || "pg";
@@ -4838,7 +4838,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.25.380";
+        const PLH_APP_VERSION = "2026.12.25.381";
 
         /* ===== صور اللاعب والمدرب =====
            الصورة بتتحفظ في مستند اللاعب نفسه (avatar) بحجم صغير جداً، وصورة المدرب
@@ -16086,9 +16086,21 @@ async function clipUploadMedia(clipId, blob) {
         console.warn("clip storage upload failed, falling back to chunks", e);
         try { QB.showToast("الرفع على المساحة ما نجحش — بنرفعه بطريقة الأجزاء", true); } catch (_) {}
     }
-    if (CLIP_MEDIA_MODE === "firebase") {
+    /* v381: فرع Firebase ده كان بيمرّر تطبيق الشيم لكود Firebase الحقيقي، فيرجّع
+       "Expected type 'ta', but it was a custom Object object". الشيم مش FirebaseApp حقيقي،
+       والتطبيق شغّال على Postgres — الفرع بيتخطّاه بدل ما يوقع الرفع كله. */
+    if (CLIP_MEDIA_MODE === "firebase" && typeof PLH_STORE !== "undefined" && PLH_STORE !== "pg") {
         const mod = await import("https://www.gstatic.com/firebasejs/13.4.0/firebase-storage.js");
-        const storage = mod.getStorage(app);
+        let realApp = app;
+        try {
+            const okApp = realApp && typeof mod.getStorage === "function" && realApp.options && realApp.name;
+            if (!okApp) realApp = mod.initializeApp((app && app.options) ? app.options : ((typeof FIREBASE_CONFIG !== "undefined") ? FIREBASE_CONFIG : {}), "plh-clips");
+            mod.getStorage(realApp);
+        } catch (e) {
+            console.error("[clips] firebase storage branch skipped — app object is not a FirebaseApp", { key: "app", type: typeof app, isShim: !!(app && app.__shim) });
+            throw e;
+        }
+        const storage = mod.getStorage(realApp);
         const ref = mod.ref(storage, `clips/${clipId}.webm`);
         await mod.uploadBytes(ref, blob, { contentType: blob.type || "video/webm" });
         return { mediaMode: "url", videoUrl: await mod.getDownloadURL(ref) };
@@ -16192,6 +16204,19 @@ window.clipsPost = async () => {
     if (btn) { btn.disabled = true; btn.textContent = "بنرفع الكليب..."; }
     let clipId = "";
     try {
+        /* v381: حارس صريح — لو أي كائن داخلي مش من النوع اللي بنستخدمه، بنقوله في الكونسول
+           باسم المفتاح بدل ما الرفع يفشل برسالة SDK غامضة. */
+        try {
+            const _probe = collection(db, "clips");
+            const _kinds = {
+                db: db && db.constructor ? db.constructor.name : "none",
+                collection: _probe && _probe.constructor ? _probe.constructor.name : "none",
+                setDoc: typeof setDoc, serverTimestamp: typeof serverTimestamp
+            };
+            const _bad = Object.keys(_kinds).filter(k => _kinds[k] === "none" || _kinds[k] === "undefined");
+            if (_bad.length) console.error("[clips] upload guard: missing/odd objects", { badKeys: _bad, kinds: _kinds });
+            else console.info("[clips] upload guard ok", _kinds);
+        } catch (e) { console.error("[clips] upload guard threw", e); }
         clipId = doc(collection(db, "clips")).id;
         const media = await clipUploadMedia(clipId, clipDraft.blob);
         const _clipDoc = {

@@ -1,7 +1,7 @@
 {
-  "version": "2026.12.25.380",
-  "build": "2026.12.25.380",
-  "built": "2026-12-26T06:35:59Z",
-  "note": "Back control now sits in the header row beside the menu button, aligned with the app's own controls and off the content. Admin member list no longer rebuilds while a select is open. The automatic save-to-phone chip no longer appears over media.",
-  "at": "2026-12-26T06:35:59.011186Z"
+  "version": "2026.12.25.381",
+  "build": "2026.12.25.381",
+  "built": "2026-12-26T06:38:28Z",
+  "note": "Clip upload: the Firebase-storage fallback no longer hands the shim app to the real SDK (that was the «Expected type ta» error); it only runs on a real Firebase store, and a guard at the upload entry logs the offending object key instead of failing with an SDK message.",
+  "at": "2026-12-26T06:38:28.321742Z"
 }

@@ -1,1 +1,1 @@
-{"version": "2026.12.25.462", "build": "2026.12.25.462", "built": "2026-12-26T20:50:00Z", "note": "Build 462: penalties only stay on a draw - editing a drawn knockout match into a win no longer keeps the old shootout numbers.", "at": "2026-12-26T20:50:00Z"}
+{"version": "2026.12.25.463", "build": "2026.12.25.463", "built": "2026-12-26T20:50:00Z", "note": "Build 463: one logo rule everywhere - a square frame the artwork always fills, dark backing so it never looks like a white hole, and a fallback to the built-in artwork.", "at": "2026-12-26T20:50:00Z"}

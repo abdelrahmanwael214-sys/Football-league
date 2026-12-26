@@ -5,7 +5,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.25.410">
+    <meta name="plh-build" content="2026.12.25.411">
 <script>
 /* الوضع محفوظ على الجهاز وبيتطبّق قبل أول رسم — مفيش وميض أبيض بعد اختياره */
 (function(){try{var t=localStorage.getItem("plh_theme");if(t!=="dark"&&t!=="light")t="light";document.documentElement.setAttribute("data-theme",t);if(t==="dark")document.documentElement.classList.add("plh-dark");}catch(e){}})();
@@ -4693,8 +4693,8 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
     <script type="module">
         import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js';
         import { getAuth, signInWithCustomToken, signOut } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js';
-        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.410';
-        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.410';
+        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.411';
+        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.411';
         /* ===== store switch: ?store=pg -> Supabase, ?store=firestore -> the old path ===== */
         const PLH_STORE = new URLSearchParams(location.search).get("store")
             || localStorage.getItem("plh_store") || "pg";
@@ -4909,7 +4909,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.25.410";
+        const PLH_APP_VERSION = "2026.12.25.411";
 
         /* ===== صور اللاعب والمدرب =====
            الصورة بتتحفظ في مستند اللاعب نفسه (avatar) بحجم صغير جداً، وصورة المدرب
@@ -11769,6 +11769,8 @@ window.renderRRAdmin = renderRRAdmin;
             }
             const r = String((l && l.reason) || "");
             if (/هدية/.test(r)) return "المدير";
+            /* v411: الحركات اللي اللاعب عملها بنفسه (كويز، باكدج، حضور، توقع) الفاعل هو اللاعب */
+            if (/اختبار كروي|باكدج|فتحت|حضور|توقع|كويز|تحدي/.test(r)) return String((l && (l.playerName || l.playerId)) || "النظام");
             return "النظام";
         }
         /* v410: مفاتيح داخلية (زي run-2026-12-26090628) ما تظهرش للاعب — السبب يتقري عربي عادي */

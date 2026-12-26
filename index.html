@@ -5,7 +5,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.25.448">
+    <meta name="plh-build" content="2026.12.25.449">
 <script>
 /* الوضع محفوظ على الجهاز وبيتطبّق قبل أول رسم — مفيش وميض أبيض بعد اختياره */
 (function(){try{var t=localStorage.getItem("plh_theme");if(t!=="dark"&&t!=="light")t="light";document.documentElement.setAttribute("data-theme",t);if(t==="dark")document.documentElement.classList.add("plh-dark");}catch(e){}})();
@@ -4731,8 +4731,8 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
     <script type="module">
         import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js';
         import { getAuth, signInWithCustomToken, signOut } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js';
-        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.448';
-        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.448';
+        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.449';
+        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.449';
         /* ===== store switch: ?store=pg -> Supabase, ?store=firestore -> the old path ===== */
         const PLH_STORE = new URLSearchParams(location.search).get("store")
             || localStorage.getItem("plh_store") || "pg";
@@ -4947,7 +4947,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.25.448";
+        const PLH_APP_VERSION = "2026.12.25.449";
 
         /* ===== صور اللاعب والمدرب =====
            الصورة بتتحفظ في مستند اللاعب نفسه (avatar) بحجم صغير جداً، وصورة المدرب
@@ -22349,7 +22349,11 @@ async function mkOpenMarket() {
     if (!S.loaded) {
         const el0 = document.getElementById("mkRoot");
         if (el0) el0.innerHTML = `<div class="mk-empty">بنفتح السوق…</div>`;
-        await mkLoad(false);
+        /* v449: السوق كان بيفضل على «بنفتح السوق…» ٦-٩ ثواني لحد ما كل الجداول تتحمّل.
+           بقى بيرسم الهيكل فوراً وبعدين يعمره بالبيانات لما توصل. */
+        const _mkP = mkLoad(false);
+        try { mkRender(); } catch (e) {}
+        await _mkP;
     } else if (Date.now() - Number(S.loadedAt || 0) > MK_LOAD_TTL) {
         await mkLoad(false);
     }

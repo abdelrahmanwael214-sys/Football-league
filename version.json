@@ -1,7 +1,7 @@
 {
-  "version": "2026.12.25.374",
-  "build": "2026.12.25.374",
-  "built": "2026-12-26T05:45:16Z",
-  "note": "Pack reset now clears the device cache and bumps the data version for packs, so the package screen shows the openings as available straight away instead of reading a stale copy.",
-  "at": "2026-12-26T05:45:16.260284Z"
+  "version": "2026.12.25.376",
+  "build": "2026.12.25.376",
+  "built": "2026-12-26T06:28:52Z",
+  "note": "Back now walks the whole stack: a dialog closes first, then the poster viewer, then the section you came from, and the exit guard only fires on home. Every section except home shows a visible X + «رجوع» pill that follows the same path.",
+  "at": "2026-12-26T06:28:52.199418Z"
 }

@@ -1,7 +1,7 @@
 {
-  "version": "2026.12.25.454",
-  "build": "2026.12.25.454",
-  "built": "2026-12-26T20:42:00Z",
-  "note": "Build 454: the entry screen can no longer hang - it leaves on its own timer, shows the login form even if the app script is slow, and offers a reload after 12 seconds.",
-  "at": "2026-12-26T20:42:00Z"
+  "version": "2026.12.25.455",
+  "build": "2026.12.25.455",
+  "built": "2026-12-26T20:45:00Z",
+  "note": "Build 455: pro offers always paint their plans (with a simple fallback if the rich sheet fails), and the top/bottom of the app keeps clear of the camera cutout and the system buttons.",
+  "at": "2026-12-26T20:45:00Z"
 }

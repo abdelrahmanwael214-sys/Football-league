@@ -5,7 +5,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.25.442">
+    <meta name="plh-build" content="2026.12.25.443">
 <script>
 /* الوضع محفوظ على الجهاز وبيتطبّق قبل أول رسم — مفيش وميض أبيض بعد اختياره */
 (function(){try{var t=localStorage.getItem("plh_theme");if(t!=="dark"&&t!=="light")t="light";document.documentElement.setAttribute("data-theme",t);if(t==="dark")document.documentElement.classList.add("plh-dark");}catch(e){}})();
@@ -4720,8 +4720,8 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
     <script type="module">
         import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js';
         import { getAuth, signInWithCustomToken, signOut } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js';
-        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.442';
-        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.442';
+        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.443';
+        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.443';
         /* ===== store switch: ?store=pg -> Supabase, ?store=firestore -> the old path ===== */
         const PLH_STORE = new URLSearchParams(location.search).get("store")
             || localStorage.getItem("plh_store") || "pg";
@@ -4936,7 +4936,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.25.442";
+        const PLH_APP_VERSION = "2026.12.25.443";
 
         /* ===== صور اللاعب والمدرب =====
            الصورة بتتحفظ في مستند اللاعب نفسه (avatar) بحجم صغير جداً، وصورة المدرب
@@ -24787,9 +24787,26 @@ function mkAdminMount() {
 
 async function mkAdminRefresh() {
     /* أي فشل في القراءة ما يمنعش الرسم: اللوحة بترسم من الإعدادات والنسخة المحفوظة مهما حصل */
-    try { if (!S.loaded) { await M.load(true); await M.ensureAll(); } }
+    /* v443: كان مستني تحميل السوق من غير سقف — لو القراءة اتعلّقت، اللوحة كانت تفضل فاضية للأبد.
+       بقى ليه سقف ٤ ثواني والرسم بيحصل مهما كان، من الإعدادات والنسخة المحفوظة. */
+    try {
+        if (!S.loaded) {
+            await Promise.race([
+                (async () => { await M.load(true); await M.ensureAll(); })(),
+                new Promise((r) => setTimeout(r, 4000))
+            ]);
+        }
+    }
     catch (e) { console.warn("market admin load", e); }
-    finally { try { mkAdminRender(); } catch (e) { console.warn("market admin render", e); } }
+    finally {
+        try { mkAdminRender(); } catch (e) { console.warn("market admin render", e); }
+        try {
+            const _b = mkAdminBox();
+            if (_b && !String(_b.innerHTML || "").trim()) {
+                _b.innerHTML = '<div class="mk-wrap"><div class="mk-admin"><div class="mk-admin-holders" style="color:#fcd34d;font-weight:800;">لوحة السوق ما اترسمتش — اضغط «حاول تاني». لو فضلت فاضية، ابعت الصورة للمدير.</div><div class="mk-admin-actions"><button class="mk-btn mk-btn-gold" type="button" onclick="mkAdminRefresh()">حاول تاني</button></div></div></div>';
+            }
+        } catch (e) {}
+    }
 }
 function mkAdminOpenSection() {
     try { AB.go("adminSec"); } catch (e) {}

@@ -5,7 +5,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.25.426">
+    <meta name="plh-build" content="2026.12.25.427">
 <script>
 /* الوضع محفوظ على الجهاز وبيتطبّق قبل أول رسم — مفيش وميض أبيض بعد اختياره */
 (function(){try{var t=localStorage.getItem("plh_theme");if(t!=="dark"&&t!=="light")t="light";document.documentElement.setAttribute("data-theme",t);if(t==="dark")document.documentElement.classList.add("plh-dark");}catch(e){}})();
@@ -3250,11 +3250,21 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
 .table-wrap .team-cell > .av-shell .av-inner { font-size: 11px; }
 .table-wrap .team-cell > .av-shell .av-ornament { display: none; }
 .table-wrap .team-cell > .av-shell.plh-art-frame { width: 32px; height: 32px; }
-.plh-wallet-table { min-width: 0 !important; width: 100%; }
-.plh-wallet-table th:nth-child(1), .plh-wallet-table td:nth-child(1) { width: 26px; }
-.plh-wallet-table th:nth-child(3), .plh-wallet-table td:nth-child(3) { width: 64px; }
-.plh-wallet-table th:nth-child(4), .plh-wallet-table td:nth-child(4) { width: 56px; }
-.plh-wallet-table th:last-child, .plh-wallet-table td:last-child { width: 52px; }
+/* v427: الجدول كان عواميده بمقاسات ثابتة (26+64+56+52) والاسم بياكل الباقي، فعلى 411dp
+   عمود «البطولات» كان بيتقص من الحرف الأول. بقى تخطيط بنسب + لف النص بدل القص. */
+.plh-wallet-table { min-width: 0 !important; width: 100%; table-layout: fixed; }
+.plh-wallet-table th:nth-child(1), .plh-wallet-table td:nth-child(1) { width: 9%; }
+.plh-wallet-table th:nth-child(2), .plh-wallet-table td:nth-child(2) { width: 37%; }
+.plh-wallet-table th:nth-child(3), .plh-wallet-table td:nth-child(3) { width: 24%; }
+.plh-wallet-table th:nth-child(4), .plh-wallet-table td:nth-child(4) { width: 18%; }
+.plh-wallet-table th:last-child, .plh-wallet-table td:last-child { width: 12%; }
+.plh-wallet-table th { font-size: 10px; padding: 5px 3px; white-space: normal; text-align: center; line-height: 1.35; }
+.plh-wallet-table tbody td { padding: 3px; white-space: normal; text-align: center; word-break: break-word; }
+.plh-wallet-table .badge { padding: 2px 5px; font-size: 10px; display: inline-block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.plh-wallet-table .team-cell { min-width: 0; justify-content: flex-start; }
+.plh-wallet-table .plh-nm-top { font-size: 11.5px; white-space: normal; overflow: visible; text-overflow: clip; }
+.plh-wallet-table td > .badge { vertical-align: middle; }
+.table-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; }
 .plh-wallet-table .btn-sm { padding: 3px 7px; font-size: 11px; }
 .plh-wallet-table .plh-nm, .plh-wallet-table .plh-nm-top, .plh-wallet-table .plh-nm-sub { max-width: 100%; }
 .plh-wallet-table th { font-size: 10.5px; padding: 5px 5px; white-space: nowrap; }
@@ -4697,8 +4707,8 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
     <script type="module">
         import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js';
         import { getAuth, signInWithCustomToken, signOut } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js';
-        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.426';
-        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.426';
+        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.427';
+        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.427';
         /* ===== store switch: ?store=pg -> Supabase, ?store=firestore -> the old path ===== */
         const PLH_STORE = new URLSearchParams(location.search).get("store")
             || localStorage.getItem("plh_store") || "pg";
@@ -4913,7 +4923,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.25.426";
+        const PLH_APP_VERSION = "2026.12.25.427";
 
         /* ===== صور اللاعب والمدرب =====
            الصورة بتتحفظ في مستند اللاعب نفسه (avatar) بحجم صغير جداً، وصورة المدرب
@@ -11778,13 +11788,16 @@ window.renderRRAdmin = renderRRAdmin;
 
         function renderWallet() {
             const admin = isAdminUser();
-            $("playersCount").textContent = `${playersCache.length} عضو`;
+            $("playersCount").textContent = `${(playersCache || []).filter(p => p && p.id).length} عضو`;
             const body = $("walletBody");
             if (!playersCache.length) { body.innerHTML = `<tr><td colspan="${admin ? 5 : 4}" class="empty">لا يوجد أعضاء بعد.</td></tr>`; return; }
-            body.innerHTML = playersCache.map((p, i) => `
+            /* v427: صف من غير اسم كان بيطلع صف فاضي فيه الرقم بس — الاسم بقى بيرجع للـ username
+               وبعده للـ id، وأي صف من غير معرّف أصلاً بيتشال. */
+            const _rows = playersCache.filter(p => p && p.id);
+            body.innerHTML = _rows.map((p, i) => `
                 <tr>
                     <td><div class="rank ${i<3 ? "rank-"+(i+1) : ""}">${i+1}</div></td>
-                    <td><div class="team-cell">${crestHTML(p.name)}${plhNameBlock(p.name, p.username)}</div></td>
+                    <td><div class="team-cell">${crestHTML(p.name || p.username || p.id)}${plhNameBlock(p.name || p.username || p.id, p.username)}</div></td>
                     <td><span class="badge badge-gold">${p.points || 0} نقطة</span></td>
                     <td><span class="badge badge-emerald">${p.trophies || 0} 🏆</span></td>
                     ${admin ? `<td>${p.id === ADMIN_ID ? `<span class="badge badge-purple">المدير</span>` : `<button class="btn btn-danger btn-sm" onclick="deletePlayerForever('${p.id}')">حذف</button>`}</td>` : ""}

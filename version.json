@@ -1,7 +1,7 @@
 {
-  "version": "2026.12.25.382",
-  "build": "2026.12.25.382",
-  "built": "2026-12-26T06:38:52Z",
-  "note": "Clip upload root cause: the storage POST sent x-upsert, which needs an UPDATE policy the clips bucket does not have, so every upload was refused and fell through to the Firebase branch that produced the «Expected type ta» error. Upsert removed, 409 handled by delete+retry, and the real status/message is logged.",
-  "at": "2026-12-26T06:38:52.711238Z"
+  "version": "2026.12.25.383",
+  "build": "2026.12.25.383",
+  "built": "2026-12-26T06:45:53Z",
+  "note": "Real cause of the clip upload failure: clip media is written to Firestore (fsOnly), and the shim handed its own document reference to the real SDK, which throws «Expected type ta». The shim now builds the reference and the field values with the real SDK before writing.",
+  "at": "2026-12-26T06:45:53.377347Z"
 }

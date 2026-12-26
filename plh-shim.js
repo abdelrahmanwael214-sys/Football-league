@@ -349,7 +349,7 @@ export async function getDocs(ref) {
 
 export async function getDoc(ref) {
   const name = ref.__col;
-  if (CFG.fsOnly.includes(name) && CFG.fs) return CFG.fs.getDoc(ref);
+  if (CFG.fsOnly.includes(name) && CFG.fs) return CFG.fs.getDoc(fsRef(name, ref.id));
   const spec = specOf(name);
   if (!spec) { if (CFG.sinkUnmapped) return sinkRead(name, ref.id); throw new Error('plh-shim: no table for collection ' + name); }
   const rows = await http('GET', '/rest/v1/' + spec.table + '?select=*&' + spec.id + '=eq.' + enc(ref.id) + '&limit=1');
@@ -454,6 +454,28 @@ async function put(name, spec, id, docData, { merge }) {
   return { id, path: name + '/' + id };
 }
 
+
+/* v383: الكتابة على Firestore (fsOnly) كانت بتمرّر مرجع الشيم زي ما هو للـ SDK الحقيقي،
+   فيرجّع "Expected type 'ta', but it was a custom Object object". بنبني المرجع والقيم من الـ SDK نفسه. */
+function fsRef(name, id) {
+  return CFG.fs.doc(CFG.fs.getFirestore(), name, id);
+}
+function fsValue(v) {
+  if (v === null || v === undefined) return v;
+  if (typeof v !== 'object') return v;
+  if (v instanceof Date) return v;
+  if (v._methodName) return v;
+  if (Array.isArray(v)) return v.map(fsValue);
+  if (v.__op === 'serverTimestamp') return CFG.fs.serverTimestamp ? CFG.fs.serverTimestamp() : v;
+  if (v.__op === 'increment') return CFG.fs.increment ? CFG.fs.increment(Number(v.n) || 0) : v;
+  if (v.__op === 'arrayUnion') return CFG.fs.arrayUnion ? CFG.fs.arrayUnion.apply(null, Array.isArray(v.a) ? v.a : [v.a]) : v;
+  if (v.__op === 'delete') return CFG.fs.deleteField ? CFG.fs.deleteField() : v;
+  if (v.__op) return v;
+  const o = {};
+  Object.keys(v).forEach((k) => { o[k] = fsValue(v[k]); });
+  return o;
+}
+
 function shadowWrite(name, fn) {
   if (!CFG.fs || !CFG.shadow.includes(name)) return;
   try {
@@ -465,7 +487,7 @@ function shadowWrite(name, fn) {
 export async function setDoc(ref, data, opts) {
   if (CFG.readOnly) refuseWrite('set', ref.__col);
   const name = ref.__col;
-  if (CFG.fsOnly.includes(name) && CFG.fs) return CFG.fs.setDoc(ref, data, opts);
+  if (CFG.fsOnly.includes(name) && CFG.fs) return CFG.fs.setDoc(fsRef(name, ref.id), fsValue(data || {}), opts);
   const spec = specOf(name);
   if (!spec) { if (CFG.sinkUnmapped) { CFG.log('write to ' + name + ' ignored (no table)'); return null; } throw new Error('plh-shim: no table for collection ' + name); }
   const r = await put(name, spec, ref.id, data || {}, { merge: !!(opts && opts.merge) });
@@ -476,7 +498,7 @@ export async function setDoc(ref, data, opts) {
 export async function updateDoc(ref, patch) {
   if (CFG.readOnly) refuseWrite('update', ref.__col);
   const name = ref.__col;
-  if (CFG.fsOnly.includes(name) && CFG.fs) return CFG.fs.updateDoc(ref, patch);
+  if (CFG.fsOnly.includes(name) && CFG.fs) return CFG.fs.updateDoc(fsRef(name, ref.id), fsValue(patch || {}));
   const spec = specOf(name);
   if (!spec) { if (CFG.sinkUnmapped) { CFG.log('write to ' + name + ' ignored (no table)'); return null; } throw new Error('plh-shim: no table for collection ' + name); }
   const r = await put(name, spec, ref.id, patch || {}, { merge: true });
@@ -487,7 +509,11 @@ export async function updateDoc(ref, patch) {
 export async function addDoc(ref, data) {
   if (CFG.readOnly) refuseWrite('add', ref.__col);
   const name = ref.__col;
-  if (CFG.fsOnly.includes(name) && CFG.fs) return CFG.fs.addDoc(ref, data);
+  if (CFG.fsOnly.includes(name) && CFG.fs) {
+    const r = CFG.fs.doc(CFG.fs.collection(CFG.fs.getFirestore(), name));
+    await CFG.fs.setDoc(r, fsValue(data || {}));
+    return r;
+  }
   const spec = specOf(name);
   if (!spec) { if (CFG.sinkUnmapped) { CFG.log('write to ' + name + ' ignored (no table)'); return null; } throw new Error('plh-shim: no table for collection ' + name); }
   const id = newId();
@@ -499,7 +525,7 @@ export async function addDoc(ref, data) {
 export async function deleteDoc(ref) {
   if (CFG.readOnly) refuseWrite('delete', ref.__col);
   const name = ref.__col;
-  if (CFG.fsOnly.includes(name) && CFG.fs) return CFG.fs.deleteDoc(ref);
+  if (CFG.fsOnly.includes(name) && CFG.fs) return CFG.fs.deleteDoc(fsRef(name, ref.id));
   const spec = specOf(name);
   if (!spec) { if (CFG.sinkUnmapped) { CFG.log('write to ' + name + ' ignored (no table)'); return null; } throw new Error('plh-shim: no table for collection ' + name); }
   await http('DELETE', '/rest/v1/' + spec.table + '?' + spec.id + '=eq.' + enc(ref.id), { prefer: 'return=minimal' });

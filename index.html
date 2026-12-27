@@ -5,7 +5,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.25.492">
+    <meta name="plh-build" content="2026.12.25.493">
 <script>
 /* الوضع محفوظ على الجهاز وبيتطبّق قبل أول رسم — مفيش وميض أبيض بعد اختياره */
 (function(){try{var t=localStorage.getItem("plh_theme");if(t!=="dark"&&t!=="light")t="light";document.documentElement.setAttribute("data-theme",t);if(t==="dark")document.documentElement.classList.add("plh-dark");}catch(e){}})();
@@ -4809,8 +4809,8 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
     <script type="module">
         import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js';
         import { getAuth, signInWithCustomToken, signOut } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js';
-        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.492';
-        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.492';
+        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.493';
+        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.493';
         try { window.__PLH_MODULE_OK = true; } catch (e) {}
         /* v478: التعريفات دي بتتقرا من رسم ممكن يحصل أثناء تحميل الموديول نفسه (المراقب بيرسم أول
            قراءة فوراً)، وكانت معرّفة تحت، فكانت بترمي «Cannot access X before initialization»
@@ -5038,7 +5038,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.25.492";
+        const PLH_APP_VERSION = "2026.12.25.493";
 
         /* ===== صور اللاعب والمدرب =====
            الصورة بتتحفظ في مستند اللاعب نفسه (avatar) بحجم صغير جداً، وصورة المدرب
@@ -11646,17 +11646,21 @@ window.renderRRAdmin = renderRRAdmin;
             const played = rows.slice().sort((a, b) => b.played - a.played || b.w - a.w || byName(a, b)).slice(0, 4);
             return { wins, pct, goals, def, played, MINP };
         }
-        /* v492: مكافأة الأسبوع تظهر جنب اسم اللاعب في لوحة «الأفضل» — نفس مصدر النقاط (points_log) */
+        /* v492/493: مكافأة الأسبوع تظهر جنب اسم اللاعب في لوحة «الأفضل» — نفس مصدر النقاط (points_log).
+           بنقرا الصفوف اللي ليها idemKey بيبدأ بـ leaders-W (أو سبب «مكافأة أفضل ٤» في الصفوف القديمة). */
         let plhAwardCache = { at: 0, week: null, map: {} };
         async function plhLoadAwards(force) {
             if (!force && plhAwardCache.week && Date.now() - plhAwardCache.at < 300000) return plhAwardCache;
             try {
-                const snap = await getDocs(query(collection(db, "points_log"), orderBy("createdAt", "desc"), limit(60)));
+                const snap = await getDocs(query(collection(db, "points_log"), orderBy("createdAt", "desc"), limit(80)));
                 const rows = snap.docs.map(d => d.data() || {});
-                const aw = rows.filter(r => r.data && r.data.award === "leaders");
+                const aw = rows.filter(r => /^leaders-W\d+-/.test(String(r.idemKey || "")) || String(r.reason || "").indexOf("مكافأة أفضل ٤") === 0);
                 if (!aw.length) { plhAwardCache = { at: Date.now(), week: null, map: {} }; return plhAwardCache; }
-                const week = aw[0].data.week, map = {};
-                aw.filter(r => r.data.week === week).forEach(r => {
+                const cyc = aw.map(r => { const m = String(r.idemKey || "").match(/leaders-W(\d+)-/); return m ? Number(m[1]) : 0; });
+                const week = Math.max.apply(null, cyc);
+                const map = {};
+                aw.forEach((r, idx) => {
+                    if (cyc[idx] !== week) return;
                     const k = String(r.playerName || "");
                     map[k] = (map[k] || 0) + Number(r.delta || 0);
                 });
@@ -11672,11 +11676,115 @@ window.renderRRAdmin = renderRRAdmin;
                 if (n > 0) {
                     el.textContent = "🏅 +" + (Math.round(n * 100) / 100);
                     el.style.cssText = "font-size:11.5px;color:#fcd34d;font-weight:900;white-space:nowrap;";
-                    el.title = "مكافأة أفضل ٤ — الأسبوع " + (a.week || "");
+                    el.title = "مكافأة أفضل ٤ — الدورة " + (a.week == null ? "" : a.week);
                 }
             });
+            /* v493: قائمة الاستبعاد — المدير بس، وبتتخزن في app_settings/leaders_awards */
+            const host = box.querySelector("#plhAwardsExcl");
+            if (!host) return;
+            const cfg = await plhAwardsCfg();
+            const ex = (cfg.excluded || []).map(x => String(x || "").trim().toLowerCase());
+            host.innerHTML = (playersCache || []).slice().sort((x, y) => String(x.name).localeCompare(String(y.name), "ar"))
+                .map(p => `<label style="display:flex;align-items:center;gap:5px;font-size:12px;background:rgba(255,255,255,.04);padding:4px 8px;border-radius:9px;">
+                    <input type="checkbox" data-excl="${esc(p.id)}" ${ex.indexOf(String(p.name || "").trim().toLowerCase()) >= 0 ? "checked" : ""}>
+                    <span>${esc(p.name || p.id)}</span></label>`).join("");
+            const btn = box.querySelector("#plhAwardsExclSave");
+            if (btn) btn.onclick = async () => {
+                if (!isAdminUser()) return;
+                const names = [...host.querySelectorAll("[data-excl]")].filter(c => c.checked)
+                    .map(c => { const p = (playersCache || []).find(x => x.id === c.getAttribute("data-excl")); return p ? p.name : ""; })
+                    .filter(Boolean);
+                const ok = await plhSaveAwardsCfg({ excluded: names });
+                plhAwardCache = { at: 0, week: null, map: {} };
+                showToast(ok ? (names.length ? `الاستبعاد اتحفظ: ${names.join("، ")}` : "مفيش مستبعدين دلوقتي — الكل بياخد مكافأته.") : "مش قادر أحفظ الاستبعاد", !ok);
+            };
         }
         window.plhPaintAwards = plhPaintAwards;
+        /* v493: مكافآت «الأفضل» كل ٧ أيام — تُحسب من الأرشيف الكامل، بتُدفع مرة واحدة في الدورة،
+           والمستبعدون بيتخطّاهم الترتيب ويكمل اللي بعدهم. الدفع بيمر من adjustPoints بنفس idemKey
+           (leaders-W<cycle>-<board>-<rank>) والفهرس الفريد على points_log.idem_key بيرفض أي تكرار،
+           فإعادة التشغيل في نفس الدورة مش بتدفع تاني. دفعات الأسابيع القديمة مبتتمسحش أبداً. */
+        const PLH_AWARDS_ANCHOR = Date.UTC(2026, 11, 26, 22, 0, 0); /* 2026-12-27 00:00 EET */
+        function plhAwardsCycle(ms) { return Math.floor(((ms || Date.now()) - PLH_AWARDS_ANCHOR) / (7 * 24 * 3600 * 1000)); }
+        async function plhAwardsCfg() {
+            const base = { points: [10, 8, 6, 4], excluded: [], anchor: "2026-12-27", cycleDays: 7 };
+            try {
+                const snap = await getDoc(doc(db, "app_settings", "leaders_awards"));
+                if (snap && snap.exists()) return Object.assign(base, snap.data() || {});
+            } catch (e) { console.warn("awards cfg", e); }
+            return base;
+        }
+        async function plhSaveAwardsCfg(patch) {
+            try {
+                await setDoc(doc(db, "app_settings", "leaders_awards"),
+                    Object.assign({ anchor: "2026-12-27", cycleDays: 7, points: [10, 8, 6, 4] }, patch || {}), { merge: true });
+                return true;
+            } catch (e) { console.warn("awards cfg save", e); return false; }
+        }
+        function plhLeadersFull() {
+            const rows = plhLeadersAgg();
+            if (!rows) return null;
+            const byName = (a, b) => String(a.name).localeCompare(String(b.name), "ar");
+            const MINP = 5;
+            const wins = rows.filter(r => r.played >= MINP).map(r => ({ ...r, pct: r.w / r.played }))
+                .sort((a, b) => b.pct - a.pct || b.w - a.w || a.played - b.played || byName(a, b));
+            const goals = rows.slice().sort((a, b) => b.gf - a.gf || a.played - b.played || byName(a, b));
+            const def = rows.filter(r => r.played >= MINP).map(r => ({ ...r, gapm: r.ga / r.played }))
+                .sort((a, b) => a.gapm - b.gapm || b.played - a.played || byName(a, b));
+            return { wins, goals, def };
+        }
+        function plhAwardsPlan(cfg) {
+            const full = plhLeadersFull();
+            if (!full) return null;
+            const ex = (cfg.excluded || []).map(x => String(x || "").trim().toLowerCase());
+            const eligible = n => ex.indexOf(String(n || "").trim().toLowerCase()) < 0;
+            const pts = (cfg.points && cfg.points.length ? cfg.points : [10, 8, 6, 4]);
+            const out = [];
+            [["wins", "أكثر فوز", full.wins], ["goals", "أكثر أهداف", full.goals], ["defence", "أفضل دفاع", full.def]]
+                .forEach(([board, label, list]) => {
+                    let rank = 0;
+                    for (const r of (list || [])) {
+                        if (rank >= pts.length) break;
+                        if (!eligible(r.name)) continue;   /* مستبعد: مركزه مش بينزل لغيره */
+                        rank++;
+                        out.push({ board, label, rank, name: r.name, delta: Number(pts[rank - 1]) });
+                    }
+                });
+            return out;
+        }
+        async function plhWeeklyAwards(opts) {
+            const dry = !!(opts && opts.dry);
+            const cfg = await plhAwardsCfg();
+            const cycle = plhAwardsCycle();
+            const plan = plhAwardsPlan(cfg);
+            if (!plan) return { ok: false, why: "no-archive", cycle };
+            let paid = false;
+            try {
+                const chk = await getDocs(query(collection(db, "points_log"), where("idemKey", "==", "leaders-W" + cycle + "-wins-1"), limit(1)));
+                paid = !chk.empty;
+            } catch (e) { console.warn("awards check", e); return { ok: false, why: "check-failed", cycle, plan }; }
+            if (paid) return { ok: true, paid: false, why: "already", cycle, plan };
+            if (dry) return { ok: true, paid: false, why: "dry", cycle, plan };
+            let done = 0;
+            for (const a of plan) {
+                const p = (playersCache || []).find(x => String(x.name || "").trim().toLowerCase() === String(a.name).trim().toLowerCase());
+                if (!p) { console.warn("awards: no player", a.name); continue; }
+                const ok = await adjustPoints(p.id, p.name, a.delta, `مكافأة أفضل ٤ — ${a.label} (المركز ${a.rank})`, false, `leaders-W${cycle}-${a.board}-${a.rank}`);
+                if (ok !== false) done++;
+            }
+            if (done) {
+                try {
+                    await announce("points", "🏅 مكافآت الأفضل", "اتوزعت مكافآت أفضل ٤:\n" +
+                        plan.map(a => `• ${a.label} — المركز ${a.rank}: ${a.name} +${a.delta}`).join("\n"));
+                } catch (e) {}
+            }
+            try { plhWatchRefresh("points_log"); plhWatchRefresh("players"); } catch (e) {}
+            return { ok: true, paid: done > 0, cycle, done, plan };
+        }
+        window.plhWeeklyAwards = plhWeeklyAwards;
+        window.plhAwardsPlan = plhAwardsPlan;
+        window.plhAwardsCfg = plhAwardsCfg;
+        window.plhSaveAwardsCfg = plhSaveAwardsCfg;
         function plhLeadersHTML() {
             const t = plhLeadersTop4();
             if (!t) return `<div class="empty">بنحمّل أرشيف المباريات…</div>`;
@@ -11698,7 +11806,13 @@ window.renderRRAdmin = renderRRAdmin;
                 ${card("أكثر أهداف", "⚽", t.goals, r => `${r.gf} هدف في ${r.played}`)}
                 ${card(`أفضل دفاع (${t.MINP}+ ماتش)`, "🧤", t.def, r => `${Math.round(r.gapm * 100) / 100} عليه/ماتش`)}
                 ${card("أكثر لعب", "🎮", t.played, r => `${r.played} ماتش • ${r.w} فوز`)}
-            </div>`;
+            </div>` + ((typeof isAdminUser === "function" && isAdminUser()) ? `
+            <div style="margin-top:10px;background:rgba(11,19,36,.55);border:1px solid var(--border);border-radius:14px;padding:11px;">
+                <div style="font-size:13px;font-weight:900;color:#fcd34d;margin-bottom:4px;">⚙️ استبعاد من مكافآت أفضل ٤</div>
+                <div style="font-size:11.5px;color:var(--muted);margin-bottom:8px;">المستبعد مش بياخد نقاط، واللي بعده بياخد مركزه. التغيير بيسري على الجاي — اللي اتدفع مش بيتغير.</div>
+                <div id="plhAwardsExcl" style="display:flex;flex-wrap:wrap;gap:7px;"></div>
+                <button class="btn btn-ghost btn-sm" id="plhAwardsExclSave" style="margin-top:8px;">حفظ الاستبعاد</button>
+            </div>` : "");
         }
         window.plhLeadersHTML = plhLeadersHTML;
         function renderStats() {
@@ -11711,7 +11825,19 @@ window.renderRRAdmin = renderRRAdmin;
                 compsCache.map(c => `<option value="${c.id}">${isCompSpecial(c) ? "✨ " : "🏆 "}${esc(c.name)}</option>`).join("");
             if ([...filterSel.options].some(o => o.value === prevFilter)) filterSel.value = prevFilter;
 
-            try { const lb = $("plhLeadersBox"); if (lb) { lb.innerHTML = plhLeadersHTML(); plhPaintAwards(lb).catch(() => {}); } } catch (e) { console.warn("leaders", e); }
+            try {
+                const lb = $("plhLeadersBox");
+                if (lb) {
+                    lb.innerHTML = plhLeadersHTML();
+                    plhPaintAwards(lb).catch(() => {});
+                    if (!window.__plhAwardsRan) {
+                        window.__plhAwardsRan = true;
+                        if (typeof isAdminUser === "function" && isAdminUser()) {
+                            setTimeout(() => { plhWeeklyAwards().then(r => console.log("weekly awards", r)).catch(() => {}); }, 1200);
+                        }
+                    }
+                }
+            } catch (e) { console.warn("leaders", e); }
             const validMatches = getValidMatches(), chosen = filterSel.value;
             const filtered = validMatches.filter(m => {
                 if (m.status !== "completed") return false;

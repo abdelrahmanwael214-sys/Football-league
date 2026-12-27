@@ -5,7 +5,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.25.504">
+    <meta name="plh-build" content="2026.12.25.506">
 <script>
 /* الوضع محفوظ على الجهاز وبيتطبّق قبل أول رسم — مفيش وميض أبيض بعد اختياره */
 (function(){try{var t=localStorage.getItem("plh_theme");if(t!=="dark"&&t!=="light")t="light";document.documentElement.setAttribute("data-theme",t);if(t==="dark")document.documentElement.classList.add("plh-dark");}catch(e){}})();
@@ -1046,7 +1046,8 @@ window.plhWaitBridge = function () { return window.plhWaitFor(function () { retu
         /* v469: صف النتيجة لازم يقرأ زي الكارت بالظبط: الفريق الأول (home) على الشمال.
            كان dir="ltr" على العنصر، وقاعدة .score-inputs{direction:rtl} بتغلبه، فالصندوقين
            بيتعكسوا عن الكارت — واللاعب يشوف 1-5 فوق و5-1 تحت. */
-        .score-inputs.score-ltr { direction: ltr; }
+        /* v506: الفريق الأول على اليمين — زي ما النتيجة بتتقرا بالعربي — في الكارت وخانات الإدارة */
+        .score-inputs.score-ltr { direction: rtl; }
         .sc-team { font-size: 10.5px; font-weight: 900; color: #334155; max-width: 76px; overflow: hidden;
                    text-overflow: ellipsis; white-space: nowrap; }
         html[data-theme="dark"] .sc-team { color: #cbd5e1; }
@@ -4829,8 +4830,8 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
     <script type="module">
         import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js';
         import { getAuth, signInWithCustomToken, signOut } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js';
-        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.504';
-        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.504';
+        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.506';
+        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.506';
         try { window.__PLH_MODULE_OK = true; } catch (e) {}
         /* v478: التعريفات دي بتتقرا من رسم ممكن يحصل أثناء تحميل الموديول نفسه (المراقب بيرسم أول
            قراءة فوراً)، وكانت معرّفة تحت، فكانت بترمي «Cannot access X before initialization»
@@ -5058,7 +5059,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.25.504";
+        const PLH_APP_VERSION = "2026.12.25.506";
 
         /* ===== صور اللاعب والمدرب =====
            الصورة بتتحفظ في مستند اللاعب نفسه (avatar) بحجم صغير جداً، وصورة المدرب
@@ -9972,8 +9973,9 @@ window.renderRRAdmin = renderRRAdmin;
 
             if (isDone) {
                 ctx.fillStyle = "#ffffff"; ctx.font = "900 84px Cairo, sans-serif";
-                ctx.fillText(String(m.homeGoals), W / 2 + 72, 526);
-                ctx.fillText(String(m.awayGoals), W / 2 - 72, 526);
+                /* v505: البوستر بقى زي الكارت وزي خانات الإدارة بالظبط — الفريق الأول (home) على الشمال */
+                ctx.fillText(String(m.homeGoals), W / 2 - 72, 526);
+                ctx.fillText(String(m.awayGoals), W / 2 + 72, 526);
                 ctx.fillStyle = "#10b981"; ctx.fillText(":", W / 2, 520);
             } else {
                 ctx.fillStyle = "#38bdf8"; ctx.font = "900 76px Cairo, sans-serif";
@@ -9984,12 +9986,12 @@ window.renderRRAdmin = renderRRAdmin;
             if (isDone && hasPenalties(m)) {
                 const pw = Number(m.penHome) > Number(m.penAway) ? m.homeName : m.awayName;
                 ctx.fillStyle = "#fcd34d"; ctx.font = "800 32px Cairo, sans-serif";
-                ctx.fillText(`🥅 ركلات الترجيح: ${m.awayName} (${m.penAway}) - (${m.penHome}) ${m.homeName} • الفائز: ${pw}`, W / 2, infoY);
+                ctx.fillText(`🥅 ركلات الترجيح: ${m.homeName} (${m.penHome}) - (${m.penAway}) ${m.awayName} • الفائز: ${pw}`, W / 2, infoY);
                 infoY += 48;
             }
             if (isDone && m.htHome !== "" && m.htHome !== undefined && m.htHome !== null) {
                 ctx.fillStyle = "#94a3b8"; ctx.font = "700 28px Cairo, sans-serif";
-                ctx.fillText(`الشوط الأول: ${m.awayName} (${m.htAway}) - (${m.htHome}) ${m.homeName}`, W / 2, infoY);
+                ctx.fillText(`الشوط الأول: ${m.homeName} (${m.htHome}) - (${m.htAway}) ${m.awayName}`, W / 2, infoY);
                 infoY += 44;
             }
             if (!isDone && (m.startTime || m.dateTime)) {
@@ -10561,12 +10563,12 @@ window.renderRRAdmin = renderRRAdmin;
                 if (!isDone) {
                     return `
                         <div class="fx-card">
-                            <div class="fx-line" dir="ltr">
+                            <div class="fx-line" dir="rtl">
                                 <div class="fx-name"><span>${esc(m.homeName)}</span></div>
                                 <div class="fx-score" dir="ltr">-</div>
                                 <div class="fx-name away"><span>${esc(m.awayName)}</span></div>
                             </div>
-                            <div class="fx-who2" dir="ltr">
+                            <div class="fx-who2" dir="rtl">
                                 <div class="fx-avc home"><span class="fx-av">${crestHTML(m.homeName)}</span></div>
                                 <div class="fx-vs2">ضد</div>
                                 <div class="fx-avc away"><span class="fx-av">${crestHTML(m.awayName)}</span></div>
@@ -10638,12 +10640,12 @@ window.renderRRAdmin = renderRRAdmin;
                 } else {
                     return `
                         <div class="fx-card">
-                            <div class="fx-line" dir="ltr">
+                            <div class="fx-line" dir="rtl">
                                 <div class="fx-name"><span>${esc(m.homeName)}</span></div>
-                                <div class="fx-score played" dir="ltr"><span>${m.homeGoals}</span><span style="opacity:.5;">:</span><span>${m.awayGoals}</span></div>
+                                <div class="fx-score played" dir="rtl"><span>${m.homeGoals}</span><span style="opacity:.5;">:</span><span>${m.awayGoals}</span></div>
                                 <div class="fx-name away"><span>${esc(m.awayName)}</span></div>
                             </div>
-                            <div class="fx-who2" dir="ltr">
+                            <div class="fx-who2" dir="rtl">
                                 <div class="fx-avc home"><span class="fx-av">${crestHTML(m.homeName)}</span></div>
                                 <div class="fx-vs2">ضد</div>
                                 <div class="fx-avc away"><span class="fx-av">${crestHTML(m.awayName)}</span></div>

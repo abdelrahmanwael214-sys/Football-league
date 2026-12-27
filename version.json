@@ -1,7 +1,7 @@
 {
-  "version": "2026.12.25.559",
-  "build": "2026.12.25.559",
-  "note": "Build 559: free-pack gifts and trophy awards go through server functions that check the caller, the presence row carries the APK versionCode the app hands over, and plh_incr no longer touches free_packs or trophies.",
-  "built": "2026-12-28T01:18:00Z",
-  "at": "2026-12-28T01:18:00Z"
+  "version": "2026.12.25.560",
+  "build": "2026.12.25.560",
+  "note": "Build 560: the update screen can be dismissed with «بعدين» for that version only, and the APK QR sits under the download button.",
+  "built": "2026-12-28T01:25:00Z",
+  "at": "2026-12-28T01:25:00Z"
 }

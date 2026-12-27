@@ -5,7 +5,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.25.560">
+    <meta name="plh-build" content="2026.12.25.561">
 <script>
 /* الوضع محفوظ على الجهاز وبيتطبّق قبل أول رسم — مفيش وميض أبيض بعد اختياره */
 (function(){try{var t=localStorage.getItem("plh_theme");if(t!=="dark"&&t!=="light")t="light";document.documentElement.setAttribute("data-theme",t);if(t==="dark")document.documentElement.classList.add("plh-dark");}catch(e){}})();
@@ -4841,8 +4841,8 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
     <script type="module">
         import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js';
         import { getAuth, signInWithCustomToken, signOut } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js';
-        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.560';
-        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.560';
+        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.561';
+        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.561';
         try { window.__PLH_MODULE_OK = true; } catch (e) {}
         /* v478: التعريفات دي بتتقرا من رسم ممكن يحصل أثناء تحميل الموديول نفسه (المراقب بيرسم أول
            قراءة فوراً)، وكانت معرّفة تحت، فكانت بترمي «Cannot access X before initialization»
@@ -5070,7 +5070,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.25.560";
+        const PLH_APP_VERSION = "2026.12.25.561";
 
         /* ===== صور اللاعب والمدرب =====
            الصورة بتتحفظ في مستند اللاعب نفسه (avatar) بحجم صغير جداً، وصورة المدرب
@@ -30447,10 +30447,6 @@ Object.assign(window, {
       <div id="plhUpdPageProgTxt" style="font-size:11px;color:#94a3b8;margin-top:6px">بنزّل…</div>
     </div>
     <button id="plhUpdPageBtn" type="button" style="width:100%;border:0;border-radius:14px;padding:14px;font-size:15px;font-weight:900;background:linear-gradient(180deg,#a855f7,#7c3aed);color:#fff;box-shadow:0 10px 26px rgba(124,58,237,.45)">حدّث دلوقتي</button>
-    <div id="plhUpdPageQrWrap" style="display:none;margin-top:14px;padding-top:13px;border-top:1px solid rgba(148,163,184,.18)">
-      <div style="font-size:11.5px;color:#94a3b8;font-weight:800;margin-bottom:9px">أو امسح الكود بكاميرا أي موبايل تاني — بيفتح التنزيل على طول</div>
-      <img id="plhUpdPageQr" alt="QR" width="148" height="148" style="width:148px;height:148px;border-radius:14px;background:#fff;padding:8px;display:block;margin:0 auto">
-    </div>
     <button id="plhUpdPageLater" type="button" style="display:none;width:100%;margin-top:12px;border:1px solid rgba(148,163,184,.28);background:transparent;color:#94a3b8;border-radius:14px;padding:11px;font-size:13px;font-weight:800">بعدين — كمّل في البرنامج</button>
     <div id="plhUpdPageNote" style="font-size:11px;color:#64748b;margin-top:10px;line-height:1.8">الشاشة دي هتفضل لحد ما النسخة تتغير</div>
   </div>
@@ -30691,7 +30687,6 @@ Object.assign(window, {
      غير إن النسخة تتغير فعلاً. زرار التنزيل في حالة الـ APK بينادي الجسر وبعدها بيعرض
      إنه بينزّل — ونسبة التحميل لو التطبيق بيبعتها. */
   window.__plhUpdState = window.__plhUpdState || { build: null, apk: null };
-  var PLH_APK_QR = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAZoAAAGaAQMAAAAMyBcgAAAABlBMVEULEiD///91DATCAAACZElEQVR42u1cQXLEIAzzNA/Ik/g6T8oDMkMTjC1I99LeGokDk8JyIaotyRBrv2/VtEiLtIho0WGjFR877+ctnvarK8fW4kfXRP2yPzQt+h+LbkRsjoQLEWfAoo8dMVv3PhsTQsT7EdH/969Q0ANFjwwJECCizwoRXIhAckB4SIAIEaSI2IM9gDj0nwgRhDzCicPdXQnDKWcfqx0v4hE0iEitcUSg+NRJa9AgAs3jQdDLkjr0ZpazZNXuMfCI4UcEhVgURmcZsCyEiPdnjUegCF8qGEXNQOGddo8AEWCR/Z1bqA6PG84sExvaPQatEa/bn/bWwDKQOqQ1eJil54qRF3p4CD4ZHBOwECLejoj+9k+XGVEAu1+8WYwd4hFkiABTCF0xXIiJaJqZeAST+tymiucwq8EjVmdCiHi/1phth1QYpa2qw6seQgST1nCmgBMzbbYra7JNIYJBa4SkiCeMLYFCWoMpayzG5TYhYuBAfgST1sgSJypdizkVVEN1DRr1OVlS8/FbnwDVUO2Ti0dE6sBE1ENjTH4Eix+RR6WWGjgsTJMfwcUsXXOW9uEE9lTXkB/B5EfArsw0UbLgIR7BmDW2xEGL81IpQf1PlMC0e++PERX5wwIbFlc1xliaEkIEQ9aIUADHerq3gyY/gkd9tob8MeqhCYtRGTXxCBqt8WAKltdAw7jEpQ1lDZas0dKUsLkKWo757IxiBI3WwKGpavh4wINHKEYwIgLqE6rjRzFMu0eDCJsOSaDDcQmpTzIe0Vb2MEUGM4gQIYJHa2S5a3wtYI0buq/B50fou25apEVa9Fj0DWODHYYSprW3AAAAAElFTkSuQmCC";
   window.plhShowUpdPage = function (o) {
     try {
       if (!o || !o.kind) return;
@@ -30727,11 +30722,7 @@ Object.assign(window, {
         };
       }
       if (useApk) {
-        var qrWrap = document.getElementById("plhUpdPageQrWrap");
-        var qrImg = document.getElementById("plhUpdPageQr");
         var laterBtn = document.getElementById("plhUpdPageLater");
-        if (qrImg) { qrImg.src = PLH_APK_QR; }
-        if (qrWrap) qrWrap.style.display = "block";
         if (laterBtn) {
           laterBtn.style.display = "block";
           laterBtn.onclick = function () {
@@ -30740,7 +30731,6 @@ Object.assign(window, {
           };
         }
       } else {
-        var qw = document.getElementById("plhUpdPageQrWrap"); if (qw) qw.style.display = "none";
         var lb = document.getElementById("plhUpdPageLater"); if (lb) lb.style.display = "none";
       }
       page.style.display = "flex";

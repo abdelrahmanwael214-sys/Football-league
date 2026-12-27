@@ -1,7 +1,7 @@
 {
-  "version": "2026.12.25.560",
-  "build": "2026.12.25.560",
-  "note": "Build 560: the update screen can be dismissed with «بعدين» for that version only, and the APK QR sits under the download button.",
-  "built": "2026-12-28T01:25:00Z",
-  "at": "2026-12-28T01:25:00Z"
+  "version": "2026.12.25.561",
+  "build": "2026.12.25.561",
+  "note": "Build 561: the update screen carries «بعدين — كمّل في البرنامج», remembered per update version, so no player is trapped on it. No QR.",
+  "built": "2026-12-28T01:25:30Z",
+  "at": "2026-12-28T01:25:30Z"
 }

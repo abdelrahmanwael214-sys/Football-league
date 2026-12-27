@@ -5,7 +5,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.25.514">
+    <meta name="plh-build" content="2026.12.25.515">
 <script>
 /* الوضع محفوظ على الجهاز وبيتطبّق قبل أول رسم — مفيش وميض أبيض بعد اختياره */
 (function(){try{var t=localStorage.getItem("plh_theme");if(t!=="dark"&&t!=="light")t="light";document.documentElement.setAttribute("data-theme",t);if(t==="dark")document.documentElement.classList.add("plh-dark");}catch(e){}})();
@@ -4830,8 +4830,8 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
     <script type="module">
         import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js';
         import { getAuth, signInWithCustomToken, signOut } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js';
-        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.514';
-        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.514';
+        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.515';
+        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.515';
         try { window.__PLH_MODULE_OK = true; } catch (e) {}
         /* v478: التعريفات دي بتتقرا من رسم ممكن يحصل أثناء تحميل الموديول نفسه (المراقب بيرسم أول
            قراءة فوراً)، وكانت معرّفة تحت، فكانت بترمي «Cannot access X before initialization»
@@ -5059,7 +5059,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.25.514";
+        const PLH_APP_VERSION = "2026.12.25.515";
 
         /* ===== صور اللاعب والمدرب =====
            الصورة بتتحفظ في مستند اللاعب نفسه (avatar) بحجم صغير جداً، وصورة المدرب
@@ -6471,28 +6471,27 @@ window.plhDebugRole = () => {
         /* زرار «رجوع» ظاهر في كل شاشة غير الرئيسية — نفس شكل زرار الديالوج */
         /* v385: مفيش زرار «رجوع» ظاهر في الشاشات العادية — البوتوم ناف هي المخرج،
            والرجوع في أندرويد شغّال زي ما هو. الزرار باقي بس في الديالوجات والطبقات اللي بتغطي الناف. */
-        /* v508: زر رجوع ظاهر في كل شاشة مش الرئيسية — قبل كده كان فيه زر رجوع الأندرويد بس،
-           ومفيش حاجة على الشاشة ترجّعك للرئيسية. */
+        /* v508/515: زر رجوع ظاهر في كل شاشة مش الرئيسية.
+           v515: الزر بقى جوه الشاشة نفسها (أول عنصر في القسم) مش طاير فوق المحتوى،
+           فمستحيل يقعد فوق اسم أو سطر — بيمشي مع الصفحة زي أي عنصر تاني. */
         window.plhBackPill = (secId) => {
             try {
-                let b = document.getElementById("plhBackPill");
-                const sec = secId || ((document.querySelector(".sec:not(.hidden)") || {}).id) || "homeSec";
-                if (sec === "homeSec") { if (b) b.remove(); return; }
-                if (!b) {
-                    b = document.createElement("button");
-                    b.id = "plhBackPill";
-                    b.type = "button";
-                    b.setAttribute("aria-label", "رجوع للرئيسية");
-                    b.style.cssText = "position:fixed;bottom:88px;left:12px;z-index:9998;display:inline-flex;align-items:center;gap:5px;padding:8px 14px;border-radius:999px;font:800 12.5px Cairo,sans-serif;background:#0f172a;color:#ffffff;border:1px solid rgba(255,255,255,.28);box-shadow:0 10px 24px -12px rgba(0,0,0,.85);cursor:pointer;";
-                    b.onclick = () => {
-                        try {
-                            const h = [...document.querySelectorAll('.nav-tab,.drawer-item')].find(x => x.dataset && x.dataset.sec === 'homeSec');
-                            if (h) h.click();
-                        } catch (e) {}
-                    };
-                    document.body.appendChild(b);
-                }
+                document.querySelectorAll("#plhBackPill").forEach(b => b.remove());
+                const sec = document.getElementById(secId || ((document.querySelector(".sec:not(.hidden)") || {}).id) || "homeSec");
+                if (!sec || sec.id === "homeSec") return;
+                const b = document.createElement("button");
+                b.id = "plhBackPill";
+                b.type = "button";
+                b.setAttribute("aria-label", "رجوع للرئيسية");
                 b.textContent = "✕ رجوع";
+                b.style.cssText = "display:inline-flex;align-items:center;gap:5px;margin:0 0 10px;padding:8px 14px;border-radius:999px;font:800 12.5px Cairo,sans-serif;background:#0f172a;color:#ffffff;border:1px solid rgba(255,255,255,.28);cursor:pointer;";
+                b.onclick = () => {
+                    try {
+                        const h = [...document.querySelectorAll('.nav-tab,.drawer-item')].find(x => x.dataset && x.dataset.sec === 'homeSec');
+                        if (h) h.click();
+                    } catch (e) {}
+                };
+                sec.insertBefore(b, sec.firstChild);
             } catch (e) {}
         };
         /* زر الرجوع في أندرويد: يرجع خطوة جوه التطبيق، وميقفلش غير من الرئيسية */

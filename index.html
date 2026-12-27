@@ -5,7 +5,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.25.525">
+    <meta name="plh-build" content="2026.12.25.526">
 <script>
 /* الوضع محفوظ على الجهاز وبيتطبّق قبل أول رسم — مفيش وميض أبيض بعد اختياره */
 (function(){try{var t=localStorage.getItem("plh_theme");if(t!=="dark"&&t!=="light")t="light";document.documentElement.setAttribute("data-theme",t);if(t==="dark")document.documentElement.classList.add("plh-dark");}catch(e){}})();
@@ -4831,8 +4831,8 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
     <script type="module">
         import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js';
         import { getAuth, signInWithCustomToken, signOut } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js';
-        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.525';
-        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.525';
+        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.526';
+        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.526';
         try { window.__PLH_MODULE_OK = true; } catch (e) {}
         /* v478: التعريفات دي بتتقرا من رسم ممكن يحصل أثناء تحميل الموديول نفسه (المراقب بيرسم أول
            قراءة فوراً)، وكانت معرّفة تحت، فكانت بترمي «Cannot access X before initialization»
@@ -5060,7 +5060,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.25.525";
+        const PLH_APP_VERSION = "2026.12.25.526";
 
         /* ===== صور اللاعب والمدرب =====
            الصورة بتتحفظ في مستند اللاعب نفسه (avatar) بحجم صغير جداً، وصورة المدرب
@@ -24158,10 +24158,23 @@ const QZ_STATIC = [
     { id: "h_103", diff: "hard", q: "إيه اسم اللاعب اللي بيقدر يتكلم مع الحكم باسم الفريق؟", opts: ["الكابتن", "الحارس", "المهاجم", "المدرب"], a: 0, why: "الكابتن." },
 ];
 
+async function qzEnsureFullMatches() {
+    /* v526: كاش الشاشة الحيّة بيقرا ٦٠ صف بس، فأسئلة الأعداد كانت بتطلع ناقصة. بنطلب
+       الأرشيف الكامل ونستناه (بحد ٢.٤ ثانية) قبل ما نولّد البنك وقت سحب الأسئلة. */
+    try {
+        if (window.PLH_ALL_MATCHES && window.PLH_ALL_MATCHES.length) return;
+        if (window.plhLoadAllMatches) window.plhLoadAllMatches();
+        for (let i = 0; i < 20 && !(window.PLH_ALL_MATCHES && window.PLH_ALL_MATCHES.length); i++) {
+            await new Promise(r => setTimeout(r, 120));
+        }
+    } catch (e) { console.warn("quiz full matches", e); }
+}
 function qzBuildBank() {
     const out = [];
     const players = (QB && QB.players) || [];
-    const matches = (QB && QB.matches) || [];
+    const matches = (window.PLH_ALL_MATCHES && window.PLH_ALL_MATCHES.length)
+        ? window.PLH_ALL_MATCHES
+        : ((QB && QB.matches) || []);
     const comps = (QB && QB.comps) || [];
     const names = players.map(p => qzClean(p.name)).filter(Boolean);
     const done = matches.filter(m => m && m.status === "completed" && String(m.compId || "") !== "FRIENDLY");
@@ -24701,6 +24714,7 @@ async function qzStart() {
     /* حد الاختبارات اليومي حسب الخطة — العدّاد في موديول المدرب */
     try {
     /* البنك بيتولد من الداتا الحالية قبل ما نختار أسئلة النهاردة */
+    try { await qzEnsureFullMatches(); } catch (e) {}
     try { qzRefreshBank(); } catch (e) {}
     /* ولو الاختيار اللي اتحسب وقت الفتح كان فاضي، بيتحسب تاني بعد توليد البنك */
     if (!qzState.qs || !qzState.qs.length) qzState.qs = qzDailySet(qzState.dayKey, qzState.seen, qzSetSalt(qzState.round || 1), qzState.round || 1);
@@ -24759,6 +24773,7 @@ window.qzProPlay = async () => {
         } catch (e) {}
         return QB.showToast("كويز برو للخطة برو بس", true);
     }
+    try { await qzEnsureFullMatches(); } catch (e) {}
     try { qzRefreshBank(); } catch (e) {}
     const dayKey = qzDayKey();
     const id = `${dayKey}__pro__${me.id}`;

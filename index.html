@@ -5,7 +5,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.25.481">
+    <meta name="plh-build" content="2026.12.25.482">
 <script>
 /* الوضع محفوظ على الجهاز وبيتطبّق قبل أول رسم — مفيش وميض أبيض بعد اختياره */
 (function(){try{var t=localStorage.getItem("plh_theme");if(t!=="dark"&&t!=="light")t="light";document.documentElement.setAttribute("data-theme",t);if(t==="dark")document.documentElement.classList.add("plh-dark");}catch(e){}})();
@@ -4802,8 +4802,8 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
     <script type="module">
         import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js';
         import { getAuth, signInWithCustomToken, signOut } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js';
-        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.481';
-        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.481';
+        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.482';
+        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.482';
         try { window.__PLH_MODULE_OK = true; } catch (e) {}
         /* v478: التعريفات دي بتتقرا من رسم ممكن يحصل أثناء تحميل الموديول نفسه (المراقب بيرسم أول
            قراءة فوراً)، وكانت معرّفة تحت، فكانت بترمي «Cannot access X before initialization»
@@ -5031,7 +5031,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.25.481";
+        const PLH_APP_VERSION = "2026.12.25.482";
 
         /* ===== صور اللاعب والمدرب =====
            الصورة بتتحفظ في مستند اللاعب نفسه (avatar) بحجم صغير جداً، وصورة المدرب
@@ -7663,22 +7663,25 @@ window.plhDebugRole = () => {
             try { starter(); } catch (e) { PLH_LAZY_DONE[key] = false; console.warn("lazy:" + key, e); }
         }
         const PLH_GROWING_LIMIT = 40;
-        const PLH_NOTIF_LIMIT = 10;                                  /* الإشعارات: آخر ١٠ بس — البادج بيتحسب منهم */
+        const PLH_NOTIF_LIMIT = 40;                                  /* v482: آخر ٤٠ — ١٠ كانوا قليلين والبانل كان بيبان فاضي */
 
         plhWatch("notifications", query(collection(db, "notifications"), orderBy("createdAt", "desc"), limit(PLH_NOTIF_LIMIT)), (snap) => {
             notifsCache = snap.docs.map(d => ({ id: d.id, ...d.data() }))
-                /* v418: الإشعار اللي إنت عامل الفعل بتاعه ما يترجعلكش — زي ما الـ APK بيعمل */
-                .filter(n => {
+                /* v482: إشعاراتك انت ما بتتشالش من القايمة — بتتعلم بس (_mine).
+                   قبل كده كانت بتتفلتر من الكاش نفسه، فأدمن بيعمل كل حاجة كان بيشوف «لا توجد إشعارات بعد»
+                   وهو عنده ٨٧٨ إشعار في الجدول. الجرس والبانر بس هما اللي بيتخطوا اللي إنت عامله. */
+                .map(n => {
                     try {
                         const me = (typeof currentUser !== "undefined" && currentUser && currentUser.id) ? String(currentUser.id) : "";
                         const a = String((n && (n.actorId || n.actor_id)) || "");
-                        return !(me && a && a === me);
-                    } catch (e) { return true; }
+                        n._mine = !!(me && a && a === me);
+                    } catch (e) { n._mine = false; }
+                    return n;
                 })
                 .filter(n => !(n && n.archived === true))
                 .sort((a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0));
             if (notifsCache.length) {
-                const newest = notifsCache[0];
+                const newest = notifsCache.find(n => n && !n._mine) || notifsCache[0];
                 if (notifsInitialized && lastSeenNotifId && newest.id !== lastSeenNotifId) showLiveBanner(newest.title, newest.body);
                 lastSeenNotifId = newest.id;
             }
@@ -12556,7 +12559,7 @@ window.renderRRAdmin = renderRRAdmin;
             return (notifsCache || []).filter(n => n && (!n.toId || !currentUser || normId(n.toId) === normId(currentUser.id)));
         }
         function plhUnreadNotifs() {
-            const list = plhMyNotifs();
+            const list = plhMyNotifs().filter(n => !n._mine);
             if (!plhNotifSeenAt) return 0;
             return list.filter(n => plhNotifMs(n) > plhNotifSeenAt && !plhNotifIsRead(n.id)).length;
         }

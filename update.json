@@ -1,8 +1,8 @@
 {
-  "versionCode": 31,
-  "versionName": "2.29",
+  "versionCode": 32,
+  "versionName": "2.30",
   "apkUrl": "https://abdelrahmanwael214-sys.github.io/Football-league/ProLeagueHub.apk",
-  "sha256": "9902ba941345de8ed99f98e343c78c53c396317e44038b8cfe9dc68d09bc1975",
+  "sha256": "e68e2127bcf6d3ec42a5e4128dd2d665e6b765586a877202695ca9029b5e281f",
   "size": 2906656,
-  "note": "نسخة 2.29: التحديث بينزل جوه البرنامج، وإشعارات فايربيز بقت بتسجل نفسها، وأي إشعار فاتك بيظهر لما تفتح البرنامج."
+  "note": "نسخة 2.30: زرار التثبيت بيفتح مثبّت النظام على طول، من غير قائمة «افتح بواسطة»."
 }

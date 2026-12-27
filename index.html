@@ -5,7 +5,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.25.489">
+    <meta name="plh-build" content="2026.12.25.490">
 <script>
 /* الوضع محفوظ على الجهاز وبيتطبّق قبل أول رسم — مفيش وميض أبيض بعد اختياره */
 (function(){try{var t=localStorage.getItem("plh_theme");if(t!=="dark"&&t!=="light")t="light";document.documentElement.setAttribute("data-theme",t);if(t==="dark")document.documentElement.classList.add("plh-dark");}catch(e){}})();
@@ -4809,8 +4809,8 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
     <script type="module">
         import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js';
         import { getAuth, signInWithCustomToken, signOut } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js';
-        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.489';
-        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.489';
+        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.490';
+        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.490';
         try { window.__PLH_MODULE_OK = true; } catch (e) {}
         /* v478: التعريفات دي بتتقرا من رسم ممكن يحصل أثناء تحميل الموديول نفسه (المراقب بيرسم أول
            قراءة فوراً)، وكانت معرّفة تحت، فكانت بترمي «Cannot access X before initialization»
@@ -5038,7 +5038,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.25.489";
+        const PLH_APP_VERSION = "2026.12.25.490";
 
         /* ===== صور اللاعب والمدرب =====
            الصورة بتتحفظ في مستند اللاعب نفسه (avatar) بحجم صغير جداً، وصورة المدرب
@@ -10495,7 +10495,7 @@ window.renderRRAdmin = renderRRAdmin;
                         ${wager > 0 ? `<span class="badge badge-gold">⚔️ تحدي ${wager * 2} نقطة</span>` : ""}
                         ${m.isPeak ? `<span class="badge badge-peak">⭐ ماتش القمة (2x)</span>` : ""}
                         ${isClasicoMatch(m) ? `<span class="badge badge-clasico">🔥 كلاسيكو</span>` : ""}
-                        ${isDone ? (m.isWalkover ? `<span class="badge badge-gold">فوز اعتباري</span>` : hasP ? `<span class="badge badge-gold">ترجيح 🥅</span>` : "") : ""}
+                        ${isDone ? (m.withdrewBy ? `<span class="badge" style="background:#7f1d1d;border-color:#ef4444;color:#fee2e2;">🚪 انسحاب ${esc(m.withdrewBy === "home" ? m.homeName : m.awayName)}</span>` : m.isWalkover ? `<span class="badge badge-gold">فوز اعتباري</span>` : hasP ? `<span class="badge badge-gold">ترجيح 🥅</span>` : "") : ""}
                     </div>`;
 
                 if (!isDone) {
@@ -10554,6 +10554,8 @@ window.renderRRAdmin = renderRRAdmin;
                                             </div>
                                         </div>
                                         <button class="btn btn-emerald btn-sm" onclick="saveMatchScore('${m.id}', false)">اعتماد النتيجة</button>
+                                        <button class="btn btn-ghost btn-sm" style="color:#fca5a5;" onclick="saveWithdrawal('${m.id}','home')">انسحاب ${esc(m.homeName)}</button>
+                                        <button class="btn btn-ghost btn-sm" style="color:#fca5a5;" onclick="saveWithdrawal('${m.id}','away')">انسحاب ${esc(m.awayName)}</button>
                                     </div>
                                     <label class="pen-check-lbl"><input type="checkbox" id="penChk_${m.id}" onchange="togglePenRow('${m.id}', false)"><span>إضافة ركلات الترجيح (عند التعادل) 🥅</span></label>
                                     <div id="penWrap_${m.id}" class="pen-input-box hidden">
@@ -10568,6 +10570,8 @@ window.renderRRAdmin = renderRRAdmin;
                                     <div style="display:flex;gap:6px;flex-wrap:wrap;justify-content:center;">
                                         <button class="btn btn-ghost btn-sm" style="color:#fcd34d;" onclick="saveWalkover('${m.id}','home')">اعتباري ${esc(m.homeName)} (3-0)</button>
                                         <button class="btn btn-ghost btn-sm" style="color:#fcd34d;" onclick="saveWalkover('${m.id}','away')">اعتباري ${esc(m.awayName)} (0-3)</button>
+                                        <button class="btn btn-ghost btn-sm" style="color:#fca5a5;" onclick="saveWithdrawal('${m.id}','home')">انسحاب ${esc(m.homeName)}</button>
+                                        <button class="btn btn-ghost btn-sm" style="color:#fca5a5;" onclick="saveWithdrawal('${m.id}','away')">انسحاب ${esc(m.awayName)}</button>
                                     </div>
                                 </div>` : ""}
                         </div>`;
@@ -10622,9 +10626,11 @@ window.renderRRAdmin = renderRRAdmin;
                                             <span style="font-weight:900;color:var(--muted);">:</span>
                                             <input type="number" id="ehta_${m.id}" class="mini-in ht" min="0" value="${m.htAway ?? ""}" placeholder="ش1">
                                         </div>
-                                        <div style="display:flex;gap:6px;">
+                                        <div style="display:flex;gap:6px;flex-wrap:wrap;">
                                             <button class="btn btn-emerald btn-sm" onclick="saveMatchScore('${m.id}', true)">حفظ</button>
                                             <button class="btn btn-ghost btn-sm" onclick="toggleEdit('${m.id}', false)">إلغاء</button>
+                                            <button class="btn btn-ghost btn-sm" style="color:#fca5a5;" onclick="saveWithdrawal('${m.id}','home')">انسحاب ${esc(m.homeName)}</button>
+                                            <button class="btn btn-ghost btn-sm" style="color:#fca5a5;" onclick="saveWithdrawal('${m.id}','away')">انسحاب ${esc(m.awayName)}</button>
                                         </div>
                                     </div>
                                     <label class="pen-check-lbl"><input type="checkbox" id="epenChk_${m.id}" ${hasP || Number(m.homeGoals) === Number(m.awayGoals) ? "checked" : ""} onchange="togglePenRow('${m.id}', true)"><span>ركلات الترجيح 🥅</span></label>
@@ -10932,6 +10938,36 @@ window.renderRRAdmin = renderRRAdmin;
             await checkAndGrantWinBonus(winner);
             showToast(`تم تسجيل الفوز الاعتباري لـ ${winner}!`);
         };
+
+        /* v490: الانسحاب نتيجة حقيقية. نفس عُرف الفوز الاعتباري في التطبيق (3-0 للطرف التاني،
+           والنتيجة اللي كانت متسجلة بتتشال) — فمفيش عُرف جديد بيتخترع هنا.
+           بتتسجل في withdrewBy: "home" أو "away" عشان تتفرّق عن الفوز الاعتباري وتتعرض «انسحاب». */
+        window.saveWithdrawal = async (matchId, side) => {
+            if (!isAdminUser()) return;
+            const m = matchesCache.find(x => x.id === matchId); if (!m) return;
+            const withdrawer = side === "home" ? m.homeName : m.awayName;
+            const winner = side === "home" ? m.awayName : m.homeName;
+            if (!await plhAsk(`تسجيل انسحاب "${withdrawer}"؟ الفوز لـ "${winner}" 3-0، وبتتحسب ماتش اتلعب للاتنين.`)) return;
+            const hg = side === "home" ? 0 : 3, ag = side === "away" ? 0 : 3;
+            const mkPrevW = { homeGoals: m.homeGoals, awayGoals: m.awayGoals, penHome: m.penHome, penAway: m.penAway, status: m.status };
+            await updateDoc(doc(db, "comp_matches", matchId), {
+                homeGoals: hg, awayGoals: ag, htHome: null, htAway: null, penHome: null, penAway: null,
+                isWalkover: false, withdrewBy: side, status: "completed"
+            });
+            try {
+                if (window.MKT && window.MKT.applyMatchToMatch) {
+                    await window.MKT.applyMatchToMatch({ homeName: m.homeName, awayName: m.awayName, homeGoals: hg, awayGoals: ag, penHome: "", penAway: "", compId: m.compId, prev: mkPrevW });
+                }
+            } catch (e) { console.warn("market result", e); }
+            const cName = m.compId === FRIENDLY_COMP_ID ? "ودية" : (compsCache.find(c => c.id === m.compId)?.name || "");
+            try { await pushNotification("match", `🚪 انسحاب (${cName})`, `${withdrawer} انسحب — الفوز لـ ${winner} 3-0.`); } catch (e) {}
+            await settleBountyAndWager(m, winner, withdrawer);
+            m.status = "completed"; m.homeGoals = hg; m.awayGoals = ag; m.withdrewBy = side; m.isWalkover = false;
+            await settleMatchPredictions(m, hg, ag);
+            await checkAndGrantWinBonus(winner);
+            showToast(`اتسجل انسحاب ${withdrawer} — الفوز لـ ${winner} 3-0`);
+        };
+        window.withdrawMatch = window.saveWithdrawal;
 
         window.delMatch = async (matchId) => {
             if (!isAdminUser() || !await plhAsk("إلغاء هذه المباراة؟ هتتشال من الجداول ويفضل سجلها محفوظ.")) return;

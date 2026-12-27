@@ -5,7 +5,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.25.490">
+    <meta name="plh-build" content="2026.12.25.491">
 <script>
 /* الوضع محفوظ على الجهاز وبيتطبّق قبل أول رسم — مفيش وميض أبيض بعد اختياره */
 (function(){try{var t=localStorage.getItem("plh_theme");if(t!=="dark"&&t!=="light")t="light";document.documentElement.setAttribute("data-theme",t);if(t==="dark")document.documentElement.classList.add("plh-dark");}catch(e){}})();
@@ -4809,8 +4809,8 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
     <script type="module">
         import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js';
         import { getAuth, signInWithCustomToken, signOut } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js';
-        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.490';
-        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.490';
+        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.491';
+        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.491';
         try { window.__PLH_MODULE_OK = true; } catch (e) {}
         /* v478: التعريفات دي بتتقرا من رسم ممكن يحصل أثناء تحميل الموديول نفسه (المراقب بيرسم أول
            قراءة فوراً)، وكانت معرّفة تحت، فكانت بترمي «Cannot access X before initialization»
@@ -5038,7 +5038,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.25.490";
+        const PLH_APP_VERSION = "2026.12.25.491";
 
         /* ===== صور اللاعب والمدرب =====
            الصورة بتتحفظ في مستند اللاعب نفسه (avatar) بحجم صغير جداً، وصورة المدرب
@@ -5840,15 +5840,24 @@ window.plhDebugRole = () => {
 
         function showToast(msg, isErr = false) {
             const t = $("toast");
-            t.textContent = msg;
+            t.textContent = plhIsolateLatin(msg);
             t.className = "toast show" + (isErr ? " err" : "");
             setTimeout(() => t.classList.remove("show"), 3400);
         }
 
+        /* v491: أي اسم لاتيني أو رقم جوه جملة عربي بيتقلب ترتيبه في العرض (bidi).
+           بنحوط كل مقطع لاتيني/رقمي بـ FSI…PDI عشان يفضل زي ما هو جوه الجملة. */
+        function plhIsolateLatin(s) {
+            try {
+                return String(s == null ? "" : s).replace(/[A-Za-z0-9][A-Za-z0-9_.\-\/]*(?:[ \u00A0][A-Za-z0-9][A-Za-z0-9_.\-\/]*)*/g, m => "\u2068" + m + "\u2069");
+            } catch (e) { return s; }
+        }
+        window.plhIsolateLatin = plhIsolateLatin;
+
         function showLiveBanner(title, body) {
             if (!currentUser) return;
-            $("liveBannerTitle").textContent = title || "تحديث جديد";
-            $("liveBannerBody").textContent = body || "";
+            $("liveBannerTitle").textContent = plhIsolateLatin(title || "تحديث جديد");
+            $("liveBannerBody").textContent = plhIsolateLatin(body || "");
             const b = $("liveBanner");
             b.classList.add("show");
             clearTimeout(liveBannerTimer);
@@ -6114,7 +6123,7 @@ window.plhDebugRole = () => {
                 const _actor = (typeof currentUser !== "undefined" && currentUser && currentUser.id) ? String(currentUser.id) : null;
                 /* v404: العمود في الجدول اسمه kind — كان النوع بيتكتب في type بس فالعمود يفضل فاضي
                    وكل إشعار حقيقي ياخد النغمة الافتراضية بدل نغمته */
-                const row = { type, kind: String(type || "") || null, title, body, createdAt: serverTimestamp(), section: secMap[String(type || "")] || null, toId: toId ? String(toId) : null, actorId: _actor, actor_id: _actor };
+                const row = { type, kind: String(type || "") || null, title: plhIsolateLatin(title), body: plhIsolateLatin(body), createdAt: serverTimestamp(), section: secMap[String(type || "")] || null, toId: toId ? String(toId) : null, actorId: _actor, actor_id: _actor };
                 await addDoc(collection(db, "notifications"), row);
             } catch (e) { console.error(e); }
         }

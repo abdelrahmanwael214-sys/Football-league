@@ -5,7 +5,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.25.530">
+    <meta name="plh-build" content="2026.12.25.531">
 <script>
 /* الوضع محفوظ على الجهاز وبيتطبّق قبل أول رسم — مفيش وميض أبيض بعد اختياره */
 (function(){try{var t=localStorage.getItem("plh_theme");if(t!=="dark"&&t!=="light")t="light";document.documentElement.setAttribute("data-theme",t);if(t==="dark")document.documentElement.classList.add("plh-dark");}catch(e){}})();
@@ -4831,8 +4831,8 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
     <script type="module">
         import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js';
         import { getAuth, signInWithCustomToken, signOut } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js';
-        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.530';
-        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.530';
+        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.531';
+        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.531';
         try { window.__PLH_MODULE_OK = true; } catch (e) {}
         /* v478: التعريفات دي بتتقرا من رسم ممكن يحصل أثناء تحميل الموديول نفسه (المراقب بيرسم أول
            قراءة فوراً)، وكانت معرّفة تحت، فكانت بترمي «Cannot access X before initialization»
@@ -5060,7 +5060,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.25.530";
+        const PLH_APP_VERSION = "2026.12.25.531";
 
         /* ===== صور اللاعب والمدرب =====
            الصورة بتتحفظ في مستند اللاعب نفسه (avatar) بحجم صغير جداً، وصورة المدرب
@@ -20421,8 +20421,13 @@ window.plhPgApproveOrder = async (orderId) => {
 <script type="module">
   import { getApps } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js';
   import { getAuth } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js';
+  /* v531: الموديول ده كان بيستورد الشيم من غير نسخة، والتطبيق بيستورده بـ ?v=…
+     فالـ ES module بيتحمّل مرتين: نسخة الشيم هنا من غير إعداد (مفيش url ولا مفتاح)،
+     وكل قراءة/كتابة من لوحة التحكم كانت بتضرب /rest/v1/players على دومين الصفحة
+     نفسه وترجع 404 HTML («non-json»). بنستورد نفس النسخة اللي التطبيق مستوردها. */
+  const PLH_V = (document.querySelector('meta[name="plh-build"]') || {}).content || "";
   const PLH_D2 = (localStorage.getItem("plh_store") || "pg") === "pg"
-      ? await import('./plh-shim.js') : await import('./plh-firestore.js');
+      ? await import('./plh-shim.js?v=' + PLH_V) : await import('./plh-firestore.js?v=' + PLH_V);
   const { getFirestore, doc, getDoc, updateDoc } = PLH_D2;
   const plhRpc = PLH_D2.rpc || null;   /* v521: الموديول ده ما كانش بياخد rpc من الشيم أصلاً */
 

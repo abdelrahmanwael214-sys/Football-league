@@ -5,7 +5,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.25.507">
+    <meta name="plh-build" content="2026.12.25.508">
 <script>
 /* الوضع محفوظ على الجهاز وبيتطبّق قبل أول رسم — مفيش وميض أبيض بعد اختياره */
 (function(){try{var t=localStorage.getItem("plh_theme");if(t!=="dark"&&t!=="light")t="light";document.documentElement.setAttribute("data-theme",t);if(t==="dark")document.documentElement.classList.add("plh-dark");}catch(e){}})();
@@ -4830,8 +4830,8 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
     <script type="module">
         import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js';
         import { getAuth, signInWithCustomToken, signOut } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js';
-        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.507';
-        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.507';
+        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.508';
+        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.508';
         try { window.__PLH_MODULE_OK = true; } catch (e) {}
         /* v478: التعريفات دي بتتقرا من رسم ممكن يحصل أثناء تحميل الموديول نفسه (المراقب بيرسم أول
            قراءة فوراً)، وكانت معرّفة تحت، فكانت بترمي «Cannot access X before initialization»
@@ -5059,7 +5059,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.25.507";
+        const PLH_APP_VERSION = "2026.12.25.508";
 
         /* ===== صور اللاعب والمدرب =====
            الصورة بتتحفظ في مستند اللاعب نفسه (avatar) بحجم صغير جداً، وصورة المدرب
@@ -6466,8 +6466,29 @@ window.plhDebugRole = () => {
         /* زرار «رجوع» ظاهر في كل شاشة غير الرئيسية — نفس شكل زرار الديالوج */
         /* v385: مفيش زرار «رجوع» ظاهر في الشاشات العادية — البوتوم ناف هي المخرج،
            والرجوع في أندرويد شغّال زي ما هو. الزرار باقي بس في الديالوجات والطبقات اللي بتغطي الناف. */
-        window.plhBackPill = () => {
-            try { const b = document.getElementById("plhBackPill"); if (b) b.remove(); } catch (e) {}
+        /* v508: زر رجوع ظاهر في كل شاشة مش الرئيسية — قبل كده كان فيه زر رجوع الأندرويد بس،
+           ومفيش حاجة على الشاشة ترجّعك للرئيسية. */
+        window.plhBackPill = (secId) => {
+            try {
+                let b = document.getElementById("plhBackPill");
+                const sec = secId || ((document.querySelector(".sec:not(.hidden)") || {}).id) || "homeSec";
+                if (sec === "homeSec") { if (b) b.remove(); return; }
+                if (!b) {
+                    b = document.createElement("button");
+                    b.id = "plhBackPill";
+                    b.type = "button";
+                    b.setAttribute("aria-label", "رجوع للرئيسية");
+                    b.style.cssText = "position:fixed;top:72px;left:10px;z-index:9998;display:inline-flex;align-items:center;gap:5px;padding:7px 13px;border-radius:999px;font:800 12px Cairo,sans-serif;background:var(--bg-solid,#0f192c);color:#e2e8f0;border:1px solid var(--border,rgba(255,255,255,.2));box-shadow:0 8px 20px -10px rgba(0,0,0,.7);cursor:pointer;";
+                    b.onclick = () => {
+                        try {
+                            const h = [...document.querySelectorAll('.nav-tab,.drawer-item')].find(x => x.dataset && x.dataset.sec === 'homeSec');
+                            if (h) h.click();
+                        } catch (e) {}
+                    };
+                    document.body.appendChild(b);
+                }
+                b.textContent = "✕ رجوع";
+            } catch (e) {}
         };
         /* زر الرجوع في أندرويد: يرجع خطوة جوه التطبيق، وميقفلش غير من الرئيسية */
         var plhNavStack = [{ sec: "homeSec", comp: null }];

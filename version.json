@@ -1,1 +1,7 @@
-{"version": "2026.12.25.556", "build": "2026.12.25.556", "note": "Build 556: the PRO badge and the name chip read the plan on the player row itself, the same one the limits use, and they refresh whenever the players list updates — a granted plan shows at once and an expired one disappears.", "built": "2026-12-28T01:04:00Z", "at": "2026-12-28T01:04:00Z"}
+{
+  "version": "2026.12.25.557",
+  "build": "2026.12.25.557",
+  "note": "Build 557: the match list no longer throws while repainting — LV_LEAGUE_PLATFORM was a let, so any paint that ran before the module finished threw ReferenceError and the list stayed stale.",
+  "built": "2026-12-28T01:12:00Z",
+  "at": "2026-12-28T01:12:00Z"
+}

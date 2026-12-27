@@ -1,1 +1,1 @@
-{"version": "2026.12.25.529", "build": "2026.12.25.529", "note": "Build 529: the join-accept PIN dialog survives the confirm dialog closing itself (re-opens once if it is wiped), so the accept press completes.", "built": "2026-12-27T21:35:00Z", "at": "2026-12-27T21:35:00Z"}
+{"version": "2026.12.25.530", "build": "2026.12.25.530", "note": "Build 530: the join PIN dialog used a helper that is not in scope in that module (plhAskRaw is not defined); it now escapes with the local esc.", "built": "2026-12-27T21:36:00Z", "at": "2026-12-27T21:36:00Z"}

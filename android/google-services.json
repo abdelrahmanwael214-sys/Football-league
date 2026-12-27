@@ -1,0 +1,30 @@
+{
+  "project_info": {
+    "project_number": "163673463599",
+    "project_id": "fooball-league",
+    "storage_bucket": "fooball-league.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:163673463599:android:077799888ff34a3de01fda",
+        "android_client_info": {
+          "package_name": "com.bedoo.footballleague"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyC2jDghDt65p32tH9BVIDj5O-zuDG0watY"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      },
+      "configuration_version": "1"
+    }
+  ],
+  "configuration_version": "1"
+}

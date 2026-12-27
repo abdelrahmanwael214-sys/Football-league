@@ -5,7 +5,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.25.522">
+    <meta name="plh-build" content="2026.12.25.523">
 <script>
 /* الوضع محفوظ على الجهاز وبيتطبّق قبل أول رسم — مفيش وميض أبيض بعد اختياره */
 (function(){try{var t=localStorage.getItem("plh_theme");if(t!=="dark"&&t!=="light")t="light";document.documentElement.setAttribute("data-theme",t);if(t==="dark")document.documentElement.classList.add("plh-dark");}catch(e){}})();
@@ -4831,8 +4831,8 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
     <script type="module">
         import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js';
         import { getAuth, signInWithCustomToken, signOut } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js';
-        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.522';
-        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.522';
+        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.523';
+        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.523';
         try { window.__PLH_MODULE_OK = true; } catch (e) {}
         /* v478: التعريفات دي بتتقرا من رسم ممكن يحصل أثناء تحميل الموديول نفسه (المراقب بيرسم أول
            قراءة فوراً)، وكانت معرّفة تحت، فكانت بترمي «Cannot access X before initialization»
@@ -5060,7 +5060,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.25.522";
+        const PLH_APP_VERSION = "2026.12.25.523";
 
         /* ===== صور اللاعب والمدرب =====
            الصورة بتتحفظ في مستند اللاعب نفسه (avatar) بحجم صغير جداً، وصورة المدرب
@@ -6708,11 +6708,27 @@ window.plhDebugRole = () => {
             const btn = $("loginBtn"), oldText = btn.textContent; btn.disabled = true; btn.textContent = "بنتحقق من الحساب بأمان...";
             let httpStatus = 0, responseText = "";
             try {
-                const response = await fetch("https://script.google.com/macros/s/AKfycby6lxtb0tiLfw9t5kVf7TZKZ2MYYQsNgENCDZGLf0hVKegxIWzgiwT4D_rUJ6yBCWXt/exec", { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify({ action: "auth_migrate", login: rawName, pin: enteredPin }), cache: "no-store", credentials: "omit" });
+                /* v523: المحاولة الأولى زي ما هي بالاسم اللي كتبه. لو الاسم مش مقبول
+                   (بيطابق أكتر من حساب أو مش موجود بالشكل ده) بنجرب المعرّف الدقيق مرة واحدة.
+                   مفيش حاجة اتشالت من المسار القديم — الفرق إن اللي كان بيقف دلوقتي بيكمّل. */
+                const plhCallAuth = async (loginTry) => {
+                    const r = await fetch("https://script.google.com/macros/s/AKfycby6lxtb0tiLfw9t5kVf7TZKZ2MYYQsNgENCDZGLf0hVKegxIWzgiwT4D_rUJ6yBCWXt/exec", { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify({ action: "auth_migrate", login: loginTry, pin: enteredPin }), cache: "no-store", credentials: "omit" });
+                    const txt = await r.text();
+                    let j = null; try { j = JSON.parse(txt); } catch (_) {}
+                    return { r, txt, j };
+                };
+                let _a = await plhCallAuth(rawName);
+                let response = _a.r, responseText = _a.txt, result = _a.j;
                 httpStatus = response.status;
-                responseText = await response.text();
-                let result = null;
-                try { result = JSON.parse(responseText); } catch (_) {}
+                const _exactId = (typeof normId === "function") ? normId(rawName) : "";
+                if ((!result || result.ok !== true || !result.customToken) && _exactId && _exactId !== rawName) {
+                    const _ambig = /أكثر من حساب|more than one/i.test(String((result && result.error) || responseText || ""));
+                    const _cred = String((result && (result.code || "")) || "") === "BAD_CREDENTIALS";
+                    if (_ambig || _cred) {
+                        const _b = await plhCallAuth(_exactId);
+                        if (_b.j && _b.j.ok === true && _b.j.customToken) { response = _b.r; responseText = _b.txt; result = _b.j; httpStatus = _b.r.status; }
+                    }
+                }
                 if (response.ok && result && result.ok && result.customToken) {
                     const credential = await signInWithCustomToken(auth, result.customToken);
                     const canonicalId = result.playerId || credential.user.uid;
@@ -6739,7 +6755,11 @@ window.plhDebugRole = () => {
                 }
                 const failure = plhClassifyLoginFailure(result && (result.code || result.error), result && result.error || responseText, httpStatus);
                 if (failure.kind === "credentials") {
-                    $("loginErr").textContent = `${failure.message} [${failure.code}]`;
+                    const _h = (typeof normId === "function") ? normId(rawName) : rawName;
+                    const _amb = /أكثر من حساب|more than one/i.test(String(responseText || ""));
+                    $("loginErr").textContent = _amb
+                        ? `الاسم ده بيطابق أكتر من حساب — اكتب المعرّف بالظبط: ${_h}`
+                        : `${failure.message} — جرّب تكتب المعرّف بالظبط: ${_h} [${failure.code}]`;
                     return;
                 }
                 if (failure.kind === "missing") {
@@ -14394,7 +14414,7 @@ window.renderRRAdmin = renderRRAdmin;
                 } catch (e) { console.warn("create player row", e); showToast("الحساب اتعمل بس صف اللاعب ما اتكتبش — قول للتطوير", true); }
                 $("newPlayerName").value = ""; $("newPlayerPts").value = "0"; $("newPlayerPin").value = "";
                 try { plhWatchRefresh("players"); plhWatchRefresh("points_log"); } catch (_) {}
-                showToast(result.duplicate ? `الحساب مسجل بالفعل: ${name}.` : `تم إنشاء حساب "${name}" وحفظ PIN بشكل آمن.`);
+                showToast(result.duplicate ? `الحساب مسجل بالفعل: ${name} — الدخول بالمعرّف: ${pid}` : `تم إنشاء حساب "${name}" وحفظ PIN بشكل آمن — الدخول بالمعرّف: ${pid}`);
             } catch (e) { console.warn("create player", e); showToast("الحساب ما اتعملش، جرّب تاني", true); }
         };
 

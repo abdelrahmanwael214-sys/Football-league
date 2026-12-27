@@ -5,7 +5,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.25.501">
+    <meta name="plh-build" content="2026.12.25.502">
 <script>
 /* الوضع محفوظ على الجهاز وبيتطبّق قبل أول رسم — مفيش وميض أبيض بعد اختياره */
 (function(){try{var t=localStorage.getItem("plh_theme");if(t!=="dark"&&t!=="light")t="light";document.documentElement.setAttribute("data-theme",t);if(t==="dark")document.documentElement.classList.add("plh-dark");}catch(e){}})();
@@ -4829,8 +4829,8 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
     <script type="module">
         import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js';
         import { getAuth, signInWithCustomToken, signOut } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js';
-        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.501';
-        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.501';
+        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.502';
+        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.502';
         try { window.__PLH_MODULE_OK = true; } catch (e) {}
         /* v478: التعريفات دي بتتقرا من رسم ممكن يحصل أثناء تحميل الموديول نفسه (المراقب بيرسم أول
            قراءة فوراً)، وكانت معرّفة تحت، فكانت بترمي «Cannot access X before initialization»
@@ -5058,7 +5058,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.25.501";
+        const PLH_APP_VERSION = "2026.12.25.502";
 
         /* ===== صور اللاعب والمدرب =====
            الصورة بتتحفظ في مستند اللاعب نفسه (avatar) بحجم صغير جداً، وصورة المدرب
@@ -6281,12 +6281,18 @@ window.plhDebugRole = () => {
                 /* ٢) والسيرفر بيأكد في الخلفية */
                 if (PLH_STORE === "pg") {
                     /* نقاط: دالة واحدة على السيرفر */
-                    await PLH_D.rpc("adjust_points", {
+                    const _rpc = await PLH_D.rpc("adjust_points", {
                         p_player_id: pid,
                         p_delta: delta,
                         p_reason: reason || (delta > 0 ? "إضافة نقاط" : "خصم نقاط"),
                         p_idem: idemKey ? String(idemKey) : null
                     });
+                    /* v502: السيرفر ممكن يرد 200 ومعاه خطأ في الجسم — الرد ده كان بيتجاهل،
+                       فالرقم المحلي كان بيتأكد لوحده والسيرفر ما كتبش حاجة */
+                    if (_rpc && typeof _rpc === "object") {
+                        if (_rpc.error) throw new Error(String(_rpc.error));
+                        if (_rpc.ok === false) throw new Error(String(_rpc.code || _rpc.message || "rejected"));
+                    }
                 } else {
                     await updateDoc(doc(db, "players", pid), { points: increment(delta) });
                     try { if (window.mkOnPointsChange) window.mkOnPointsChange(pid, delta, reason); } catch (e) {}
@@ -6304,9 +6310,14 @@ window.plhDebugRole = () => {
                 if (notify && delta > 0) {
                     await announce("points", `💰 نقاط جديدة لـ ${playerName}`, `حصل ${playerName} على +${delta} نقطة • ${reason}`);
                 }
-                /* ٣) الرقم النهائي من القراءة اللي عملناها قبل الكتابة + الفرق — من غير قراءة زيادة */
+                /* ٣) الرقم النهائي من قراءة السيرفر نفسها — مش من حساب محلي (v502) */
                 try {
-                    const serverPts = Math.round((Number(startPts || 0) + Number(delta)) * 100) / 100;
+                    let serverPts = Math.round((Number(startPts || 0) + Number(delta)) * 100) / 100;
+                    try {
+                        const _snap = await getDoc(doc(db, "players", pid));
+                        const _srv = (_snap && _snap.exists()) ? Number((_snap.data() || {}).points) : NaN;
+                        if (Number.isFinite(_srv)) serverPts = Math.round(_srv * 100) / 100;
+                    } catch (_re) { console.warn("points readback", _re); }
                     const pl = (playersCache || []).find(x => x && normId(x.id) === normId(pid));
                     if (pl) pl.points = serverPts;
                     try { plhCacheSet("players", (playersCache || []).map(x => ({ id: x.id, data: x }))); } catch (e) {}

@@ -216,6 +216,19 @@ async function httpRaw(method, path, { body, prefer, retry = true, forceToken = 
   if (!res.ok) {
     let msg = text;
     try { msg = JSON.parse(text).message || text; } catch (e) {}
+    /* v485: رد HTML مش JSON معناه إن الطلب ماراحش لـ PostgREST أصلاً (راوت غلط أو 404 من الاستضافة).
+       التفاصيل التقنية بتتسجل في الكونسول بس، واللي بيوصل الشاشة جملة عربي قصيرة. */
+    const _isHtml = /^\s*<(?:!doctype|html)/i.test(String(text || ''));
+    if (_isHtml) {
+      try { CFG.log('non-JSON response', method, path, res.status, String(text).slice(0, 120)); } catch (e) {}
+      if (retry) {
+        try { await new Promise((r) => setTimeout(r, 400)); } catch (e) {}
+        return httpRaw(method, path, { body, prefer, retry: false, forceToken: true });
+      }
+      const err = new Error('plh-shim ' + method + ' ' + path.split('?')[0] + ': ' + res.status + ' non-json');
+      err.status = res.status; err.nonJson = true;
+      throw err;
+    }
     /* v361: التوكن ساعات بيكو منتهي والسيرفر بيرد «unauthenticated» — بنجدد مرة ونعيد */
     if (retry && /unauthenticated/i.test(String(msg))) {
       try { await CFG.getToken(true); } catch (e) {}

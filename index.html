@@ -5,7 +5,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.25.493">
+    <meta name="plh-build" content="2026.12.25.494">
 <script>
 /* الوضع محفوظ على الجهاز وبيتطبّق قبل أول رسم — مفيش وميض أبيض بعد اختياره */
 (function(){try{var t=localStorage.getItem("plh_theme");if(t!=="dark"&&t!=="light")t="light";document.documentElement.setAttribute("data-theme",t);if(t==="dark")document.documentElement.classList.add("plh-dark");}catch(e){}})();
@@ -140,12 +140,32 @@ window.plhWaitBridge = function () { return window.plhWaitFor(function () { retu
             --gold: #f59e0b;
             --gold-glow: rgba(245, 158, 11, 0.34);
             --red: #ef4444;
+            /* v494: ألوان المعنى — تُعرَّف مرة واحدة وتُستخدم في كل شاشة.
+               الخسارة/الخصم/المرفوض = --neg، الفوز/الزيادة = --pos، المحايد = --neutral */
+            --neg: #dc2626;
+            --neg-strong: #b91c1c;
+            --neg-bg: rgba(220,38,38,.12);
+            --neg-border: rgba(220,38,38,.45);
+            --pos: #047857;
+            --pos-strong: #065f46;
+            --neutral: #475569;
             --purple: #8b5cf6;
             --text: #ffffff;
             --muted: #94a3b8;
             --border: rgba(255, 255, 255, 0.12);
         }
 
+
+        /* v494: في الوضع الداكن الأحمر بيفضل أحمر — بس أفتح شوية عشان يبان على الخلفية الغامقة */
+        html[data-theme="dark"] {
+            --neg: #ff7a7a;
+            --neg-strong: #ff9c9c;
+            --neg-bg: rgba(255,122,122,.16);
+            --neg-border: rgba(255,122,122,.5);
+            --pos: #34d399;
+            --pos-strong: #6ee7b7;
+            --neutral: #94a3b8;
+        }
         /* ===== GLOBAL RESET (FIXED * SELECTOR — STOPS ALL INPUT OVERFLOW) ===== */
         *, *::before, *::after {
             box-sizing: border-box;
@@ -4809,8 +4829,8 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
     <script type="module">
         import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js';
         import { getAuth, signInWithCustomToken, signOut } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js';
-        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.493';
-        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.493';
+        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.494';
+        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.494';
         try { window.__PLH_MODULE_OK = true; } catch (e) {}
         /* v478: التعريفات دي بتتقرا من رسم ممكن يحصل أثناء تحميل الموديول نفسه (المراقب بيرسم أول
            قراءة فوراً)، وكانت معرّفة تحت، فكانت بترمي «Cannot access X before initialization»
@@ -5038,7 +5058,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.25.493";
+        const PLH_APP_VERSION = "2026.12.25.494";
 
         /* ===== صور اللاعب والمدرب =====
            الصورة بتتحفظ في مستند اللاعب نفسه (avatar) بحجم صغير جداً، وصورة المدرب
@@ -12118,7 +12138,7 @@ window.renderRRAdmin = renderRRAdmin;
                 ${customCerts.length ? `<div style="margin-top:11px;display:flex;flex-wrap:wrap;gap:7px;">${customCerts.map(ct => `<button class="btn btn-gold btn-sm" onclick="openCert('${escJs(name)}','دوري المحترفين','${escJs(ct.title || "أفضل لاعب")}')">🏅 شهادة: ${esc(ct.title || "أفضل لاعب")}</button>`).join("")}</div>` : ""}
                 <div class="kpi-grid">
                     <div class="kpi-box"><strong>${done.length}</strong><span>لعب</span></div><div class="kpi-box"><strong style="color:#34d399;">${w}</strong><span>فوز</span></div>
-                    <div class="kpi-box"><strong>${d}</strong><span>تعادل</span></div><div class="kpi-box"><strong style="color:#f87171;">${l}</strong><span>خسارة</span></div>
+                    <div class="kpi-box"><strong>${d}</strong><span>تعادل</span></div><div class="kpi-box"><strong style="color:var(--neg);">${l}</strong><span>خسارة</span></div>
                     <div class="kpi-box"><strong style="color:#34d399;">${gf}</strong><span>له</span></div><div class="kpi-box"><strong style="color:#38bdf8;">${ga}</strong><span>عليه</span></div>
                     <div class="kpi-box"><strong style="color:#fcd34d;">${cs}</strong><span>كلين شيت</span></div>
                 </div>
@@ -30762,7 +30782,7 @@ html[data-theme="dark"] .vg-adm-nm span{color:#a9bad0!important}
 html[data-theme="dark"] #presenceBox .plh-pres-row{background:#182233!important;border:1px solid #2c3a51!important}
 html[data-theme="dark"] #presenceBox .plh-pres-nm b{color:#eaf0f8!important}
 html[data-theme="dark"] #presenceBox .plh-pres-nm span{color:#a9bad0!important}
-html[data-theme="dark"] #presenceBox .plh-pres-tags .badge-red{color:#cbd5e1!important}
+html[data-theme="dark"] #presenceBox .plh-pres-tags .badge-red{color:var(--neg)!important;background:var(--neg-bg)!important;border-color:var(--neg-border)!important}
 html[data-theme="dark"] #presenceBox .plh-pres-tags .badge-gold{color:#a9bad0!important}
 html[data-theme="dark"] #presenceBox .plh-pres-tags .badge-emerald{color:#cbd5e1!important}
 html[data-theme="dark"] .plh-gate-retry{background:rgba(255,255,255,0.022)!important}
@@ -30871,7 +30891,7 @@ html[data-theme="dark"] #profileSec #profileSec > #myProfileEditBox > div.sec-he
 html[data-theme="dark"] #legendsSec #legendsPlayersGrid > div.legend-player-card > div > span.badge.badge-gold{color:#cbd5e1!important}
 html[data-theme="dark"] #legendsSec #legendsFinalsArena > div.final-arena-card > div > span.badge.badge-emerald{color:#a9bad0!important}
 html[data-theme="dark"] #legendsSec #seasonsArchiveList > div.comp-card.seasonal-scope > div.prize-box > strong{color:#a9bad0!important}
-html[data-theme="dark"] #profileSec #memberRecordContent > div.match-card > div.match-top > span.badge.badge-red{color:#e8eef7!important}
+html[data-theme="dark"] #profileSec #memberRecordContent > div.match-card > div.match-top > span.badge.badge-red{color:var(--neg)!important;background:var(--neg-bg)!important;border-color:var(--neg-border)!important}
 html[data-theme="dark"] #profileSec #memberRecordContent > div.match-card > div.match-top > span.badge.badge-gold{color:#cbd5e1!important}
 html[data-theme="dark"] #legendsSec div.panel > #seasonsArchiveList > div.comp-card.seasonal-scope > div.prize-box{color:#a9bad0!important}
 html[data-theme="dark"] #profileSec #memberRecordContent > div.match-card > div.match-top > span.badge.badge-emerald{color:#cbd5e1!important}
@@ -30885,7 +30905,7 @@ html[data-theme="dark"] #notifsSec .notif-card > div > div{color:#a9bad0!importa
 html[data-theme="dark"] #cupModal .badge-purple{color:#cbd5e1!important}
 html[data-theme="dark"] #cupModal .badge-emerald{color:#cbd5e1!important}
 html[data-theme="dark"] #cupModal .badge-gold{color:#cbd5e1!important}
-html[data-theme="dark"] #cupModal .badge-red{color:#e8eef7!important}
+html[data-theme="dark"] #cupModal .badge-red{color:var(--neg)!important;background:var(--neg-bg)!important;border-color:var(--neg-border)!important}
 html[data-theme="dark"] #cupModal .prize-box{color:#cbd5e1!important}
 html[data-theme="dark"] #profileSec .badge-purple,html[data-theme="dark"] #memberRecordPanel .badge-purple{color:#cbd5e1!important}
 html[data-theme="dark"] #profileSec .badge-gold,html[data-theme="dark"] #memberRecordPanel .badge-gold{color:#cbd5e1!important}
@@ -31220,6 +31240,13 @@ html[data-theme="dark"] [style*="background: #fcd34d"]{background:#243146!import
 .plh-nm-line > .clickable-name { flex: 1 1 auto !important; min-width: 0 !important; }
 .plh-nm-line > .title-chip, .plh-nm-line > .bounty-chip, .plh-nm-line > .role-chip { flex: 0 1 auto !important; }
 
+        /* v494: قاعدة الألوان المعنوية — أي خسارة أو سالب أحمر، وأي موجب أخضر، في الوضعين */
+        .badge-red, .plh-neg, .down, .mk-neg, .plh-loss { color: var(--neg) !important; }
+        .badge-red { background: var(--neg-bg) !important; border-color: var(--neg-border) !important; }
+        .up, .plh-pos { color: var(--pos) !important; }
+        .flat, .plh-neutral { color: var(--neutral) !important; }
+        .toast.err { background: var(--neg) !important; color: #fff !important; border-color: var(--neg-strong) !important; }
+        html[data-theme="dark"] .mk-tr-down { color: var(--neg-strong) !important; border-color: var(--neg-border) !important; }
 </style>
 <!-- ===== v308: حفظ أي ملف أو صورة أو فيديو على الموبايل (https حقيقي بدل blob) ===== -->
 <script type="module">

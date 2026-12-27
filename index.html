@@ -5,7 +5,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.25.547">
+    <meta name="plh-build" content="2026.12.25.548">
 <script>
 /* الوضع محفوظ على الجهاز وبيتطبّق قبل أول رسم — مفيش وميض أبيض بعد اختياره */
 (function(){try{var t=localStorage.getItem("plh_theme");if(t!=="dark"&&t!=="light")t="light";document.documentElement.setAttribute("data-theme",t);if(t==="dark")document.documentElement.classList.add("plh-dark");}catch(e){}})();
@@ -4841,8 +4841,8 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
     <script type="module">
         import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js';
         import { getAuth, signInWithCustomToken, signOut } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js';
-        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.547';
-        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.547';
+        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.548';
+        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.548';
         try { window.__PLH_MODULE_OK = true; } catch (e) {}
         /* v478: التعريفات دي بتتقرا من رسم ممكن يحصل أثناء تحميل الموديول نفسه (المراقب بيرسم أول
            قراءة فوراً)، وكانت معرّفة تحت، فكانت بترمي «Cannot access X before initialization»
@@ -5070,7 +5070,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.25.547";
+        const PLH_APP_VERSION = "2026.12.25.548";
 
         /* ===== صور اللاعب والمدرب =====
            الصورة بتتحفظ في مستند اللاعب نفسه (avatar) بحجم صغير جداً، وصورة المدرب
@@ -11948,24 +11948,35 @@ window.renderRRAdmin = renderRRAdmin;
             const dry = !!(opts && opts.dry);
             const cfg = await plhAwardsCfg();
             const cycle = plhAwardsCycle();
+            /* v548: مفتاح إيقاف في الإعدادات — لو كل النقاط صفر أو فيه disabled_by، مفيش دفع ولا إشعار */
+            const _ptsCfg = (cfg.points || []).map(Number);
+            if (cfg.disabled_by || !_ptsCfg.length || _ptsCfg.every(x => !x))
+                return { ok: true, paid: false, why: "disabled", cycle };
             const plan = plhAwardsPlan(cfg);
             if (!plan) return { ok: false, why: "no-archive", cycle };
-            let paid = false;
+            /* v548: الحارس بقى بيقرا دفتر النقاط على السيرفر نفسه (دالة plh_award_state)
+               بدل استعلام على points_log بالـ idemKey اللي كان بيرجع فاضي كل مرة،
+               فالدورة كانت بتتدفع وتتبعت تاني مع كل فتحة صفحة. */
+            let paid = false, priorRows = [];
             try {
-                const chk = await getDocs(query(collection(db, "points_log"), where("idemKey", "==", "leaders-W" + cycle + "-wins-1"), limit(1)));
-                paid = !chk.empty;
+                if (PLH_STORE === "pg" && PLH_D && typeof PLH_D.rpc === "function") {
+                    const st = await PLH_D.rpc("plh_award_state", { p_cycle: cycle });
+                    const stj = Array.isArray(st) ? (st[0] || {}) : (st || {});
+                    if (stj && stj.error) throw new Error(String(stj.error));
+                    const stData = (stj && stj.state) ? stj.state : stj;
+                    paid = Number((stData && stData.n) || 0) > 0;
+                    priorRows = ((stData && stData.rows) || []).filter(r => Number(r.delta || 0) > 0);
+                } else {
+                    const chk = await getDocs(query(collection(db, "points_log"), where("idemKey", "==", "leaders-W" + cycle + "-wins-1"), limit(1)));
+                    paid = !chk.empty;
+                }
             } catch (e) { console.warn("awards check", e); return { ok: false, why: "check-failed", cycle, plan }; }
             if (paid && !(opts && opts.recompute)) return { ok: true, paid: false, why: "already", cycle, plan };
             if (dry) return { ok: true, paid: false, why: "dry", cycle, plan };
             /* v534: إعادة الحساب كانت بتدفع الفايز الجديد وتسيب القديم مدفوع (مفاتيح -superseded).
                دلوقتي أي إعادة حساب بتعكس كل صفوف الدورة الأول (بصفوف تصحيح مسماة)، وبعدها بتدفع
                الخطة الجديدة بمفاتيح دورة تانية، فالسجل بيزيد بالفرق الصح بس ومفيش صف مدفوع مرتين. */
-            let priorRows = [];
             if (paid) {
-                try {
-                    const ps = await getDocs(query(collection(db, "points_log"), orderBy("createdAt", "desc"), limit(200)));
-                    priorRows = ps.docs.map(d => d.data() || {}).filter(r => String(r.idemKey || "").indexOf("leaders-W" + cycle + "-") === 0 && Number(r.delta || 0) > 0);
-                } catch (e) { console.warn("awards prior", e); return { ok: false, why: "prior-read-failed", cycle, plan }; }
                 let rev = 0;
                 for (const r of priorRows) {
                     const okr = await adjustPoints(r.playerId, r.playerName, -Math.abs(Number(r.delta || 0)),
@@ -11984,8 +11995,11 @@ window.renderRRAdmin = renderRRAdmin;
                 if (ok !== false) done++;
             }
             /* v534: إشعار واحد لكل دورة — كان بيتكرر مع كل تشغيل بيدفع (51 إشعار مقابل 15 صف دفع) */
-            if (done && !plhAwardAnnounced.has(cycle)) {
+            let _alreadyAnnounced = false;
+            try { _alreadyAnnounced = localStorage.getItem("plh_awards_announced_c" + cycle) === "1"; } catch (e) {}
+            if (done && !_alreadyAnnounced && !plhAwardAnnounced.has(cycle)) {
                 plhAwardAnnounced.add(cycle);
+                try { localStorage.setItem("plh_awards_announced_c" + cycle, "1"); } catch (e) {}
                 try {
                     await announce("points", "🏅 مكافآت الأفضل", `دورة ${cycle} — اتوزعت مكافآت أفضل ٤:\n` +
                         plan.map(a => `• ${a.label} — المركز ${a.rank}: ${a.name} +${a.delta}`).join("\n"));
@@ -12043,11 +12057,14 @@ window.renderRRAdmin = renderRRAdmin;
                 if (lb) {
                     lb.innerHTML = plhLeadersHTML();
                     plhPaintAwards(lb).catch(() => {});
-                    if (!window.__plhAwardsRan) {
+                    /* v548: البلاغ اللي وصله — «مكافآت بتتدفع كل دقيقتين» — سببه السطر ده:
+                       كل فتحة صفحة كانت بتنادي plhWeeklyAwards تلقائيًا، والحارس اللي بيشوف
+                       «اتدفعت قبل كده؟» كان بيسأل استعلام مابيلاقيش الصفوف، فكل فتحة كانت
+                       بتدوّر الدورة من أول وجديد وتبعت إشعار توزيع جديد. اتشال خالص:
+                       المكافآت مبقتش بتتدفع تلقائيًا من الشاشة؛ بتنادي بإيد من الكونسول
+                       (window.plhWeeklyAwards) وبتعدي على حارس سيرفر حقيقي. */
+                    if (false && !window.__plhAwardsRan) {
                         window.__plhAwardsRan = true;
-                        if (typeof isAdminUser === "function" && isAdminUser()) {
-                            setTimeout(() => { plhWeeklyAwards().then(r => console.log("weekly awards", r)).catch(() => {}); }, 1200);
-                        }
                     }
                 }
             } catch (e) { console.warn("leaders", e); }

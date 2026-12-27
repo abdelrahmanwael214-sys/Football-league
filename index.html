@@ -5,7 +5,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.25.518">
+    <meta name="plh-build" content="2026.12.25.520">
 <script>
 /* الوضع محفوظ على الجهاز وبيتطبّق قبل أول رسم — مفيش وميض أبيض بعد اختياره */
 (function(){try{var t=localStorage.getItem("plh_theme");if(t!=="dark"&&t!=="light")t="light";document.documentElement.setAttribute("data-theme",t);if(t==="dark")document.documentElement.classList.add("plh-dark");}catch(e){}})();
@@ -4831,8 +4831,8 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
     <script type="module">
         import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js';
         import { getAuth, signInWithCustomToken, signOut } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js';
-        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.518';
-        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.518';
+        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.520';
+        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.520';
         try { window.__PLH_MODULE_OK = true; } catch (e) {}
         /* v478: التعريفات دي بتتقرا من رسم ممكن يحصل أثناء تحميل الموديول نفسه (المراقب بيرسم أول
            قراءة فوراً)، وكانت معرّفة تحت، فكانت بترمي «Cannot access X before initialization»
@@ -5060,7 +5060,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.25.518";
+        const PLH_APP_VERSION = "2026.12.25.520";
 
         /* ===== صور اللاعب والمدرب =====
            الصورة بتتحفظ في مستند اللاعب نفسه (avatar) بحجم صغير جداً، وصورة المدرب
@@ -20388,16 +20388,12 @@ window.plhPgApproveOrder = async (orderId) => {
       if (!pid) return notify("اختر العضو أولاً من الأعلى!", true);
       if (!db) return notify("تعذر الاتصال بقاعدة البيانات!", true);
       const val = Math.max(0, parseInt(document.getElementById("adminTrophiesIn").value, 10) || 0);
-      if (PLH_STORE === "pg") {
-        try {
-          await PLH_D.rpc('set_trophy_override', { p_player_id: pid, p_award_id: 'manual', p_count: val });
-          try { window.plhWatchRefresh && window.plhWatchRefresh("players"); } catch (e) {}
-          return notify(`تم تعديل عدد البطولات إلى ${val} 🏆`);
-        } catch (e) { return notify("تعذر تعديل البطولات بأمان.", true); }
-      }
-      /* v517: مفيش وسيط Apps Script في البطولات كمان — الكتابة من الكور مباشرة */
+      /* v519: PLH_STORE و PLH_D مش في سكوب الموديول ده — النداء كان بيرمي
+         «PLH_STORE is not defined» وزر حفظ البطولات مكانش بيعمل حاجة خالص. */
+      const _D = (typeof PLH_D !== "undefined" && PLH_D) || window.PLH_D || null;
+      if (!_D || !_D.rpc) { return notify("مش قادرين نوصل للسيرفر — جرّب تحديث الصفحة.", true); }
       try {
-        await PLH_D.rpc('set_trophy_override', { p_player_id: pid, p_award_id: 'manual', p_count: val });
+        await _D.rpc('set_trophy_override', { p_player_id: pid, p_award_id: 'manual', p_count: val });
         try { await updateDoc(doc(db, "players", pid), { "trophyBonus.manual": val }); } catch (e) {}
         try { window.plhWatchRefresh && window.plhWatchRefresh("players"); } catch (e) {}
         notify(`تم تعديل عدد البطولات إلى ${val} 🏆`);
@@ -25020,6 +25016,10 @@ window.qzResetAll = async () => {
 async function qzHistoryLoad() {
     const me = QB.user;
     if (!me) return [];
+    /* v520: أي محاولة كويز خلصت إجاباتها وفضلت «playing» (قفل التطبيق أو نت وقع
+       قبل ما السيرفر يأكد) بتتقفل هنا وتتحسب مرة واحدة، وبتظهر في سجله.
+       ده اللي كان مخلي نتايج حمزه مش بتيجي. */
+    try { await QB.rpc('heal_my_quiz', {}); } catch (e) { console.warn('quiz heal', e); }
     const isAdm = String((me && me.role) || "") === "admin";
     try {
         const col = QB.collection(QB.db, "quiz_attempts");
@@ -26648,6 +26648,9 @@ Object.assign(window, {
     render();
   }
   const COACH_PROXY_URL = "https://script.google.com/macros/s/AKfycby6lxtb0tiLfw9t5kVf7TZKZ2MYYQsNgENCDZGLf0hVKegxIWzgiwT4D_rUJ6yBCWXt/exec";
+  /* v519: السؤال والصوت بقوا على دالة السيرفر في المشروع، والمفتاح عندها مش في الصفحة.
+     الوسيط القديم لسه شغال لحاجتين تانيين (تغيير الـPIN وأوامر المدير) لحد ما يتحولوا. */
+  const COACH_FN_URL = "https://lylsfapnusmsdlguoosd.supabase.co/functions/v1/coach";
   /* صورة كاملة لبيانات التطبيق — كلها من الذاكرة، من غير أي قراءة فايرستور */
   function leagueSnapshot() {
     const L = [];
@@ -26816,7 +26819,7 @@ Object.assign(window, {
       if (!user) { await new Promise(r => setTimeout(r, 1200)); user = auth.currentUser; }
       if (!user) { const _e = new Error("سجّل الدخول الأول."); _e.noSession = true; throw _e; }
       const idToken = await user.getIdToken();
-      const r = await fetch(COACH_PROXY_URL, {
+      const r = await fetch(COACH_FN_URL, {
         method: "POST",
         headers: { "Content-Type": "text/plain;charset=utf-8" },
         body: JSON.stringify({ action: "ask", question: question, context: context || "", playerId: C.pid || "", idToken, mode: mode || "fast", imageDoc: imageDoc || "", requestId: requestId || "", imagePlayerId: (imgOwner && imgOwner.id) || "", imagePlayerName: (imgOwner && imgOwner.name) || "" }),
@@ -27242,7 +27245,7 @@ Object.assign(window, {
       if (!user) { await new Promise(r => setTimeout(r, 1200)); user = auth.currentUser; }
       if (!user) { const _e = new Error("سجّل الدخول الأول."); _e.noSession = true; throw _e; }
       const idToken = await user.getIdToken();
-      const r = await fetch(COACH_PROXY_URL, { method:"POST", headers:{"Content-Type":"text/plain;charset=utf-8"},
+      const r = await fetch(COACH_FN_URL, { method:"POST", headers:{"Content-Type":"text/plain;charset=utf-8"},
         body:JSON.stringify({action:"tts", playerId:C.pid||"", idToken, text:String(txt||""), voice:"Charon"}),
         cache:"no-store", credentials:"omit" });
       const data = await r.json();

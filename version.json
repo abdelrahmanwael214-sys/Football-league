@@ -1,1 +1,1 @@
-{"version": "2026.12.25.520", "build": "2026.12.25.520", "note": "Build 520: a quiz that finished but never reached the server now closes itself and pays once, and the coach's questions go to the project's own server function. Trophy save fixed.", "built": "2026-12-27T19:30:00Z", "at": "2026-12-27T19:30:00Z"}
+{"version": "2026.12.25.521", "build": "2026.12.25.521", "note": "Build 521: the trophy save button now has the server handle it needs and writes again.", "built": "2026-12-27T19:33:00Z", "at": "2026-12-27T19:33:00Z"}

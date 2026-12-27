@@ -5,7 +5,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.25.537">
+    <meta name="plh-build" content="2026.12.25.539">
 <script>
 /* الوضع محفوظ على الجهاز وبيتطبّق قبل أول رسم — مفيش وميض أبيض بعد اختياره */
 (function(){try{var t=localStorage.getItem("plh_theme");if(t!=="dark"&&t!=="light")t="light";document.documentElement.setAttribute("data-theme",t);if(t==="dark")document.documentElement.classList.add("plh-dark");}catch(e){}})();
@@ -4831,8 +4831,8 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
     <script type="module">
         import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js';
         import { getAuth, signInWithCustomToken, signOut } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js';
-        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.537';
-        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.537';
+        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.539';
+        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.539';
         try { window.__PLH_MODULE_OK = true; } catch (e) {}
         /* v478: التعريفات دي بتتقرا من رسم ممكن يحصل أثناء تحميل الموديول نفسه (المراقب بيرسم أول
            قراءة فوراً)، وكانت معرّفة تحت، فكانت بترمي «Cannot access X before initialization»
@@ -5060,7 +5060,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.25.537";
+        const PLH_APP_VERSION = "2026.12.25.539";
 
         /* ===== صور اللاعب والمدرب =====
            الصورة بتتحفظ في مستند اللاعب نفسه (avatar) بحجم صغير جداً، وصورة المدرب
@@ -20250,6 +20250,7 @@ async function plhPgError(e) {
     try { console.warn("[plh] operation failed:", m); } catch (e) {}
     return "مش قادر أوصل للبيانات، جرب تاني";
 }
+window.plhPgError = plhPgError;   /* v538: موديول الكويز بينده منه */
 /* v336: الكشف بيظهر في نص الشاشة لكل فتحة — الكارت اللي طلع فعلًا، مش معاينة ولا توست */
 function plhPackShowReveal(packId, r) {
     try {
@@ -24586,10 +24587,12 @@ function qzShuffleOpts(q, salt) {
 }
 /* كل يوم: 5 سهل + 5 متوسط + 5 صعب، مرتبين من السهل للصعب.
    300 سؤال ÷ 15 = 20 يوم بالظبط من غير تكرار، وبعد كده الدورة تبدأ من الأول. */
-function qzDailySet(dayKey, seenSet, salt, round) {
+function qzDailySet(dayKey, seenSet, salt, round, count) {
+    /* v539: العدد بقى باراميتر — كويز اليوم 20 وكويز برو 10، كل واحد مستقل */
+    const N = (Number(count) > 0) ? Number(count) : QZ.PER_DAY;
     const buckets = qzByDiff(salt);
-    const per = Math.floor(QZ.PER_DAY / 3);
-    const extra = QZ.PER_DAY - per * 3;
+    const per = Math.floor(N / 3);
+    const extra = N - per * 3;
     const d = Number(dayKey) || 0;
     const r = Math.max(1, Number(round) || 1);
     const picks = [];
@@ -24599,15 +24602,15 @@ function qzDailySet(dayKey, seenSet, salt, round) {
         /* v361: نافذة جديدة كل جولة — الجولة ١ بتاخد أول take، الجولة ٢ اللي بعدهم،
            وكل يوم بيزحف النافذة كلها بـ PER_DAY. قبل كده الجولة التانية كانت بتعيد
            ترتيب نفس العشرين سؤال بدل ما تاخد أسئلة جديدة. */
-        const start = ((d * QZ.PER_DAY) + (r - 1) * QZ.PER_DAY) % list.length;
+        const start = ((d * N) + (r - 1) * N) % list.length;
         const take = per + (ki === 2 ? extra : 0);
         for (let i = 0; i < take && i < list.length; i++) picks.push(list[(start + i) % list.length]);
     });
     /* لو مستوى معين ناقص في البيانات، بنكمّل من باقي البنك — 15 سؤال من داتا حقيقية أهم من التقسيمة */
-    if (picks.length < QZ.PER_DAY) {
+    if (picks.length < N) {
         const _usedIds = new Set(picks.map(q => q.id));
         for (const q of QUIZ_BANK) {
-            if (picks.length >= QZ.PER_DAY) break;
+            if (picks.length >= N) break;
             if (!q || _usedIds.has(q.id)) continue;
             picks.push(q); _usedIds.add(q.id);
         }
@@ -24762,7 +24765,7 @@ async function qzLoad() {
     }
     /* أسئلة الكويز الحالي: كل رقم كويز بياخد ترتيب مختلف من البنك */
     if (!qzState.qs || !qzState.qs.length) {
-        try { qzState.qs = qzDailySet(qzState.dayKey, qzState.seen, qzSetSalt(qzState.round), qzState.round); } catch (e) { qzState.qs = []; }
+        try { qzState.qs = qzDailySet(qzState.dayKey, qzState.seen, qzSetSalt(qzState.round), qzState.round, qzProCount()); } catch (e) { qzState.qs = []; }
     }
     if (qzState.attempt && qzState.attempt.status === "done") {
         qzState.phase = "done"; qzState.score = Number(qzState.attempt.score || 0); qzState.histOpen = true;
@@ -24891,7 +24894,7 @@ window.qzProPlay = async () => {
     let seen = new Set();
     try { seen = await qzSeenLoad(me.id); } catch (e) {}
     let qs = [];
-    try { qs = qzDailySet(dayKey, seen, qzHash("pro|r1") % 997, 1); } catch (e) { qs = []; }
+    try { qs = qzDailySet(dayKey, seen, qzHash("pro|r1") % 997, 1, qzProCount()); } catch (e) { qs = []; }
     if (!qs.length) return QB.showToast("الأسئلة لسه بتتحمّل — جرّب بعد لحظة", true);
     qzState.dayKey = dayKey; qzState.round = 1; qzState.qs = qs;
     qzState.idx = 0; qzState.score = 0; qzState.picked = null; qzState.phase = "question";
@@ -25078,10 +25081,12 @@ async function qzFinish() {
     const pts = qzBand(score);
     qzState.phase = "done"; qzState.score = score;
     qzRender();
-    if (PLH_STORE === "pg") {
+    /* v538: PLH_STORE مش في سكوب موديول الكويز — كان بيرمي ReferenceError هنا بالظبط،
+       فمسار الإنهاء ما كانش بيوصل للسيرفر والنقاط ما بتتسجلش. */
+    if (window.PLH_STORE_MODE === "pg") {
         let _ok = false;
         try { const _r = await window.plhPgQuizFinish(); _ok = !!_r; }
-        catch (e) { console.warn("quiz finish pg", e); try { showToast(await plhPgError(e), true); } catch (_) {} }
+        catch (e) { console.warn("quiz finish pg", e); try { QB.showToast(window.plhPgError ? await window.plhPgError(e) : String((e && e.message) || e), true); } catch (_) {} }
         /* v361: المحاولة ما بتتقفلش محليًا غير لما السيرفر يأكد — وإلا كانت بتظهر «اتحسبت» وهي مش محسوبة */
         if (_ok) qzState.attempt.status = "done";
         qzState.histOpen = true;
@@ -25257,7 +25262,7 @@ function qzProCount() {
         const v = (window.PLH_SETTINGS && window.PLH_SETTINGS.quiz && Number(window.PLH_SETTINGS.quiz.proCount));
         if (Number.isFinite(v) && v > 0) return Number(v);
     } catch (e) {}
-    return null;   /* مش متحدد في الإعدادات — بنقولها صريحة بدل ما نفترض */
+    return 10;   /* v539: الرقم اللي وافق عليه صاحب التطبيق — ويتغير من الإعدادات من غير نشر */
 }
 function qzCardStatus(row, count) {
     if (!row) return { txt: "لسه ما بدأتش", done: false };
@@ -25265,6 +25270,12 @@ function qzCardStatus(row, count) {
     if (st === "done") return { txt: `خلصت — ${Number(row.score || 0)}/${count || Number(row.total || 0) || "—"}${row.points != null ? ` • +${Number(row.points || 0)} نقطة` : ""}`, done: true };
     if (st === "playing") return { txt: "محاولة مفتوحة — كمّلها", done: false };
     return { txt: "لسه ما بدأتش", done: false };
+}
+function qzProScaleText() {
+    /* v539: مقياس برو ضعف اليومي (حتى +12 مقابل +6)، ومقروء من app_settings/quiz_cfg على السيرفر */
+    const bands = (window.PLH_SETTINGS && window.PLH_SETTINGS.quiz && Array.isArray(window.PLH_SETTINGS.quiz.proBands))
+        ? window.PLH_SETTINGS.quiz.proBands : [[7,12],[5,8],[4,6],[2,4],[1,2],[0,0]];
+    return bands.map(b => `${b[0]}+ = ${b[1]}`).join(" • ");
 }
 function qzProCardHTML() {
     const cnt = qzProCount();
@@ -25274,6 +25285,7 @@ function qzProCardHTML() {
         <div class="qz-h">⭐ كويز برو</div>
         <div class="qz-rows">
             <div class="qz-row"><span>عدد الأسئلة</span><b>${cnt != null ? cnt : "لسه مش متحدد"}</b></div>
+            <div class="qz-row"><span>النقاط</span><b>${qzProScaleText()}</b></div>
             <div class="qz-row"><span>الحالة</span><b>${qzEsc(st.txt)}</b></div>
             <div class="qz-row"><span>الفتح</span><b>${pro ? "مفتوح لخطتك" : "بيتفتح مع برو"}</b></div>
         </div>

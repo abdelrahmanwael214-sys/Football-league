@@ -5,7 +5,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.25.544">
+    <meta name="plh-build" content="2026.12.25.545">
 <script>
 /* الوضع محفوظ على الجهاز وبيتطبّق قبل أول رسم — مفيش وميض أبيض بعد اختياره */
 (function(){try{var t=localStorage.getItem("plh_theme");if(t!=="dark"&&t!=="light")t="light";document.documentElement.setAttribute("data-theme",t);if(t==="dark")document.documentElement.classList.add("plh-dark");}catch(e){}})();
@@ -4841,8 +4841,8 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
     <script type="module">
         import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js';
         import { getAuth, signInWithCustomToken, signOut } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js';
-        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.544';
-        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.544';
+        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.545';
+        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.545';
         try { window.__PLH_MODULE_OK = true; } catch (e) {}
         /* v478: التعريفات دي بتتقرا من رسم ممكن يحصل أثناء تحميل الموديول نفسه (المراقب بيرسم أول
            قراءة فوراً)، وكانت معرّفة تحت، فكانت بترمي «Cannot access X before initialization»
@@ -5070,7 +5070,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.25.544";
+        const PLH_APP_VERSION = "2026.12.25.545";
 
         /* ===== صور اللاعب والمدرب =====
            الصورة بتتحفظ في مستند اللاعب نفسه (avatar) بحجم صغير جداً، وصورة المدرب
@@ -10273,15 +10273,16 @@ window.renderRRAdmin = renderRRAdmin;
         window.plhLiveIsHost = plhLiveIsHost;
         function plhLiveCanSet(m) {
             if (!currentUser) return false;
+            /* v545: البث لحسابين بس — المدير، وحمزة. مفيش أي خطة أو اشتراك بيفتح البث،
+               ومفيش لاعب برو بيشوف زرار البث. ده نفس قيد السيرفر (plh_stream_gate). */
             try { if (isAdminUser()) return true; } catch (e) {}
-            /* v444: البث للبرو بس (كلامه 26 ديسمبر 9:00) — مش أي لاعب */
-            try { if (window.plhProActive && window.plhProActive()) return true; } catch (e) {}
+            try { if (plhLiveIsHost()) return true; } catch (e) {}
             return false;
         }
         window.plhLiveCanSet = plhLiveCanSet;
         window.plhLiveSet = async (id, on) => {
             const _m = (typeof matchesCache !== "undefined" ? matchesCache : []).find(x => x && x.id === id);
-            if (!plhLiveCanSet(_m)) return showToast("غرفة البث للاعبين اللي في الماتش أو المدير", true);
+            if (!plhLiveCanSet(_m)) return showToast("البث مفتوح لحسابين بس — مش متاح لخطتك ولا لاشتراك برو", true);
             const _mObj = (typeof matchesCache !== "undefined" ? matchesCache : []).find(x => x && x.id === id);
             const ch = plhLiveChannel(_mObj);
             const title = String((_mObj && _mObj.liveTitle) || "").trim();

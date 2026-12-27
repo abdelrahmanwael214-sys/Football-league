@@ -5,7 +5,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.25.532">
+    <meta name="plh-build" content="2026.12.25.533">
 <script>
 /* الوضع محفوظ على الجهاز وبيتطبّق قبل أول رسم — مفيش وميض أبيض بعد اختياره */
 (function(){try{var t=localStorage.getItem("plh_theme");if(t!=="dark"&&t!=="light")t="light";document.documentElement.setAttribute("data-theme",t);if(t==="dark")document.documentElement.classList.add("plh-dark");}catch(e){}})();
@@ -4831,8 +4831,8 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
     <script type="module">
         import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js';
         import { getAuth, signInWithCustomToken, signOut } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js';
-        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.532';
-        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.532';
+        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.533';
+        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.533';
         try { window.__PLH_MODULE_OK = true; } catch (e) {}
         /* v478: التعريفات دي بتتقرا من رسم ممكن يحصل أثناء تحميل الموديول نفسه (المراقب بيرسم أول
            قراءة فوراً)، وكانت معرّفة تحت، فكانت بترمي «Cannot access X before initialization»
@@ -5060,7 +5060,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.25.532";
+        const PLH_APP_VERSION = "2026.12.25.533";
 
         /* ===== صور اللاعب والمدرب =====
            الصورة بتتحفظ في مستند اللاعب نفسه (avatar) بحجم صغير جداً، وصورة المدرب
@@ -8598,13 +8598,18 @@ window.plhDebugRole = () => {
                     + '<span>كسبوا من برو</span>'
                     + '<span class="plh-pw-c">' + list.length + ' فوز</span></div>'
                     + show.map(r => '<button class="plh-pw-row" type="button" onclick="plhProWinOpen(\'' + escJs(String(r.packName)) + '\')">'
-                        + '<span class="plh-pw-n">' + esc(String(r.playerName)) + '</span>'
-                        + '<span class="plh-pw-w">' + esc(String(r.rewardLabel)) + '</span>'
-                        + '<span class="plh-pw-where">' + esc(String(r.packName)) + '</span>'
+                        /* v533: السطر كان 3 أجزاء منفصلة، والاتيني (اسم اللاعب و«pro») بيكسر اتجاه
+                           الجملة فتتقرا مقلوبة («42 نقطه ذهبية Abdelrahman باكدج pro»). بقى جملة
+                           واحدة بترتيب طبيعي، وكل مقطع لاتيني معزول بـ U+2068/U+2069. */
+                        + '<span class="plh-pw-n">' + esc(plhIsoW(String(r.playerName)) + ' كسب ' + plhIsoW(String(r.rewardLabel)) + ' من ' + plhIsoW(String(r.packName))) + '</span>'
                         + '</button>').join("")
                     + (list.length > show.length ? '<div class="plh-pw-more">و ' + (list.length - show.length) + ' فوز تاني محفوظين في السجل</div>' : "")
                     + '</div>';
             });
+        }
+        function plhIsoW(v) {
+            try { return (typeof window.plhIsolateLatin === "function") ? window.plhIsolateLatin(String(v == null ? "" : v)) : String(v == null ? "" : v); }
+            catch (e) { return String(v == null ? "" : v); }
         }
         function renderHome() {
             try { plhProWinsRender(); } catch (e) {}

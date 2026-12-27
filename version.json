@@ -1,1 +1,1 @@
-{"version": "2026.12.25.528", "build": "2026.12.25.528", "note": "Build 528: accepting a join request asks for the new player PIN in one dialog (the nested prompt closed itself instantly), then creates the account and registers the PIN.", "built": "2026-12-27T21:34:00Z", "at": "2026-12-27T21:34:00Z"}
+{"version": "2026.12.25.529", "build": "2026.12.25.529", "note": "Build 529: the join-accept PIN dialog survives the confirm dialog closing itself (re-opens once if it is wiped), so the accept press completes.", "built": "2026-12-27T21:35:00Z", "at": "2026-12-27T21:35:00Z"}

@@ -5,7 +5,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.25.528">
+    <meta name="plh-build" content="2026.12.25.529">
 <script>
 /* الوضع محفوظ على الجهاز وبيتطبّق قبل أول رسم — مفيش وميض أبيض بعد اختياره */
 (function(){try{var t=localStorage.getItem("plh_theme");if(t!=="dark"&&t!=="light")t="light";document.documentElement.setAttribute("data-theme",t);if(t==="dark")document.documentElement.classList.add("plh-dark");}catch(e){}})();
@@ -4831,8 +4831,8 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
     <script type="module">
         import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js';
         import { getAuth, signInWithCustomToken, signOut } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js';
-        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.528';
-        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.528';
+        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.529';
+        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.529';
         try { window.__PLH_MODULE_OK = true; } catch (e) {}
         /* v478: التعريفات دي بتتقرا من رسم ممكن يحصل أثناء تحميل الموديول نفسه (المراقب بيرسم أول
            قراءة فوراً)، وكانت معرّفة تحت، فكانت بترمي «Cannot access X before initialization»
@@ -5060,7 +5060,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.25.528";
+        const PLH_APP_VERSION = "2026.12.25.529";
 
         /* ===== صور اللاعب والمدرب =====
            الصورة بتتحفظ في مستند اللاعب نفسه (avatar) بحجم صغير جداً، وصورة المدرب
@@ -13077,17 +13077,20 @@ window.renderRRAdmin = renderRRAdmin;
             return new Promise((resolve) => {
                 let done = false;
                 const fin = (v) => { if (done) return; done = true; try { mkDialogClose(); } catch (e) {} resolve(v); };
-                try {
-                    mkDialog(`<div class="mk-dlg-h">PIN اللاعب الجديد</div>
+                const html = `<div class="mk-dlg-h">PIN اللاعب الجديد</div>
                       <div class="mk-prev" style="font-size:12.5px;color:#cbd5e1;text-align:center;line-height:1.7">اكتب رمز دخول للاعب "${plhAskRaw(name)}" — من 4 لـ 6 أرقام.</div>
                       <input id="plhJoinPinIn" type="tel" inputmode="numeric" maxlength="6" value="" style="width:100%;box-sizing:border-box;padding:11px 12px;border-radius:12px;border:1px solid rgba(148,163,184,.35);background:#0b1220;color:#e8eefc;font-family:inherit;font-size:18px;letter-spacing:6px;text-align:center;margin:8px 0 10px" />
                       <div class="mk-dlg-actions">
                         <button class="mk-btn mk-btn-ghost" type="button" onclick="mkDialogClose()">إلغاء</button>
-                        <button class="mk-btn mk-btn-gold" type="button" onclick="(function(){var el=document.getElementById('plhJoinPinIn');var v=el?String(el.value||'').replace(/\D/g,''):'';window.__plhJoinPinDone(v);})()">إنشاء الحساب</button>
-                      </div>`);
-                } catch (e) { return resolve(null); }
+                        <button class="mk-btn mk-btn-gold" type="button" onclick="(function(){var el=document.getElementById('plhJoinPinIn');var v=el?String(el.value||'').replace(/\\D/g,''):'';window.__plhJoinPinDone(v);})()">إنشاء الحساب</button>
+                      </div>`;
+                const open = () => { try { mkDialog(html); } catch (e) {} };
                 window.__plhJoinPinDone = (v) => fin(/^\d{4,6}$/.test(String(v || '')) ? String(v) : null);
-                const obs = setInterval(() => { if (!document.querySelector(".mk-dlg-bg")) { clearInterval(obs); if (!done) fin(null); } }, 250);
+                open();
+                /* إغلاق نافذة التأكيد بينده history.back() بعد ما بيتقفل، وده بيمسح أي نافذة
+                   جديدة اتفتحت في نفس اللحظة — فبنعيد الفتح مرة لو الحقل اختفى في أول ثانية. */
+                setTimeout(() => { if (!done && !document.getElementById('plhJoinPinIn')) open(); }, 450);
+                const obs = setInterval(() => { if (!document.getElementById('plhJoinPinIn')) { clearInterval(obs); if (!done) fin(null); } }, 900);
                 setTimeout(() => { clearInterval(obs); if (!done) fin(null); }, 120000);
             });
         }

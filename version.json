@@ -1,1 +1,1 @@
-{"version": "2026.12.25.515", "build": "2026.12.25.515", "note": "Build 515: the back button lives inside the screen it belongs to instead of floating over the page, so it can never cover a name.", "built": "2026-12-27T15:12:00Z", "at": "2026-12-27T15:12:00Z"}
+{"version": "2026.12.25.516", "build": "2026.12.25.516", "note": "Build 516: the wallet in the header only ever shows a balance the server actually sent. No locally held number can appear there any more.", "built": "2026-12-27T15:16:00Z", "at": "2026-12-27T15:16:00Z"}

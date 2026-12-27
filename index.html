@@ -5,7 +5,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.25.515">
+    <meta name="plh-build" content="2026.12.25.516">
 <script>
 /* الوضع محفوظ على الجهاز وبيتطبّق قبل أول رسم — مفيش وميض أبيض بعد اختياره */
 (function(){try{var t=localStorage.getItem("plh_theme");if(t!=="dark"&&t!=="light")t="light";document.documentElement.setAttribute("data-theme",t);if(t==="dark")document.documentElement.classList.add("plh-dark");}catch(e){}})();
@@ -4830,8 +4830,8 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
     <script type="module">
         import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js';
         import { getAuth, signInWithCustomToken, signOut } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js';
-        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.515';
-        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.515';
+        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.516';
+        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.516';
         try { window.__PLH_MODULE_OK = true; } catch (e) {}
         /* v478: التعريفات دي بتتقرا من رسم ممكن يحصل أثناء تحميل الموديول نفسه (المراقب بيرسم أول
            قراءة فوراً)، وكانت معرّفة تحت، فكانت بترمي «Cannot access X before initialization»
@@ -5059,7 +5059,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.25.515";
+        const PLH_APP_VERSION = "2026.12.25.516";
 
         /* ===== صور اللاعب والمدرب =====
            الصورة بتتحفظ في مستند اللاعب نفسه (avatar) بحجم صغير جداً، وصورة المدرب
@@ -6951,12 +6951,12 @@ window.plhDebugRole = () => {
             if (!currentUser) return;
             const me = getCurrentPlayerDoc();
             /* رصيد مش معروف ≠ صفر: لو مستند اللاعب مش محمّل (قراءة فاشلة) بنعرض آخر رقم معروف أو "—" */
-            const pend = (typeof plhPendingSync !== "undefined" && plhPendingSync) ? plhPendingSync[currentUser.id] : null;
+            /* v516: الرصيد في الهيدر = اللي السيرفر بعته في آخر قراءة مؤكدة، وبس.
+               v510 كان لسه بيسمح بقيمة «معلّقة» محلية تظهر قبل ما تتأكد، وده اللي خلّى
+               الهيدر يعرض رقم مفيش وراه أي سطر في دفتر النقاط. اتشال خالص. */
             const knownPts = me && Number.isFinite(Number(me.points));
-            const ptsVal = knownPts ? Number(me.points) : (pend && Number.isFinite(Number(pend.value)) ? Number(pend.value) : null);
-            /* v510: مفيش رقم من الذاكرة — «—» لحد أول قراءة مؤكدة، أو القيمة المعلّقة لو موجودة */
             const _fresh = window.__plhPlayersRead === true;
-            const pts = (!_fresh && !(pend && Number.isFinite(Number(pend.value)))) ? "—" : (ptsVal == null ? "—" : ptsVal);
+            const pts = (_fresh && knownPts) ? Number(me.points) : "—";
             const freeP = me ? (me.freePacks || 0) : 0;
             const dispName = me ? (me.name || currentUser.name) : currentUser.name;
             try {

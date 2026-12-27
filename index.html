@@ -5,7 +5,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.25.495">
+    <meta name="plh-build" content="2026.12.25.496">
 <script>
 /* الوضع محفوظ على الجهاز وبيتطبّق قبل أول رسم — مفيش وميض أبيض بعد اختياره */
 (function(){try{var t=localStorage.getItem("plh_theme");if(t!=="dark"&&t!=="light")t="light";document.documentElement.setAttribute("data-theme",t);if(t==="dark")document.documentElement.classList.add("plh-dark");}catch(e){}})();
@@ -4829,8 +4829,8 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
     <script type="module">
         import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js';
         import { getAuth, signInWithCustomToken, signOut } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js';
-        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.495';
-        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.495';
+        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.496';
+        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.496';
         try { window.__PLH_MODULE_OK = true; } catch (e) {}
         /* v478: التعريفات دي بتتقرا من رسم ممكن يحصل أثناء تحميل الموديول نفسه (المراقب بيرسم أول
            قراءة فوراً)، وكانت معرّفة تحت، فكانت بترمي «Cannot access X before initialization»
@@ -5058,7 +5058,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.25.495";
+        const PLH_APP_VERSION = "2026.12.25.496";
 
         /* ===== صور اللاعب والمدرب =====
            الصورة بتتحفظ في مستند اللاعب نفسه (avatar) بحجم صغير جداً، وصورة المدرب
@@ -7789,7 +7789,7 @@ window.plhDebugRole = () => {
         }
         function watchPointsLog() {
             /* آخر ٢٠ حركة بس بدل ٦٠ — نفس اللي بيتعرض، و٤٠ قراءة أقل كل مرة القسم بيتفتح */
-            plhLazy("points_log", () => plhWatch("points_log", query(collection(db, "points_log"), orderBy("createdAt", "desc"), limit(20)), (snap) => {
+            plhLazy("points_log", () => plhWatch("points_log", query(collection(db, "points_log"), orderBy("createdAt", "desc"), limit(150)), (snap) => {
                 pointsLogCache = snap.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => plhTsMs(b && b.createdAt) - plhTsMs(a && a.createdAt));
                 if (typeof renderPointsLog === "function") renderPointsLog();
             }));
@@ -12508,10 +12508,13 @@ window.renderRRAdmin = renderRRAdmin;
             const me = getCurrentPlayerDoc();
             if (!me || !me.id) return [];
             const mid = String(me.id);
+            /* v496: السبب الحقيقي اللي بيكتبه السوق هو «توزيع أرباح من …» — الفلتر القديم كان بيدور على
+               «توزيع دوري» فمكانش بيلاقي حاجة. بقى بيعتمد على علم على الصف نفسه (marketEarning) وبيرجع
+               للنص لو الصفوف القديمة ملها علم. */
             return (pointsLogCache || []).filter(l => l && String(l.playerId) === mid && Number(l.delta) > 0
-                && /حصة من ربح بيع|عمولة بيع|توزيع دوري/.test(String(l.reason || "")));
+                && (l.marketEarning === true || /توزيع أرباح|حصة من ربح بيع|عمولة بيع|توزيع دوري/.test(String(l.reason || ""))));
         }
-        function plhIsDivRow(l) { return /توزيع دوري/.test(String((l && l.reason) || "")); }
+        function plhIsDivRow(l) { return /توزيع دوري|توزيع أرباح/.test(String((l && l.reason) || "")); }
         function renderMarketEarnings(rowsIn) {
             const box = $("mkEarningsBox");
             if (!box) return;

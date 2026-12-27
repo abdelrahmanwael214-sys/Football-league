@@ -1,7 +1,7 @@
 {
-  "version": "2026.12.25.557",
-  "build": "2026.12.25.557",
-  "note": "Build 557: the match list no longer throws while repainting — LV_LEAGUE_PLATFORM was a let, so any paint that ran before the module finished threw ReferenceError and the list stayed stale.",
-  "built": "2026-12-28T01:12:00Z",
-  "at": "2026-12-28T01:12:00Z"
+  "version": "2026.12.25.558",
+  "build": "2026.12.25.558",
+  "note": "Build 558: the live-room render no longer throws while the module is still initialising (LV_SCORE and friends), so a repaint during load cannot abort the match list.",
+  "built": "2026-12-28T01:14:00Z",
+  "at": "2026-12-28T01:14:00Z"
 }

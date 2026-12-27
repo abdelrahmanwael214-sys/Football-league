@@ -5,7 +5,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.25.557">
+    <meta name="plh-build" content="2026.12.25.558">
 <script>
 /* الوضع محفوظ على الجهاز وبيتطبّق قبل أول رسم — مفيش وميض أبيض بعد اختياره */
 (function(){try{var t=localStorage.getItem("plh_theme");if(t!=="dark"&&t!=="light")t="light";document.documentElement.setAttribute("data-theme",t);if(t==="dark")document.documentElement.classList.add("plh-dark");}catch(e){}})();
@@ -4841,8 +4841,8 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
     <script type="module">
         import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js';
         import { getAuth, signInWithCustomToken, signOut } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js';
-        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.557';
-        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.557';
+        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.558';
+        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.558';
         try { window.__PLH_MODULE_OK = true; } catch (e) {}
         /* v478: التعريفات دي بتتقرا من رسم ممكن يحصل أثناء تحميل الموديول نفسه (المراقب بيرسم أول
            قراءة فوراً)، وكانت معرّفة تحت، فكانت بترمي «Cannot access X before initialization»
@@ -5070,7 +5070,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.25.557";
+        const PLH_APP_VERSION = "2026.12.25.558";
 
         /* ===== صور اللاعب والمدرب =====
            الصورة بتتحفظ في مستند اللاعب نفسه (avatar) بحجم صغير جداً، وصورة المدرب
@@ -10233,6 +10233,8 @@ window.renderRRAdmin = renderRRAdmin;
         /* v557: كانت let فبقت في منطقة الموت المؤقت لو الرسم اتنفّذ قبل تحميل الموديول،
            فكان أي ريبينت لليستة الماتشات بيرمي ReferenceError ويقف. var مبتعملش كده. */
         function plhLivePlatform(m) {
+            /* v558: الرسم ممكن ينفّذ قبل ما الموديول يخلص، والحالة لسه مش متعرّفة — نرجع الافتراضي بدل ما نرمي */
+            if (!window.__PLH_LV_READY) return "twitch";
             const own = String((m && (m.livePlatform || "")) || "").trim().toLowerCase();
             if (own === "twitch" || own === "kick") return own;
             return (LV_LEAGUE_PLATFORM === "kick") ? "kick" : "twitch";
@@ -10597,6 +10599,7 @@ window.renderRRAdmin = renderRRAdmin;
              فلو نفس الكتابة اتبعتت تاني (ضغطة مكررة أو إعادة محاولة) مفيش نسخة تانية */
         const LV_EV_BUSY = {};
         const LV_EV_TAP = {};
+        try { window.__PLH_LV_READY = true; } catch (e) {}
         function lvEventButtons(key) {
             try { return Array.from(document.querySelectorAll('[data-ev="' + key + '"]')); } catch (e) { return []; }
         }
@@ -10654,6 +10657,8 @@ window.renderRRAdmin = renderRRAdmin;
             } catch (e) { console.warn("live clock", e); showToast("ساعة الماتش ما اتظبطتش، جرّب تاني", true); }
         };
         function plhLiveRoomHTML(m, admin) {
+            /* v558: نفس السبب — الحالة مش جاهزة يعني مفيش غرفة بث نرسمها */
+            if (!window.__PLH_LV_READY) return "";
             const ch = plhLiveChannel(m), on = plhLiveOn(m), title = String(m.liveTitle || "").trim();
             const canSet = plhLiveCanSet(m);
             const mine = (typeof matchCommentsCache !== "undefined" ? matchCommentsCache : []).filter(c => c && c.matchId === m.id).slice(0, 30).reverse();

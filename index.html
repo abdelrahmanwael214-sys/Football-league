@@ -5,7 +5,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.25.550">
+    <meta name="plh-build" content="2026.12.25.551">
 <script>
 /* الوضع محفوظ على الجهاز وبيتطبّق قبل أول رسم — مفيش وميض أبيض بعد اختياره */
 (function(){try{var t=localStorage.getItem("plh_theme");if(t!=="dark"&&t!=="light")t="light";document.documentElement.setAttribute("data-theme",t);if(t==="dark")document.documentElement.classList.add("plh-dark");}catch(e){}})();
@@ -4841,8 +4841,8 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
     <script type="module">
         import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js';
         import { getAuth, signInWithCustomToken, signOut } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js';
-        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.550';
-        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.550';
+        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.551';
+        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.551';
         try { window.__PLH_MODULE_OK = true; } catch (e) {}
         /* v478: التعريفات دي بتتقرا من رسم ممكن يحصل أثناء تحميل الموديول نفسه (المراقب بيرسم أول
            قراءة فوراً)، وكانت معرّفة تحت، فكانت بترمي «Cannot access X before initialization»
@@ -5070,7 +5070,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.25.550";
+        const PLH_APP_VERSION = "2026.12.25.551";
 
         /* ===== صور اللاعب والمدرب =====
            الصورة بتتحفظ في مستند اللاعب نفسه (avatar) بحجم صغير جداً، وصورة المدرب
@@ -18039,7 +18039,10 @@ window.clipsPost = async () => {
             }
         } catch (_) {}
         window.__plhChunksWritten = 0;
-        console.warn("clips post", e); showToast("الكليب ما اتنشرش، جرّب تاني", true);
+        console.warn("clips post", e);
+        const _uk = window.plhUsageErrKind ? window.plhUsageErrKind(e) : "";
+        if (_uk) { try { window.coachUsageBlock(_uk); } catch (_) {} }
+        else showToast("الكليب ما اتنشرش، جرّب تاني", true);
         if (btn) { btn.disabled = false; btn.textContent = "انشر الكليب"; }
     }
 };
@@ -26673,10 +26676,31 @@ Object.assign(window, {
     if (isCoachAdmin()) return true;
     const p = myPlayerDoc();
     if (!p) return true;
+    /* v551: السيرفر هو الحكم. الحد بقى مفروض بـ trigger على clips و coach_messages،
+       فالعدّاد المحلي كان ممكن يسمح بحاجة السيرفر هيرفضها (أو العكس). بنسأل السيرفر
+       الأول، ولو مش قادرناه نقرأ نرجع للعدّاد المحلي. */
+    try {
+      const pid = (C.pid || p.id || "");
+      if (pid && window.PLH_STORE_MODE === "pg" && PLH_D && typeof PLH_D.rpc === "function") {
+        const st = await PLH_D.rpc("plh_usage_state", { p_player_id: pid });
+        const s = Array.isArray(st) ? (st[0] || {}) : (st || {});
+        const node = s && s[kind];
+        if (node && node.left !== undefined && node.left !== null) {
+          if (Number(node.left) <= 0) { window.coachUsageBlock(kind); return false; }
+          return true;
+        }
+      }
+    } catch (e) { console.warn("usage server gate", e); }
     if (usageLeftOf(p, kind) > 0) return true;
     window.coachUsageBlock(kind);
     return false;
   }
+  /* v551: أي رفض من السيرفر (usage_limit_reached:kind) بيتحوّل لنفس رسالة الحد،
+     مش رسالة فشل عامة. */
+  window.plhUsageErrKind = (e) => {
+    const m = /usage_limit_reached:([a-z]+)/i.exec(String((e && (e.message || e.details || e.hint)) || e || ""));
+    return m ? (m[1] === "image" ? "img" : m[1]) : "";
+  };
   async function loadCoachSettings() {
     try {
       const snap = await getDoc(doc(db, "app_settings", "coach"));

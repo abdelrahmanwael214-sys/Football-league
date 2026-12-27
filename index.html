@@ -5,7 +5,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.25.549">
+    <meta name="plh-build" content="2026.12.25.550">
 <script>
 /* الوضع محفوظ على الجهاز وبيتطبّق قبل أول رسم — مفيش وميض أبيض بعد اختياره */
 (function(){try{var t=localStorage.getItem("plh_theme");if(t!=="dark"&&t!=="light")t="light";document.documentElement.setAttribute("data-theme",t);if(t==="dark")document.documentElement.classList.add("plh-dark");}catch(e){}})();
@@ -4841,8 +4841,8 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
     <script type="module">
         import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js';
         import { getAuth, signInWithCustomToken, signOut } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js';
-        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.549';
-        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.549';
+        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.550';
+        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.550';
         try { window.__PLH_MODULE_OK = true; } catch (e) {}
         /* v478: التعريفات دي بتتقرا من رسم ممكن يحصل أثناء تحميل الموديول نفسه (المراقب بيرسم أول
            قراءة فوراً)، وكانت معرّفة تحت، فكانت بترمي «Cannot access X before initialization»
@@ -5070,7 +5070,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.25.549";
+        const PLH_APP_VERSION = "2026.12.25.550";
 
         /* ===== صور اللاعب والمدرب =====
            الصورة بتتحفظ في مستند اللاعب نفسه (avatar) بحجم صغير جداً، وصورة المدرب
@@ -5459,13 +5459,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
                     const inCoach = (() => { try { return plhNavCur() === "coachSec"; } catch (e) { return false; } })();
                     const typing = (() => { try { const a = document.activeElement; return !!(a && (a.tagName === "INPUT" || a.tagName === "TEXTAREA" || a.isContentEditable)); } catch (e) { return false; } })();
                     if (!inCoach && !typing) {
-                        const b = document.getElementById("plhUpdBar");
-                        if (b) {
-                            b.setAttribute("data-v", String(remote));
-                            const t = document.getElementById("plhUpdTxt");
-                            if (t) t.textContent = "انت على نسخة " + String(PLH_APP_VERSION) + " — الجديد " + String(remote);
-                            b.style.display = "flex";
-                        }
+                        if (window.plhShowUpdPage) window.plhShowUpdPage({ kind: "build", cur: String(PLH_APP_VERSION), next: String(remote) });
                     }
                 } catch (e) {}
                 return;
@@ -30318,17 +30312,33 @@ Object.assign(window, {
 
 </script>
 
-<div id="plhUpdBar" style="display:none;position:fixed;left:0;right:0;bottom:78px;z-index:900;flex-direction:column;justify-content:center;align-items:center;gap:6px;pointer-events:none">
-  <!-- v549: الشريط ده مبقاش بيتقفل. كان فيه ✕ وبيرفض يظهر تاني لنفس النسخة، فاللاعب
-       يقفله بالغلط (أو يلمس بره) والرسالة تختفي للأبد وهو لسه على النسخة القديمة.
-       دلوقتي بيفضل ظاهر لحد ما النسخة اللي شغالة تبقى هي اللي على السيرفر، وبيقول
-       هو على أنهي نسخة والجديدة أنهي نسخة. -->
-  <div id="plhUpdTxt" style="pointer-events:auto;font-size:11px;font-weight:800;color:#e2e8f0;background:rgba(15,23,42,.94);border:1px solid rgba(148,163,184,.35);border-radius:10px;padding:5px 10px;direction:rtl">في تحديث جديد</div>
-  <button id="plhUpdBtn" type="button" onclick="window.plhUpdGo && window.plhUpdGo(this)" style="pointer-events:auto;border:0;border-radius:999px;padding:9px 16px;font-size:12px;font-weight:900;background:#7c3aed;color:#fff;box-shadow:0 8px 24px rgba(0,0,0,.45)">في تحديث جديد — اضغط للتحديث</button>
-</div>
-<div id="plhApkBar" style="display:none;position:fixed;left:0;right:0;bottom:126px;z-index:901;flex-direction:column;justify-content:center;align-items:center;gap:6px;pointer-events:none">
-  <div id="plhApkTxt" style="pointer-events:auto;font-size:11px;font-weight:800;color:#fde68a;background:rgba(15,23,42,.94);border:1px solid rgba(252,211,77,.45);border-radius:10px;padding:5px 10px;direction:rtl;text-align:center">نسخة التطبيق</div>
-  <button id="plhApkBtn" type="button" onclick="window.plhApkDownload && window.plhApkDownload()" style="pointer-events:auto;border:0;border-radius:999px;padding:9px 16px;font-size:12px;font-weight:900;background:linear-gradient(180deg,#fcd34d,#f59e0b);color:#3b1d00;box-shadow:0 8px 24px rgba(245,158,11,.35)">نزّل التحديث</button>
+<div id="plhUpdPage" style="display:none;position:fixed;inset:0;z-index:99997;background:linear-gradient(180deg,#0b1220,#070b14);color:#e2e8f0;direction:rtl;font-family:Cairo,sans-serif;align-items:center;justify-content:center;padding:22px">
+  <!-- v550: الشريط الصغير اتحول لصفحة تحديث كاملة زي الأول: النسخة اللي عندك والنسخة
+       الجديدة وزرار تحديث. مفيش ✕ ومفيش «بعدين» ومفيش لمس بره يقفلها — بتفضل لحد ما
+       النسخة اللي شغالة تبقى هي اللي على السيرفر. -->
+  <div style="width:100%;max-width:430px;background:linear-gradient(180deg,#0f172a,#0b1220);border:1px solid rgba(148,163,184,.28);border-radius:22px;padding:22px 18px;box-shadow:0 18px 50px rgba(0,0,0,.55);text-align:center">
+    <div style="width:64px;height:64px;margin:0 auto 12px;border-radius:18px;background:linear-gradient(180deg,#a855f7,#7c3aed);display:flex;align-items:center;justify-content:center;box-shadow:0 10px 26px rgba(124,58,237,.45)">
+      <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5"/><path d="M5 12l7-7 7 7"/></svg>
+    </div>
+    <div id="plhUpdPageTitle" style="font-size:19px;font-weight:900;margin-bottom:6px">تحديث التطبيق</div>
+    <div id="plhUpdPageSub" style="font-size:12.5px;color:#94a3b8;line-height:1.9;margin-bottom:14px">في نسخة جديدة لازم تتثبت قبل ما تكمل.</div>
+    <div style="display:flex;gap:8px;margin-bottom:14px">
+      <div style="flex:1;background:rgba(148,163,184,.10);border:1px solid rgba(148,163,184,.22);border-radius:14px;padding:10px">
+        <div style="font-size:10.5px;color:#94a3b8;font-weight:800;margin-bottom:3px">النسخة اللي عندك</div>
+        <div id="plhUpdPageCur" style="font-size:15px;font-weight:900;color:#e2e8f0">—</div>
+      </div>
+      <div style="flex:1;background:rgba(252,211,77,.10);border:1px solid rgba(252,211,77,.45);border-radius:14px;padding:10px">
+        <div style="font-size:10.5px;color:#fcd34d;font-weight:800;margin-bottom:3px">النسخة الجديدة</div>
+        <div id="plhUpdPageNew" style="font-size:15px;font-weight:900;color:#fde68a">—</div>
+      </div>
+    </div>
+    <div id="plhUpdPageProgWrap" style="display:none;margin-bottom:12px">
+      <div style="height:8px;background:rgba(148,163,184,.18);border-radius:999px;overflow:hidden"><div id="plhUpdPageProg" style="height:100%;width:0%;background:linear-gradient(90deg,#a855f7,#22d3ee);transition:width .3s"></div></div>
+      <div id="plhUpdPageProgTxt" style="font-size:11px;color:#94a3b8;margin-top:6px">بنزّل…</div>
+    </div>
+    <button id="plhUpdPageBtn" type="button" style="width:100%;border:0;border-radius:14px;padding:14px;font-size:15px;font-weight:900;background:linear-gradient(180deg,#a855f7,#7c3aed);color:#fff;box-shadow:0 10px 26px rgba(124,58,237,.45)">حدّث دلوقتي</button>
+    <div id="plhUpdPageNote" style="font-size:11px;color:#64748b;margin-top:10px;line-height:1.8">الشاشة دي هتفضل لحد ما النسخة تتغير</div>
+  </div>
 </div>
 <div id="plhBootFail" style="display:none;position:fixed;left:0;right:0;top:0;bottom:0;z-index:9500;background:#070b14;align-items:center;justify-content:center;flex-direction:column;gap:14px;padding:28px;text-align:center">
   <div style="font-size:16px;font-weight:900;color:#fff">الصفحة ما اتحمّلتش</div>
@@ -30489,18 +30499,12 @@ Object.assign(window, {
              النسخة القديمة) واللاعب يفضل على «الصفحة ما اتحملتش». بقى بيظهر شريط
              «في تحديث جديد — اضغط للتحديث» وهو اللي يقرر. */
           try { if (sessionStorage.getItem('plh_auto_upd_' + v) === '1') return; sessionStorage.setItem('plh_auto_upd_' + v, '1'); } catch (e) {}
-          try { var _b0 = document.getElementById("plhUpdBar"); if (_b0) { _b0.setAttribute("data-v", v); _b0.style.display = "flex"; } } catch (e) {}
+          try { if (window.plhShowUpdPage) window.plhShowUpdPage({ kind: "build", cur: cur, next: v }); } catch (e) {}
           return;
         }
         /* v549: مفيش «بعدين» ومفيش تذكّر للنسخة. الشريط بيفضل ظاهر في كل فتحة
            لحد ما النسخة اللي شغالة تبقى هي نفسها اللي على السيرفر. */
-        var b = document.getElementById("plhUpdBar");
-        if (b) {
-          b.setAttribute("data-v", v);
-          var t = document.getElementById("plhUpdTxt");
-          if (t) t.textContent = "انت على نسخة " + (cur || "?") + " — الجديد " + v;
-          b.style.display = "flex";
-        }
+        if (window.plhShowUpdPage) window.plhShowUpdPage({ kind: "build", cur: cur, next: v });
       })
       .catch(function(){})
       .then(function(){ busy = false; });
@@ -30567,6 +30571,87 @@ Object.assign(window, {
     }
     try { if (window.showToast) showToast("بنزّل التحديث في الخلفية — سيب التطبيق يخلص لوحده"); } catch (e) {}
   };
+  /* ===== v550: صفحة التحديث الكاملة =====
+     بتظهر للنسختين: نسخة الصفحة (build) ونسخة التطبيق (APK). مفيش أي طريقة تتقفل بيها
+     غير إن النسخة تتغير فعلاً. زرار التنزيل في حالة الـ APK بينادي الجسر وبعدها بيعرض
+     إنه بينزّل — ونسبة التحميل لو التطبيق بيبعتها. */
+  window.__plhUpdState = window.__plhUpdState || { build: null, apk: null };
+  window.plhShowUpdPage = function (o) {
+    try {
+      if (!o || !o.kind) return;
+      var st = window.__plhUpdState;
+      st[o.kind] = { cur: String(o.cur || ""), next: String(o.next || "") };
+      var page = document.getElementById("plhUpdPage");
+      if (!page) return;
+      var useApk = !!st.apk;
+      var d = useApk ? st.apk : st.build;
+      if (!d) return;
+      var cur = document.getElementById("plhUpdPageCur");
+      var nxt = document.getElementById("plhUpdPageNew");
+      var sub = document.getElementById("plhUpdPageSub");
+      var title = document.getElementById("plhUpdPageTitle");
+      var note = document.getElementById("plhUpdPageNote");
+      var btn = document.getElementById("plhUpdPageBtn");
+      if (cur) cur.textContent = d.cur ? d.cur : "مش معروف";
+      if (nxt) nxt.textContent = d.next || "—";
+      if (title) title.textContent = useApk ? "تحديث التطبيق" : "تحديث الصفحة";
+      if (sub) sub.textContent = useApk
+        ? "في نسخة جديدة من التطبيق. نزّلها من هنا وهي هتتثبت لوحدها — من غير ما تسيب التطبيق."
+        : "في نسخة أحدث من الصفحة. اضغط التحديث وهيرجعك على نفس المكان.";
+      if (note) note.textContent = useApk
+        ? "الشاشة دي هتفضل لحد ما النسخة تتغير. لو التحميل خلص والتطبيق ما قفلش، اقفله وافتحه."
+        : "الشاشة دي هتفضل لحد ما النسخة تتغير.";
+      if (btn) {
+        btn.disabled = false;
+        btn.style.opacity = "1";
+        btn.textContent = useApk ? "نزّل التحديث" : "حدّث دلوقتي";
+        btn.onclick = function () {
+          if (useApk) { window.plhApkDownload && window.plhApkDownload(); }
+          else { window.plhUpdGo && window.plhUpdGo(btn); }
+        };
+      }
+      page.style.display = "flex";
+      if (useApk) plhWatchDl();
+    } catch (e) {}
+  };
+  window.plhHideUpdPage = function (kind) {
+    try {
+      var st = window.__plhUpdState || {};
+      if (kind) st[kind] = null;
+      if (st.apk) return;                    /* لسه فيه تحديث تطبيق معلّق */
+      if (st.build) return;                  /* لسه فيه تحديث صفحة معلّق */
+      var page = document.getElementById("plhUpdPage");
+      if (page) page.style.display = "none";
+    } catch (e) {}
+  };
+  var dlWatch = null;
+  function plhSetProg(pct, txt) {
+    var w = document.getElementById("plhUpdPageProgWrap");
+    var b = document.getElementById("plhUpdPageProg");
+    var t = document.getElementById("plhUpdPageProgTxt");
+    if (w) w.style.display = "block";
+    if (b) b.style.width = Math.max(0, Math.min(100, Number(pct) || 0)) + "%";
+    if (t && txt) t.textContent = txt;
+  }
+  function plhWatchDl() {
+    if (dlWatch) return;
+    try {
+      window.addEventListener("plh-dl-progress", function (ev) {
+        var p = (ev && ev.detail) || {};
+        plhSetProg(p.pct, "بنزّل… " + Math.round(Number(p.pct) || 0) + "%");
+      });
+    } catch (e) {}
+    dlWatch = setInterval(function () {
+      try {
+        if (!(window.PlhAndroid && typeof PlhAndroid.downloadProgress === "function")) return;
+        var v = PlhAndroid.downloadProgress();
+        if (v === null || v === undefined || v === "") return;
+        var pct = (typeof v === "object") ? Number(v.pct || v.percent || 0) : Number(v);
+        var doneFlag = (typeof v === "object") && (v.done === true || Number(v.pct) >= 100);
+        plhSetProg(pct, doneFlag ? "التحميل خلص — التطبيق هيفتح التثبيت" : "بنزّل… " + Math.round(pct) + "%");
+      } catch (e) {}
+    }, 800);
+  }
   function apkCheck(){
     var info = apkInfo();
     if (!info || (!info.versionCode && !info.inWebView)) return;   /* متصفح عادي: مفيش شريط APK */
@@ -30575,18 +30660,17 @@ Object.assign(window, {
       .then(function(j){
         if (!j || !j.versionCode) return;
         var want = Number(j.versionCode), code = info.versionCode ? Number(info.versionCode) : null;
-        var bar = document.getElementById("plhApkBar"), txt = document.getElementById("plhApkTxt");
         var show = (code === null) ? true : (want > code);
         if (show) {
           window.__plhApkUrl = String(j.apkUrl || window.__plhApkUrl || "");
-          if (txt) {
-            txt.textContent = (code === null)
-              ? ("في نسخة تطبيق جديدة: " + (j.versionName || want) + " — نزّلها من هنا")
-              : ("نسخة التطبيق: انت على " + (info.versionName || code) + " — الجديد " + (j.versionName || want));
-          }
-          if (bar) bar.style.display = "flex";
-        } else if (bar) {
-          bar.style.display = "none";   /* النسخة اتغيرت فعلاً — الشريط يختفي */
+          window.__plhApkWant = want;
+          if (window.plhShowUpdPage) window.plhShowUpdPage({
+            kind: "apk",
+            cur: (code === null) ? "" : (info.versionName || String(code)),
+            next: (j.versionName || String(want))
+          });
+        } else if (window.plhHideUpdPage) {
+          window.plhHideUpdPage("apk");   /* النسخة اتغيرت فعلاً */
         }
       })
       .catch(function(){});

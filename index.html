@@ -5,7 +5,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.25.491">
+    <meta name="plh-build" content="2026.12.25.492">
 <script>
 /* الوضع محفوظ على الجهاز وبيتطبّق قبل أول رسم — مفيش وميض أبيض بعد اختياره */
 (function(){try{var t=localStorage.getItem("plh_theme");if(t!=="dark"&&t!=="light")t="light";document.documentElement.setAttribute("data-theme",t);if(t==="dark")document.documentElement.classList.add("plh-dark");}catch(e){}})();
@@ -4809,8 +4809,8 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
     <script type="module">
         import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js';
         import { getAuth, signInWithCustomToken, signOut } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js';
-        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.491';
-        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.491';
+        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.492';
+        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.492';
         try { window.__PLH_MODULE_OK = true; } catch (e) {}
         /* v478: التعريفات دي بتتقرا من رسم ممكن يحصل أثناء تحميل الموديول نفسه (المراقب بيرسم أول
            قراءة فوراً)، وكانت معرّفة تحت، فكانت بترمي «Cannot access X before initialization»
@@ -5038,7 +5038,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.25.491";
+        const PLH_APP_VERSION = "2026.12.25.492";
 
         /* ===== صور اللاعب والمدرب =====
            الصورة بتتحفظ في مستند اللاعب نفسه (avatar) بحجم صغير جداً، وصورة المدرب
@@ -6128,6 +6128,20 @@ window.plhDebugRole = () => {
             } catch (e) { console.error(e); }
         }
 
+        /* v492: قاعدة ثابتة من صاحب التطبيق — أي حاجة التطبيق بيعلنها بتوصل لكل اللاعبين، مش لصاحبها بس.
+           announce() هو المسار الوحيد للإعلانات: نتيجة ماتش، انسحاب، فوز اعتباري، بطولة أو كأس،
+           تداول في السوق، فتح باكدج، مكافأة، اشتراك.
+           الاستثناء الوحيد هو الحاجة الشخصية البحتة: رصيد نقاطه، الـ PIN، الدخول، وتذكيراته هو → notifyPrivate(). */
+        async function announce(kind, title, body) {
+            return pushNotification(kind, title, body, null);
+        }
+        async function notifyPrivate(kind, title, body, toId) {
+            if (!toId) return announce(kind, title, body);
+            return pushNotification(kind, title, body, toId);
+        }
+        window.announce = announce;
+        window.notifyPrivate = notifyPrivate;
+
         /* ===== قراءة فاشلة (429) + تعديل فوري على الشاشة قبل تأكيد السيرفر ===== */
         let plhQuotaShown = false;
         function plhIsQuotaErr(e) {
@@ -6268,7 +6282,7 @@ window.plhDebugRole = () => {
                     }
                 }
                 if (notify && delta > 0) {
-                    await pushNotification("points", `💰 نقاط جديدة لـ ${playerName}`, `حصل ${playerName} على +${delta} نقطة • ${reason}`);
+                    await announce("points", `💰 نقاط جديدة لـ ${playerName}`, `حصل ${playerName} على +${delta} نقطة • ${reason}`);
                 }
                 /* ٣) الرقم النهائي من القراءة اللي عملناها قبل الكتابة + الفرق — من غير قراءة زيادة */
                 try {
@@ -8925,7 +8939,7 @@ window.plhDebugRole = () => {
                     const opp = (String(m.homeName || "").trim().toLowerCase() === myName) ? m.awayName : m.homeName;
                     const mins = Math.max(1, Math.round(left / 60000));
                     try {
-                        pushNotification("match", "ماتشك بعد " + mins + " دقيقة ⏰", "ماتشك ضد " + (opp || "الخصم") + " — اتفق على الميعاد وادخل في الوقت.", myId);
+                        notifyPrivate("match", "ماتشك بعد " + mins + " دقيقة ⏰", "ماتشك ضد " + (opp || "الخصم") + " — اتفق على الميعاد وادخل في الوقت.", myId);
                     } catch (e) { console.warn("match reminder", e); }
                 });
             } catch (e) {}
@@ -9114,7 +9128,7 @@ window.plhDebugRole = () => {
             }
             if (fee > 0) await adjustPoints(me.id, me.name, -fee, `اشتراك في بطولة: ${comp.name}`, false);
             await updateDoc(doc(db, "competitions", comp.id), { participants: arrayUnion({ id: me.id, name: me.name, group: grp }) });
-            await pushNotification("comp", `✓ قبول اشتراك (${comp.name})`, `انضم ${me.name} رسمياً إلى ${comp.name}.`);
+            await announce("comp", `✓ قبول اشتراك (${comp.name})`, `انضم ${me.name} رسمياً إلى ${comp.name}.`);
             showToast("تم انضمامك بنجاح!");
         };
 
@@ -10803,7 +10817,7 @@ window.renderRRAdmin = renderRRAdmin;
                 if (winPl && reward > 0) {
                     await updateDoc(doc(db, "comp_matches", matchObj.id), { bountyPaid: true });
                     await adjustPoints(winPl.id, winPl.name, reward, `🎯 مكافأة إيقاف المطلوب للعدالة (${loserName})`, true);
-                    await pushNotification("comp", `🎯 تم اصطياد المطلوب للعدالة!`, `نجح ${winnerName} في إيقاف سلسلة ${loserName} واقتنص +${reward} نقاط!`);
+                    await announce("comp", `🎯 تم اصطياد المطلوب للعدالة!`, `نجح ${winnerName} في إيقاف سلسلة ${loserName} واقتنص +${reward} نقاط!`);
                 }
             }
             const wager = Number(matchObj.wager || 0);
@@ -10871,7 +10885,7 @@ window.renderRRAdmin = renderRRAdmin;
             if (matchObj) {
                 const cName = matchObj.compId === FRIENDLY_COMP_ID ? "ودية" : (compsCache.find(c => c.id === matchObj.compId)?.name || "");
                 const penTxt = penHome !== "" ? ` • 🥅 ترجيح (${penHome}-${penAway})` : "";
-                await pushNotification("match", isEdit ? `تعديل نتيجة (${cName})` : `نتيجة مباراة (${cName})`, `${matchObj.homeName} (${hg}) - (${ag}) ${matchObj.awayName}${penTxt}`);
+                await announce("match", isEdit ? `تعديل نتيجة (${cName})` : `نتيجة مباراة (${cName})`, `${matchObj.homeName} (${hg}) - (${ag}) ${matchObj.awayName}${penTxt}`);
                 if (!isEdit) await settleBountyAndWager(matchObj, winnerName, loserName);
                 matchObj.status = "completed"; matchObj.homeGoals = hg; matchObj.awayGoals = ag; matchObj.penHome = penHome; matchObj.penAway = penAway;
                 if (!matchObj.completedAt) matchObj.completedAt = { seconds: Math.floor(Date.now() / 1000) };
@@ -10904,7 +10918,7 @@ window.renderRRAdmin = renderRRAdmin;
                 compId: c.id, stage, groupName: "", roundName, leg: 0,
                 homeName: home.name, awayName: away.name, status: "scheduled", createdAt: serverTimestamp()
             });
-            try { await pushNotification("match", `📅 مباراة جديدة (${c.name})`, `${home.name} ضد ${away.name} — ${roundName}`); } catch (e) {}
+            try { await announce("match", `📅 مباراة جديدة (${c.name})`, `${home.name} ضد ${away.name} — ${roundName}`); } catch (e) {}
             showToast(`اتضافت: ${home.name} ضد ${away.name} في ${c.name}`);
             return { ok: true, compId: c.id, home: home.name, away: away.name, roundName };
         };
@@ -10940,7 +10954,7 @@ window.renderRRAdmin = renderRRAdmin;
                 }
             } catch (e) { console.warn("market result", e); }
             const cName = m.compId === FRIENDLY_COMP_ID ? "ودية" : (compsCache.find(c => c.id === m.compId)?.name || "");
-            await pushNotification("match", `فوز اعتباري (${cName})`, `فوز ${winner} اعتبارياً (3-0) ضد ${loser}.`);
+            await announce("match", `فوز اعتباري (${cName})`, `فوز ${winner} اعتبارياً (3-0) ضد ${loser}.`);
             await settleBountyAndWager(m, winner, loser);
             m.status = "completed"; m.homeGoals = hg; m.awayGoals = ag;
             await settleMatchPredictions(m, hg, ag);
@@ -10969,7 +10983,7 @@ window.renderRRAdmin = renderRRAdmin;
                 }
             } catch (e) { console.warn("market result", e); }
             const cName = m.compId === FRIENDLY_COMP_ID ? "ودية" : (compsCache.find(c => c.id === m.compId)?.name || "");
-            try { await pushNotification("match", `🚪 انسحاب (${cName})`, `${withdrawer} انسحب — الفوز لـ ${winner} 3-0.`); } catch (e) {}
+            try { await announce("match", `🚪 انسحاب (${cName})`, `${withdrawer} انسحب — الفوز لـ ${winner} 3-0.`); } catch (e) {}
             await settleBountyAndWager(m, winner, withdrawer);
             m.status = "completed"; m.homeGoals = hg; m.awayGoals = ag; m.withdrewBy = side; m.isWalkover = false;
             await settleMatchPredictions(m, hg, ag);
@@ -11010,7 +11024,7 @@ window.renderRRAdmin = renderRRAdmin;
             if (wager > 0 && (opp.points || 0) < wager) return showToast(`رصيد ${opp.name} (${opp.points || 0}) أقل من نقاط التحدي (${wager})!`, true);
             const suggestedTime = $("reqFriendlyTime").value.trim();
             await addDoc(collection(db, "friendly_requests"), { fromId: me.id, fromName: me.name, toId: opp.id, toName: opp.name, wager, suggestedTime, status: "awaiting_opponent", createdAt: serverTimestamp() });
-            await pushNotification("match", wager > 0 ? `⚔️ تحدي نقاط (${wager * 2} نقطة)` : `🤝 تحدي ودي جديد`, `تحدّى ${me.name} اللاعب ${opp.name}${wager > 0 ? ` على ${wager} نقطة من كل طرف` : ""}!`);
+            await announce("match", wager > 0 ? `⚔️ تحدي نقاط (${wager * 2} نقطة)` : `🤝 تحدي ودي جديد`, `تحدّى ${me.name} اللاعب ${opp.name}${wager > 0 ? ` على ${wager} نقطة من كل طرف` : ""}!`);
             $("friendlyModal").classList.add("hidden");
             showToast(`تم إرسال التحدي إلى ${opp.name}! بانتظار موافقته ثم موافقة المدير.`);
         };
@@ -11088,7 +11102,7 @@ window.renderRRAdmin = renderRRAdmin;
                 wager, st, en);
             if (!opened.ok) return showToast("المباراة ما اتفتحتش — والرهان ما اتخصمش. جرّب تاني.", true);
             try { await deleteDoc(doc(db, "friendly_requests", reqId)); } catch (e) { console.warn("friendly req cleanup", e); }
-            await pushNotification("match", wager > 0 ? `⚔️ فتح مباراة تحدي النقاط!` : `🤝 اعتماد مباراة ودية`, `${req.fromName} ضد ${req.toName}${wager > 0 ? ` • الجائزة: ${wager * 2} نقطة` : ""}`);
+            await announce("match", wager > 0 ? `⚔️ فتح مباراة تحدي النقاط!` : `🤝 اعتماد مباراة ودية`, `${req.fromName} ضد ${req.toName}${wager > 0 ? ` • الجائزة: ${wager * 2} نقطة` : ""}`);
             showToast("تمت الموافقة وفتح المباراة بنجاح!");
         };
         window.rejectFriendlyAsAdmin = async (reqId) => { if (!isAdminUser()) return; await deleteDoc(doc(db, "friendly_requests", reqId)); showToast("تم رفض الطلب."); };
@@ -11557,8 +11571,8 @@ window.renderRRAdmin = renderRRAdmin;
                     if (packAnnounced) return;
                     packAnnounced = true;
                     try {
-                        if (won.type === "deduct_points") pushNotification("request", `💸 فخ باكدج!`, `فتح ${me.name} (${pk.name}) وطلعله (${won.label})!`);
-                        else if (won.type !== "nothing") pushNotification("pack", `🎁 تفتيح باكدج ناري!`, `كسب ${me.name} جائزة (${won.label}) من ${pk.name}!`);
+                        if (won.type === "deduct_points") announce("request", `💸 فخ باكدج!`, `فتح ${me.name} (${pk.name}) وطلعله (${won.label})!`);
+                        else if (won.type !== "nothing") announce("pack", `🎁 تفتيح باكدج ناري!`, `كسب ${me.name} جائزة (${won.label}) من ${pk.name}!`);
                     } catch (e) { console.warn("pack announce", e); }
                 };
                 /* احتياطي: لو الأنيميشن ما اشتغلتش لأي سبب، الإعلان بيطلع مرة واحدة بعد ٦ ثواني */
@@ -11620,8 +11634,10 @@ window.renderRRAdmin = renderRRAdmin;
             const rows = plhLeadersAgg();
             if (!rows) return null;
             const byName = (a, b) => String(a.name).localeCompare(String(b.name), "ar");
-            const wins = rows.slice().sort((a, b) => b.w - a.w || a.played - b.played || byName(a, b)).slice(0, 4);
             const MINP = 5;
+            /* v492: «أكثر فوز» بترتيب نسبة الفوز — ده الترتيب اللي اللاعب نفسه بيقراه (وإلا BELAL مش هيبقى تاني) */
+            const wins = rows.filter(r => r.played >= MINP).map(r => ({ ...r, pct: r.w / r.played }))
+                .sort((a, b) => b.pct - a.pct || b.w - a.w || a.played - b.played || byName(a, b)).slice(0, 4);
             const pct = rows.filter(r => r.played >= MINP).map(r => ({ ...r, pct: r.w / r.played }))
                 .sort((a, b) => b.pct - a.pct || b.w - a.w || a.played - b.played || byName(a, b)).slice(0, 4);
             const goals = rows.slice().sort((a, b) => b.gf - a.gf || a.played - b.played || byName(a, b)).slice(0, 4);
@@ -11630,6 +11646,37 @@ window.renderRRAdmin = renderRRAdmin;
             const played = rows.slice().sort((a, b) => b.played - a.played || b.w - a.w || byName(a, b)).slice(0, 4);
             return { wins, pct, goals, def, played, MINP };
         }
+        /* v492: مكافأة الأسبوع تظهر جنب اسم اللاعب في لوحة «الأفضل» — نفس مصدر النقاط (points_log) */
+        let plhAwardCache = { at: 0, week: null, map: {} };
+        async function plhLoadAwards(force) {
+            if (!force && plhAwardCache.week && Date.now() - plhAwardCache.at < 300000) return plhAwardCache;
+            try {
+                const snap = await getDocs(query(collection(db, "points_log"), orderBy("createdAt", "desc"), limit(60)));
+                const rows = snap.docs.map(d => d.data() || {});
+                const aw = rows.filter(r => r.data && r.data.award === "leaders");
+                if (!aw.length) { plhAwardCache = { at: Date.now(), week: null, map: {} }; return plhAwardCache; }
+                const week = aw[0].data.week, map = {};
+                aw.filter(r => r.data.week === week).forEach(r => {
+                    const k = String(r.playerName || "");
+                    map[k] = (map[k] || 0) + Number(r.delta || 0);
+                });
+                plhAwardCache = { at: Date.now(), week, map };
+            } catch (e) { console.warn("awards", e); }
+            return plhAwardCache;
+        }
+        async function plhPaintAwards(box) {
+            if (!box) return;
+            const a = await plhLoadAwards();
+            box.querySelectorAll("[data-pname]").forEach(el => {
+                const n = Number(a.map[el.getAttribute("data-pname")] || 0);
+                if (n > 0) {
+                    el.textContent = "🏅 +" + (Math.round(n * 100) / 100);
+                    el.style.cssText = "font-size:11.5px;color:#fcd34d;font-weight:900;white-space:nowrap;";
+                    el.title = "مكافأة أفضل ٤ — الأسبوع " + (a.week || "");
+                }
+            });
+        }
+        window.plhPaintAwards = plhPaintAwards;
         function plhLeadersHTML() {
             const t = plhLeadersTop4();
             if (!t) return `<div class="empty">بنحمّل أرشيف المباريات…</div>`;
@@ -11641,11 +11688,12 @@ window.renderRRAdmin = renderRRAdmin;
                         <div style="display:flex;align-items:center;gap:8px;padding:6px 0;border-top:${i ? "1px solid rgba(255,255,255,.06)" : "none"};">
                             <span class="badge ${i === 0 ? "badge-gold" : ""}" style="min-width:24px;text-align:center;">${i + 1}</span>
                             <span style="flex:1;min-width:0;font-weight:800;">${nm(r.name)}</span>
+                            <span data-pname="${esc(r.name)}"></span>
                             <span style="font-size:12px;color:#93c5fd;white-space:nowrap;">${val(r)}</span>
                         </div>`).join("") : `<div class="empty" style="padding:8px;">مفيش بيانات كفاية</div>`}
                 </div>`;
             return `<div class="grid-2" style="gap:10px;">
-                ${card("أكثر فوز", "🏆", t.wins, r => `${r.w} فوز من ${r.played}`)}
+                ${card("أكثر فوز (الترتيب بنسبة الفوز)", "🏆", t.wins, r => `${Math.round(r.pct * 1000) / 10}% • ${r.w}/${r.played}`)}
                 ${card(`أعلى نسبة فوز (${t.MINP}+ ماتش)`, "📈", t.pct, r => `${Math.round(r.pct * 1000) / 10}% • ${r.w}/${r.played}`)}
                 ${card("أكثر أهداف", "⚽", t.goals, r => `${r.gf} هدف في ${r.played}`)}
                 ${card(`أفضل دفاع (${t.MINP}+ ماتش)`, "🧤", t.def, r => `${Math.round(r.gapm * 100) / 100} عليه/ماتش`)}
@@ -11663,7 +11711,7 @@ window.renderRRAdmin = renderRRAdmin;
                 compsCache.map(c => `<option value="${c.id}">${isCompSpecial(c) ? "✨ " : "🏆 "}${esc(c.name)}</option>`).join("");
             if ([...filterSel.options].some(o => o.value === prevFilter)) filterSel.value = prevFilter;
 
-            try { const lb = $("plhLeadersBox"); if (lb) lb.innerHTML = plhLeadersHTML(); } catch (e) { console.warn("leaders", e); }
+            try { const lb = $("plhLeadersBox"); if (lb) { lb.innerHTML = plhLeadersHTML(); plhPaintAwards(lb).catch(() => {}); } } catch (e) { console.warn("leaders", e); }
             const validMatches = getValidMatches(), chosen = filterSel.value;
             const filtered = validMatches.filter(m => {
                 if (m.status !== "completed") return false;
@@ -12157,7 +12205,7 @@ window.renderRRAdmin = renderRRAdmin;
             if (cost > 0) await adjustPoints(pl.id, pl.name, -cost, `موافقة المدير على: ${o.itemName}`, false);
             await addDoc(collection(db, "active_cards"), { playerId: pl.id, playerName: pl.name, compId: o.compId || "", cardTitle: o.itemName, detail: o.detail || "", createdAt: serverTimestamp() });
             await updateDoc(doc(db, "store_orders", orderId), { status: "approved" });
-            await pushNotification("points", `✨ تفعيل طلب لـ ${pl.name}`, `وافق المدير على (${o.itemName}) لـ ${pl.name}${o.detail ? ` • ${o.detail}` : ""}`);
+            await announce("points", `✨ تفعيل طلب لـ ${pl.name}`, `وافق المدير على (${o.itemName}) لـ ${pl.name}${o.detail ? ` • ${o.detail}` : ""}`);
             showToast(`تمت الموافقة والخصم (${cost} نقطة) بنجاح!`);
         }
         window.rejectStoreOrder = async (id) => { if (!isAdminUser()) return; await updateDoc(doc(db, "store_orders", id), { status: "rejected" }); showToast("تم الرفض دون خصم نقاط."); };
@@ -12808,7 +12856,7 @@ window.renderRRAdmin = renderRRAdmin;
             if (!isAdminUser()) return;
             const t = $("annTitle").value.trim(), b = $("annBody").value.trim();
             if (!t || !b) return showToast("اكتب العنوان والتفاصيل!", true);
-            await pushNotification("comp", `📢 ${t}`, b); $("annTitle").value = ""; $("annBody").value = ""; showToast("تم نشر الإشعار!");
+            await announce("comp", `📢 ${t}`, b); $("annTitle").value = ""; $("annBody").value = ""; showToast("تم نشر الإشعار!");
         };
 
         // ===== 9B. SEASONS MANAGER, CHAMPIONS FINAL & COMPETITION EDITING (NEW!) =====
@@ -12852,7 +12900,7 @@ window.renderRRAdmin = renderRRAdmin;
             });
             activeSeasonId = ref.id;
             $("newSeasonName").value = ""; $("newSeasonTagline").value = "";
-            await pushNotification("comp", `📅 انطلاق موسم جديد: ${name}`, tagline);
+            await announce("comp", `📅 انطلاق موسم جديد: ${name}`, tagline);
             showToast(`تم فتح "${name}" بنجاح! 🔥`);
         };
 
@@ -12916,7 +12964,7 @@ window.renderRRAdmin = renderRRAdmin;
                 const topPl = findPlayerByName(topName);
                 if (topPl) {
                     try { if (window.MKT && window.MKT.applyProgress) window.MKT.applyProgress(topPl.id, 1, "standingsTop"); } catch (e) {}
-                    try { await pushNotification("market", `🥇 أول الترتيب في ${s.name}`, `${topName} خلص الموسم في أول الترتيب — سعره في السوق اتحرك بسببها.`); } catch (e) {}
+                    try { await announce("market", `🥇 أول الترتيب في ${s.name}`, `${topName} خلص الموسم في أول الترتيب — سعره في السوق اتحرك بسببها.`); } catch (e) {}
                 }
             }
             const p1Obj = findPlayerByName(p1Name);
@@ -12931,7 +12979,7 @@ window.renderRRAdmin = renderRRAdmin;
                 status: "open", createdAt: serverTimestamp(), completedAt: null
             });
 
-            await pushNotification("comp", `👑 قفل "${s.name}" وفتح نهائي الأبطال!`, `البطل: ${p1Name} • النهائي: ${p1Name} 🆚 ${p2Name} على 🎁 ${prize}`);
+            await announce("comp", `👑 قفل "${s.name}" وفتح نهائي الأبطال!`, `البطل: ${p1Name} • النهائي: ${p1Name} 🆚 ${p2Name} على 🎁 ${prize}`);
             $("closeSeasonModal").classList.add("hidden");
             showToast("تم قفل الموسم وحفظ بطله في قاعة الأساطير وفتح نهائي الأبطال! 👑🎁");
             switchSec("legendsSec");
@@ -12973,7 +13021,7 @@ window.renderRRAdmin = renderRRAdmin;
                     await adjustPoints(wPl.id, wPl.name, Number(fin.bonusPts), `👑 التتويج بـ ${fin.title}`, true);
                 }
             }
-            await pushNotification("comp", `🏆 تتويج بطل نهائي الأبطال: ${winnerName}!`, `فاز ${winnerName} بـ "${fin.title}" (${s1}-${s2}) وخطف الجائزة: 🎁 ${fin.prize}`);
+            await announce("comp", `🏆 تتويج بطل نهائي الأبطال: ${winnerName}!`, `فاز ${winnerName} بـ "${fin.title}" (${s1}-${s2}) وخطف الجائزة: 🎁 ${fin.prize}`);
             showToast(`مبروك لـ ${winnerName} التتويج بنهائي الأبطال ودخول قاعة الأساطير! 👑`);
         };
 
@@ -13139,7 +13187,7 @@ window.renderRRAdmin = renderRRAdmin;
             const proOnly = !!($("pkProOnly") && $("pkProOnly").checked);
             const prizeLine = (($("pkPrizeLine") || {}).value || "").trim();
             await addDoc(collection(db, "packs"), { name, price, maxOpens, openedCounts: {}, icon, theme, desc, proOnly, prizeLine, items: starterItems, createdAt: serverTimestamp() });
-            await pushNotification("comp", `🎁 باكدج جديد في الساحة: ${name}`, `${price === 0 ? "مجاني!" : price + " نقطة"} • حد الفتح: ${maxOpens} لكل حساب`);
+            await announce("comp", `🎁 باكدج جديد في الساحة: ${name}`, `${price === 0 ? "مجاني!" : price + " نقطة"} • حد الفتح: ${maxOpens} لكل حساب`);
             $("pkName").value = ""; $("pkDesc").value = "";
             showToast(`تم إنشاء "${name}" بحد (${maxOpens} فتحة لكل حساب)!`);
         };
@@ -13229,7 +13277,7 @@ window.renderRRAdmin = renderRRAdmin;
             }
             if (btn) { btn.dataset.busy = ""; btn.disabled = false; btn.textContent = "تصفير الفتحات 🔄"; }
             try { renderPacks(); } catch (e) {}
-            try { await pushNotification("points", `🔄 تصفير فتحات ${pk.name}`, `الباكدج رجع كأنه ما اتفتحش — ${n} ${n === 1 ? "فتحة" : n === 2 ? "فتحتين" : "فتحات"} متاحة لكل لاعب.`); } catch (e) {}
+            try { await announce("points", `🔄 تصفير فتحات ${pk.name}`, `الباكدج رجع كأنه ما اتفتحش — ${n} ${n === 1 ? "فتحة" : n === 2 ? "فتحتين" : "فتحات"} متاحة لكل لاعب.`); } catch (e) {}
             showToast(`تم: ${pk.name} رجع كأنه ما اتفتحش، وحد الفتح ${n} لكل لاعب 🔄`);
         }
         window.__plhResetPackOpens = () => { plhResetPackOpensRun().catch(e => { console.warn("reset opens", e); console.warn("reset opens", e); showToast("التصفير ما تمّش، جرّب تاني", true); }); };
@@ -13514,7 +13562,7 @@ window.renderRRAdmin = renderRRAdmin;
                         try { await updateDoc(doc(db, "players", p.id), { freePacks: increment(cnt) }); ok++; }
                         catch (e) { console.warn("gift pack all", p.id, e); failed.push(p.name || p.id); }
                     }
-                    try { await pushNotification("points", `🎁 هدية باكدج مجاني للجميع!`, `أهدى المدير كل الأعضاء +${cnt} باكدج مجاني • ${reason}`); } catch (e) {}
+                    try { await announce("points", `🎁 هدية باكدج مجاني للجميع!`, `أهدى المدير كل الأعضاء +${cnt} باكدج مجاني • ${reason}`); } catch (e) {}
                     showToast(failed.length ? `اتبعتت لـ ${ok} عضو — فشلت لـ ${failed.length} (${failed.slice(0, 3).join(", ")})` : `تم إرسال الهدية لـ ${ok} عضو! 🎉`, failed.length > 0);
                 } else {
                     const pl = plhRealPlayerDoc(target);
@@ -13525,7 +13573,7 @@ window.renderRRAdmin = renderRRAdmin;
                     try { const snap = await getDoc(doc(db, "players", pl.id)); nowFree = Number(snap.data()?.freePacks ?? NaN); } catch (e) { console.warn("gift verify", e); }
                     if (nowFree != null && Number.isFinite(nowFree)) pl.freePacks = nowFree;
                     try { updateMyWalletUI(); } catch (e) {}
-                    try { await pushNotification("points", `🎁 هدية باكدج مجاني لـ ${pl.name || pl.id}`, `حصل ${pl.name || pl.id} على +${cnt} باكدج مجاني • ${reason}`); } catch (e) {}
+                    try { await announce("points", `🎁 هدية باكدج مجاني لـ ${pl.name || pl.id}`, `حصل ${pl.name || pl.id} على +${cnt} باكدج مجاني • ${reason}`); } catch (e) {}
                     if (nowFree != null && Number.isFinite(nowFree)) showToast(`تم إرسال +${cnt} لـ ${pl.name || pl.id} — بقى معاه ${nowFree} تذكرة 🎁`);
                     else showToast(`اتبعتت +${cnt} لـ ${pl.name || pl.id}، بس مش قادرين نتأكد من الرقم — افتح الباكدجات وشوف`, true);
                 }
@@ -13990,7 +14038,7 @@ window.renderRRAdmin = renderRRAdmin;
             try { populateAdminSelectors(); } catch (e) {}          /* المنتقي يروح للمسابقة الجديدة */
             const trophyAwardId = ($("cTrophySel") || {}).value || "";
             if (trophyAwardId) await trhSetCompAward(ref.id, trophyAwardId);
-            await pushNotification("comp", `${scope === "special" ? "✨ بطولة خاصة جديدة" : "🏆 بطولة موسم جديدة"}: ${name}`, `${typeLabels[type]} • حد أقصى ${maxTeams} فرق`);
+            await announce("comp", `${scope === "special" ? "✨ بطولة خاصة جديدة" : "🏆 بطولة موسم جديدة"}: ${name}`, `${typeLabels[type]} • حد أقصى ${maxTeams} فرق`);
             $("cName").value = ""; $("cPrize").value = ""; showToast(`تم إنشاء "${name}"!`);
         };
 
@@ -14170,7 +14218,7 @@ window.renderRRAdmin = renderRRAdmin;
                     if (legs === 2) await addDoc(collection(db, "comp_matches"), { compId: comp.id, stage: "league", groupName: "", roundName: "الدوري", leg: 2, homeName: parts[j].name, awayName: parts[i].name, status: "scheduled", createdAt: serverTimestamp() });
                 }
             }
-            await pushNotification("cup", `🎲 القرعة العشوائية (${comp.name})`, "تم توزيع الفرق وجدولة المباريات!");
+            await announce("cup", `🎲 القرعة العشوائية (${comp.name})`, "تم توزيع الفرق وجدولة المباريات!");
             showToast("تمت القرعة بنجاح!"); switchSec("matchesSec");
         };
 
@@ -14199,7 +14247,7 @@ window.renderRRAdmin = renderRRAdmin;
                 for (const [i, j] of todo) {
                     await addDoc(collection(db, "comp_matches"), { compId: comp.id, stage: "knockout", groupName: "", roundName: rName, leg: 0, homeName: winners[i], awayName: winners[j], isPeak: false, status: "scheduled", createdAt: serverTimestamp() });
                 }
-                await pushNotification("match", `⚡ ${rName} (${comp.name})`, `المتأهلون: ${winners.join(" - ")}`);
+                await announce("match", `⚡ ${rName} (${comp.name})`, `المتأهلون: ${winners.join(" - ")}`);
                 showToast(`تم توليد دوري ${winners.length} لاعبين — البطل هو متصدر الجدول!`);
                 switchSec("standingsSec");
                 return;
@@ -14211,7 +14259,7 @@ window.renderRRAdmin = renderRRAdmin;
                 await addDoc(collection(db, "comp_matches"), { compId: comp.id, stage: "knockout", groupName: "", roundName: nextRoundName, leg: legs === 2 ? 1 : 0, homeName: winners[i], awayName: winners[i+1], isPeak: nextRoundName === "النهائي", status: "scheduled", createdAt: serverTimestamp() });
                 if (legs === 2) await addDoc(collection(db, "comp_matches"), { compId: comp.id, stage: "knockout", groupName: "", roundName: nextRoundName, leg: 2, homeName: winners[i+1], awayName: winners[i], isPeak: false, status: "scheduled", createdAt: serverTimestamp() });
             }
-            await pushNotification("match", `⚡ انطلاق ${nextRoundName} (${comp.name})`, `المتأهلون: ${winners.join(" - ")}`);
+            await announce("match", `⚡ انطلاق ${nextRoundName} (${comp.name})`, `المتأهلون: ${winners.join(" - ")}`);
             showToast(`تم توليد ${nextRoundName} تلقائياً!`); switchSec("standingsSec");
         };
 
@@ -14271,7 +14319,7 @@ window.renderRRAdmin = renderRRAdmin;
             } else {
                 await addDoc(collection(db, "comp_matches"), { compId: comp.id, stage, groupName, roundName, startTime, endTime, startAt, isPeak, leg: 0, homeName, awayName, status: "scheduled", createdAt: serverTimestamp() });
             }
-            await pushNotification("match", `${isPeak ? "⭐ ماتش القمة" : "⚽ مباراة جديدة"} (${comp.name})`, `${homeName} ضد ${awayName} • ${roundName}`);
+            await announce("match", `${isPeak ? "⭐ ماتش القمة" : "⚽ مباراة جديدة"} (${comp.name})`, `${homeName} ضد ${awayName} • ${roundName}`);
             $("mStartTime").value = ""; $("mEndTime").value = ""; $("mIsPeakChk").checked = false;
             showToast("تمت جدولة المباراة!");
         };
@@ -14290,7 +14338,7 @@ window.renderRRAdmin = renderRRAdmin;
             const startTime = $("fStartTime").value.trim(), endTime = $("fEndTime").value.trim();
             const opened2 = await plhOpenFriendlyMatch(pH, pA, wager, startTime, endTime);
             if (!opened2.ok) return showToast("المباراة ما اتعملتش — والرهان ما اتخصمش. جرّب تاني.", true);
-            await pushNotification("match", wager > 0 ? `⚔️ تحدي نقاط (${wager * 2})` : "🤝 ودية جديدة", `${pH.name} ضد ${pA.name}`);
+            await announce("match", wager > 0 ? `⚔️ تحدي نقاط (${wager * 2})` : "🤝 ودية جديدة", `${pH.name} ضد ${pA.name}`);
             $("fWagerIn").value = "0"; $("fStartTime").value = ""; $("fEndTime").value = "";
             showToast("تم إنشاء المباراة الودية!");
         };
@@ -14315,7 +14363,7 @@ window.renderRRAdmin = renderRRAdmin;
                 await addDoc(collection(db, "comp_matches"), { compId: comp.id, stage: "knockout", groupName: "", roundName: rName, leg: legs === 2 ? 1 : 0, homeName: h, awayName: a, status: "scheduled", createdAt: serverTimestamp() });
                 if (legs === 2) await addDoc(collection(db, "comp_matches"), { compId: comp.id, stage: "knockout", groupName: "", roundName: rName, leg: 2, homeName: a, awayName: h, status: "scheduled", createdAt: serverTimestamp() });
             }
-            await pushNotification("match", `🔥 انطلاق ${rName} (${comp.name})`, `تم تحديد ${pairs.length} مواجهة!`);
+            await announce("match", `🔥 انطلاق ${rName} (${comp.name})`, `تم تحديد ${pairs.length} مواجهة!`);
             showToast(`تم توليد ${rName}!`); switchSec("standingsSec");
         };
 
@@ -14338,7 +14386,7 @@ window.renderRRAdmin = renderRRAdmin;
                 const cStart = Number(comp.createdAt && comp.createdAt.seconds ? comp.createdAt.seconds * 1000 : 0) || 0;
                 if (window.MKT && window.MKT.payDividend) await window.MKT.payDividend(comp.id, comp.name, cStart);
             } catch (e) { console.warn("dividend", e); }
-            await pushNotification("comp", `🏆 تتويج أبطال ${comp.name}!`, `🥇 ${p1.name}${p2 ? ` • 🥈 ${p2.name}` : ""}${p3 ? ` • 🥉 ${p3.name}` : ""}`);
+            await announce("comp", `🏆 تتويج أبطال ${comp.name}!`, `🥇 ${p1.name}${p2 ? ` • 🥈 ${p2.name}` : ""}${p3 ? ` • 🥉 ${p3.name}` : ""}`);
             showToast("🏆 تم تتويج الأبطال وتحديث قاعة الأساطير!");
         };
 
@@ -17494,7 +17542,7 @@ window.clipsPost = async () => {
         await setDoc(doc(db, "clips", clipId), plhPlain(_clipDoc));
         /* الكليب اتكتب: دلوقتي بنخصم المقعد الأسبوعي */
         try { if (window.plhUsageCharge) await window.plhUsageCharge("clips"); } catch (e) { console.warn("clips usage charge", e); }
-        await pushNotification("clip", `كليب ${CLIP_TYPE_LABEL[type]} جديد`, `${currentUser.name} رفع كليب ${CLIP_TYPE_LABEL[type]}${matchLabel ? " من " + matchLabel : ""} — ادخل صوّت.`);
+        await announce("clip", `كليب ${CLIP_TYPE_LABEL[type]} جديد`, `${currentUser.name} رفع كليب ${CLIP_TYPE_LABEL[type]}${matchLabel ? " من " + matchLabel : ""} — ادخل صوّت.`);
         /* رابط جديد للنسخة المحلية — clipsCloseUpload بيلغي رابط المعاينة، فمينفعش نستخدمه */
         if (clipDraft && clipDraft.blob) { try { clipLocalUrls[clipId] = URL.createObjectURL(clipDraft.blob); } catch (e) {} }
         showToast("الكليب اتنشر 🎬");
@@ -17666,7 +17714,7 @@ window.clipsAdminOpenRound = async () => {
             createdBy: currentUser ? currentUser.name : "admin",
             createdAt: serverTimestamp()
         });
-        await pushNotification("clip", `${title} فتحت`, `ارفع كليب هدفك أو تصديك — التصويت مفتوح ${days} يوم.`);
+        await announce("clip", `${title} فتحت`, `ارفع كليب هدفك أو تصديك — التصويت مفتوح ${days} يوم.`);
         if ($("clRoundTitle")) $("clRoundTitle").value = "";
         showToast("الجولة فتحت 🎬");
     } catch (e) {
@@ -17755,7 +17803,7 @@ window.clipsAdminSettle = async (roundId) => {
             status: "settled", winners: out, settledAt: Date.now(), settledBy: currentUser ? currentUser.name : "admin"
         });
         const names = Object.keys(out).filter(k => out[k]).map(k => `${CLIP_TYPE_LABEL[k]}: ${out[k].playerName} (+${out[k].points} نقطة)`).join(" • ");
-        await pushNotification("clip", `نتيجة ${round.title || "جولة الكليبس"}`, names);
+        await announce("clip", `نتيجة ${round.title || "جولة الكليبس"}`, names);
         showToast("النتيجة اتعتمدت والنقاط اتوزعت 🏆");
     } catch (e) {
         console.error(e);
@@ -19480,7 +19528,7 @@ async function plhGateNotifyPending() {
     try {
         /* بنسجّل اليوم قبل الإرسال — عشان ميتكررش لو الرندر اتنادى أكتر من مرة */
         localStorage.setItem("plh_gate_notified", day);
-        await pushNotification("points", "خصم تصويت مستني موافقتك", `${lines}${pending.length > 8 ? " • وغيرهم" : ""} — إجمالي ${totalPts} نقطة. مفيش خصم بيتحصل غير لما توافق من لوحة التحكم.`);
+        await announce("points", "خصم تصويت مستني موافقتك", `${lines}${pending.length > 8 ? " • وغيرهم" : ""} — إجمالي ${totalPts} نقطة. مفيش خصم بيتحصل غير لما توافق من لوحة التحكم.`);
     } catch (e) { console.warn("gate notify", e); }
 }
 
@@ -20443,7 +20491,7 @@ async function mkCreateAuction(playerId, pctWanted, startPrice, hoursWanted) {
             return B.showToast("مقدرناش نقفل الحصة — المزاد مافتحش", true);
         }
         S.auctions = (S.auctions || []).concat([Object.assign({ id: ref.id }, row)]);
-        try { await B.pushNotification("market", `🔨 مزاد جديد على ${pl.name}`, `${me.name} بيعرض ${pct}% — سعر البداية ${money(start)} نقطة، والمزاد بيقفل بعد ${hours} ساعة.`); } catch (e) {}
+        try { await B.announce("market", `🔨 مزاد جديد على ${pl.name}`, `${me.name} بيعرض ${pct}% — سعر البداية ${money(start)} نقطة، والمزاد بيقفل بعد ${hours} ساعة.`); } catch (e) {}
         B.showToast(`المزاد فتح على ${pct}% — الحصة اتقفلت من متاحك، وبيقفل بعد ${hours} ساعة`);
     } catch (e) { console.warn("auction create", e); B.showToast("المزاد مافتحش — جرّب تاني", true); }
     finally { mkRender(); }
@@ -20475,7 +20523,7 @@ async function mkPlaceBid(auctionId, amountWanted) {
         a.topBid = mkAuctionTop(a);
         a.bidCount = Number(a.bidCount || 0) + 1;
         await setDoc(doc(db, "market_auctions", auctionId), { bids: a.bids, topBid: a.topBid, bidCount: a.bidCount }, { merge: true });
-        try { await B.pushNotification("market", `🔨 مزايدة جديدة على ${a.playerName}`, `${me.name} زايد ${money(amount)} نقطة على ${a.pct}%.`, a.investorId); } catch (e) {}
+        try { await B.notifyPrivate("market", `🔨 مزايدة جديدة على ${a.playerName}`, `${me.name} زايد ${money(amount)} نقطة على ${a.pct}%.`, a.investorId); } catch (e) {}
         B.showToast(`مزايدتك اتسجلت: ${money(amount)}`);
     } catch (e) { console.warn("bid", e); B.showToast("المزايدة ماحصلتش — جرّب تاني", true); }
     finally { mkRender(); }
@@ -20497,7 +20545,7 @@ async function mkWithdrawBid(auctionId) {
         a.topBid = mkAuctionTop(a);
         await setDoc(doc(db, "market_auctions", auctionId), { bids: a.bids, topBid: a.topBid }, { merge: true });
         if (wasTop && a.topBid && a.topBid.bidderId) {
-            try { await B.pushNotification("market", `🔨 انت أعلى مزايدة على ${a.playerName}`, `${me.name} سحب مزايدته — مزايدتك ${money(a.topBid.amount)} نقطة بقت الأعلى. المزاد بيقفل بعد ${mkTimeLeft(a.closesAt)}.`, a.topBid.bidderId); } catch (e) {}
+            try { await B.notifyPrivate("market", `🔨 انت أعلى مزايدة على ${a.playerName}`, `${me.name} سحب مزايدته — مزايدتك ${money(a.topBid.amount)} نقطة بقت الأعلى. المزاد بيقفل بعد ${mkTimeLeft(a.closesAt)}.`, a.topBid.bidderId); } catch (e) {}
         }
         B.showToast("مزايدتك اتسحبت — مش هتدفع حاجة");
     } catch (e) { console.warn("withdraw bid", e); B.showToast("السحب ماحصلش — جرّب تاني", true); }
@@ -20533,7 +20581,7 @@ async function mkCancelAuction(auctionId) {
         const bidders = {};
         mkAuctionBids(a).forEach(b => { if (b && !b.withdrawn && b.bidderId) bidders[String(b.bidderId)] = b.bidderName || ""; });
         for (const bid of Object.keys(bidders)) {
-            try { await B.pushNotification("market", `⛔ مزاد ${a.playerName} اتلغى`, `${a.investorName} لغى المزاد على ${a.pct}% — مفيش أي مبلغ اتخصم منك.`, bid); } catch (e) {}
+            try { await B.notifyPrivate("market", `⛔ مزاد ${a.playerName} اتلغى`, `${a.investorName} لغى المزاد على ${a.pct}% — مفيش أي مبلغ اتخصم منك.`, bid); } catch (e) {}
         }
         B.showToast("المزاد اتلغى — مفيش فلوس اتحركت");
     } catch (e) { console.warn("cancel auction", e); B.showToast("الإلغاء ماحصلش — جرّب تاني", true); }
@@ -20600,7 +20648,7 @@ async function mkSettleAuction(auctionId) {
                 await setDoc(doc(db, "market_holdings", hId3), { pct: bp, cost: bc, updatedAt: serverTimestamp() }, { merge: true });
                 const hh3 = S.holdings.find(x => x && x.id === hId3);
                 if (hh3) { hh3.pct = bp; hh3.cost = bc; }
-                try { await B.pushNotification("market", `مزادك على ${a.playerName} خلص من غير مزايدة`, `رجعتلك ${a.pct}% زي ما هي.`, a.investorId); } catch (e) {}
+                try { await B.notifyPrivate("market", `مزادك على ${a.playerName} خلص من غير مزايدة`, `رجعتلك ${a.pct}% زي ما هي.`, a.investorId); } catch (e) {}
             } catch (e) { console.warn("auction unlock unsold", e); }
         }
         return false;
@@ -20659,7 +20707,7 @@ async function mkSettleAuction(auctionId) {
         S.trades = [Object.assign({ id: trRef.id }, trRow)].concat(S.trades || []);
         a.status = "settled"; a.winnerId = bid.bidderId; a.winnerName = bid.bidderName; a.winningAmount = gross;
         await setDoc(doc(db, "market_auctions", auctionId), { status: "settled", winnerId: bid.bidderId, winnerName: bid.bidderName, winningAmount: gross, settledAt: Date.now(), tradeId: trRef.id }, { merge: true });
-        try { await B.pushNotification("market", `🔨 المزاد خلص على ${a.playerName}`, `${bid.bidderName} خد ${pct}% بـ ${money(gross)} — ${a.investorName} خد ${money(net)} بعد العمولة.`); } catch (e) {}
+        try { await B.announce("market", `🔨 المزاد خلص على ${a.playerName}`, `${bid.bidderName} خد ${pct}% بـ ${money(gross)} — ${a.investorName} خد ${money(net)} بعد العمولة.`); } catch (e) {}
         B.showToast(`المزاد خلص: ${bid.bidderName} خد ${pct}% بـ ${money(gross)}`);
         return true;
     } catch (e) { console.warn("auction settle", e); B.showToast("تسليم المزاد ماحصلش", true); return false; }
@@ -20841,7 +20889,7 @@ async function mkPayDividend(compId, compName, sinceMs) {
         try {
             await B.adjustPoints(invId, t.name || invId, t.total, `توزيع أرباح ${compName || "مسابقة"} — ${t.parts.map(x => `${x.p} ${x.pct}%`).join(" • ")}`, false, `divc_${compId}_${invId}`);
             paid.push({ investorId: invId, total: t.total, parts: t.parts });
-            try { await B.pushNotification("market", `💰 توزيع أرباح ${compName || "مسابقة"}`, `+${mkMoney(t.total)} نقطة — ${t.parts.map(x => `${x.p} ${mkMoney(x.amount)}`).join(" • ")}`, invId); } catch (e) {}
+            try { await B.notifyPrivate("market", `💰 توزيع أرباح ${compName || "مسابقة"}`, `+${mkMoney(t.total)} نقطة — ${t.parts.map(x => `${x.p} ${mkMoney(x.amount)}`).join(" • ")}`, invId); } catch (e) {}
         } catch (e) { console.warn("dividend pay", e); }
     }
     return { paid };
@@ -20879,7 +20927,7 @@ async function mkDemandBonus(compId, compName) {
         } catch (e) { console.warn("demand bonus pay", e); }
     }
     if (paid.length) {
-        try { await B.pushNotification("market", `🏅 مكافأة أكثر لاعب مطلوب فيه`, `${paid.map(x => `${x.name} ${x.pct}% (+${x.amount})`).join(" • ")} — ${compName || "مسابقة"}`); } catch (e) {}
+        try { await B.announce("market", `🏅 مكافأة أكثر لاعب مطلوب فيه`, `${paid.map(x => `${x.name} ${x.pct}% (+${x.amount})`).join(" • ")} — ${compName || "مسابقة"}`); } catch (e) {}
     }
     return { paid };
 }
@@ -21131,7 +21179,7 @@ async function mkNotifyPriceMove(playerId, fromPrice, toPrice) {
     const title = up ? `سعرك طلع ${num}%` : `سعرك نزل ${num}%`;
     const diff = r2(cur - open);
     const body = `سعرك دلوقتي ${mkMoney(cur)} (${diff > 0 ? "+" : "−"}${mkMoney(Math.abs(diff))} عن أول اليوم)`;
-    try { await B.pushNotification("market", title, body, playerId); } catch (e) { console.warn("price notif", e); }
+    try { await B.notifyPrivate("market", title, body, playerId); } catch (e) { console.warn("price notif", e); }
     try { localStorage.setItem(mkPxNotifKey(playerId), JSON.stringify({ day, sent: true, lastLarge: large ? now : Number(rec.lastLarge || 0) })); } catch (e) {}
 }
 
@@ -21157,7 +21205,7 @@ async function mkFlushInvestorNotif(investorId) {
     const body = one
         ? `حصتك في ${one.p} ${up ? "كسبت" : "خسرت"} ${up ? "+" : "−"}${mkMoney(Math.abs(one.d))} نقطة`
         : `${up ? "كسبت" : "خسرت"} ${up ? "+" : "−"}${mkMoney(Math.abs(b.total))} نقطة — ${b.parts.slice(0, 4).map(x => `${x.p} ${x.d > 0 ? "+" : "−"}${mkMoney(Math.abs(x.d))}`).join(" • ")}${b.parts.length > 4 ? " وغيرهم" : ""}`;
-    try { await B.pushNotification("market", title, body, investorId); } catch (e) { console.warn("inv notif", e); }
+    try { await B.notifyPrivate("market", title, body, investorId); } catch (e) { console.warn("inv notif", e); }
 }
 async function mkFlushAllInvestorNotifs() {
     const ids = Object.keys(mkInvBuf);
@@ -21266,16 +21314,16 @@ async function mkRequestBuy(playerId, pctWanted) {
         await setDoc(ref, row);
         /* v433: بعد ما الطلب اتكتب فعلاً، أي غلطة في تحديث الشاشة مايصحّش تقول «الطلب ماحصلش» */
         try { S.requests = [{ id: ref.id }, ...(S.requests || [])].map((x, i) => i === 0 ? Object.assign({ id: ref.id }, row) : x); } catch (eU) { console.warn("request optimistic", eU); }
-        try { await B.pushNotification("market", `📥 طلب استثمار في ${pl.name}`, `${me.name} عايز ${pct}% بـ ${money(cost)} نقطة — مستني موافقة المدير`); } catch (e) {}
+        try { await B.announce("market", `📥 طلب استثمار في ${pl.name}`, `${me.name} عايز ${pct}% بـ ${money(cost)} نقطة — مستني موافقة المدير`); } catch (e) {}
         /* إشعار موجّه للاعب نفسه: مين عايز يشتري، كام في المية، وبكام */
-        try { await B.pushNotification("market", `📥 حد عايز يشتري منك ${pct}%`, `${me.name} عايز ${pct}% منك بسعر ${money(st.price)} للنسبة = ${money(cost)} نقطة. موافقتك أو رفضك بيتسجل، والقرار النهائي للمدير.`, playerId); } catch (e) {}
+        try { await B.notifyPrivate("market", `📥 حد عايز يشتري منك ${pct}%`, `${me.name} عايز ${pct}% منك بسعر ${money(st.price)} للنسبة = ${money(cost)} نقطة. موافقتك أو رفضك بيتسجل، والقرار النهائي للمدير.`, playerId); } catch (e) {}
         /* كل واحد عنده حصة في اللاعب ده بياخد التفاصيل كاملة — مش نقطة حمرا وبس */
         try {
             const when = new Date().toLocaleString("ar-EG", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
             const holders = (S.holdings || []).filter(h => h && B.normId(h.playerId) === B.normId(playerId) && Number(h.pct) > 0 && B.normId(h.investorId) !== B.normId(me.id));
             for (const h of holders) {
                 try {
-                    await B.pushNotification("market", `📥 طلب شراء على ${pl.name}`,
+                    await B.announce("market", `📥 طلب شراء على ${pl.name}`,
                         `${me.name} عايز يشتري ${pct}% من أسهم ${pl.name} بسعر ${money(st.price)} للنسبة = ${money(cost)} نقطة (${when}). انت معاك ${h.pct}% من أسهمه، والقرار للمدير بعد رد اللاعب.`,
                         h.investorId);
                 } catch (e) {}
@@ -21370,7 +21418,7 @@ function mkBuybacksFrozen() { return !!(S.settings || {}).buybacksFrozen; }
 async function mkSetBuybacksFrozen(on) {
     S.settings = Object.assign({}, S.settings, { buybacksFrozen: !!on });
     await setDoc(doc(db, "market_settings", "global"), { buybacksFrozen: !!on, updatedAt: serverTimestamp() }, { merge: true });
-    try { await B.pushNotification("market", on ? "⏸️ شراء الرجوع اتوقف" : "▶️ شراء الرجوع رجع", on ? "اللاعبين مش هيقدروا يطلبوا شراء حصتهم دلوقتي" : "اللاعبين يقدروا يطلبوا شراء حصتهم تاني"); } catch (e) {}
+    try { await B.announce("market", on ? "⏸️ شراء الرجوع اتوقف" : "▶️ شراء الرجوع رجع", on ? "اللاعبين مش هيقدروا يطلبوا شراء حصتهم دلوقتي" : "اللاعبين يقدروا يطلبوا شراء حصتهم تاني"); } catch (e) {}
     mkRender();
 }
 /* المدير بيوقف طلب شراء رجوع واحد قبل ما المستثمر يوافق: الطلب بيتقفل ومفيش حاجة بتتحرك */
@@ -21386,8 +21434,8 @@ async function mkBlockBuyback(reqId) {
             adminBlockedBy: (B.user || {}).id || "", adminBlockedByName: (B.user || {}).name || ""
         }, { merge: true });
         req.status = "blocked"; req.adminBlocked = true;
-        try { await B.pushNotification("market", `⛔ طلب شراء رجوع اتوقف`, `${req.playerName} عايز ${req.pct}% من ${req.investorName} — المدير وقّف الطلب، مفيش حاجة هتتنفذ.`, req.investorId); } catch (e) {}
-        try { await B.pushNotification("market", `⛔ طلبك لشراء حصتك اتوقف`, `${req.pct}% من ${req.investorName} — المدير وقّف الطلب.`, req.playerId); } catch (e) {}
+        try { await B.notifyPrivate("market", `⛔ طلب شراء رجوع اتوقف`, `${req.playerName} عايز ${req.pct}% من ${req.investorName} — المدير وقّف الطلب، مفيش حاجة هتتنفذ.`, req.investorId); } catch (e) {}
+        try { await B.notifyPrivate("market", `⛔ طلبك لشراء حصتك اتوقف`, `${req.pct}% من ${req.investorName} — المدير وقّف الطلب.`, req.playerId); } catch (e) {}
         B.showToast("الطلب اتوقف");
     } catch (e) { console.warn("block buyback", e); B.showToast("الوقف ماحصلش — جرّب تاني", true); }
     mkRender();
@@ -21411,7 +21459,7 @@ async function mkMaybeExecute(req) {
         status: "executed", executedAt: Date.now(),
         playerDecision: req.playerDecision, adminDecision: req.adminDecision
     }, { merge: true });
-    try { B.pushNotification("market", `✅ استثمار اتنفذ`, `${req.investorName} اشترى ${req.pct}% من ${req.playerName}`).catch(() => {}); } catch (e) {}
+    try { B.announce("market", `✅ استثمار اتنفذ`, `${req.investorName} اشترى ${req.pct}% من ${req.playerName}`).catch(() => {}); } catch (e) {}
     B.showToast(`اتنفذ: ${req.investorName} اشترى ${req.pct}% من ${req.playerName}`);
     return true;
 }
@@ -21461,7 +21509,7 @@ async function mkAdminDecide(reqId, decision) {
             }, { merge: true }), 20000, "الرفض");
             req.status = "rejected";
             B.showToast("الطلب اترفض");
-            try { await B.pushNotification("market", `🚫 طلب استثمار اترفض`, `${req.investorName} عايز ${req.pct}% من ${req.playerName} — المدير رفض الطلب`); } catch (e) {}
+            try { await B.announce("market", `🚫 طلب استثمار اترفض`, `${req.investorName} عايز ${req.pct}% من ${req.playerName} — المدير رفض الطلب`); } catch (e) {}
         } else {
             await mkWithTimeout(setDoc(doc(db, "market_requests", reqId), {
                 adminDecision: "approved", adminDecidedAt: Date.now(), adminDecidedBy: B.user ? B.user.id : ""
@@ -21469,7 +21517,7 @@ async function mkAdminDecide(reqId, decision) {
             /* v479: القرار بيتسجل في نص ثانية والزرار بيرد فوراً، والصفقة بتتنفذ بعده في الخلفية.
                قبل كده كان الزرار مستني ٧-١٨ ثانية (٨-١٤ رحلة للشبكة ورا بعضها) والناس فاكره معلق. */
             B.showToast("الموافقة اتسجلت — بننفذ الصفقة");
-            try { B.pushNotification("market", `📥 طلب استثمار في ${req.playerName}`, `${req.investorName} عايز ${req.pct}% — موافقة المدير نافذة`).catch(() => {}); } catch (e) {}
+            try { B.announce("market", `📥 طلب استثمار في ${req.playerName}`, `${req.investorName} عايز ${req.pct}% — موافقة المدير نافذة`).catch(() => {}); } catch (e) {}
             mkRunExecInBackground(req);
         }
     } catch (e) {
@@ -21495,7 +21543,7 @@ async function mkPlayerDecide(reqId, decision) {
             if (!done) B.showToast("موافقتك اتسجلت — التنفيذ لما المدير يوافق");
         } else {
             B.showToast("رفضك اتسجل — المدير هو اللي بيقرر في الآخر");
-            try { await B.pushNotification("market", `🚫 ${req.playerName} رفض طلب استثمار`, `${req.investorName} عايز ${req.pct}% — قرارك انت في الآخر`); } catch (e) {}
+            try { await B.announce("market", `🚫 ${req.playerName} رفض طلب استثمار`, `${req.investorName} عايز ${req.pct}% — قرارك انت في الآخر`); } catch (e) {}
         }
     } catch (e) { console.warn("player decide", e); }
     mkRender();
@@ -21532,7 +21580,7 @@ async function mkRequestBuyback(playerId, investorId, pctWanted) {
         const ref = doc(collection(db, "market_requests"));
         await setDoc(ref, row);
         S.requests = [Object.assign({ id: ref.id }, row)].concat(S.requests || []);
-        try { await B.pushNotification("market", `📥 ${pl.name} عايز يشتري حصته منك`, `${pl.name} عايز ${pct}% بسعر ${money(st.price)} للنسبة = ${money(q.gross)} نقطة (تاخد ${money(q.net)} بعد العمولة). موافقتك بتنفّذ، ورفضك أو سكوتك مفيش حاجة بتتحرك.`, investorId); } catch (e) {}
+        try { await B.notifyPrivate("market", `📥 ${pl.name} عايز يشتري حصته منك`, `${pl.name} عايز ${pct}% بسعر ${money(st.price)} للنسبة = ${money(q.gross)} نقطة (تاخد ${money(q.net)} بعد العمولة). موافقتك بتنفّذ، ورفضك أو سكوتك مفيش حاجة بتتحرك.`, investorId); } catch (e) {}
         B.showToast(`الطلب راح للمستثمر ${h.investorName || ""}`);
     } catch (e) { console.warn("buyback req", e); B.showToast("الطلب ماحصلش — جرّب تاني", true); }
     finally { mkRender(); }
@@ -21551,7 +21599,7 @@ async function mkBuybackDecide(reqId, decision) {
         req.investorDecision = "refused"; req.status = "refused";
         try {
             await setDoc(doc(db, "market_requests", reqId), { investorDecision: "refused", status: "refused", investorDecidedAt: Date.now(), investorDecidedBy: me.id }, { merge: true });
-            try { await B.pushNotification("market", `🚫 ${req.investorName} رفض بيع حصته`, `${req.playerName} طلب ${req.pct}% — مفيش حاجة اتحركت.`, req.playerId); } catch (e) {}
+            try { await B.notifyPrivate("market", `🚫 ${req.investorName} رفض بيع حصته`, `${req.playerName} طلب ${req.pct}% — مفيش حاجة اتحركت.`, req.playerId); } catch (e) {}
             B.showToast("رفضت — مفيش حاجة اتحركت");
         } catch (e) { console.warn("buyback refuse", e); B.showToast("الرفض ماحصلش — جرّب تاني", true); }
         mkRender(); return;
@@ -21594,7 +21642,7 @@ async function mkBuybackDecide(reqId, decision) {
         S.trades = [Object.assign({ id: trRef.id }, trRow)].concat(S.trades || []);
         req.investorDecision = "approved"; req.status = "executed";
         await setDoc(doc(db, "market_requests", reqId), { investorDecision: "approved", status: "executed", investorDecidedAt: Date.now(), investorDecidedBy: me.id, executedAt: Date.now(), tradeId: trRef.id }, { merge: true });
-        try { await B.pushNotification("market", `✅ ${req.playerName} اشترى حصته`, `${req.investorName} باع ${pct}% — خدت ${money(q.net)} نقطة.`, req.playerId); } catch (e) {}
+        try { await B.notifyPrivate("market", `✅ ${req.playerName} اشترى حصته`, `${req.investorName} باع ${pct}% — خدت ${money(q.net)} نقطة.`, req.playerId); } catch (e) {}
         B.showToast(`اتنفذ: بعت ${pct}% وخدت ${money(q.net)}`);
     } catch (e) { console.warn("buyback exec", e); B.showToast("التنفيذ ماحصلش — جرّب تاني", true); }
     finally { mkRender(); }
@@ -21641,7 +21689,7 @@ async function mkBuy(playerId, pctWanted) {
             type: "buy", playerId, playerName: pl.name, investorId: me.id, investorName: me.name,
             pct, price: st.price, gross: cost, at: Date.now(), createdAt: serverTimestamp()
         });
-        try { await B.pushNotification("market", `📈 شراء حصة في ${pl.name}`, `اشترى ${me.name} ${pct}% بـ ${money(cost)} نقطة`); } catch (e) {}
+        try { await B.announce("market", `📈 شراء حصة في ${pl.name}`, `اشترى ${me.name} ${pct}% بـ ${money(cost)} نقطة`); } catch (e) {}
         B.showToast(`اشتريت ${pct}% من ${pl.name} بـ ${money(cost)} نقطة`);
     } catch (e) {
         console.warn("buy", e);
@@ -21847,7 +21895,7 @@ async function mkSetListing(playerId, patch) {
 async function mkSetFrozen(on) {
     S.settings = Object.assign({}, S.settings, { frozen: !!on });
     await setDoc(doc(db, "market_settings", "global"), { frozen: !!on, updatedAt: serverTimestamp() }, { merge: true });
-    try { await B.pushNotification("market", on ? "⏸️ التداول اتجمّد" : "▶️ التداول رجع", on ? "السوق مقفول مؤقتاً وقت الماتش" : "السوق مفتوح تاني"); } catch (e) {}
+    try { await B.announce("market", on ? "⏸️ التداول اتجمّد" : "▶️ التداول رجع", on ? "السوق مقفول مؤقتاً وقت الماتش" : "السوق مفتوح تاني"); } catch (e) {}
     mkRender();
 }
 
@@ -24536,7 +24584,7 @@ window.plhPgQuizFinish = async () => {
         if (r && r.already) {
             try { QB.showToast(`الكويز ده محسوب قبل كده: ${r.score}/${QZ.PER_DAY}`); } catch (e) {}
         } else {
-            try { await QB.pushNotification("points", "🧠 كويز اليوم", `${me.name}: ${r.score}/${QZ.PER_DAY} — +${r.points} نقطة`); } catch (e) {}
+            try { await QB.announce("points", "🧠 كويز اليوم", `${me.name}: ${r.score}/${QZ.PER_DAY} — +${r.points} نقطة`); } catch (e) {}
             try { QB.showToast(`خلصت الكويز: ${r.score}/${QZ.PER_DAY} — +${r.points} نقطة`); } catch (e) {}
         }
         /* v361: قايمة اللي اتشاف بتتحفظ على السيرفر في نفس الخطوة — عشان مفيش أسئلة تعيد نفسها */
@@ -24652,7 +24700,7 @@ async function qzFinish() {
         }
         qzState.serverConfirmed = true;
         qzState.serverPoints = pts;
-        try { await QB.pushNotification("points", `🧠 كويز اليوم`, `${me.name}: ${score}/${QZ.PER_DAY} — +${pts} نقطة`); } catch (e) {}
+        try { await QB.announce("points", `🧠 كويز اليوم`, `${me.name}: ${score}/${QZ.PER_DAY} — +${pts} نقطة`); } catch (e) {}
         QB.showToast(`خلصت الكويز: ${score}/${QZ.PER_DAY} — +${pts} نقطة`);
         /* السجل بيفتح خلاص من دلوقتي ويفضل ظاهر باقي اليوم */
         qzState.histOpen = true;
@@ -24687,7 +24735,7 @@ window.qzResetOne = async () => {
     try {
         await QB.deleteDoc(QB.doc(QB.db, "quiz_attempts", qzAttemptId(qzDayKey(), pid)));
         QB.showToast("اتصفّرت — يقدر يعيد الكويز دلوقتي");
-        try { await QB.pushNotification("comp", "🧠 الكويز", "اتصفّرت محاولتك النهاردة — تقدر تعيد الكويز بالبنك المصحح.", pid); } catch (e) {}
+        try { await QB.announce("comp", "🧠 الكويز", "اتصفّرت محاولتك النهاردة — تقدر تعيد الكويز بالبنك المصحح.", pid); } catch (e) {}
     } catch (e) { QB.showToast("التصفير ماحصلش — جرّب تاني", true); }
 };
 window.qzResetAll = async () => {
@@ -24699,7 +24747,7 @@ window.qzResetAll = async () => {
         let n = 0;
         for (const d of snap.docs) { try { await QB.deleteDoc(d.ref || QB.doc(QB.db, "quiz_attempts", d.id)); n++; } catch (e) {} }
         QB.showToast(`اتصفّرت ${n} محاولة — الكل يقدر يعيد الكويز`);
-        try { await QB.pushNotification("comp", "🧠 الكويز", "الكويز اتصفّر النهاردة — تقدر تعيده بالبنك المصحح."); } catch (e) {}
+        try { await QB.announce("comp", "🧠 الكويز", "الكويز اتصفّر النهاردة — تقدر تعيده بالبنك المصحح."); } catch (e) {}
     } catch (e) { console.warn("qz reset all", e); QB.showToast("التصفير ماحصلش — جرّب تاني", true); }
 };
 /* ===== سجل الكويز =====
@@ -27326,7 +27374,7 @@ Object.assign(window, {
         const r = await window.plhAddMatch(ref.id, pr[0], pr[1], { roundName: plan.type === "knockout" ? "الدور الأول" : "الدوري" });
         if (!r || !r.ok) throw new Error("مباراة مش اتضافت: " + pr[0] + " ضد " + pr[1]);
       }
-      try { await pushNotification("comp", `🏆 ${plan.type === "knockout" ? "بطولة خروج مغلوب جديدة" : "بطولة دوري جديدة"}: ${plan.name}`, `${names.length} لاعب • قرعة الدور الأول اتعملت`); } catch (e) {}
+      try { await announce("comp", `🏆 ${plan.type === "knockout" ? "بطولة خروج مغلوب جديدة" : "بطولة دوري جديدة"}: ${plan.name}`, `${names.length} لاعب • قرعة الدور الأول اتعملت`); } catch (e) {}
       let msg = 'اتعملت "' + plan.name + '" بـ ' + names.length + ' لاعب، والقرعة طلعت:';
       pairs.forEach(function (pr, i) { msg += "\n" + (i + 1) + ") " + pr[0] + " ضد " + pr[1]; });
       if (bye) msg += "\n" + bye + " بيكمل على طول (عدد فردي)";
@@ -27600,7 +27648,7 @@ Object.assign(window, {
       if (d.kind === "announce") {
         const okAnn = await confirmDlg("تأكيد نشر الإعلان", `الإعلان هيوصل لكل اللاعبين:<br><b>${esc(String(d.text || "").slice(0,300))}</b>`, "انشر الإعلان");
         if (!okAnn) return say("تم إلغاء نشر الإعلان.");
-        await B.pushNotification("admin", "📣 إعلان من المدير", String(d.text || "").slice(0, 300));
+        await B.announce("admin", "📣 إعلان من المدير", String(d.text || "").slice(0, 300));
         return say("الإعلان اتنشر للكل.");
       }
       if (d.kind === "reqok" || d.kind === "reqno") {
@@ -28818,7 +28866,7 @@ Object.assign(window, {
     if (reqId) { try { await B.updateDoc(B.doc(B.db, "coach_sub_requests", reqId), { status: "active", activatedAt: now }); } catch (e) {} }
     /* v335: الخطة اتغيّرت — باقي الأجهزة تعرف فورًا مش بعد صلاحية الكاش */
     try { if (window.plhDataVBumpNow) window.plhDataVBumpNow(["players"]); } catch (e) {}
-    try { await B.pushNotification("coach", "✅ اشتراكك اتفعّل", `${plan.label} اتفعّل على حسابك لحد ${plhCairoDayText(endsAt)}.`, pid); } catch (e) {}
+    try { await B.announce("coach", "✅ اشتراكك اتفعّل", `${plan.label} اتفعّل على حسابك لحد ${plhCairoDayText(endsAt)}.`, pid); } catch (e) {}
     try { await coachSubsLoad(); } catch (e) { console.warn("coachSubsLoad", e); }
     try { coachAdminRender(); } catch (e) { console.warn("coachAdminRender", e); }
   };
@@ -28891,7 +28939,7 @@ Object.assign(window, {
     }
     /* تحديث الحالة المحلية على طول — من غير ما نستنى الليسنر */
     try { if (p.coach) p.coach.plan = null; } catch (e) {}
-    try { await B.pushNotification("coach", "↩️ رجع حسابك عادي", "خطة برو اتشالت من حسابك — بقيت على الحدود المجانية. تقدر تشترك تاني من عروض برو.", pid); } catch (e) {}
+    try { await B.announce("coach", "↩️ رجع حسابك عادي", "خطة برو اتشالت من حسابك — بقيت على الحدود المجانية. تقدر تشترك تاني من عروض برو.", pid); } catch (e) {}
     try { proSync(); } catch (e) {}
     B.showToast("تم — " + (p.name || pid) + " رجع حساب عادي (مجاني)");
     coachAdminRender();
@@ -28949,7 +28997,7 @@ Object.assign(window, {
       }
       else await saveCoachField(p.id, { open: !st.open });
       const msg = kind === "extra5" ? "المدير زادلك 5 دقايق مع المدرب." : kind === "reset" ? "وقتك مع المدرب اتصفّر النهاردة." : (st.open ? "الفتح الدائم للمدرب اتلغى." : "المدرب مفتوح لك دايماً 🎉");
-      try { await B.pushNotification("coach", "🤖 المدرب", msg, p.id); } catch (e) {}
+      try { await B.announce("coach", "🤖 المدرب", msg, p.id); } catch (e) {}
       B.showToast(`تم — ${p.name}: ${msg}`);
       coachAdminRender();
     } catch (e) { console.warn("coach admin", e); B.showToast("التغيير ماحصلش — جرّب تاني", true); }
@@ -29210,7 +29258,7 @@ Object.assign(window, {
       }, { merge: true });
       /* v333: الكتابة نجحت — النجاح بيتقال الأول، وأي حاجة بعد كده مش بتتحوّل لرسالة فشل */
       try { B.showToast("طلبك راح للمدير — هيتفعّل لما يستلم المبلغ"); } catch (e) {}
-      try { await B.pushNotification("coach", "💳 طلب اشتراك برو", `${(B.user && B.user.name) || "لاعب"} طلب ${plan.label} — ${plan.price} جنيه. فعّله من لوحة التحكم.`); } catch (e) { console.warn("plan notify", e); }
+      try { await B.announce("coach", "💳 طلب اشتراك برو", `${(B.user && B.user.name) || "لاعب"} طلب ${plan.label} — ${plan.price} جنيه. فعّله من لوحة التحكم.`); } catch (e) { console.warn("plan notify", e); }
       try { if (C.thread && Array.isArray(C.thread.msgs)) { C.thread.msgs.push({ r: "c", t: `طلبك لـ ${plan.label} وصل للمدير. أول ما يفعّله، حدودك بتزيد على طول.`, at: Date.now() }); render(); } } catch (e) { console.warn("plan thread note", e); }
     } catch (e) { try { B.showToast("الطلب ماحصلش — جرّب تاني", true); } catch (x) {} }
   };
@@ -29640,7 +29688,7 @@ Object.assign(window, {
     try {
       await updateDoc(doc(db, "players", ownerId), { banned: true, bannedAt: Date.now(), bannedBy: (currentUser && currentUser.id) || "" });
       try { await updateDoc(doc(db, "reports", id), { status: "banned", handledAt: Date.now(), handledBy: (currentUser && currentUser.id) || "" }); } catch (e) {}
-      try { if (window.PLH_BRIDGE && window.PLH_BRIDGE.pushNotification) await window.PLH_BRIDGE.pushNotification("comp", "🚫 حساب موقوف", `${ownerName || ownerId} اتحظر بعد إبلاغ.`); } catch (e) {}
+      try { if (window.PLH_BRIDGE && window.PLH_BRIDGE.pushNotification) await window.PLH_BRIDGE.announce("comp", "🚫 حساب موقوف", `${ownerName || ownerId} اتحظر بعد إبلاغ.`); } catch (e) {}
       showToast("اللاعب اتحظر");
       plhReportsRender();
     } catch (e) { console.error("ban", e); showToast("الحظر ما اتنفذش — جرّب تاني", true); }

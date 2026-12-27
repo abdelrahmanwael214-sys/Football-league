@@ -5,7 +5,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.25.503">
+    <meta name="plh-build" content="2026.12.25.504">
 <script>
 /* الوضع محفوظ على الجهاز وبيتطبّق قبل أول رسم — مفيش وميض أبيض بعد اختياره */
 (function(){try{var t=localStorage.getItem("plh_theme");if(t!=="dark"&&t!=="light")t="light";document.documentElement.setAttribute("data-theme",t);if(t==="dark")document.documentElement.classList.add("plh-dark");}catch(e){}})();
@@ -4829,8 +4829,8 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
     <script type="module">
         import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js';
         import { getAuth, signInWithCustomToken, signOut } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js';
-        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.503';
-        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.503';
+        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.504';
+        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.504';
         try { window.__PLH_MODULE_OK = true; } catch (e) {}
         /* v478: التعريفات دي بتتقرا من رسم ممكن يحصل أثناء تحميل الموديول نفسه (المراقب بيرسم أول
            قراءة فوراً)، وكانت معرّفة تحت، فكانت بترمي «Cannot access X before initialization»
@@ -5058,7 +5058,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.25.503";
+        const PLH_APP_VERSION = "2026.12.25.504";
 
         /* ===== صور اللاعب والمدرب =====
            الصورة بتتحفظ في مستند اللاعب نفسه (avatar) بحجم صغير جداً، وصورة المدرب
@@ -6230,7 +6230,11 @@ window.plhDebugRole = () => {
             try {
                 const w = document.getElementById("topWallet");
                 if (!w) return;
-                const on = !!plhPendingSync[pid || (currentUser && currentUser.id)];
+                /* v504: العلامة مبتفضلش معلّقة — أي قيد أقدم من دقيقة بيتشال، والواجهة بتعيد رسمها */
+                const _pk = pid || (currentUser && currentUser.id);
+                const _rec = plhPendingSync[_pk];
+                if (_rec && (Date.now() - Number(_rec.at || 0)) > 60000) { delete plhPendingSync[_pk]; }
+                const on = !!plhPendingSync[_pk];
                 let tag = w.querySelector(".plh-pending");
                 if (on && !tag) { tag = document.createElement("span"); tag.className = "plh-pending"; tag.textContent = "لسه بيتأكد"; w.appendChild(tag); }
                 if (!on && tag) tag.remove();
@@ -6941,6 +6945,7 @@ window.plhDebugRole = () => {
             if ($("sideAvatarHolder")) $("sideAvatarHolder").innerHTML = avShellHTML(dispName, "md");
 
             $("topWallet").innerHTML = `<i data-lucide="coins" style="width:13px;height:13px;"></i><span>${pts} نقطة</span>`;
+            try { plhPendingMark(currentUser.id); } catch (_) {}
             $("drawerPts").textContent = `${pts} نقطة`;
             if ($("topPtsNum")) $("topPtsNum").textContent = Number(pts || 0).toLocaleString("en-US");
 

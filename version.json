@@ -1,1 +1,1 @@
-{"version": "2026.12.25.503", "build": "2026.12.25.503", "note": "Build 503: every daily check-in leaves a line in the points log, not only the fifth day.", "built": "2026-12-27T09:36:00Z", "at": "2026-12-27T09:36:00Z"}
+{"version": "2026.12.25.504", "build": "2026.12.25.504", "note": "Build 504: the «لسه بيتأكد» marker on the wallet cannot outlive a minute or a rolled-back write.", "built": "2026-12-27T14:42:00Z", "at": "2026-12-27T14:42:00Z"}

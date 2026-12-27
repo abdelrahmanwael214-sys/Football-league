@@ -1,1 +1,1 @@
-{"version": "2026.12.25.510", "build": "2026.12.25.510", "note": "Build 510: the wallet shows a dash until the first confirmed read of the players arrives, never a remembered number.", "built": "2026-12-27T14:56:00Z", "at": "2026-12-27T14:56:00Z"}
+{"version": "2026.12.25.511", "build": "2026.12.25.511", "note": "Build 511: the account that starts a match stream is paid 20 points for that match, once per match, through the server with a visible ledger row.", "built": "2026-12-27T14:58:00Z", "at": "2026-12-27T14:58:00Z"}

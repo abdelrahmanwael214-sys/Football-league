@@ -5,7 +5,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.25.546">
+    <meta name="plh-build" content="2026.12.25.547">
 <script>
 /* الوضع محفوظ على الجهاز وبيتطبّق قبل أول رسم — مفيش وميض أبيض بعد اختياره */
 (function(){try{var t=localStorage.getItem("plh_theme");if(t!=="dark"&&t!=="light")t="light";document.documentElement.setAttribute("data-theme",t);if(t==="dark")document.documentElement.classList.add("plh-dark");}catch(e){}})();
@@ -4841,8 +4841,8 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
     <script type="module">
         import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js';
         import { getAuth, signInWithCustomToken, signOut } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js';
-        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.546';
-        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.546';
+        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.547';
+        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.547';
         try { window.__PLH_MODULE_OK = true; } catch (e) {}
         /* v478: التعريفات دي بتتقرا من رسم ممكن يحصل أثناء تحميل الموديول نفسه (المراقب بيرسم أول
            قراءة فوراً)، وكانت معرّفة تحت، فكانت بترمي «Cannot access X before initialization»
@@ -5070,7 +5070,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.25.546";
+        const PLH_APP_VERSION = "2026.12.25.547";
 
         /* ===== صور اللاعب والمدرب =====
            الصورة بتتحفظ في مستند اللاعب نفسه (avatar) بحجم صغير جداً، وصورة المدرب
@@ -25364,10 +25364,13 @@ function qzCardStatus(row, count) {
     return { txt: "لسه ما بدأتش", done: false };
 }
 function qzProScaleText() {
-    /* v539: مقياس برو ضعف اليومي (حتى +12 مقابل +6)، ومقروء من app_settings/quiz_cfg على السيرفر */
+    /* v547: السطر كان بيلزق الأرقام ورا بعض («= +0 · 2 = +1») فيتقرا مقلوب. بقى جملة واحدة
+       واضحة: «من كام صح ← كام نقطة»، وكل رقم معزول. */
     const bands = (window.PLH_SETTINGS && window.PLH_SETTINGS.quiz && Array.isArray(window.PLH_SETTINGS.quiz.proBands))
         ? window.PLH_SETTINGS.quiz.proBands : [[7,12],[5,8],[4,6],[2,4],[1,2],[0,0]];
-    return bands.map(b => `${b[0]}+ = ${b[1]}`).join(" • ");
+    const iso = (n) => "\u2068" + String(n) + "\u2069";
+    const parts = bands.filter(b => Number(b[1]) > 0).map(b => `من ${iso(b[0])} صح ← ${iso(b[1])} نقطة`);
+    return parts.join(" · ") + ` · أقل من كده ← ${iso(0)} نقطة`;
 }
 function qzProCardHTML() {
     const cnt = qzProCount();

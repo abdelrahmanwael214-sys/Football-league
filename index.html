@@ -5,7 +5,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.25.523">
+    <meta name="plh-build" content="2026.12.25.524">
 <script>
 /* الوضع محفوظ على الجهاز وبيتطبّق قبل أول رسم — مفيش وميض أبيض بعد اختياره */
 (function(){try{var t=localStorage.getItem("plh_theme");if(t!=="dark"&&t!=="light")t="light";document.documentElement.setAttribute("data-theme",t);if(t==="dark")document.documentElement.classList.add("plh-dark");}catch(e){}})();
@@ -4831,8 +4831,8 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
     <script type="module">
         import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js';
         import { getAuth, signInWithCustomToken, signOut } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js';
-        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.523';
-        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.523';
+        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.524';
+        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.524';
         try { window.__PLH_MODULE_OK = true; } catch (e) {}
         /* v478: التعريفات دي بتتقرا من رسم ممكن يحصل أثناء تحميل الموديول نفسه (المراقب بيرسم أول
            قراءة فوراً)، وكانت معرّفة تحت، فكانت بترمي «Cannot access X before initialization»
@@ -5060,7 +5060,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.25.523";
+        const PLH_APP_VERSION = "2026.12.25.524";
 
         /* ===== صور اللاعب والمدرب =====
            الصورة بتتحفظ في مستند اللاعب نفسه (avatar) بحجم صغير جداً، وصورة المدرب
@@ -14414,7 +14414,20 @@ window.renderRRAdmin = renderRRAdmin;
                 } catch (e) { console.warn("create player row", e); showToast("الحساب اتعمل بس صف اللاعب ما اتكتبش — قول للتطوير", true); }
                 $("newPlayerName").value = ""; $("newPlayerPts").value = "0"; $("newPlayerPin").value = "";
                 try { plhWatchRefresh("players"); plhWatchRefresh("points_log"); } catch (_) {}
-                showToast(result.duplicate ? `الحساب مسجل بالفعل: ${name} — الدخول بالمعرّف: ${pid}` : `تم إنشاء حساب "${name}" وحفظ PIN بشكل آمن — الدخول بالمعرّف: ${pid}`);
+                /* v524: إنشاء الحساب لوحده مش بيسجّل الـ PIN عند خدمة الدخول — الدليل إن
+                   اللاعب الجديد كان بياخد «الاسم أو الرمز السري غير صحيح». النداء اللي بيسجّل
+                   البصمة فعلاً هو admin_set_pin، فبننده بعده بنفس الـ PIN. */
+                let _pinOk = false, _pinWhy = "";
+                try {
+                    const _pr = await plhAdminSetPinCall(pid, pin, plhNewAdminRequestId("createpin"));
+                    _pinOk = !!(_pr && _pr.ok);
+                    if (!_pinOk) _pinWhy = String((_pr && _pr.error) || "").slice(0, 120);
+                } catch (e) { _pinWhy = String(e && e.message || e).slice(0, 120); }
+                showToast(result.duplicate
+                    ? `الحساب مسجل بالفعل: ${name} — الدخول بالمعرّف: ${pid}`
+                    : (_pinOk
+                        ? `تم إنشاء حساب "${name}" وتسجيل رمزه — الدخول بالمعرّف: ${pid}`
+                        : `تم إنشاء حساب "${name}" لكن تسجيل الرمز ما تمّش (${_pinWhy || "سبب غير معروف"}) — الدخول بالمعرّف: ${pid}`));
             } catch (e) { console.warn("create player", e); showToast("الحساب ما اتعملش، جرّب تاني", true); }
         };
 

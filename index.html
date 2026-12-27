@@ -5,7 +5,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.25.517">
+    <meta name="plh-build" content="2026.12.25.518">
 <script>
 /* الوضع محفوظ على الجهاز وبيتطبّق قبل أول رسم — مفيش وميض أبيض بعد اختياره */
 (function(){try{var t=localStorage.getItem("plh_theme");if(t!=="dark"&&t!=="light")t="light";document.documentElement.setAttribute("data-theme",t);if(t==="dark")document.documentElement.classList.add("plh-dark");}catch(e){}})();
@@ -4831,8 +4831,8 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
     <script type="module">
         import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js';
         import { getAuth, signInWithCustomToken, signOut } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js';
-        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.517';
-        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.517';
+        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.518';
+        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.518';
         try { window.__PLH_MODULE_OK = true; } catch (e) {}
         /* v478: التعريفات دي بتتقرا من رسم ممكن يحصل أثناء تحميل الموديول نفسه (المراقب بيرسم أول
            قراءة فوراً)، وكانت معرّفة تحت، فكانت بترمي «Cannot access X before initialization»
@@ -5060,7 +5060,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.25.517";
+        const PLH_APP_VERSION = "2026.12.25.518";
 
         /* ===== صور اللاعب والمدرب =====
            الصورة بتتحفظ في مستند اللاعب نفسه (avatar) بحجم صغير جداً، وصورة المدرب
@@ -17519,9 +17519,30 @@ function plhStoragePathOf(v) {
     const s = String(v || "");
     return s.indexOf("storage:") === 0 ? s.slice(8) : "";
 }
+const PLH_UPLOAD_FN = "https://lylsfapnusmsdlguoosd.supabase.co/functions/v1/media-upload";
+/* v518: الرفع بقى يعدي على دالة السيرفر الأول.
+   السبب: الصفحة بتوقّع طلباتها بتوكن Firebase، وقاعدة البيانات بتقبله، لكن التخزين
+   (Storage) بيرفضه، فكل كليب وكل صورة كانوا بيرجعوا 403 ومحدش وصل. الدالة بتتحقق من
+   التوكن بنفسها وبترفع بالصلاحية اللي عندها، والصفحة مش شايلة أي مفتاح. */
+async function plhStorageUploadViaFn(path, blob, tk) {
+    const buf = new Uint8Array(await blob.arrayBuffer());
+    let bin = "";
+    const chunk = 0x8000;
+    for (let i = 0; i < buf.length; i += chunk) bin += String.fromCharCode(...buf.subarray(i, i + chunk));
+    const r = await fetch(PLH_UPLOAD_FN, {
+        method: "POST",
+        headers: { "Content-Type": "text/plain;charset=utf-8" },
+        body: JSON.stringify({ idToken: tk, bucket: path.split("/")[0], path: path.split("/").slice(1).join("/"), contentType: blob.type || "application/octet-stream", dataBase64: btoa(bin) })
+    });
+    const j = await r.json().catch(() => null);
+    if (!r.ok || !j || j.ok !== true) throw new Error((j && (j.error || j.code)) || ("upload " + r.status));
+    return "storage:" + path;
+}
 async function plhStorageUpload(path, blob) {
     const tk = await plhStorageToken();
     if (!tk) throw new Error("محتاج تسجيل دخول من جديد");
+    try { return await plhStorageUploadViaFn(path, blob, tk); }
+    catch (e) { console.warn("[upload] function path failed, trying direct", e); }
     /* v382: كان بيبعت x-upsert: true — والـ upsert محتاج سياسة UPDATE على storage.objects
        والباكدج معندهاش غير SELECT/INSERT/DELETE، فالرفع بيرجع 403 وبنقع على فرع Firebase.
        المسار فيه معرّف الكليب فهو فريد أصلاً، فمفيش داعي للـ upsert. */

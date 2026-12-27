@@ -5,7 +5,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.25.483">
+    <meta name="plh-build" content="2026.12.25.484">
 <script>
 /* الوضع محفوظ على الجهاز وبيتطبّق قبل أول رسم — مفيش وميض أبيض بعد اختياره */
 (function(){try{var t=localStorage.getItem("plh_theme");if(t!=="dark"&&t!=="light")t="light";document.documentElement.setAttribute("data-theme",t);if(t==="dark")document.documentElement.classList.add("plh-dark");}catch(e){}})();
@@ -4802,8 +4802,8 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
     <script type="module">
         import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js';
         import { getAuth, signInWithCustomToken, signOut } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js';
-        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.483';
-        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.483';
+        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.484';
+        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.484';
         try { window.__PLH_MODULE_OK = true; } catch (e) {}
         /* v478: التعريفات دي بتتقرا من رسم ممكن يحصل أثناء تحميل الموديول نفسه (المراقب بيرسم أول
            قراءة فوراً)، وكانت معرّفة تحت، فكانت بترمي «Cannot access X before initialization»
@@ -5031,7 +5031,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.25.483";
+        const PLH_APP_VERSION = "2026.12.25.484";
 
         /* ===== صور اللاعب والمدرب =====
            الصورة بتتحفظ في مستند اللاعب نفسه (avatar) بحجم صغير جداً، وصورة المدرب
@@ -5841,6 +5841,16 @@ window.plhDebugRole = () => {
             return [String(a || "").trim(), String(b || "").trim()].sort().join("||");
         }
 
+        /* v484: الاستثناء الوحيد المسموح — الاسم الطويل جداً بس (أكتر من ٣ كلمات أو ٢٨ حرف)
+           بيتقصّر لأول كلمتين و«…»، وأي اسم عادي بيظهر كامل. */
+        function plhNameForDisplay(name) {
+            const full = String(name || "").trim();
+            if (!full) return full;
+            const words = full.split(/\s+/).filter(Boolean);
+            if (words.length <= 3 && full.length <= 28) return full;
+            return words.slice(0, 2).join(" ") + "…";
+        }
+        window.plhNameForDisplay = plhNameForDisplay;
         function styledNameHTML(name, clickable = true) {
             /* الشارات بتتحسب أول ما الأسماء ترسم — من غير أي قراءة، والمدير بيتعرف من حسابه */
             try {
@@ -5869,9 +5879,14 @@ window.plhDebugRole = () => {
               : `<span class="role-chip free" title="حساب مجاني">مجاني</span>`;
             /* المدير مبياخدش أي شارة تانية */
             const _chipFinal = _isAdmin ? proChip : proChip;
+            /* v484: الاسم العادي بيظهر كامل دايماً. الاستثناء الوحيد هو الاسم الطويل جداً
+               (أكتر من ٣ كلمات أو أكتر من ٢٨ حرف) — بيتقصّر لأول كلمتين و«…»،
+               والاسم الكامل بيفضل في title وفي بروفايل اللاعب لما تدوس عليه. */
+            const _shown = plhNameForDisplay(name);
+            const _fullAttr = _shown !== String(name || "").trim() ? ` title="${esc(String(name || "").trim())}"` : "";
             const base = clickable
-                ? `<span class="plh-nm-name clickable-name" ${_style} onclick="openMemberRecord('${escJs(name)}')">${esc(name)}</span>`
-                : `<span class="plh-nm-name" ${_style}>${esc(name)}</span>`;
+                ? `<span class="plh-nm-name clickable-name" ${_style}${_fullAttr} onclick="openMemberRecord('${escJs(name)}')">${esc(_shown)}</span>`
+                : `<span class="plh-nm-name" ${_style}${_fullAttr}>${esc(_shown)}</span>`;
             return `<span class="plh-nm-line">${base}${proChip}${titleChip}${bountyChip}</span>`;
         }
 

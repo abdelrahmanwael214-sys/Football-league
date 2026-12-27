@@ -5,7 +5,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.25.555">
+    <meta name="plh-build" content="2026.12.25.556">
 <script>
 /* الوضع محفوظ على الجهاز وبيتطبّق قبل أول رسم — مفيش وميض أبيض بعد اختياره */
 (function(){try{var t=localStorage.getItem("plh_theme");if(t!=="dark"&&t!=="light")t="light";document.documentElement.setAttribute("data-theme",t);if(t==="dark")document.documentElement.classList.add("plh-dark");}catch(e){}})();
@@ -4841,8 +4841,8 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
     <script type="module">
         import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js';
         import { getAuth, signInWithCustomToken, signOut } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js';
-        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.555';
-        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.555';
+        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.556';
+        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.556';
         try { window.__PLH_MODULE_OK = true; } catch (e) {}
         /* v478: التعريفات دي بتتقرا من رسم ممكن يحصل أثناء تحميل الموديول نفسه (المراقب بيرسم أول
            قراءة فوراً)، وكانت معرّفة تحت، فكانت بترمي «Cannot access X before initialization»
@@ -5070,7 +5070,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.25.555";
+        const PLH_APP_VERSION = "2026.12.25.556";
 
         /* ===== صور اللاعب والمدرب =====
            الصورة بتتحفظ في مستند اللاعب نفسه (avatar) بحجم صغير جداً، وصورة المدرب
@@ -5939,10 +5939,17 @@ window.plhDebugRole = () => {
             const bountyChip = bInfo?.isWanted ? `<span class="bounty-chip" title="مطلوب: اكسبه وخد +${bInfo.reward} نقاط!">مطلوب +${bInfo.reward}</span>` : "";
             const _nm = String(name || "").trim();
             const _isAdmin = (() => { try { const A = window.__PLH_ADMIN || {}; return !!((A.names || {})[_nm] || (pl && (A.ids || {})[String(pl.id)])); } catch (e) { return false; } })();
-            const _pro = (() => { try { const P = window.__PLH_PRO || {}; return !!((P.names || {})[_nm] || (pl && (P.ids || {})[String(pl.id)])); } catch (e) { return false; } })();
+            /* v556: الشارة كانت بتقرا مجموعة محسوبة مرة واحدة عند فتح الصفحة، فخطة تتضاف
+               بعد كده كانت بتفضل «مجاني» لحد ما الصفحة تتعاد. بقت تقرا الخطة نفسها من
+               صف اللاعب (coachIsPro = نفس اللي الحدود بتقرا منه)، والمجموعة احتياطي بس. */
+            const _proLive = (() => { try { return !!coachIsPro(pl); } catch (e) { return false; } })();
+            const _pro = _proLive || (() => { try { const P = window.__PLH_PRO || {}; return !!((P.names || {})[_nm] || (pl && (P.ids || {})[String(pl.id)])); } catch (e) { return false; } })();
             const proStyle = ((_pro || _isAdmin) && !activeFr?.nameColor) ? `style="color:${_isAdmin ? "#f5c453" : "#c4b5fd"};font-weight:900;"` : "";
             const _style = nameStyle || proStyle;
-            const _plabel = (() => { try { const P = window.__PLH_PRO || {}; return (P.labels || {})[_nm] || "برو"; } catch (e) { return "برو"; } })();
+            const _plabel = (() => {
+                try { if (_proLive) return coachPlanName(pl) || "برو"; } catch (e) {}
+                try { const P = window.__PLH_PRO || {}; return (P.labels || {})[_nm] || "برو"; } catch (e) { return "برو"; }
+            })();
             /* v444: المشترك في برو أيقونته صورته هو، وبتظهر للكل — طلبه 26 ديسمبر 9:00 */
             /* v514: المشترك في برو أيقونته صورته هو في كل مكان بيظهر فيه اسمه، ولو مالوش صورة
                بتظهر أيقونة التطبيق نفسها — مش شارة فاضية */
@@ -7737,6 +7744,8 @@ window.plhDebugRole = () => {
                 if (p) p.points = Number(e0.value);
             });
             playersLoadedOnce = true;
+            /* v556: أي تحديث للاعبين بيعيد حساب شارات برو — الخطة بتتغير والسيرفر بيعرفها فورًا */
+            try { if (window.plhProSync) window.plhProSync(); } catch (e) {}
             try { plhScheduleHeal(); } catch (e) {}
 
             if (currentUser) {

@@ -5,7 +5,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.25.533">
+    <meta name="plh-build" content="2026.12.25.535">
 <script>
 /* الوضع محفوظ على الجهاز وبيتطبّق قبل أول رسم — مفيش وميض أبيض بعد اختياره */
 (function(){try{var t=localStorage.getItem("plh_theme");if(t!=="dark"&&t!=="light")t="light";document.documentElement.setAttribute("data-theme",t);if(t==="dark")document.documentElement.classList.add("plh-dark");}catch(e){}})();
@@ -4831,8 +4831,8 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
     <script type="module">
         import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js';
         import { getAuth, signInWithCustomToken, signOut } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js';
-        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.533';
-        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.533';
+        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.535';
+        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.535';
         try { window.__PLH_MODULE_OK = true; } catch (e) {}
         /* v478: التعريفات دي بتتقرا من رسم ممكن يحصل أثناء تحميل الموديول نفسه (المراقب بيرسم أول
            قراءة فوراً)، وكانت معرّفة تحت، فكانت بترمي «Cannot access X before initialization»
@@ -5060,7 +5060,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.25.533";
+        const PLH_APP_VERSION = "2026.12.25.535";
 
         /* ===== صور اللاعب والمدرب =====
            الصورة بتتحفظ في مستند اللاعب نفسه (avatar) بحجم صغير جداً، وصورة المدرب
@@ -11870,7 +11870,9 @@ window.renderRRAdmin = renderRRAdmin;
                 });
             return out;
         }
+        const plhAwardAnnounced = new Set();   /* v534: الدورة اللي اتعملها إشعار خلاص */
         async function plhWeeklyAwards(opts) {
+            /* مكشوفة للاختبار وللوحة: plhWeeklyAwards({dry:true}) بيرجع الخطة من غير أي كتابة */
             const dry = !!(opts && opts.dry);
             const cfg = await plhAwardsCfg();
             const cycle = plhAwardsCycle();
@@ -11881,18 +11883,39 @@ window.renderRRAdmin = renderRRAdmin;
                 const chk = await getDocs(query(collection(db, "points_log"), where("idemKey", "==", "leaders-W" + cycle + "-wins-1"), limit(1)));
                 paid = !chk.empty;
             } catch (e) { console.warn("awards check", e); return { ok: false, why: "check-failed", cycle, plan }; }
-            if (paid) return { ok: true, paid: false, why: "already", cycle, plan };
+            if (paid && !(opts && opts.recompute)) return { ok: true, paid: false, why: "already", cycle, plan };
             if (dry) return { ok: true, paid: false, why: "dry", cycle, plan };
+            /* v534: إعادة الحساب كانت بتدفع الفايز الجديد وتسيب القديم مدفوع (مفاتيح -superseded).
+               دلوقتي أي إعادة حساب بتعكس كل صفوف الدورة الأول (بصفوف تصحيح مسماة)، وبعدها بتدفع
+               الخطة الجديدة بمفاتيح دورة تانية، فالسجل بيزيد بالفرق الصح بس ومفيش صف مدفوع مرتين. */
+            let priorRows = [];
+            if (paid) {
+                try {
+                    const ps = await getDocs(query(collection(db, "points_log"), orderBy("createdAt", "desc"), limit(200)));
+                    priorRows = ps.docs.map(d => d.data() || {}).filter(r => String(r.idemKey || "").indexOf("leaders-W" + cycle + "-") === 0 && Number(r.delta || 0) > 0);
+                } catch (e) { console.warn("awards prior", e); return { ok: false, why: "prior-read-failed", cycle, plan }; }
+                let rev = 0;
+                for (const r of priorRows) {
+                    const okr = await adjustPoints(r.playerId, r.playerName, -Math.abs(Number(r.delta || 0)),
+                        `تصحيح: عكس مكافأة أفضل ٤ اللي اتلغت بعد إعادة الحساب (${String(r.reason || "").replace("مكافأة أفضل ٤ — ", "")})`,
+                        false, `leaders-W${cycle}-rev-${String(r.idemKey || "").slice(("leaders-W" + cycle + "-").length)}`);
+                    if (okr !== false) rev++;
+                }
+                if (rev < priorRows.length) return { ok: false, why: "reverse-incomplete", cycle, rev, prior: priorRows.length };
+            }
+            const runTag = paid ? "-r" + (priorRows.length ? 2 : 1) : "";
             let done = 0;
             for (const a of plan) {
                 const p = (playersCache || []).find(x => String(x.name || "").trim().toLowerCase() === String(a.name).trim().toLowerCase());
                 if (!p) { console.warn("awards: no player", a.name); continue; }
-                const ok = await adjustPoints(p.id, p.name, a.delta, `مكافأة أفضل ٤ — ${a.label} (المركز ${a.rank})`, false, `leaders-W${cycle}-${a.board}-${a.rank}`);
+                const ok = await adjustPoints(p.id, p.name, a.delta, `مكافأة أفضل ٤ — ${a.label} (المركز ${a.rank})`, false, `leaders-W${cycle}-${a.board}-${a.rank}${runTag}`);
                 if (ok !== false) done++;
             }
-            if (done) {
+            /* v534: إشعار واحد لكل دورة — كان بيتكرر مع كل تشغيل بيدفع (51 إشعار مقابل 15 صف دفع) */
+            if (done && !plhAwardAnnounced.has(cycle)) {
+                plhAwardAnnounced.add(cycle);
                 try {
-                    await announce("points", "🏅 مكافآت الأفضل", "اتوزعت مكافآت أفضل ٤:\n" +
+                    await announce("points", "🏅 مكافآت الأفضل", `دورة ${cycle} — اتوزعت مكافآت أفضل ٤:\n` +
                         plan.map(a => `• ${a.label} — المركز ${a.rank}: ${a.name} +${a.delta}`).join("\n"));
                 } catch (e) {}
             }

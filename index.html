@@ -5,7 +5,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.25.488">
+    <meta name="plh-build" content="2026.12.25.489">
 <script>
 /* الوضع محفوظ على الجهاز وبيتطبّق قبل أول رسم — مفيش وميض أبيض بعد اختياره */
 (function(){try{var t=localStorage.getItem("plh_theme");if(t!=="dark"&&t!=="light")t="light";document.documentElement.setAttribute("data-theme",t);if(t==="dark")document.documentElement.classList.add("plh-dark");}catch(e){}})();
@@ -3027,6 +3027,13 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
 
         <!-- ===== 6. STATS, FUNNY TITLES & COMPARISON ===== -->
         <section id="statsSec" class="sec hidden">
+            <div class="panel" id="plhLeadersPanel">
+                <div class="sec-head">
+                    <div class="sec-title"><i data-lucide="crown" style="color:#fcd34d"></i><span>الأفضل</span></div>
+                    <span class="badge badge-gold">أعلى 4 في كل حاجة</span>
+                </div>
+                <div id="plhLeadersBox"></div>
+            </div>
             <div class="panel">
                 <div class="sec-head">
                     <div class="sec-title"><i data-lucide="activity" style="color:#10b981;"></i><span>الإحصائيات الشاملة</span></div>
@@ -4802,8 +4809,8 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
     <script type="module">
         import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js';
         import { getAuth, signInWithCustomToken, signOut } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js';
-        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.488';
-        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.488';
+        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.489';
+        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.489';
         try { window.__PLH_MODULE_OK = true; } catch (e) {}
         /* v478: التعريفات دي بتتقرا من رسم ممكن يحصل أثناء تحميل الموديول نفسه (المراقب بيرسم أول
            قراءة فوراً)، وكانت معرّفة تحت، فكانت بترمي «Cannot access X before initialization»
@@ -5031,7 +5038,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.25.488";
+        const PLH_APP_VERSION = "2026.12.25.489";
 
         /* ===== صور اللاعب والمدرب =====
            الصورة بتتحفظ في مستند اللاعب نفسه (avatar) بحجم صغير جداً، وصورة المدرب
@@ -11542,6 +11549,65 @@ window.renderRRAdmin = renderRRAdmin;
         };
 
         // ===== 6. STATS, FUNNY TITLES & COMPARISON =====
+        /* v489: «الأفضل» — أعلى ٤ في كل فئة، محسوبة من أرشيف المباريات الكامل (نفس مصدر البروفايل).
+           الفئات: فوز، نسبة فوز (٥ ماتشات على الأقل)، أهداف، دفاع (أقل أهداف مستقبَلة لكل ماتش)، لعب.
+           ترتيب التعادل: القيمة الأول، وبعدها الأقل لعباً (أو الأكثر لعباً في فئة الدفاع)، وبعدها الاسم أبجدياً. */
+        function plhLeadersAgg() {
+            const all = (window.PLH_ALL_MATCHES && window.PLH_ALL_MATCHES.length) ? window.PLH_ALL_MATCHES : null;
+            if (!all) { try { plhEnsureMatchesFull(); } catch (e) {} return null; }
+            const agg = {};
+            const bump = (n, gf, ga, w, l) => {
+                if (!n) return;
+                const o = agg[n] || (agg[n] = { name: n, played: 0, w: 0, d: 0, l: 0, gf: 0, ga: 0 });
+                o.played++; o.gf += gf; o.ga += ga; if (w) o.w++; if (l) o.l++; if (!w && !l) o.d++;
+            };
+            all.forEach(m => {
+                if (!m || m.status !== "completed") return;
+                const h = m.homeName, a = m.awayName;
+                if (!h || !a) return;
+                const hg = Number(m.homeGoals) || 0, ag = Number(m.awayGoals) || 0;
+                bump(h, hg, ag, hg > ag, hg < ag);
+                bump(a, ag, hg, ag > hg, ag < hg);
+            });
+            return Object.keys(agg).map(k => agg[k]).filter(x => x.played > 0);
+        }
+        function plhLeadersTop4() {
+            const rows = plhLeadersAgg();
+            if (!rows) return null;
+            const byName = (a, b) => String(a.name).localeCompare(String(b.name), "ar");
+            const wins = rows.slice().sort((a, b) => b.w - a.w || a.played - b.played || byName(a, b)).slice(0, 4);
+            const MINP = 5;
+            const pct = rows.filter(r => r.played >= MINP).map(r => ({ ...r, pct: r.w / r.played }))
+                .sort((a, b) => b.pct - a.pct || b.w - a.w || a.played - b.played || byName(a, b)).slice(0, 4);
+            const goals = rows.slice().sort((a, b) => b.gf - a.gf || a.played - b.played || byName(a, b)).slice(0, 4);
+            const def = rows.filter(r => r.played >= MINP).map(r => ({ ...r, gapm: r.ga / r.played }))
+                .sort((a, b) => a.gapm - b.gapm || b.played - a.played || byName(a, b)).slice(0, 4);
+            const played = rows.slice().sort((a, b) => b.played - a.played || b.w - a.w || byName(a, b)).slice(0, 4);
+            return { wins, pct, goals, def, played, MINP };
+        }
+        function plhLeadersHTML() {
+            const t = plhLeadersTop4();
+            if (!t) return `<div class="empty">بنحمّل أرشيف المباريات…</div>`;
+            const nm = (n) => `<span class="plh-nm-line"><span class="plh-nm-name">${esc(n)}</span></span>`;
+            const card = (title, icon, list, val) => `
+                <div style="background:rgba(11,19,36,.55);border:1px solid var(--border);border-radius:14px;padding:11px;">
+                    <div style="font-size:13.5px;font-weight:900;color:#fcd34d;margin-bottom:8px;">${icon} ${title}</div>
+                    ${list.length ? list.map((r, i) => `
+                        <div style="display:flex;align-items:center;gap:8px;padding:6px 0;border-top:${i ? "1px solid rgba(255,255,255,.06)" : "none"};">
+                            <span class="badge ${i === 0 ? "badge-gold" : ""}" style="min-width:24px;text-align:center;">${i + 1}</span>
+                            <span style="flex:1;min-width:0;font-weight:800;">${nm(r.name)}</span>
+                            <span style="font-size:12px;color:#93c5fd;white-space:nowrap;">${val(r)}</span>
+                        </div>`).join("") : `<div class="empty" style="padding:8px;">مفيش بيانات كفاية</div>`}
+                </div>`;
+            return `<div class="grid-2" style="gap:10px;">
+                ${card("أكثر فوز", "🏆", t.wins, r => `${r.w} فوز من ${r.played}`)}
+                ${card(`أعلى نسبة فوز (${t.MINP}+ ماتش)`, "📈", t.pct, r => `${Math.round(r.pct * 1000) / 10}% • ${r.w}/${r.played}`)}
+                ${card("أكثر أهداف", "⚽", t.goals, r => `${r.gf} هدف في ${r.played}`)}
+                ${card(`أفضل دفاع (${t.MINP}+ ماتش)`, "🧤", t.def, r => `${Math.round(r.gapm * 100) / 100} عليه/ماتش`)}
+                ${card("أكثر لعب", "🎮", t.played, r => `${r.played} ماتش • ${r.w} فوز`)}
+            </div>`;
+        }
+        window.plhLeadersHTML = plhLeadersHTML;
         function renderStats() {
             const filterSel = $("statsCompFilter"), prevFilter = filterSel.value || "all";
             filterSel.innerHTML = `
@@ -11552,6 +11618,7 @@ window.renderRRAdmin = renderRRAdmin;
                 compsCache.map(c => `<option value="${c.id}">${isCompSpecial(c) ? "✨ " : "🏆 "}${esc(c.name)}</option>`).join("");
             if ([...filterSel.options].some(o => o.value === prevFilter)) filterSel.value = prevFilter;
 
+            try { const lb = $("plhLeadersBox"); if (lb) lb.innerHTML = plhLeadersHTML(); } catch (e) { console.warn("leaders", e); }
             const validMatches = getValidMatches(), chosen = filterSel.value;
             const filtered = validMatches.filter(m => {
                 if (m.status !== "completed") return false;

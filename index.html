@@ -5,7 +5,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.25.553">
+    <meta name="plh-build" content="2026.12.25.554">
 <script>
 /* الوضع محفوظ على الجهاز وبيتطبّق قبل أول رسم — مفيش وميض أبيض بعد اختياره */
 (function(){try{var t=localStorage.getItem("plh_theme");if(t!=="dark"&&t!=="light")t="light";document.documentElement.setAttribute("data-theme",t);if(t==="dark")document.documentElement.classList.add("plh-dark");}catch(e){}})();
@@ -4841,8 +4841,8 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
     <script type="module">
         import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js';
         import { getAuth, signInWithCustomToken, signOut } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js';
-        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.553';
-        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.553';
+        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.554';
+        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.554';
         try { window.__PLH_MODULE_OK = true; } catch (e) {}
         /* v478: التعريفات دي بتتقرا من رسم ممكن يحصل أثناء تحميل الموديول نفسه (المراقب بيرسم أول
            قراءة فوراً)، وكانت معرّفة تحت، فكانت بترمي «Cannot access X before initialization»
@@ -5070,7 +5070,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.25.553";
+        const PLH_APP_VERSION = "2026.12.25.554";
 
         /* ===== صور اللاعب والمدرب =====
            الصورة بتتحفظ في مستند اللاعب نفسه (avatar) بحجم صغير جداً، وصورة المدرب
@@ -8963,6 +8963,37 @@ window.plhDebugRole = () => {
             } catch (e) { console.warn("fcm register", e); }
         }
         window.plhFcmRegister = plhFcmRegister;
+        /* v554: أوامر الإدارة بقت تمر بدالة على السيرفر بتتحقق من توكن Firebase
+           ومن قايمة المدير — لأن الصفحة بتدخل بـ Firebase وSupabase شايفها مجهولة،
+           فأي أمر إداري كان بيترفض (تعديل البطولات والألقاب والكتم). */
+        async function plhAdminCall(payload) {
+            const u = auth.currentUser;
+            if (!u) throw new Error("no_user");
+            const tk = await u.getIdToken();
+            const r = await fetch("https://lylsfapnusmsdlguoosd.supabase.co/functions/v1/admin-action", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify(Object.assign({ idToken: tk }, payload || {}))
+            });
+            let j = null;
+            try { j = await r.json(); } catch (e) { j = { ok: false, error: "bad_json" }; }
+            if (!j || !j.ok) throw new Error(String((j && (j.error || j.detail)) || "admin_call_failed"));
+            return j;
+        }
+        async function plhAdminPatch(table, id, patch) {
+            return plhAdminCall({ op: "patch", table, id, patch });
+        }
+        async function plhAdminRpc(fn, params) {
+            const j = await plhAdminCall({ op: "rpc", fn, params: params || {} });
+            return j.result;
+        }
+        async function plhAdminDelete(table, id) {
+            return plhAdminCall({ op: "delete", table, id });
+        }
+        window.plhAdminCall = plhAdminCall;
+        window.plhAdminPatch = plhAdminPatch;
+        window.plhAdminRpc = plhAdminRpc;
+        window.plhAdminDelete = plhAdminDelete;
         try {
             window.addEventListener("plh-fcm-token", (ev) => {
                 try { const d = ev && ev.detail; plhFcmRegister(typeof d === "string" ? d : (d && (d.token || d.fcm))); } catch (e) {}
@@ -9263,7 +9294,8 @@ window.plhDebugRole = () => {
             const picked = [...document.querySelectorAll(".plh-pick-cb")].filter(cb => cb.checked).map(cb => String(cb.value));
             const col = st.kind === "comp" ? "competitions" : "packs";
             try {
-                await updateDoc(doc(db, col, st.id), { entryMode: mode, allowedIds: mode === "list" ? picked : [] });
+                /* v554: نفس مشكلة الصلاحية — الصف بيتكتب من السيرفر بعد التأكد من المدير */
+                await window.plhAdminPatch(col, st.id, { entry_mode: mode, allowed_ids: mode === "list" ? picked : [] });
                 const src = st.kind === "comp" ? compsCache : packsCache;
                 const obj = (src || []).find(x => x && String(x.id) === String(st.id));
                 if (obj) { obj.entryMode = mode; obj.allowedIds = mode === "list" ? picked : []; }
@@ -14070,17 +14102,17 @@ window.renderRRAdmin = renderRRAdmin;
             const uid = $("mutePlayerSel").value; if (!uid || uid === ADMIN_ID) return showToast("اختر عضواً أولاً!", true);
             const pl = playersCache.find(p => p.id === uid); if (!pl) return;
             const next = !Boolean(pl.muted);
-            await updateDoc(doc(db, "players", uid), { muted: next });
+            await window.plhAdminPatch("players", uid, { muted: next });
             showToast(next ? `تم كتم ${pl.name} 🔇` : `تم فك الكتم عن ${pl.name} 🔊`);
         };
-        window.unmutePlayer = async (uid) => { if (!isAdminUser()) return; await updateDoc(doc(db, "players", uid), { muted: false }); showToast("تم فك الكتم 🔊"); };
+        window.unmutePlayer = async (uid) => { if (!isAdminUser()) return; await window.plhAdminPatch("players", uid, { muted: false }); showToast("تم فك الكتم 🔊"); };
         /* كتم سريع من كلام الماتش — نفس حقل الكتم اللي بيستخدمه التطبيق كله */
         window.quickMuteFromChat = async (uid) => {
             if (!isAdminUser()) return;
             if (!uid || uid === ADMIN_ID) return;
             const pl = (playersCache || []).find(p => p && p.id === uid);
             try {
-                await updateDoc(doc(db, "players", uid), { muted: true });
+                await window.plhAdminPatch("players", uid, { muted: true });
                 showToast(pl ? `تم كتم ${pl.name} 🔇` : "تم كتم اللاعب 🔇");
             } catch (e) { showToast("مش قادرين نكتم اللاعب دلوقتي", true); }
         };
@@ -14359,7 +14391,7 @@ window.renderRRAdmin = renderRRAdmin;
             const t = $("adminDirectTitleIn").value.trim();
             const hrs = Math.max(0, parseInt($("adminDirectTitleHours").value, 10) || 0);
             const exp = (t && hrs > 0) ? (Date.now() + hrs * 3600000) : 0;
-            await updateDoc(doc(db, "players", pid), { customTitle: t, customTitleExpiresAt: exp });
+            await window.plhAdminPatch("players", pid, { custom_title: t, custom_title_expires_at: exp });
             $("adminDirectTitleIn").value = "";
             showToast(t ? `تم تعيين اللقب "${t}"${hrs > 0 ? ` لمدة ${hrs} ساعة` : " (دائم)"}!` : "تمت إزالة اللقب عن العضو.");
         };
@@ -14369,10 +14401,12 @@ window.renderRRAdmin = renderRRAdmin;
             const pid = $("ptsPlayerSel").value; if (!pid) return showToast("اختر العضو أولاً من الأعلى!", true);
             const fid = $("adminDirectFrameSel").value;
             if (fid) {
-                await updateDoc(doc(db, "players", pid), { ownedFrames: arrayUnion(fid), activeFrameId: fid, goldFrame: fid === "gold_imperial" });
+                const _cur = (playersCache.find(x => x.id === pid) || {}).ownedFrames || [];
+                const _own = _cur.indexOf(fid) >= 0 ? _cur : _cur.concat([fid]);
+                await window.plhAdminPatch("players", pid, { owned_frames: _own, active_frame_id: fid, gold_frame: fid === "gold_imperial" });
                 showToast("تم منح وتفعيل الإطار للعضو فوراً! ✨");
             } else {
-                await updateDoc(doc(db, "players", pid), { activeFrameId: "", goldFrame: false });
+                await window.plhAdminPatch("players", pid, { active_frame_id: "", gold_frame: false });
                 showToast("تمت إزالة الإطار النشط عن العضو.");
             }
         };
@@ -14874,7 +14908,7 @@ window.renderRRAdmin = renderRRAdmin;
             if (fee > 0 && plhArr(comp.participants).length && await plhAsk(`استرجاع الرسوم (${fee}) للجميع؟`)) {
                 for (const pt of comp.participants) if (pt.id) await adjustPoints(pt.id, pt.name, fee, `استرجاع رسوم إلغاء: ${comp.name}`, false);
             }
-            await updateDoc(doc(db, "competitions", comp.id), { status: "cancelled", registrationPaused: true });
+            await window.plhAdminPatch("competitions", comp.id, { status: "cancelled", registration_paused: true });
             showToast("تم إلغاء المسابقة.");
         };
 
@@ -14883,8 +14917,8 @@ window.renderRRAdmin = renderRRAdmin;
             const comp = adminSelectedComp(); if (!comp) return;
             const rel = matchesCache.filter(m => m.compId === comp.id && plhMatchAlive(m));
             if (!await plhAsk(`إلغاء "${comp.name}" ومبارياتها (${rel.length})؟ هتتشال من الجداول وسجلها كله يفضل محفوظ.`)) return;
-            for (const m of rel) await deleteDoc(doc(db, "comp_matches", m.id));
-            await deleteDoc(doc(db, "competitions", comp.id));
+            for (const m of rel) await window.plhAdminDelete("comp_matches", m.id);
+            await window.plhAdminDelete("competitions", comp.id);
             activeCompId = null;
             adminCompId = ""; try { localStorage.removeItem(PLH_ADMIN_COMP_KEY); } catch (e) {}
             showToast("اتلغت المسابقة ومبارياتها — السجل محفوظ ✅");
@@ -20503,7 +20537,7 @@ window.plhPgOpenPack = async (packId, useFree) => {
                 const t = (await plhTaxGet()) || {};
                 const rate = Number(t.rate) || 10;
                 const period = "run-" + new Date().toISOString().slice(0, 19).replace(/[:T]/g, "");
-                const r = await PLH_D.rpc("run_points_tax", { p_period: period, p_rate: rate, p_interval_days: Number(t.intervalDays) || 14, p_kind: "manual" });
+                const r = await window.plhAdminRpc("run_points_tax", { p_period: period, p_rate: rate, p_interval_days: Number(t.intervalDays) || 14, p_kind: "manual" });
                 if (r && r.already) return showToast("الفترة دي اتخصمت قبل كده");
                 showToast("تم الخصم: " + (Number(r && r.total) || 0) + " نقطة من " + (Number(r && r.players) || 0) + " لاعب");
                 try {
@@ -20522,7 +20556,7 @@ window.plhPgOpenPack = async (packId, useFree) => {
                 if (!next || next > Date.now()) return;
                 const period = "auto-" + new Date(next).toISOString().slice(0, 10);
                 const rate = Number(t.rate) || 10;
-                const r = await PLH_D.rpc("run_points_tax", { p_period: period, p_rate: rate, p_interval_days: Number(t.intervalDays) || 14, p_kind: "auto" });
+                const r = await window.plhAdminRpc("run_points_tax", { p_period: period, p_rate: rate, p_interval_days: Number(t.intervalDays) || 14, p_kind: "auto" });
                 if (r && !r.already) {
                     const nextRunAt = Number(next) + (Number(t.intervalDays) || 14) * 86400000;
                     await PLH_D.setDoc(PLH_D.doc(PLH_D.db, "app_settings", "points_tax"), { nextRunAt, lastRun: { period, rate, total: Number(r.total) || 0, players: Number(r.players) || 0, at: Date.now() }, updatedAt: Date.now() }, { merge: true });
@@ -20645,16 +20679,9 @@ window.plhPgApproveOrder = async (orderId) => {
       /* v522: النداء المباشر بالتوكن — نفس الطريقة اللي بيستخدمها باقي التطبيق،
          من غير ما نعتمد على نسخة الشيم اللي الموديول ده بيعملها لوحده. */
       try {
-        const _u = getAuth(getApps()[0]).currentUser;
-        if (!_u) { notify("محتاج تسجيل دخول من جديد", true); return; }
-        const _tk = await _u.getIdToken();
-        const _r = await fetch("https://lylsfapnusmsdlguoosd.supabase.co/rest/v1/rpc/set_trophy_override", {
-          method: "POST",
-          headers: { apikey: "sb_publishable_MKJOxzMyvbqJsKZ3D9jTzg_j5GfFed1", Authorization: "Bearer " + _tk, "Content-Type": "application/json" },
-          body: JSON.stringify({ p_player_id: pid, p_award_id: "manual", p_count: val })
-        });
-        if (!_r.ok) { const _t = await _r.text(); notify("تعذر تعديل البطولات: " + String(_t).slice(0, 80), true); return; }
-        try { await updateDoc(doc(db, "players", pid), { "trophyBonus.manual": val }); } catch (e) {}
+        /* v554: الأمر بيمر بدالة السيرفر — التوكن المرفوع هنا Firebase وSupabase كانت بترفضه */
+        await window.plhAdminRpc("set_trophy_override", { p_player_id: pid, p_award_id: "manual", p_count: val });
+        try { await window.plhAdminPatch("players", pid, { trophy_bonus: Object.assign({}, ((playersCache.find(x => x.id === pid) || {}).trophyBonus || {}), { manual: val }) }); } catch (e) {}
         try { window.plhWatchRefresh && window.plhWatchRefresh("players"); } catch (e) {}
         notify(`تم تعديل عدد البطولات إلى ${val} 🏆`);
       } catch (e) { notify(e.message || "تعذر تعديل البطولات بأمان.", true); }

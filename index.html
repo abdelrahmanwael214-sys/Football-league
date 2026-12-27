@@ -5,7 +5,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.25.539">
+    <meta name="plh-build" content="2026.12.25.541">
 <script>
 /* الوضع محفوظ على الجهاز وبيتطبّق قبل أول رسم — مفيش وميض أبيض بعد اختياره */
 (function(){try{var t=localStorage.getItem("plh_theme");if(t!=="dark"&&t!=="light")t="light";document.documentElement.setAttribute("data-theme",t);if(t==="dark")document.documentElement.classList.add("plh-dark");}catch(e){}})();
@@ -4675,10 +4675,18 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
     .plh-pw{margin:8px 2px 10px;border-radius:14px;border:1px solid rgba(245,196,83,.45);background:linear-gradient(180deg,rgba(245,158,11,.12),rgba(245,158,11,.05));padding:9px 10px 6px}
     .plh-pw-h{display:flex;align-items:center;gap:6px;font-size:12px;font-weight:900;color:#8a5a00;margin-bottom:6px}
     .plh-pw-h svg{width:14px;height:14px;color:#b45309;flex:0 0 14px}
-    .plh-pw-row{display:flex;align-items:center;gap:6px;width:100%;border:0;background:rgba(255,255,255,.75);border-radius:10px;padding:7px 9px;margin-bottom:5px;font-family:'Cairo',sans-serif;font-size:11.5px;font-weight:800;color:#1f2937;cursor:pointer;text-align:right}
+    .plh-pw-row{display:flex;flex-wrap:wrap;align-items:center;gap:6px;width:100%;border:0;background:rgba(255,255,255,.75);border-radius:10px;padding:7px 9px;margin-bottom:5px;font-family:'Cairo',sans-serif;font-size:11.5px;font-weight:800;color:#1f2937;cursor:pointer;text-align:right}
     .plh-pw-row:active{transform:scale(.99);opacity:.9}
-    .plh-pw-n{color:#0f172a;font-weight:900;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:34%}
+    /* v540: ممنوع أي قطع للاسم — السطر بيلف على قد ما يحتاج، من غير ellipsis ولا سطر واحد */
+    .plh-pw-n{color:#0f172a;font-weight:900;white-space:normal;overflow:visible;text-overflow:clip;max-width:none;flex:1 1 100%;line-height:1.5;text-align:right}
     .plh-pw-w{color:#b45309;font-weight:900;flex:1 1 auto;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    /* v540: قاعدة صاحب التطبيق — مفيش اسم ولا حرف بيتقطع في أي مكان. القاعدة دي بتلغي أي
+       سطر واحد أو ellipsis أو عرض أقصى على أي عنصر بيحمل اسم لاعب؛ السطر بيلف ويكبر. */
+    .plh-pw-n,.plh-pw-w,.plh-pw-where,.cl-nm,.gsr-main b,.rr-nm,.bk-nm,.bk-table .bk-td-n,
+    .mk-auc-nm,.plh-ir-nm,.fx-name,.mk-card-name,#presenceBox .plh-pres-nm b,.hce-s,.cl-tally td{
+        white-space:normal !important;overflow:visible !important;text-overflow:clip !important;
+        max-width:none !important;max-height:none !important;-webkit-line-clamp:unset !important;
+        line-height:1.5 !important;word-break:break-word !important}
     .plh-pw-where{color:#64748b;font-size:10.5px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:32%}
     .plh-pw-c{margin-inline-start:auto;font-size:10.5px;font-weight:900;color:#8a5a00;background:rgba(245,196,83,.28);border-radius:999px;padding:1px 8px}
     .plh-pw-more{font-size:10.5px;font-weight:800;color:#8a5a00;text-align:center;padding:2px 0 3px}
@@ -4831,8 +4839,8 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
     <script type="module">
         import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js';
         import { getAuth, signInWithCustomToken, signOut } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js';
-        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.539';
-        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.539';
+        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.541';
+        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.541';
         try { window.__PLH_MODULE_OK = true; } catch (e) {}
         /* v478: التعريفات دي بتتقرا من رسم ممكن يحصل أثناء تحميل الموديول نفسه (المراقب بيرسم أول
            قراءة فوراً)، وكانت معرّفة تحت، فكانت بترمي «Cannot access X before initialization»
@@ -5060,7 +5068,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.25.539";
+        const PLH_APP_VERSION = "2026.12.25.541";
 
         /* ===== صور اللاعب والمدرب =====
            الصورة بتتحفظ في مستند اللاعب نفسه (avatar) بحجم صغير جداً، وصورة المدرب

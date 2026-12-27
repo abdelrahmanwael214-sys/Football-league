@@ -5,7 +5,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.25.542">
+    <meta name="plh-build" content="2026.12.25.543">
 <script>
 /* الوضع محفوظ على الجهاز وبيتطبّق قبل أول رسم — مفيش وميض أبيض بعد اختياره */
 (function(){try{var t=localStorage.getItem("plh_theme");if(t!=="dark"&&t!=="light")t="light";document.documentElement.setAttribute("data-theme",t);if(t==="dark")document.documentElement.classList.add("plh-dark");}catch(e){}})();
@@ -4841,8 +4841,8 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
     <script type="module">
         import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js';
         import { getAuth, signInWithCustomToken, signOut } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js';
-        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.542';
-        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.542';
+        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.543';
+        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.543';
         try { window.__PLH_MODULE_OK = true; } catch (e) {}
         /* v478: التعريفات دي بتتقرا من رسم ممكن يحصل أثناء تحميل الموديول نفسه (المراقب بيرسم أول
            قراءة فوراً)، وكانت معرّفة تحت، فكانت بترمي «Cannot access X before initialization»
@@ -5070,7 +5070,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.25.542";
+        const PLH_APP_VERSION = "2026.12.25.543";
 
         /* ===== صور اللاعب والمدرب =====
            الصورة بتتحفظ في مستند اللاعب نفسه (avatar) بحجم صغير جداً، وصورة المدرب
@@ -9029,8 +9029,22 @@ window.plhDebugRole = () => {
         window.plhNotifIsRead = plhNotifIsRead;
         window.plhNotifOpen = (id, type) => {
             try { plhNotifMarkRead(id); } catch (e) {}
-            const map = { match: "matchesSec", result: "matchesSec", comp: "compsSec", pack: "packsSec", clip: "clipsSec", market: "storeSec", points: "storeSec", quiz: "quizSec", request: "notifsSec", join: "notifsSec" };
-            const sec = map[String(type || "")] || "notifsSec";
+            /* v543: كل إشعار بيروح مكانه الحقيقي. قبل كده أي نوع نقاط أو سوق كان بيوديه المتجر،
+               فكان بيدوس على أي إشعار ويلاقي نفسه في المتجر. النوع اللي مالوش مكان طبيعي
+               بيفضل في شاشة الإشعارات ومش بينقلك لأي حتة. */
+            const map = {
+                pack: "packsSec", packs: "packsSec",
+                match: "matchesSec", result: "matchesSec",
+                comp: "compsSec", cup: "compsSec",
+                clip: "clipsSec", clips: "clipsSec",
+                quiz: "quizSec",
+                market: "marketSec",
+                join: "adminSec", request: "adminSec",
+                coach: "notifsSec", points: "notifsSec", tax: "storeSec", checkin: "notifsSec"
+            };
+            let sec = map[String(type || "")] || "notifsSec";
+            /* طلبات الانضمام للمدير بس؛ اللاعب العادي يفضل في الإشعارات */
+            if ((sec === "adminSec") && !(typeof isAdminUser === "function" && isAdminUser())) sec = "notifsSec";
             try { if (typeof switchSec === "function") switchSec(sec); else if (window.plhGo) window.plhGo(sec); } catch (e) {}
             try { if (window.renderNotifs) window.renderNotifs(); } catch (e) {}
             try { updateTopAlertDot(); } catch (e) {}
@@ -12994,7 +13008,7 @@ window.renderRRAdmin = renderRRAdmin;
             $("notifsList").innerHTML = !myNotifs.length ? `<div class="empty">لا توجد إشعارات بعد.</div>` : myNotifs.slice(0, 40).map(n => `
                 <div class="notif-card ${esc(n.type || "")}${plhNotifIsRead(n.id) ? "" : " plh-unread"}" onclick="plhNotifOpen('${n.id}','${esc(n.type || "")}')" style="cursor:pointer;${plhNotifIsRead(n.id) ? "" : "border-right:3px solid #f5c453;"}">
                     <div><div style="font-size:14px;font-weight:900;">${plhNotifIsRead(n.id) ? "" : '<span style="display:inline-block;width:7px;height:7px;border-radius:50%;background:#f5c453;margin-left:6px;vertical-align:middle"></span>'}${esc(n.title)}</div><div style="font-size:12.5px;color:#526d8e;margin-top:2px;">${esc(n.body)}</div><div class="notif-time">${formatTime(n.createdAt)}</div></div>
-                    ${admin ? `<button class="btn btn-danger btn-sm" onclick="delNotif('${n.id}')">✕</button>` : ""}
+                    ${admin ? `<button class="btn btn-danger btn-sm" onclick="event.stopPropagation();delNotif('${n.id}')">✕</button>` : ""}
                 </div>`).join("");
             updateTopAlertDot();
         }
@@ -13218,7 +13232,17 @@ window.renderRRAdmin = renderRRAdmin;
         }
         window.approveJoinRequest = (reqId) => plhAdminJoinDecision(reqId, "approve");
         window.rejectJoinRequest = (reqId) => plhAdminJoinDecision(reqId, "reject");
-        window.delNotif = async (id) => { if (!isAdminUser()) return; await deleteDoc(doc(db, "notifications", id)); };
+        window.delNotif = async (id) => {
+            /* v543: الزرار كان جوه الكارت اللي بيفتح المتجر، فالضغط كان بيمسح وينقلك في نفس اللحظة
+               فتحس إنه ما مسحش. بقى الضغط عليه ما ينقلش (stopPropagation فوق)، والمسح بيتأكد. */
+            if (!isAdminUser()) return;
+            try {
+                await deleteDoc(doc(db, "notifications", id));
+                try { notifsCache = (notifsCache || []).filter(x => String(x && x.id) !== String(id)); } catch (e) {}
+                try { renderNotifs(); } catch (e) {}
+                try { showToast("اتمسح الإشعار."); } catch (e) {}
+            } catch (e) { try { showToast("الإشعار ما اتمسحش، جرّب تاني", true); } catch (_) {} }
+        };
         $("clearNotifsBtn").onclick = async () => { if (!isAdminUser() || !await plhAsk("أرشفة كل الإشعارات؟ هتختفي من القايمة وسجلها يفضل محفوظ.")) return; for (const n of notifsCache) await deleteDoc(doc(db, "notifications", n.id)); showToast("اتأرشفت كل الإشعارات — السجل محفوظ."); };
         $("sendAnnBtn").onclick = async () => {
             if (!isAdminUser()) return;

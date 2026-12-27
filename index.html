@@ -5,7 +5,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.25.543">
+    <meta name="plh-build" content="2026.12.25.544">
 <script>
 /* الوضع محفوظ على الجهاز وبيتطبّق قبل أول رسم — مفيش وميض أبيض بعد اختياره */
 (function(){try{var t=localStorage.getItem("plh_theme");if(t!=="dark"&&t!=="light")t="light";document.documentElement.setAttribute("data-theme",t);if(t==="dark")document.documentElement.classList.add("plh-dark");}catch(e){}})();
@@ -4841,8 +4841,8 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
     <script type="module">
         import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js';
         import { getAuth, signInWithCustomToken, signOut } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js';
-        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.543';
-        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.543';
+        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.544';
+        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.544';
         try { window.__PLH_MODULE_OK = true; } catch (e) {}
         /* v478: التعريفات دي بتتقرا من رسم ممكن يحصل أثناء تحميل الموديول نفسه (المراقب بيرسم أول
            قراءة فوراً)، وكانت معرّفة تحت، فكانت بترمي «Cannot access X before initialization»
@@ -5070,7 +5070,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.25.543";
+        const PLH_APP_VERSION = "2026.12.25.544";
 
         /* ===== صور اللاعب والمدرب =====
            الصورة بتتحفظ في مستند اللاعب نفسه (avatar) بحجم صغير جداً، وصورة المدرب
@@ -13237,7 +13237,15 @@ window.renderRRAdmin = renderRRAdmin;
                فتحس إنه ما مسحش. بقى الضغط عليه ما ينقلش (stopPropagation فوق)، والمسح بيتأكد. */
             if (!isAdminUser()) return;
             try {
-                await deleteDoc(doc(db, "notifications", id));
+                /* v544: الحذف المباشر على الجدول بيرجع «نجاح» من غير ما يمسح حاجة (RLS مش سامحة
+                   بالحذف للاعب). بقى بينده دالة محكومة: المدير يمسح أي إشعار، واللاعب إشعاره هو. */
+                let _gone = false;
+                try {
+                    const r = await (PLH_D.rpc ? PLH_D.rpc("plh_delete_notification", { p_id: String(id) })
+                                               : window.PLH_BRIDGE.rpc("plh_delete_notification", { p_id: String(id) }));
+                    _gone = (r === true || r === "true" || (r && r.ok === true));
+                } catch (e) { console.warn("delNotif rpc", e); }
+                if (!_gone) { try { await deleteDoc(doc(db, "notifications", id)); } catch (e) {} }
                 try { notifsCache = (notifsCache || []).filter(x => String(x && x.id) !== String(id)); } catch (e) {}
                 try { renderNotifs(); } catch (e) {}
                 try { showToast("اتمسح الإشعار."); } catch (e) {}

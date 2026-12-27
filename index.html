@@ -5,7 +5,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.25.513">
+    <meta name="plh-build" content="2026.12.25.514">
 <script>
 /* الوضع محفوظ على الجهاز وبيتطبّق قبل أول رسم — مفيش وميض أبيض بعد اختياره */
 (function(){try{var t=localStorage.getItem("plh_theme");if(t!=="dark"&&t!=="light")t="light";document.documentElement.setAttribute("data-theme",t);if(t==="dark")document.documentElement.classList.add("plh-dark");}catch(e){}})();
@@ -4830,8 +4830,8 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
     <script type="module">
         import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js';
         import { getAuth, signInWithCustomToken, signOut } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js';
-        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.513';
-        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.513';
+        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.514';
+        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.514';
         try { window.__PLH_MODULE_OK = true; } catch (e) {}
         /* v478: التعريفات دي بتتقرا من رسم ممكن يحصل أثناء تحميل الموديول نفسه (المراقب بيرسم أول
            قراءة فوراً)، وكانت معرّفة تحت، فكانت بترمي «Cannot access X before initialization»
@@ -5059,7 +5059,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.25.513";
+        const PLH_APP_VERSION = "2026.12.25.514";
 
         /* ===== صور اللاعب والمدرب =====
            الصورة بتتحفظ في مستند اللاعب نفسه (avatar) بحجم صغير جداً، وصورة المدرب
@@ -5936,8 +5936,11 @@ window.plhDebugRole = () => {
             const _style = nameStyle || proStyle;
             const _plabel = (() => { try { const P = window.__PLH_PRO || {}; return (P.labels || {})[_nm] || "برو"; } catch (e) { return "برو"; } })();
             /* v444: المشترك في برو أيقونته صورته هو، وبتظهر للكل — طلبه 26 ديسمبر 9:00 */
-            const _proAv = _pro ? String((pl && (pl.avatar || pl.squadImg)) || "") : "";
-            const _proAvImg = (_proAv && /^(data:image\/|https?:\/\/)/.test(_proAv)) ? `<img src="${esc(_proAv)}" alt="">` : "";
+            /* v514: المشترك في برو أيقونته صورته هو في كل مكان بيظهر فيه اسمه، ولو مالوش صورة
+               بتظهر أيقونة التطبيق نفسها — مش شارة فاضية */
+            const _proAvRaw = _pro ? String((pl && (pl.avatar || pl.squadImg)) || "").trim() : "";
+            const _proAv = _pro ? (/^(data:image\/|https?:\/\/)/.test(_proAvRaw) ? _proAvRaw : "bedo-logo-128.png") : "";
+            const _proAvImg = _proAv ? `<img src="${esc(_proAv)}" alt="">` : "";
             const proChip = _isAdmin ? `<span class="role-chip admin" title="مدير">مدير</span>`
               : _pro ? `<span class="role-chip pro${_proAvImg ? " pro-av" : ""}" title="اشتراك">${_proAvImg}${esc(_plabel)}</span>`
               : `<span class="role-chip free" title="حساب مجاني">مجاني</span>`;

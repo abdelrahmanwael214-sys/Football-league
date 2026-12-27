@@ -1,1 +1,1 @@
-{"version": "2026.12.25.498", "build": "2026.12.25.498", "built": "2026-12-27T09:20:00Z", "note": "Build 498: the coach/admin points command writes through the app's own adjust_points path instead of the dead Apps Script proxy that returned an HTML 405 behind a redirect.", "at": "2026-12-27T09:20:00Z"}
+{"version": "2026.12.25.499", "build": "2026.12.25.499", "built": "2026-12-27T09:26:00Z", "note": "Build 499: the trophy cabinet's own totals (golden boot, glove, Clasico) read the full match archive, so the count badge matches the data.", "at": "2026-12-27T09:26:00Z"}

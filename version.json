@@ -1,1 +1,1 @@
-{"version": "2026.12.25.506", "build": "2026.12.25.506", "note": "Build 506: the score line and the admin score inputs read right to left with the home team first, the way an Arabic score is read.", "built": "2026-12-27T14:48:00Z", "at": "2026-12-27T14:48:00Z"}
+{"version": "2026.12.25.507", "build": "2026.12.25.507", "note": "Build 507: the score box itself reads right to left, so the home team's goals sit beside the home team's name.", "built": "2026-12-27T14:48:00Z", "at": "2026-12-27T14:48:00Z"}

@@ -1,1 +1,1 @@
-{"version": "2026.12.25.511", "build": "2026.12.25.511", "note": "Build 511: the account that starts a match stream is paid 20 points for that match, once per match, through the server with a visible ledger row.", "built": "2026-12-27T14:58:00Z", "at": "2026-12-27T14:58:00Z"}
+{"version": "2026.12.25.512", "build": "2026.12.25.512", "note": "Build 512: the last client-side path that could write a player balance directly is closed; points are written only by the server function.", "built": "2026-12-27T15:02:00Z", "at": "2026-12-27T15:02:00Z"}

@@ -5,7 +5,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.25.494">
+    <meta name="plh-build" content="2026.12.25.495">
 <script>
 /* الوضع محفوظ على الجهاز وبيتطبّق قبل أول رسم — مفيش وميض أبيض بعد اختياره */
 (function(){try{var t=localStorage.getItem("plh_theme");if(t!=="dark"&&t!=="light")t="light";document.documentElement.setAttribute("data-theme",t);if(t==="dark")document.documentElement.classList.add("plh-dark");}catch(e){}})();
@@ -4829,8 +4829,8 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
     <script type="module">
         import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js';
         import { getAuth, signInWithCustomToken, signOut } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js';
-        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.494';
-        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.494';
+        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.495';
+        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.495';
         try { window.__PLH_MODULE_OK = true; } catch (e) {}
         /* v478: التعريفات دي بتتقرا من رسم ممكن يحصل أثناء تحميل الموديول نفسه (المراقب بيرسم أول
            قراءة فوراً)، وكانت معرّفة تحت، فكانت بترمي «Cannot access X before initialization»
@@ -5058,7 +5058,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.25.494";
+        const PLH_APP_VERSION = "2026.12.25.495";
 
         /* ===== صور اللاعب والمدرب =====
            الصورة بتتحفظ في مستند اللاعب نفسه (avatar) بحجم صغير جداً، وصورة المدرب
@@ -15493,7 +15493,9 @@ window.renderRRAdmin = renderRRAdmin;
             }
             if (rule === "boot" || rule === "glove") {
                 const min = Math.max(1, Number(trhCfg.thresholds[rule] || (rule === "boot" ? 50 : 5)));
-                const mine = getValidMatches()
+                /* v495: الأرشيف الكامل مش نافذة الـ60 — نفس سبب نقص سجل الماتشات */
+                const _cabAll = (window.PLH_ALL_MATCHES && window.PLH_ALL_MATCHES.length) ? window.PLH_ALL_MATCHES : getValidMatches();
+                const mine = _cabAll
                     .filter(m => m.status === "completed" && (m.homeName === name || m.awayName === name))
                     .sort((a, b) => cabDateMs(a.createdAt) - cabDateMs(b.createdAt));
                 let acc = 0, next = min;
@@ -15510,7 +15512,7 @@ window.renderRRAdmin = renderRRAdmin;
                 return out;
             }
             if (rule === "clasico") {
-                getValidMatches().forEach(m => {
+                ((window.PLH_ALL_MATCHES && window.PLH_ALL_MATCHES.length) ? window.PLH_ALL_MATCHES : getValidMatches()).forEach(m => {
                     if (m.status !== "completed" || !isClasicoMatch(m)) return;
                     const hg = Number(m.homeGoals || 0), ag = Number(m.awayGoals || 0);
                     let w = hg > ag ? m.homeName : ag > hg ? m.awayName : "";

@@ -5,7 +5,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.25.482">
+    <meta name="plh-build" content="2026.12.25.483">
 <script>
 /* الوضع محفوظ على الجهاز وبيتطبّق قبل أول رسم — مفيش وميض أبيض بعد اختياره */
 (function(){try{var t=localStorage.getItem("plh_theme");if(t!=="dark"&&t!=="light")t="light";document.documentElement.setAttribute("data-theme",t);if(t==="dark")document.documentElement.classList.add("plh-dark");}catch(e){}})();
@@ -4802,8 +4802,8 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
     <script type="module">
         import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js';
         import { getAuth, signInWithCustomToken, signOut } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js';
-        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.482';
-        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.482';
+        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.483';
+        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.483';
         try { window.__PLH_MODULE_OK = true; } catch (e) {}
         /* v478: التعريفات دي بتتقرا من رسم ممكن يحصل أثناء تحميل الموديول نفسه (المراقب بيرسم أول
            قراءة فوراً)، وكانت معرّفة تحت، فكانت بترمي «Cannot access X before initialization»
@@ -5031,7 +5031,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.25.482";
+        const PLH_APP_VERSION = "2026.12.25.483";
 
         /* ===== صور اللاعب والمدرب =====
            الصورة بتتحفظ في مستند اللاعب نفسه (avatar) بحجم صغير جداً، وصورة المدرب
@@ -30855,6 +30855,36 @@ html[data-theme="dark"] [style*="background:#bfdbfe"]{background:#1f2b3d!importa
 html[data-theme="dark"] [style*="background: #bfdbfe"]{background:#1f2b3d!important}
 html[data-theme="dark"] [style*="background:#fcd34d"]{background:#243146!important}
 html[data-theme="dark"] [style*="background: #fcd34d"]{background:#243146!important}
+/* ============================================================
+   v483 — قاعدة ثابتة من صاحب التطبيق: «متخليش اي اسم بعد كدا مقصوصو».
+   مفيش اسم لاعب بيتقص بأي شكل: لا ellipsis، لا clip، لا ماسك، ولا عمود بعرض ثابت.
+   الاسم بيلف على سطرين، والشارات (مجاني/مطلوب/مدير/بطل/برو لايت) بتنزل تحت أو بتصغر،
+   والصف بيطول بدل ما الاسم يتقص. أي شاشة جديدة تلتزم بالقاعدة دي.
+   ============================================================ */
+.plh-nm-line,
+.plh-nm-line .plh-nm-name,
+.plh-nm-line > .clickable-name,
+.plh-nm-top, .plh-nm-top .clickable-name, .plh-nm-sub,
+.fx-name, .m-name, .mk-card-name, .mk-auc-nm, .rr-nm, .bk-nm, .cl-nm, .plh-ir-nm,
+.plh-hl-who b, .plh-champ-who b, .user-name, .plh-nm,
+#presenceBox .plh-pres-nm b,
+.legend-player-card .plh-nm-line,
+.team-cell .plh-nm-line,
+.plh-nm-line > .title-chip, .plh-nm-line > .bounty-chip, .plh-nm-line > .role-chip {
+  white-space: normal !important;
+  overflow: visible !important;
+  text-overflow: clip !important;
+  overflow-wrap: anywhere !important;
+  word-break: break-word !important;
+  max-width: none !important;
+  -webkit-line-clamp: unset !important;
+  line-clamp: unset !important;
+}
+.plh-nm-line { flex-wrap: wrap !important; row-gap: 3px !important; }
+.plh-nm-line .plh-nm-name,
+.plh-nm-line > .clickable-name { flex: 1 1 auto !important; min-width: 0 !important; }
+.plh-nm-line > .title-chip, .plh-nm-line > .bounty-chip, .plh-nm-line > .role-chip { flex: 0 1 auto !important; }
+
 </style>
 <!-- ===== v308: حفظ أي ملف أو صورة أو فيديو على الموبايل (https حقيقي بدل blob) ===== -->
 <script type="module">

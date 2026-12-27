@@ -1,8 +1,8 @@
 {
-  "versionCode": 27,
-  "versionName": "2.25",
+  "versionCode": 28,
+  "versionName": "2.26",
   "apkUrl": "https://abdelrahmanwael214-sys.github.io/Football-league/ProLeagueHub.apk",
-  "sha256": "7711020e4f1319218aa7f0659edfd2cd9112b7be47ec80034ad5dd742bea9ca2",
-  "size": 2898464,
-  "note": "نسخة 2.25: إشعارات فايربيز بتوصل والتطبيق مقفول."
+  "sha256": "ff09f1c7a6175b9dad91a2540fdf5c15939584b1bac4fa953f338f5f2b47b589",
+  "size": 2902560,
+  "note": "نسخة 2.26: التحديث بينزل جوه التطبيق من غير ما يطلعك للموقع، وإشعارات فايربيز شغالة."
 }

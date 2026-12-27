@@ -5,7 +5,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.25.496">
+    <meta name="plh-build" content="2026.12.25.497">
 <script>
 /* الوضع محفوظ على الجهاز وبيتطبّق قبل أول رسم — مفيش وميض أبيض بعد اختياره */
 (function(){try{var t=localStorage.getItem("plh_theme");if(t!=="dark"&&t!=="light")t="light";document.documentElement.setAttribute("data-theme",t);if(t==="dark")document.documentElement.classList.add("plh-dark");}catch(e){}})();
@@ -4829,8 +4829,8 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
     <script type="module">
         import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js';
         import { getAuth, signInWithCustomToken, signOut } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js';
-        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.496';
-        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.496';
+        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.497';
+        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.497';
         try { window.__PLH_MODULE_OK = true; } catch (e) {}
         /* v478: التعريفات دي بتتقرا من رسم ممكن يحصل أثناء تحميل الموديول نفسه (المراقب بيرسم أول
            قراءة فوراً)، وكانت معرّفة تحت، فكانت بترمي «Cannot access X before initialization»
@@ -5058,7 +5058,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.25.496";
+        const PLH_APP_VERSION = "2026.12.25.497";
 
         /* ===== صور اللاعب والمدرب =====
            الصورة بتتحفظ في مستند اللاعب نفسه (avatar) بحجم صغير جداً، وصورة المدرب
@@ -12515,10 +12515,25 @@ window.renderRRAdmin = renderRRAdmin;
                 && (l.marketEarning === true || /توزيع أرباح|حصة من ربح بيع|عمولة بيع|توزيع دوري/.test(String(l.reason || ""))));
         }
         function plhIsDivRow(l) { return /توزيع دوري|توزيع أرباح/.test(String((l && l.reason) || "")); }
+        /* v497: الأرباح بتتقرا من دفتر النقاط بفلتر صاحب الحساب نفسه — الكاش العام بيحمّل آخر 150 صف
+           لكل اللاعبين، فأرباح قديمة كتير كانت بتقع برّه النافذة. */
+        async function plhLoadMarketEarn() {
+            const me = getCurrentPlayerDoc();
+            if (!me || !me.id) return [];
+            try {
+                const snap = await getDocs(query(collection(db, "points_log"), where("playerId", "==", String(me.id)), orderBy("createdAt", "desc"), limit(200)));
+                return snap.docs.map(d => d.data() || {}).filter(l => Number(l.delta) > 0
+                    && (l.marketEarning === true || /توزيع أرباح|حصة من ربح بيع|عمولة بيع|توزيع دوري/.test(String(l.reason || ""))));
+            } catch (e) { console.warn("market earn", e); return plhMarketEarnRows(); }
+        }
         function renderMarketEarnings(rowsIn) {
             const box = $("mkEarningsBox");
             if (!box) return;
-            const rows = Array.isArray(rowsIn) ? rowsIn : plhMarketEarnRows();
+            if (!Array.isArray(rowsIn)) {
+                plhLoadMarketEarn().then(r => { try { renderMarketEarnings(r); } catch (e) {} }).catch(() => {});
+                return;
+            }
+            const rows = rowsIn;
             const sum = a => Math.round(a.reduce((s, l) => s + (Number(l.delta) || 0), 0) * 100) / 100;
             const divRows = rows.filter(plhIsDivRow), saleRows = rows.filter(l => !plhIsDivRow(l));
             const total = sum(rows), saleTotal = sum(saleRows), divTotal = sum(divRows);

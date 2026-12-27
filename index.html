@@ -5,7 +5,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.25.516">
+    <meta name="plh-build" content="2026.12.25.517">
 <script>
 /* الوضع محفوظ على الجهاز وبيتطبّق قبل أول رسم — مفيش وميض أبيض بعد اختياره */
 (function(){try{var t=localStorage.getItem("plh_theme");if(t!=="dark"&&t!=="light")t="light";document.documentElement.setAttribute("data-theme",t);if(t==="dark")document.documentElement.classList.add("plh-dark");}catch(e){}})();
@@ -4658,7 +4658,8 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
     body.plh-recording .plh-dhikr{display:none}
     @media (min-width:900px){.plh-dhikr{bottom:18px}}
     .role-chip{display:inline-block;font-size:9px;font-weight:900;border-radius:999px;padding:1px 6px;margin:0 4px;vertical-align:middle;letter-spacing:.2px;line-height:1.5}
-    .role-chip.admin{color:#3a2a06;background:linear-gradient(135deg,#f5c453,#e8a33d)}
+    /* v517: كلمة «مدير» بشكلها القديم بس بخط أوضح ولون واضح — طلبه 20 ديسمبر 10:55 و10:38 */
+    .role-chip.admin{color:#2a1a00;background:linear-gradient(135deg,#ffd76a,#e8a33d);font-family:Tajawal,Cairo,"Segoe UI",sans-serif;font-size:11px;font-weight:900;letter-spacing:.4px;padding:2px 9px;border:1px solid rgba(42,26,0,.35);box-shadow:0 1px 3px rgba(0,0,0,.18)}
     .role-chip.pro{color:#f5f3ff;background:linear-gradient(135deg,#7c3aed,#a855f7);border:1px solid rgba(245,196,83,.55)}
     .role-chip.free{color:#e2e8f0;background:rgba(100,116,139,.42)}
     .pro-chip{display:inline-block;font-size:9.5px;font-weight:900;color:#111;background:linear-gradient(135deg,#f5c453,#e8a33d);border-radius:999px;padding:1px 6px;margin:0 4px;vertical-align:middle;letter-spacing:.2px}
@@ -4830,8 +4831,8 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
     <script type="module">
         import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js';
         import { getAuth, signInWithCustomToken, signOut } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js';
-        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.516';
-        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.516';
+        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.517';
+        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.517';
         try { window.__PLH_MODULE_OK = true; } catch (e) {}
         /* v478: التعريفات دي بتتقرا من رسم ممكن يحصل أثناء تحميل الموديول نفسه (المراقب بيرسم أول
            قراءة فوراً)، وكانت معرّفة تحت، فكانت بترمي «Cannot access X before initialization»
@@ -5059,7 +5060,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.25.516";
+        const PLH_APP_VERSION = "2026.12.25.517";
 
         /* ===== صور اللاعب والمدرب =====
            الصورة بتتحفظ في مستند اللاعب نفسه (avatar) بحجم صغير جداً، وصورة المدرب
@@ -10282,10 +10283,33 @@ window.renderRRAdmin = renderRRAdmin;
             return t;
         }
         function lvWatchPaint(id) { const el = document.getElementById("lvWatch_" + id); if (el) el.textContent = plhWatchText(id); }
+        /* v517: الدقيقة بتتحسب بس والشاشة اللي فيها البث مفتوحة والكارت بتاعها ظاهر.
+           قبل كده كانت بتتحسب والتطبيق مفتوح على أي شاشة، فرصيد أي حد كان بيزيد
+           وهو مش بيتفرج على حاجة. */
+        function lvWatchScreenOpen() {
+            try {
+                const sec = document.getElementById("matchesSec");
+                if (!sec || sec.classList.contains("hidden")) return false;
+                const cs = getComputedStyle(sec);
+                if (cs.display === "none" || cs.visibility === "hidden") return false;
+                return true;
+            } catch (e) { return false; }
+        }
+        function lvWatchCardVisible(id) {
+            try {
+                const el = document.getElementById("lvWatch_" + id);
+                if (!el || !el.offsetParent) return false;
+                const r = el.getBoundingClientRect();
+                const vh = window.innerHeight || 800;
+                return r.bottom > 0 && r.top < vh;
+            } catch (e) { return false; }
+        }
         function lvWatchTick() {
             if (document.hidden || !currentUser) return;
+            if (!lvWatchScreenOpen()) return;
             (matchesCache || []).forEach(m => {
                 if (!m || !plhLiveOn(m)) return;
+                if (!lvWatchCardVisible(m.id)) return;
                 const st = lvWatchLoad(m.id);
                 if (!st.at) st.at = Date.now();
                 const now = Date.now();
@@ -14314,17 +14338,15 @@ window.renderRRAdmin = renderRRAdmin;
                 try { scheduleFullRender(); } catch (_) {}
                 return showToast(delta > 0 ? `تمت إضافة +${delta} نقطة لـ ${_name}` : `تم خصم ${Math.abs(delta)} نقطة من ${_name}`);
             }
-            const user = auth.currentUser;
-            if (!user) return showToast("انتهت الجلسة؛ سجّل الدخول مرة أخرى.", true);
+            /* v517: مفيش رجوع لوسيط Apps Script في أوامر المدير.
+               الوسيط ده هو اللي كان بيرد «هذه العملية للمدير المعتمد فقط» على حساب المدير نفسه،
+               لأن تشيك المدير عنده قديم. الكتابة بقت من الكور في قاعدة البيانات على طول. */
             try {
-                const idToken = await user.getIdToken(true);
-                const requestId = (window.crypto && crypto.randomUUID) ? crypto.randomUUID() : ("pts_" + Date.now().toString(36) + "_" + Math.random().toString(36).slice(2, 14));
-                const response = await fetch("https://script.google.com/macros/s/AKfycby6lxtb0tiLfw9t5kVf7TZKZ2MYYQsNgENCDZGLf0hVKegxIWzgiwT4D_rUJ6yBCWXt/exec", {method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify({action:"admin_points_adjust",playerId:user.uid,idToken,targetPlayerId:pid,delta,reason,requestId}),cache:"no-store",credentials:"omit"});
-                const result = await response.json();
-                if (!result.ok) throw new Error(plhExplainServer(result.code, result.error || "فشل حفظ النقاط", "admin_points_adjust"));
+                const ok = await adjustPoints(pid, _name, delta, reason, true);
+                if (!ok) { var _why2 = ""; try { _why2 = await plhPgError(window.__plhLastPointsErr || ""); } catch (e) {} return showToast("النقاط ما اتعدلتش — " + (_why2 || "السيرفر رفض العملية"), true); }
                 $("ptsDelta").value = ""; $("ptsReason").value = "";
                 try { plhWatchRefresh("players"); plhWatchRefresh("points_log"); } catch (_) {}
-                showToast(result.duplicate ? "العملية مسجلة بالفعل؛ لم يتم تكرارها." : (delta > 0 ? `تمت إضافة +${delta} نقطة!` : `تم خصم ${Math.abs(delta)} نقطة!`));
+                showToast(delta > 0 ? `تمت إضافة +${delta} نقطة!` : `تم خصم ${Math.abs(delta)} نقطة!`);
             } catch (e) { console.warn("adjust points", e); showToast("النقاط ما اتعدلتش، جرّب تاني", true); }
         };
         $("deletePlayerForeverBtn").onclick = () => deletePlayerForever($("ptsPlayerSel").value);
@@ -20352,19 +20374,12 @@ window.plhPgApproveOrder = async (orderId) => {
           return notify(`تم تعديل عدد البطولات إلى ${val} 🏆`);
         } catch (e) { return notify("تعذر تعديل البطولات بأمان.", true); }
       }
+      /* v517: مفيش وسيط Apps Script في البطولات كمان — الكتابة من الكور مباشرة */
       try {
-        const user = getAuth(getApps()[0]).currentUser;
-        if (!user) throw new Error("انتهت الجلسة؛ سجّل الدخول مرة أخرى.");
-        const idToken = await user.getIdToken(true);
-        const requestId = (window.crypto && crypto.randomUUID) ? crypto.randomUUID() : ("trophies_" + Date.now().toString(36) + "_" + Math.random().toString(36).slice(2, 14));
-        const response = await fetch("https://script.google.com/macros/s/AKfycby6lxtb0tiLfw9t5kVf7TZKZ2MYYQsNgENCDZGLf0hVKegxIWzgiwT4D_rUJ6yBCWXt/exec", {method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify({action:"admin_trophies_set",playerId:user.uid,idToken,targetPlayerId:pid,value:val,requestId}),cache:"no-store",credentials:"omit"});
-        const result = await response.json();
-        if (!result.ok) throw new Error(result.error || "فشل حفظ البطولات");
-        /* الكارت في قاعة الجوايز بيقرا من trophyBonus — بنكتبه بنفس الرقم عشان الرقم والكارت يتفقوا على كل جهاز */
-        try { await updateDoc(doc(db, "players", pid), { "trophyBonus.manual": val }); }
-        catch (e) { notify("العدّاد اتغير بس كارت المنح اليدوي ما اتكتبش — جرّب الحفظ تاني", true); throw e; }
+        await PLH_D.rpc('set_trophy_override', { p_player_id: pid, p_award_id: 'manual', p_count: val });
+        try { await updateDoc(doc(db, "players", pid), { "trophyBonus.manual": val }); } catch (e) {}
         try { window.plhWatchRefresh && window.plhWatchRefresh("players"); } catch (e) {}
-        notify(result.duplicate ? "العملية مسجلة بالفعل؛ لم يتم تكرارها." : `تم تعديل عدد البطولات إلى ${val} 🏆`);
+        notify(`تم تعديل عدد البطولات إلى ${val} 🏆`);
       } catch (e) { notify(e.message || "تعذر تعديل البطولات بأمان.", true); }
     };
   }

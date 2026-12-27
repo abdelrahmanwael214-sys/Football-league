@@ -5,7 +5,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.25.500">
+    <meta name="plh-build" content="2026.12.25.501">
 <script>
 /* الوضع محفوظ على الجهاز وبيتطبّق قبل أول رسم — مفيش وميض أبيض بعد اختياره */
 (function(){try{var t=localStorage.getItem("plh_theme");if(t!=="dark"&&t!=="light")t="light";document.documentElement.setAttribute("data-theme",t);if(t==="dark")document.documentElement.classList.add("plh-dark");}catch(e){}})();
@@ -4829,8 +4829,8 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
     <script type="module">
         import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js';
         import { getAuth, signInWithCustomToken, signOut } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js';
-        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.500';
-        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.500';
+        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.501';
+        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.501';
         try { window.__PLH_MODULE_OK = true; } catch (e) {}
         /* v478: التعريفات دي بتتقرا من رسم ممكن يحصل أثناء تحميل الموديول نفسه (المراقب بيرسم أول
            قراءة فوراً)، وكانت معرّفة تحت، فكانت بترمي «Cannot access X before initialization»
@@ -5058,7 +5058,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.25.500";
+        const PLH_APP_VERSION = "2026.12.25.501";
 
         /* ===== صور اللاعب والمدرب =====
            الصورة بتتحفظ في مستند اللاعب نفسه (avatar) بحجم صغير جداً، وصورة المدرب
@@ -6219,9 +6219,9 @@ window.plhDebugRole = () => {
                 if (reason) {
                     pointsLogCache = [{ id: "local_" + Date.now(), playerId: pid, playerName: (p && p.name) || pid, delta: Number(delta || 0), reason, createdAt: { seconds: Math.floor(Date.now() / 1000) }, local: true }, ...(pointsLogCache || [])].slice(0, 60);
                 }
-                /* الكاش المحلي بيتحدث من الكتابة نفسها — مش مستنيين قراءة */
-                try { plhCacheSet("players", (playersCache || []).map(x => ({ id: x.id, data: x }))); } catch (e) {}
-                try { plhCacheSet("points_log", (pointsLogCache || []).map(x => ({ id: x.id, data: x }))); } catch (e) {}
+                /* v501: الرقم المعلّق بيتعرض في الذاكرة بس — مش بيتكتب في الكاش المحلي.
+                   قبل كده كان بيتحفظ على الجهاز قبل تأكيد السيرفر، فلو الكتابة فشلت الرقم الغلط
+                   كان بيفضل معروض بعد إعادة الفتح. الكاش بيتكتب في خطوة التأكيد أو عند الرجوع فقط. */
                 try { updateMyWalletUI(); } catch (e) {}
                 try { scheduleFullRender(); } catch (e) { try { renderAll(true); } catch (_) {} }
             } catch (e) { console.warn("optimistic points", e); }
@@ -6330,6 +6330,7 @@ window.plhDebugRole = () => {
                     pointsLogCache = (pointsLogCache || []).filter(x => !(x && x.local && x.playerId === pid && Number(x.delta) === Number(delta)));
                 } catch (_) {}
                 delete plhPendingSync[pid];
+                try { plhCacheSet("players", (playersCache || []).map(x => ({ id: x.id, data: x }))); } catch (_) {}
                 try { plhPendingMark(pid); } catch (_) {}
                 try { showToast("النقاط ما اتسجلتش على السيرفر — الرصيد رجع لآخر رقم مؤكد", true); } catch (_) {}
                 try { updateMyWalletUI(); } catch (_) {}

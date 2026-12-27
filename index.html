@@ -5,7 +5,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.25.536">
+    <meta name="plh-build" content="2026.12.25.537">
 <script>
 /* الوضع محفوظ على الجهاز وبيتطبّق قبل أول رسم — مفيش وميض أبيض بعد اختياره */
 (function(){try{var t=localStorage.getItem("plh_theme");if(t!=="dark"&&t!=="light")t="light";document.documentElement.setAttribute("data-theme",t);if(t==="dark")document.documentElement.classList.add("plh-dark");}catch(e){}})();
@@ -4831,8 +4831,8 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
     <script type="module">
         import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js';
         import { getAuth, signInWithCustomToken, signOut } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js';
-        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.536';
-        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.536';
+        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.537';
+        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.537';
         try { window.__PLH_MODULE_OK = true; } catch (e) {}
         /* v478: التعريفات دي بتتقرا من رسم ممكن يحصل أثناء تحميل الموديول نفسه (المراقب بيرسم أول
            قراءة فوراً)، وكانت معرّفة تحت، فكانت بترمي «Cannot access X before initialization»
@@ -5060,7 +5060,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.25.536";
+        const PLH_APP_VERSION = "2026.12.25.537";
 
         /* ===== صور اللاعب والمدرب =====
            الصورة بتتحفظ في مستند اللاعب نفسه (avatar) بحجم صغير جداً، وصورة المدرب
@@ -31697,9 +31697,35 @@ html[data-theme="dark"] [style*="background: #fcd34d"]{background:#243146!import
     var local = String(window.PLH_APP_VERSION || "");
     if (!remote || !local || remote === local) return;
     if (!newer(remote, local)) return;
-    /* v423: مفيش reload تلقائي — الشريط بس */
-    try { if (sessionStorage.getItem(KEY) === remote) return; sessionStorage.setItem(KEY, remote); } catch (e) {}
-    try { var _ub = document.getElementById("plhUpdBar"); if (_ub) { _ub.setAttribute("data-v", remote); _ub.style.display = "flex"; } } catch (e) {}
+    /* v537: التطبيق بقى يحدّث نفسه — من غير ما اللاعب يدوس تحديث. الريلود بيحصل مرة واحدة
+       لكل نسخة، وبيستنى لحد ما الشاشة تبقى فاضية: مفيش نافذة تأكيد مفتوحة، مفيش خانة
+       بيتكتب فيها، مفيش كويز شغّال، ومفيش رفع ملف. الجلسة بتفضل زي ما هي. */
+    try { if (sessionStorage.getItem(KEY) === remote) return; } catch (e) {}
+    var busyNow = function () {
+      try {
+        if (document.querySelector(".mk-dlg-bg")) return true;                 /* نافذة/كارت تأكيد مفتوح */
+        var ae = document.activeElement;
+        if (ae && (ae.tagName === "INPUT" || ae.tagName === "TEXTAREA" || ae.isContentEditable)) return true;
+        if (window.__plhBusy || document.querySelector('[data-plh-busy="1"]')) return true;   /* رفع/حفظ شغّال */
+        var qz = window.QZ && window.QZ.qzState;
+        if (qz && qz.phase === "playing") return true;                          /* كويز شغّال */
+      } catch (e) {}
+      return false;
+    };
+    var go = function () {
+      try { if (sessionStorage.getItem(KEY) === remote) return; sessionStorage.setItem(KEY, remote); } catch (e) {}
+      try { location.reload(); } catch (e) {}
+    };
+    if (!busyNow()) { go(); return; }
+    var tries = 0;
+    var t = setInterval(function () {
+      tries++;
+      if (busyNow()) { if (tries > 60) clearInterval(t); return; }   /* ٦٠ محاولة × ١٥ ثانية = ربع ساعة */
+      clearInterval(t); go();
+    }, 15000);
+    /* وبيلريلود كمان أول ما اللاعب ينتقل لقسم تاني والشاشة فاضية */
+    var navGo = function () { if (!busyNow()) { document.removeEventListener("click", navGo, true); go(); } };
+    document.addEventListener("click", navGo, true);
   }
   setTimeout(function () { check(true); }, 2500);
   document.addEventListener("visibilitychange", function () { if (document.visibilityState === "visible") check(false); });

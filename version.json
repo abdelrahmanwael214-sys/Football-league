@@ -1,1 +1,1 @@
-{"version": "2026.12.25.536", "build": "2026.12.25.536", "note": "Build 536: exposes the weekly-awards run so it can be dry-run and checked from the app (no writes in dry mode).", "built": "2026-12-27T22:27:00Z", "at": "2026-12-27T22:27:00Z"}
+{"version": "2026.12.25.537", "build": "2026.12.25.537", "note": "Build 537: the app updates itself — one silent reload per served build, held back while a dialog, a field, a quiz or an upload is in progress, and the session is kept.", "built": "2026-12-27T22:29:00Z", "at": "2026-12-27T22:29:00Z"}

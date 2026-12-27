@@ -1,1 +1,1 @@
-{"version": "2026.12.25.521", "build": "2026.12.25.521", "note": "Build 521: the trophy save button now has the server handle it needs and writes again.", "built": "2026-12-27T19:33:00Z", "at": "2026-12-27T19:33:00Z"}
+{"version": "2026.12.25.522", "build": "2026.12.25.522", "note": "Build 522: trophy save calls the server directly with the player's own login, the same way the rest of the app does.", "built": "2026-12-27T19:36:00Z", "at": "2026-12-27T19:36:00Z"}

@@ -5,7 +5,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.25.521">
+    <meta name="plh-build" content="2026.12.25.522">
 <script>
 /* الوضع محفوظ على الجهاز وبيتطبّق قبل أول رسم — مفيش وميض أبيض بعد اختياره */
 (function(){try{var t=localStorage.getItem("plh_theme");if(t!=="dark"&&t!=="light")t="light";document.documentElement.setAttribute("data-theme",t);if(t==="dark")document.documentElement.classList.add("plh-dark");}catch(e){}})();
@@ -4831,8 +4831,8 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
     <script type="module">
         import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js';
         import { getAuth, signInWithCustomToken, signOut } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js';
-        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.521';
-        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.521';
+        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.522';
+        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.522';
         try { window.__PLH_MODULE_OK = true; } catch (e) {}
         /* v478: التعريفات دي بتتقرا من رسم ممكن يحصل أثناء تحميل الموديول نفسه (المراقب بيرسم أول
            قراءة فوراً)، وكانت معرّفة تحت، فكانت بترمي «Cannot access X before initialization»
@@ -5060,7 +5060,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.25.521";
+        const PLH_APP_VERSION = "2026.12.25.522";
 
         /* ===== صور اللاعب والمدرب =====
            الصورة بتتحفظ في مستند اللاعب نفسه (avatar) بحجم صغير جداً، وصورة المدرب
@@ -20391,9 +20391,18 @@ window.plhPgApproveOrder = async (orderId) => {
       const val = Math.max(0, parseInt(document.getElementById("adminTrophiesIn").value, 10) || 0);
       /* v519: PLH_STORE و PLH_D مش في سكوب الموديول ده — النداء كان بيرمي
          «PLH_STORE is not defined» وزر حفظ البطولات مكانش بيعمل حاجة خالص. */
-      if (!plhRpc) { return notify("مش قادرين نوصل للسيرفر — جرّب تحديث الصفحة.", true); }
+      /* v522: النداء المباشر بالتوكن — نفس الطريقة اللي بيستخدمها باقي التطبيق،
+         من غير ما نعتمد على نسخة الشيم اللي الموديول ده بيعملها لوحده. */
       try {
-        await plhRpc('set_trophy_override', { p_player_id: pid, p_award_id: 'manual', p_count: val });
+        const _u = getAuth(getApps()[0]).currentUser;
+        if (!_u) { notify("محتاج تسجيل دخول من جديد", true); return; }
+        const _tk = await _u.getIdToken();
+        const _r = await fetch("https://lylsfapnusmsdlguoosd.supabase.co/rest/v1/rpc/set_trophy_override", {
+          method: "POST",
+          headers: { apikey: "sb_publishable_MKJOxzMyvbqJsKZ3D9jTzg_j5GfFed1", Authorization: "Bearer " + _tk, "Content-Type": "application/json" },
+          body: JSON.stringify({ p_player_id: pid, p_award_id: "manual", p_count: val })
+        });
+        if (!_r.ok) { const _t = await _r.text(); notify("تعذر تعديل البطولات: " + String(_t).slice(0, 80), true); return; }
         try { await updateDoc(doc(db, "players", pid), { "trophyBonus.manual": val }); } catch (e) {}
         try { window.plhWatchRefresh && window.plhWatchRefresh("players"); } catch (e) {}
         notify(`تم تعديل عدد البطولات إلى ${val} 🏆`);

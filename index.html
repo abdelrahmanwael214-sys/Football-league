@@ -5,7 +5,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.25.541">
+    <meta name="plh-build" content="2026.12.25.542">
 <script>
 /* الوضع محفوظ على الجهاز وبيتطبّق قبل أول رسم — مفيش وميض أبيض بعد اختياره */
 (function(){try{var t=localStorage.getItem("plh_theme");if(t!=="dark"&&t!=="light")t="light";document.documentElement.setAttribute("data-theme",t);if(t==="dark")document.documentElement.classList.add("plh-dark");}catch(e){}})();
@@ -4675,10 +4675,12 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
     .plh-pw{margin:8px 2px 10px;border-radius:14px;border:1px solid rgba(245,196,83,.45);background:linear-gradient(180deg,rgba(245,158,11,.12),rgba(245,158,11,.05));padding:9px 10px 6px}
     .plh-pw-h{display:flex;align-items:center;gap:6px;font-size:12px;font-weight:900;color:#8a5a00;margin-bottom:6px}
     .plh-pw-h svg{width:14px;height:14px;color:#b45309;flex:0 0 14px}
-    .plh-pw-row{display:flex;flex-wrap:wrap;align-items:center;gap:6px;width:100%;border:0;background:rgba(255,255,255,.75);border-radius:10px;padding:7px 9px;margin-bottom:5px;font-family:'Cairo',sans-serif;font-size:11.5px;font-weight:800;color:#1f2937;cursor:pointer;text-align:right}
+    .plh-pw-row{display:flex;flex-wrap:nowrap;align-items:center;gap:6px;width:100%;border:0;background:rgba(255,255,255,.75);border-radius:10px;padding:7px 9px;margin-bottom:5px;font-family:'Cairo',sans-serif;font-size:11.5px;font-weight:800;color:#1f2937;cursor:pointer;text-align:right}
     .plh-pw-row:active{transform:scale(.99);opacity:.9}
     /* v540: ممنوع أي قطع للاسم — السطر بيلف على قد ما يحتاج، من غير ellipsis ولا سطر واحد */
-    .plh-pw-n{color:#0f172a;font-weight:900;white-space:normal;overflow:visible;text-overflow:clip;max-width:none;flex:1 1 100%;line-height:1.5;text-align:right}
+    /* v542: سطر واحد بعرض الكارت كامل، ومن غير أي قطع. لو الجملة أطول من العرض الخط بيتصغّر
+       تدريجياً لحد ما تدخل (القياس في plhFitOneLine)، ومفيش ellipsis ولا إخفاء. */
+    .plh-pw-n{color:#0f172a;font-weight:900;white-space:nowrap;overflow:visible;text-overflow:clip;max-width:none;flex:1 1 100%;line-height:1.6;text-align:right;display:block;width:100%}
     .plh-pw-w{color:#b45309;font-weight:900;flex:1 1 auto;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
     /* v540: قاعدة صاحب التطبيق — مفيش اسم ولا حرف بيتقطع في أي مكان. القاعدة دي بتلغي أي
        سطر واحد أو ellipsis أو عرض أقصى على أي عنصر بيحمل اسم لاعب؛ السطر بيلف ويكبر. */
@@ -4839,8 +4841,8 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
     <script type="module">
         import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js';
         import { getAuth, signInWithCustomToken, signOut } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js';
-        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.541';
-        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.541';
+        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.542';
+        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.542';
         try { window.__PLH_MODULE_OK = true; } catch (e) {}
         /* v478: التعريفات دي بتتقرا من رسم ممكن يحصل أثناء تحميل الموديول نفسه (المراقب بيرسم أول
            قراءة فوراً)، وكانت معرّفة تحت، فكانت بترمي «Cannot access X before initialization»
@@ -5068,7 +5070,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.25.541";
+        const PLH_APP_VERSION = "2026.12.25.542";
 
         /* ===== صور اللاعب والمدرب =====
            الصورة بتتحفظ في مستند اللاعب نفسه (avatar) بحجم صغير جداً، وصورة المدرب
@@ -8593,6 +8595,24 @@ window.plhDebugRole = () => {
                 } catch (e) {}
             }, 300);
         };
+        /* v542: يقيس السطر الفعلي ويصغّر الخط لحد ما الجملة تدخل كاملة في سطر واحد.
+           مفيش قطع ولا لف — لو ما دخلتش حتى عند أصغر حجم، بيرجع الحجم الأدنى ويقول الأرقام. */
+        function plhFitOneLine(el, maxPx, minPx) {
+            try {
+                if (!el) return null;
+                const hi = Number(maxPx) || 11.5, lo = Number(minPx) || 7;
+                const avail = el.parentElement ? el.parentElement.clientWidth - 18 : el.clientWidth;
+                let size = hi;
+                el.style.fontSize = size + "px";
+                let guard = 0;
+                while (el.scrollWidth > avail && size > lo && guard++ < 40) {
+                    size = Math.max(lo, Math.round((size - 0.5) * 10) / 10);
+                    el.style.fontSize = size + "px";
+                }
+                return { size, avail, need: el.scrollWidth, fits: el.scrollWidth <= avail };
+            } catch (e) { return null; }
+        }
+        window.plhFitOneLine = plhFitOneLine;
         function plhProWinsRender() {
             const box = document.getElementById("proWinsStrip");
             if (!box) return;
@@ -8613,6 +8633,8 @@ window.plhDebugRole = () => {
                         + '</button>').join("")
                     + (list.length > show.length ? '<div class="plh-pw-more">و ' + (list.length - show.length) + ' فوز تاني محفوظين في السجل</div>' : "")
                     + '</div>';
+                /* v542: بعد الرسم، كل سطر بيتقاس ويصغّر خطه لو محتاج — سطر واحد كامل من غير قطع */
+                try { box.querySelectorAll(".plh-pw-n").forEach(n => plhFitOneLine(n, 11.5, 7)); } catch (e) {}
             });
         }
         function plhIsoW(v) {

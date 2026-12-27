@@ -1,8 +1,8 @@
 {
-  "versionCode": 21,
-  "versionName": "2.19",
+  "versionCode": 25,
+  "versionName": "2.23",
   "apkUrl": "https://abdelrahmanwael214-sys.github.io/Football-league/ProLeagueHub.apk",
-  "sha256": "aeb4052ca89cedac0a38821115a120ed49abd6d83386f28c1520e89d17d14ce6",
-  "size": 1555626,
-  "note": "نسخة 2.19: إذن الميكروفون بيتطلب أول ما تفتح البرنامج، والتسجيل بقى شغال جوه التطبيق."
+  "sha256": "583ccd876ddc3575be7ea6f214d145fc5fcc4514edecfb1ed5fb687c949905d1",
+  "size": 1760691,
+  "note": "نسخة 2.23: التحديث بيتثبت من جوه التطبيق، وأيقونة الإشعارات زي شعار التطبيق، وكل نوع إشعار ليه صوته."
 }

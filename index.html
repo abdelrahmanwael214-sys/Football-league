@@ -5,7 +5,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.25.524">
+    <meta name="plh-build" content="2026.12.25.525">
 <script>
 /* الوضع محفوظ على الجهاز وبيتطبّق قبل أول رسم — مفيش وميض أبيض بعد اختياره */
 (function(){try{var t=localStorage.getItem("plh_theme");if(t!=="dark"&&t!=="light")t="light";document.documentElement.setAttribute("data-theme",t);if(t==="dark")document.documentElement.classList.add("plh-dark");}catch(e){}})();
@@ -4831,8 +4831,8 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
     <script type="module">
         import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js';
         import { getAuth, signInWithCustomToken, signOut } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js';
-        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.524';
-        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.524';
+        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.525';
+        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.525';
         try { window.__PLH_MODULE_OK = true; } catch (e) {}
         /* v478: التعريفات دي بتتقرا من رسم ممكن يحصل أثناء تحميل الموديول نفسه (المراقب بيرسم أول
            قراءة فوراً)، وكانت معرّفة تحت، فكانت بترمي «Cannot access X before initialization»
@@ -5060,7 +5060,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.25.524";
+        const PLH_APP_VERSION = "2026.12.25.525";
 
         /* ===== صور اللاعب والمدرب =====
            الصورة بتتحفظ في مستند اللاعب نفسه (avatar) بحجم صغير جداً، وصورة المدرب
@@ -24735,6 +24735,18 @@ window.qzNextQuiz = () => {
 };
 /* v407: كويز برو — نفس بنك الأسئلة، بس مجموعة لوحدها (setId = 'pro') وجولة يومية واحدة،
    مقفول على خطة برو بنفس بوابة باقي مزايا برو (والسيرفر بيرفض غير المشتركين كمان). */
+window.qzBackToList = () => {
+    try {
+        qzState.phase = "intro";
+        qzState.histOpen = false;
+        qzState.attempt = null;
+        qzState.qs = [];
+        qzState.idx = 0;
+        qzState.score = 0;
+        qzState.serverConfirmed = false;
+        qzRender();
+    } catch (e) { console.warn("quiz back", e); }
+};
 window.qzProPlay = async () => {
     const me = QB.user;
     if (!me) return QB.showToast("سجّل دخول الأول", true);
@@ -25137,6 +25149,61 @@ window.qzHistRetry = async () => {
     await qzHistRefresh();
     qzRender();
 };
+/* v525: كويز اليوم وكويز برو بقوا كويزين منفصلين تحت بعض، كل واحد ليه عدده وحالته وزراره،
+   وخلاص واحد فيهم بيرجّعك للقايمة مش للكويز التاني. */
+function qzProCount() {
+    try {
+        const v = (window.PLH_SETTINGS && window.PLH_SETTINGS.quiz && Number(window.PLH_SETTINGS.quiz.proCount));
+        if (Number.isFinite(v) && v > 0) return Number(v);
+    } catch (e) {}
+    return null;   /* مش متحدد في الإعدادات — بنقولها صريحة بدل ما نفترض */
+}
+function qzCardStatus(row, count) {
+    if (!row) return { txt: "لسه ما بدأتش", done: false };
+    const st = String(row.status || "");
+    if (st === "done") return { txt: `خلصت — ${Number(row.score || 0)}/${count || Number(row.total || 0) || "—"}${row.points != null ? ` • +${Number(row.points || 0)} نقطة` : ""}`, done: true };
+    if (st === "playing") return { txt: "محاولة مفتوحة — كمّلها", done: false };
+    return { txt: "لسه ما بدأتش", done: false };
+}
+function qzProCardHTML() {
+    const cnt = qzProCount();
+    const st = qzCardStatus(qzState.proRow || null, cnt);
+    const pro = !!(window.plhProActive && window.plhProActive());
+    return `<div class="qz-card" id="qzProCard" style="margin-top:12px;border:1px solid rgba(168,85,247,.45);">
+        <div class="qz-h">⭐ كويز برو</div>
+        <div class="qz-rows">
+            <div class="qz-row"><span>عدد الأسئلة</span><b>${cnt != null ? cnt : "لسه مش متحدد"}</b></div>
+            <div class="qz-row"><span>الحالة</span><b>${qzEsc(st.txt)}</b></div>
+            <div class="qz-row"><span>الفتح</span><b>${pro ? "مفتوح لخطتك" : "بيتفتح مع برو"}</b></div>
+        </div>
+        <button class="qz-btn" type="button" onclick="qzProPlay()" style="margin-top:10px;background:linear-gradient(180deg,#a855f7,#7c3aed);color:#fff;">${st.done ? "خلص النهاردة" : (st.txt.indexOf("مفتوحة") === 0 ? "كمّل كويز برو" : "ابدأ كويز برو")}</button>
+    </div>`;
+}
+function qzDailyCardHTML() {
+    const _r = Number(qzState.round || 1), _l = Number(qzState.limit != null ? qzState.limit : qzQuizLimit());
+    return `<div class="qz-card" id="qzDailyCard">
+        <div class="qz-h">🧠 ${qzRoundName(_r)}</div>
+        <div class="qz-sub">كويز ${qzAr(_r)} من ${qzLimitText(_l)} على خطتك — ${QZ.PER_DAY} سؤال، ${QZ.SEC_PER_Q} ثانية للسؤال، والأسئلة مختلفة عن الكويز اللي قبله.</div>
+        <div class="qz-rows">
+            <div class="qz-row"><span>عدد الأسئلة</span><b>${QZ.PER_DAY}</b></div>
+            <div class="qz-row"><span>وقت السؤال</span><b>${QZ.SEC_PER_Q} ثانية</b></div>
+            <div class="qz-row"><span>النقاط</span><b>13+ = 6 • 10-12 = 4 • 7-9 = 3 • 4-6 = 2 • 1-3 = 1 • 0 = 0</b></div>
+        </div>
+        <div class="qz-sub" style="margin-top:6px;">المحاولة بتبدأ لما تدوس الزر — قبل كده مفيش حاجة بتتخصم ومفيش محاولة بتتسجل.</div>
+        <button class="qz-btn" type="button" onclick="qzStart()">ابدأ كويز اليوم</button>
+    </div>`;
+}
+function qzProStatusLoad() {
+    try {
+        const me = QB.user; if (!me) return;
+        const id = `${qzDayKey()}__pro__${me.id}`;
+        QB.getDoc(QB.doc(QB.db, "quiz_attempts", id)).then((snap) => {
+            qzState.proRow = (snap && snap.exists && snap.exists()) ? (snap.data() || null) : null;
+            const card = document.getElementById("qzProCard");
+            if (card) { try { card.outerHTML = qzProCardHTML(); } catch (e) {} }
+        }).catch(() => {});
+    } catch (e) {}
+}
 function qzRender() {
     const root = document.getElementById("qzRoot");
     if (!root) return;
@@ -25159,19 +25226,8 @@ function qzRender() {
     }
     if (qzState.phase === "intro") {
         const _r = Number(qzState.round || 1), _l = Number(qzState.limit != null ? qzState.limit : qzQuizLimit());
-        root.innerHTML = stage(`<div class="qz-card">
-            <div class="qz-h">🧠 ${qzRoundName(_r)}</div>
-            <div class="qz-sub">كويز ${qzAr(_r)} من ${qzLimitText(_l)} على خطتك — ${QZ.PER_DAY} سؤال، ${QZ.SEC_PER_Q} ثانية للسؤال، والأسئلة مختلفة عن الكويز اللي قبله.</div>
-            <div class="qz-rows">
-                <div class="qz-row"><span>عدد الأسئلة</span><b>${QZ.PER_DAY}</b></div>
-                <div class="qz-row"><span>وقت السؤال</span><b>${QZ.SEC_PER_Q} ثانية</b></div>
-                <div class="qz-row"><span>النقاط</span><b>13+ = 6 • 10-12 = 4 • 7-9 = 3 • 4-6 = 2 • 1-3 = 1 • 0 = 0</b></div>
-                <div class="qz-row"><span>الأسئلة</span><b>من الدوري (لاعبين، مواجهات، ترتيب، كؤوس، سوق) + كورة عامة + معلومات عامة</b></div>
-            </div>
-            <div class="qz-sub" style="margin-top:6px;">المحاولة بتبدأ لما تدوس الزر — قبل كده مفيش حاجة بتتخصم ومفيش محاولة بتتسجل.</div>
-            <button class="qz-btn" type="button" onclick="qzStart()">ابدأ الكويز</button>
-            <button class="qz-btn" type="button" onclick="qzProPlay()" style="margin-top:8px;background:linear-gradient(180deg,#a855f7,#7c3aed);color:#fff;">كويز برو ⭐ ${(window.plhProActive && window.plhProActive()) ? "— جولة زيادة النهاردة" : "— لبرو"}</button>
-        </div>${qzHistCard()}`);
+        root.innerHTML = stage(`${qzDailyCardHTML()}${qzProCardHTML()}${qzHistCard()}`);
+        qzProStatusLoad();
         return;
     }
     if (qzState.phase === "done") {
@@ -25188,11 +25244,8 @@ function qzRender() {
                 ? `<div class="qz-sub">+${pts} نقطة اتحسبت في حسابك</div>`
                 : `<div class="qz-sub" style="color:#fca5a5;font-weight:800;">النقط لسه ما اتسجلتش على السيرفر — المحاولة مفتوحة.</div>
                    <button class="qz-btn" type="button" onclick="qzRetryPay()">حاول تاني</button>`}
-            ${_canNext
-                ? `<div class="qz-sub" style="margin-top:8px;">${_unlimited ? "خطتك بتفتح كويزات بلا حد." : "خطتك بتفتح " + qzLimitText(_l) + " كويزات في اليوم — فاضل لك " + qzAr(Math.max(0, _l - _r)) + "."}</div>
-                   <button class="qz-btn" type="button" onclick="qzNextQuiz()">ابدأ ${qzRoundName(_next)}</button>`
-                : `<div class="qz-lock">خطتك بتفتح ${qzLimitText(_l)} كويز في اليوم، وخلصت كلهم. ${qzRoundName(_next)} وباقي السلسلة بيتفتحوا مع برو — أو بكرة بعد نص الليل.</div>
-                   <button class="qz-btn" type="button" onclick="coachPlansOpen()">شوف عروض برو</button>`}
+            <div class="qz-sub" style="margin-top:8px;">${_unlimited ? "خطتك بتفتح كويزات بلا حد." : "خطتك بتفتح " + qzLimitText(_l) + " كويزات في اليوم — فاضل لك " + qzAr(Math.max(0, _l - _r)) + "."}</div>
+            <button class="qz-btn" type="button" onclick="qzBackToList()">رجوع لقائمة الكويزات</button>
         </div>${qzHistCard()}`);
         return;
     }

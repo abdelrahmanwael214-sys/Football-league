@@ -5,7 +5,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.25.558">
+    <meta name="plh-build" content="2026.12.25.559">
 <script>
 /* الوضع محفوظ على الجهاز وبيتطبّق قبل أول رسم — مفيش وميض أبيض بعد اختياره */
 (function(){try{var t=localStorage.getItem("plh_theme");if(t!=="dark"&&t!=="light")t="light";document.documentElement.setAttribute("data-theme",t);if(t==="dark")document.documentElement.classList.add("plh-dark");}catch(e){}})();
@@ -4841,8 +4841,8 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
     <script type="module">
         import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js';
         import { getAuth, signInWithCustomToken, signOut } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js';
-        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.558';
-        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.558';
+        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.559';
+        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.559';
         try { window.__PLH_MODULE_OK = true; } catch (e) {}
         /* v478: التعريفات دي بتتقرا من رسم ممكن يحصل أثناء تحميل الموديول نفسه (المراقب بيرسم أول
            قراءة فوراً)، وكانت معرّفة تحت، فكانت بترمي «Cannot access X before initialization»
@@ -5070,7 +5070,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.25.558";
+        const PLH_APP_VERSION = "2026.12.25.559";
 
         /* ===== صور اللاعب والمدرب =====
            الصورة بتتحفظ في مستند اللاعب نفسه (avatar) بحجم صغير جداً، وصورة المدرب
@@ -9004,6 +9004,13 @@ window.plhDebugRole = () => {
         window.plhAdminRpc = plhAdminRpc;
         window.plhAdminDelete = plhAdminDelete;
         try {
+            window.addEventListener("plh-apk-info", (ev) => {
+                try {
+                    const d = ev && ev.detail;
+                    const v = (d && typeof d === "object") ? (d.versionCode || d.code || d.version || "") : d;
+                    if (v !== undefined && v !== null && String(v) !== "") { window.PLH_APK_CODE = String(v); try { localStorage.setItem("plh_apk_code", String(v)); } catch (e) {} }
+                } catch (e) {}
+            });
             window.addEventListener("plh-fcm-token", (ev) => {
                 try { const d = ev && ev.detail; plhFcmRegister(typeof d === "string" ? d : (d && (d.token || d.fcm))); } catch (e) {}
             });
@@ -13483,7 +13490,7 @@ window.renderRRAdmin = renderRRAdmin;
             }
             const p1Obj = findPlayerByName(p1Name);
             if (p1Obj && !championAwarded) {
-                await updateDoc(doc(db, "players", p1Obj.id), { trophies: increment(1) });
+                try { await PLH_D.rpc("plh_award_trophy", { p_player_id: p1Obj.id, p_award_id: "leagueTitle", p_reason: "لقب دوري" }); } catch (e) { console.warn("trophy award", e); }
                 try { if (window.MKT && window.MKT.applyProgress) window.MKT.applyProgress(p1Obj.id, 1, "leagueTitle"); } catch (e) {}
             }
 
@@ -13529,7 +13536,7 @@ window.renderRRAdmin = renderRRAdmin;
 
             const wPl = findPlayerByName(winnerName);
             if (wPl) {
-                await updateDoc(doc(db, "players", wPl.id), { trophies: increment(1) });
+                try { await PLH_D.rpc("plh_award_trophy", { p_player_id: wPl.id, p_award_id: "championsFinal", p_reason: "بطل نهائي الأبطال" }); } catch (e) { console.warn("trophy award", e); }
                 try { if (window.MKT && window.MKT.applyProgress) window.MKT.applyProgress(wPl.id, 1, "championsFinal"); } catch (e) {}
                 if (Number(fin.bonusPts || 0) > 0) {
                     await adjustPoints(wPl.id, wPl.name, Number(fin.bonusPts), `👑 التتويج بـ ${fin.title}`, true);
@@ -14073,7 +14080,7 @@ window.renderRRAdmin = renderRRAdmin;
                     let ok = 0; const failed = [];
                     for (const p of playersCache) {
                         if (!p || !p.id) continue;
-                        try { await updateDoc(doc(db, "players", p.id), { freePacks: increment(cnt) }); ok++; }
+                        try { await PLH_D.rpc("plh_grant_free_packs", { p_player_id: p.id, p_count: Number(cnt) }); ok++; }
                         catch (e) { console.warn("gift pack all", p.id, e); failed.push(p.name || p.id); }
                     }
                     try { await announce("points", `🎁 هدية باكدج مجاني للجميع!`, `أهدى المدير كل الأعضاء +${cnt} باكدج مجاني • ${reason}`); } catch (e) {}
@@ -14081,7 +14088,7 @@ window.renderRRAdmin = renderRRAdmin;
                 } else {
                     const pl = plhRealPlayerDoc(target);
                     if (!pl) return showToast("مش لاقيين اللاعب ده في القايمة — حدّث الصفحة وجرّب تاني", true);
-                    await updateDoc(doc(db, "players", pl.id), { freePacks: increment(cnt) });
+                    await PLH_D.rpc("plh_grant_free_packs", { p_player_id: pl.id, p_count: Number(cnt) });
                     /* تأكيد بالقراءة: الرقم لازم يكون زاد فعلاً */
                     let nowFree = null;
                     try { const snap = await getDoc(doc(db, "players", pl.id)); nowFree = Number(snap.data()?.freePacks ?? NaN); } catch (e) { console.warn("gift verify", e); }
@@ -14902,7 +14909,7 @@ window.renderRRAdmin = renderRRAdmin;
             const r1 = Number(comp.reward1 ?? comp.winnerPoints ?? 0), r2 = Number(comp.reward2 || 0), r3 = Number(comp.reward3 || 0);
             if (!await plhAsk(`اعتماد النتائج النهائية لـ "${comp.name}"؟\n🥇 ${p1.name} (+${r1})`)) return;
             await updateDoc(doc(db, "competitions", comp.id), { championName: p1.name, secondName: p2 ? p2.name : "", thirdName: p3 ? p3.name : "", status: "completed", completedAt: serverTimestamp() });
-            await updateDoc(doc(db, "players", p1.id), { trophies: increment(1) });
+            try { await PLH_D.rpc("plh_award_trophy", { p_player_id: p1.id, p_award_id: "competition", p_reason: "بطل " + (comp.name || "بطولة") }); } catch (e) { console.warn("trophy award", e); }
             try { if (window.MKT && window.MKT.applyProgress) window.MKT.applyProgress(p1.id, 1, comp.type === "knockout" ? "knockoutCup" : "leagueTitle"); } catch (e) {}
             if (r1 > 0) await adjustPoints(p1.id, p1.name, r1, `جائزة المركز الأول في ${comp.name}`, true);
             if (p2 && r2 > 0) await adjustPoints(p2.id, p2.name, r2, `جائزة المركز الثاني في ${comp.name}`, true);
@@ -20190,6 +20197,8 @@ async function plhPresenceBeat(extra) {
             playerId: String(currentUser.id),
             playerName: currentUser.name || String(currentUser.id),
             appVersion: PLH_APP_VERSION,
+            /* v559: رقم بناء الـAPK اللي التطبيق بيسلّمه — فاضي في المتصفح، فالفرق بين الحالتين باين */
+            apkCode: (function () { try { const v = window.PLH_APK_CODE || localStorage.getItem("plh_apk_code") || ""; return String(v || ""); } catch (e) { return ""; } })(),
             lastSeenAt: Date.now()
         }, extra || {}), { merge: true });
     } catch (e) { console.warn("presence", e); }

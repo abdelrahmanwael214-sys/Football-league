@@ -1,1 +1,1 @@
-{"version": "2026.12.25.502", "build": "2026.12.25.502", "note": "Build 502: a points write confirms against a real read-back of the player document, and an RPC that answers with an error inside a 200 response is treated as a failure instead of a success.", "built": "2026-12-27T09:34:00Z", "at": "2026-12-27T09:34:00Z"}
+{"version": "2026.12.25.503", "build": "2026.12.25.503", "note": "Build 503: every daily check-in leaves a line in the points log, not only the fifth day.", "built": "2026-12-27T09:36:00Z", "at": "2026-12-27T09:36:00Z"}

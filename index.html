@@ -5,7 +5,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.25.502">
+    <meta name="plh-build" content="2026.12.25.503">
 <script>
 /* الوضع محفوظ على الجهاز وبيتطبّق قبل أول رسم — مفيش وميض أبيض بعد اختياره */
 (function(){try{var t=localStorage.getItem("plh_theme");if(t!=="dark"&&t!=="light")t="light";document.documentElement.setAttribute("data-theme",t);if(t==="dark")document.documentElement.classList.add("plh-dark");}catch(e){}})();
@@ -4829,8 +4829,8 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
     <script type="module">
         import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js';
         import { getAuth, signInWithCustomToken, signOut } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js';
-        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.502';
-        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.502';
+        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.503';
+        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.503';
         try { window.__PLH_MODULE_OK = true; } catch (e) {}
         /* v478: التعريفات دي بتتقرا من رسم ممكن يحصل أثناء تحميل الموديول نفسه (المراقب بيرسم أول
            قراءة فوراً)، وكانت معرّفة تحت، فكانت بترمي «Cannot access X before initialization»
@@ -5058,7 +5058,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.25.502";
+        const PLH_APP_VERSION = "2026.12.25.503";
 
         /* ===== صور اللاعب والمدرب =====
            الصورة بتتحفظ في مستند اللاعب نفسه (avatar) بحجم صغير جداً، وصورة المدرب
@@ -20210,6 +20210,18 @@ window.plhPgCheckin = async () => {
         const r = await PLH_D.rpc('daily_checkin', {});
         if (r && r.already) { showToast('تم تسجيل حضورك اليوم بالفعل!'); return r; }
         const _awarded = Number((r && r.awarded) || 0);
+        /* v503: كل تسجيل حضور بيتكتب في سجل النقاط — قبل كده كان يوم 5 بس هو اللي بيسيب سطر */
+        try {
+            const _me = getCurrentPlayerDoc();
+            if (_me && !(r && r.already)) {
+                await addDoc(collection(db, "points_log"), {
+                    playerId: _me.id, playerName: _me.name || _me.id, delta: 0,
+                    reason: `تسجيل حضور اليوم (${Number((r && r.streak) || 0) || 1} من 5)` + (_awarded > 0 ? ` • +${_awarded} نقاط` : ""),
+                    actorId: _me.id, actorName: _me.name || _me.id, createdAt: serverTimestamp()
+                });
+                try { plhWatchRefresh('points_log'); } catch (e) {}
+            }
+        } catch (_lg) { console.warn("checkin log", _lg); }
         showToast(_awarded > 0
             ? '🎉 مبروك! أكملت 5 أيام وحصلت على +' + _awarded + ' نقاط'
             : 'تم تسجيل حضورك — يوم ' + (r && r.streak) + ' من 5');

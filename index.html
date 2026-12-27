@@ -5,7 +5,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.25.512">
+    <meta name="plh-build" content="2026.12.25.513">
 <script>
 /* الوضع محفوظ على الجهاز وبيتطبّق قبل أول رسم — مفيش وميض أبيض بعد اختياره */
 (function(){try{var t=localStorage.getItem("plh_theme");if(t!=="dark"&&t!=="light")t="light";document.documentElement.setAttribute("data-theme",t);if(t==="dark")document.documentElement.classList.add("plh-dark");}catch(e){}})();
@@ -4830,8 +4830,8 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
     <script type="module">
         import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js';
         import { getAuth, signInWithCustomToken, signOut } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js';
-        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.512';
-        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.512';
+        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.513';
+        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.513';
         try { window.__PLH_MODULE_OK = true; } catch (e) {}
         /* v478: التعريفات دي بتتقرا من رسم ممكن يحصل أثناء تحميل الموديول نفسه (المراقب بيرسم أول
            قراءة فوراً)، وكانت معرّفة تحت، فكانت بترمي «Cannot access X before initialization»
@@ -5059,7 +5059,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.25.512";
+        const PLH_APP_VERSION = "2026.12.25.513";
 
         /* ===== صور اللاعب والمدرب =====
            الصورة بتتحفظ في مستند اللاعب نفسه (avatar) بحجم صغير جداً، وصورة المدرب
@@ -10224,19 +10224,8 @@ window.renderRRAdmin = renderRRAdmin;
                     liveByName: on ? String(_who) : ""
                 });
                 showToast(on ? "البث اتفعّل على الماتش" : "البث اتقفل");
-                /* v511: قاعدة صاحب التطبيق — «اللي بيذيع ماتش ياخد 20 نقطه»، لكل ماتش بيذاع،
-                   للّي فتح البث بس. الدفع على السيرفر بمفتاح واحد لكل (ماتش + معلّق) فمفيش دفع مكرر،
-                   وكل دفعة بتسيب سطر ظاهر في سجل النقاط باسم الماتش. */
-                if (on) {
-                    try {
-                        const _D = (typeof PLH_D !== "undefined" && PLH_D) || window.PLH_D || null;
-                        if (_D && _D.rpc) {
-                            const _rw = await _D.rpc("claim_stream_reward", { p_match_id: id });
-                            if (_rw && _rw.ok && !_rw.already) showToast(`+${_rw.amount || 20} نقطة على بث الماتش 🎙️`);
-                            else if (_rw && _rw.already) showToast("مكافأة البث للماتش ده اتاخدت قبل كده");
-                        }
-                    } catch (e) { console.warn("stream reward", e); }
-                }
+                /* v513: مكافأة البث بتتصرف من السيرفر لوحده (plh_live_award_trg بيدفع 20 لما البث يتفتح)،
+                   فالنداء اللي كان هنا كان بيدفع 20 تاني لنفس الماتش. اتشال. */
                 renderMatches();
             } catch (e) {
                 console.warn("live set", e); showToast("البث ما اتحفظش، جرّب تاني", true);

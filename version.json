@@ -1,1 +1,1 @@
-{"version": "2026.12.25.512", "build": "2026.12.25.512", "note": "Build 512: the last client-side path that could write a player balance directly is closed; points are written only by the server function.", "built": "2026-12-27T15:02:00Z", "at": "2026-12-27T15:02:00Z"}
+{"version": "2026.12.25.513", "build": "2026.12.25.513", "note": "Build 513: removes a second stream reward that the page was paying on top of the one the server already pays when a stream starts.", "built": "2026-12-27T15:06:00Z", "at": "2026-12-27T15:06:00Z"}

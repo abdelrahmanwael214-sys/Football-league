@@ -5,7 +5,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.25.497">
+    <meta name="plh-build" content="2026.12.25.498">
 <script>
 /* الوضع محفوظ على الجهاز وبيتطبّق قبل أول رسم — مفيش وميض أبيض بعد اختياره */
 (function(){try{var t=localStorage.getItem("plh_theme");if(t!=="dark"&&t!=="light")t="light";document.documentElement.setAttribute("data-theme",t);if(t==="dark")document.documentElement.classList.add("plh-dark");}catch(e){}})();
@@ -4829,8 +4829,8 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
     <script type="module">
         import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js';
         import { getAuth, signInWithCustomToken, signOut } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js';
-        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.497';
-        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.497';
+        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.498';
+        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.498';
         try { window.__PLH_MODULE_OK = true; } catch (e) {}
         /* v478: التعريفات دي بتتقرا من رسم ممكن يحصل أثناء تحميل الموديول نفسه (المراقب بيرسم أول
            قراءة فوراً)، وكانت معرّفة تحت، فكانت بترمي «Cannot access X before initialization»
@@ -5058,7 +5058,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.25.497";
+        const PLH_APP_VERSION = "2026.12.25.498";
 
         /* ===== صور اللاعب والمدرب =====
            الصورة بتتحفظ في مستند اللاعب نفسه (avatar) بحجم صغير جداً، وصورة المدرب
@@ -27803,13 +27803,16 @@ Object.assign(window, {
         d.requestId = d.requestId || ((window.crypto && crypto.randomUUID) ? crypto.randomUUID().replace(/-/g, "") : ("plh" + Date.now().toString(36) + Math.random().toString(36).slice(2, 16)));
         const okPts = await confirmDlg("تأكيد تعديل النقاط", `هيتم ${d.val >= 0 ? "إضافة" : "خصم"} <b>${Math.abs(d.val)}</b> نقطة ${d.val >= 0 ? "لـ" : "من"} <b>${esc(pl.name)}</b>. التنفيذ هيتم من الخادم مع تسجيل العملية.`, "تأكيد النقاط");
         if (!okPts) return say("تم إلغاء تعديل النقاط.");
-        const user = auth.currentUser;
-        if (!user) return say("الجلسة انتهت — سجّل الدخول مرة أخرى.", true);
-        const idToken = await user.getIdToken();
-        const response = await fetch(COACH_PROXY_URL, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, credentials: "omit", cache: "no-store", body: JSON.stringify({ action: "admin_points_adjust", playerId: C.pid || "", targetPlayerId: pl.id, delta: Number(d.val), reason: "أمر المدير من المدرب", requestId: d.requestId, idToken }) });
-        const result = await response.json();
-        if (!response.ok || !result || result.ok !== true) return say((result && result.error) || "الخادم لم يؤكد تعديل النقاط.", true);
-        return say(result.duplicate ? "العملية دي كانت اتنفذت قبل كده؛ لم يتم تكرار الخصم أو الإضافة." : ((d.val >= 0 ? "اتضافت " : "اتخصمت ") + Math.abs(d.val) + " نقطة " + (d.val >= 0 ? "لـ " : "من ") + result.playerName + " من خلال الخادم."));
+        /* v498: الطلب ده كان بيروح لـ Apps Script بالـ POST، والخدمة بترجّع 302 لصفحة HTML 405
+           فـ response.json() كان بيرمي، والشاشة كانت بتقول 404. المسار بقى نفس مسار باقي النقاط
+           (adjust_points على السيرفر) — نفس الحماية ونفس سطر السجل. */
+        const okAdj = await adjustPoints(pl.id, pl.name, Number(d.val), "أمر المدير من المدرب", true);
+        if (!okAdj) {
+            let _why2 = "";
+            try { _why2 = await plhPgError(window.__plhLastPointsErr || ""); } catch (e) {}
+            return say("النقاط ما اتعدلتش — " + (_why2 || "السيرفر رفض العملية"), true);
+        }
+        return say((d.val >= 0 ? "اتضافت " : "اتخصمت ") + Math.abs(d.val) + " نقطة " + (d.val >= 0 ? "لـ " : "من ") + pl.name + " من خلال السيرفر.");
       }
       if (d.kind === "announce") {
         const okAnn = await confirmDlg("تأكيد نشر الإعلان", `الإعلان هيوصل لكل اللاعبين:<br><b>${esc(String(d.text || "").slice(0,300))}</b>`, "انشر الإعلان");

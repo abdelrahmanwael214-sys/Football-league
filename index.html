@@ -5,7 +5,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.25.561">
+    <meta name="plh-build" content="2026.12.25.562">
 <script>
 /* الوضع محفوظ على الجهاز وبيتطبّق قبل أول رسم — مفيش وميض أبيض بعد اختياره */
 (function(){try{var t=localStorage.getItem("plh_theme");if(t!=="dark"&&t!=="light")t="light";document.documentElement.setAttribute("data-theme",t);if(t==="dark")document.documentElement.classList.add("plh-dark");}catch(e){}})();
@@ -4841,8 +4841,8 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
     <script type="module">
         import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js';
         import { getAuth, signInWithCustomToken, signOut } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js';
-        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.561';
-        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.561';
+        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.562';
+        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.562';
         try { window.__PLH_MODULE_OK = true; } catch (e) {}
         /* v478: التعريفات دي بتتقرا من رسم ممكن يحصل أثناء تحميل الموديول نفسه (المراقب بيرسم أول
            قراءة فوراً)، وكانت معرّفة تحت، فكانت بترمي «Cannot access X before initialization»
@@ -5070,7 +5070,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.25.561";
+        const PLH_APP_VERSION = "2026.12.25.562";
 
         /* ===== صور اللاعب والمدرب =====
            الصورة بتتحفظ في مستند اللاعب نفسه (avatar) بحجم صغير جداً، وصورة المدرب
@@ -30687,8 +30687,13 @@ Object.assign(window, {
      غير إن النسخة تتغير فعلاً. زرار التنزيل في حالة الـ APK بينادي الجسر وبعدها بيعرض
      إنه بينزّل — ونسبة التحميل لو التطبيق بيبعتها. */
   window.__plhUpdState = window.__plhUpdState || { build: null, apk: null };
+  /* v562: مفتاح واحد للواجهة بتاعة التحديث. مقفول دلوقتي بقرار منه: هو بيوزّع الـAPK
+     بنفسه على واتساب، فمفيش شاشة تحديث ولا كارت تحديث يعطّل لاعب على نسخة قديمة.
+     الكود كله زي ما هو — فتح المفتاح بيرجّع السلوك بالكامل. */
+  var PLH_UPD_UI = false;
   window.plhShowUpdPage = function (o) {
     try {
+      if (!PLH_UPD_UI) { try { window.plhHideUpdPage && window.plhHideUpdPage(o && o.kind); } catch (e) {} return; }
       if (!o || !o.kind) return;
       var st = window.__plhUpdState;
       st[o.kind] = { cur: String(o.cur || ""), next: String(o.next || "") };
@@ -30785,7 +30790,7 @@ Object.assign(window, {
         var want = Number(j.versionCode), code = info.versionCode ? Number(info.versionCode) : null;
         var skipped = false;
         try { skipped = localStorage.getItem("plh_upd_skip_" + want) === "1"; } catch (e) {}
-        var show = (code === null) ? !skipped : (want > code);
+        var show = PLH_UPD_UI ? ((code === null) ? !skipped : (want > code)) : false;
         if (show) {
           window.__plhApkUrl = String(j.apkUrl || window.__plhApkUrl || "");
           window.__plhApkWant = want;

@@ -1,7 +1,7 @@
 {
-  "version": "2026.12.25.561",
-  "build": "2026.12.25.561",
-  "note": "Build 561: the update screen carries «بعدين — كمّل في البرنامج», remembered per update version, so no player is trapped on it. No QR.",
-  "built": "2026-12-28T01:25:30Z",
-  "at": "2026-12-28T01:25:30Z"
+  "version": "2026.12.25.562",
+  "build": "2026.12.25.562",
+  "note": "Build 562: the update card and the full-screen update prompt are off behind one switch (PLH_UPD_UI). The code stays; flipping the switch brings it back.",
+  "built": "2026-12-28T01:33:40Z",
+  "at": "2026-12-28T01:33:40Z"
 }

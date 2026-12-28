@@ -5,7 +5,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.25.572">
+    <meta name="plh-build" content="2026.12.25.573">
 <script>
 /* الوضع محفوظ على الجهاز وبيتطبّق قبل أول رسم — مفيش وميض أبيض بعد اختياره */
 (function(){try{var t=localStorage.getItem("plh_theme");if(t!=="dark"&&t!=="light")t="light";document.documentElement.setAttribute("data-theme",t);if(t==="dark")document.documentElement.classList.add("plh-dark");}catch(e){}})();
@@ -4852,8 +4852,8 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
     <script type="module">
         import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js';
         import { getAuth, signInWithCustomToken, signOut } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js';
-        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.572';
-        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.572';
+        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.573';
+        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.573';
         try { window.__PLH_MODULE_OK = true; } catch (e) {}
         /* v478: التعريفات دي بتتقرا من رسم ممكن يحصل أثناء تحميل الموديول نفسه (المراقب بيرسم أول
            قراءة فوراً)، وكانت معرّفة تحت، فكانت بترمي «Cannot access X before initialization»
@@ -5081,7 +5081,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.25.572";
+        const PLH_APP_VERSION = "2026.12.25.573";
 
         /* ===== صور اللاعب والمدرب =====
            الصورة بتتحفظ في مستند اللاعب نفسه (avatar) بحجم صغير جداً، وصورة المدرب
@@ -14474,6 +14474,14 @@ window.renderRRAdmin = renderRRAdmin;
                 return { id: String(pid), name: pl ? String(pl.name || pl.id) : String(pid) };
             } catch (e) { return { id: "", name: "" }; }
         }
+        /* التاريخ بالعربي لتوقيت القاهرة — الدالة الأصلية جوه الموديول مش على window */
+        function plhBundleDay(ms) {
+            try {
+                const d = new Date(Number(ms) || 0);
+                if (isNaN(d.getTime())) return "—";
+                return new Intl.DateTimeFormat("ar-EG", { timeZone: "Africa/Cairo", day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" }).format(d);
+            } catch (e) { return "—"; }
+        }
         function plhBundlePaintBuyer() {
             try {
                 const b = plhBundleBuyerName();
@@ -14488,7 +14496,7 @@ window.renderRRAdmin = renderRRAdmin;
                 const j = await window.plhAdminRpc("plh_bundle_receipts", { p_limit: 8 });
                 const rows = (j && j.rows) || [];
                 out.innerHTML = rows.length
-                    ? ("<div style='color:#cbd5e1;font-weight:800;margin-bottom:3px'>آخر المدفوعات:</div>" + rows.map(r => `<div>• ${esc(r.player_name || r.player_id)} — ${Number(r.paid_egp || 0)} ج — ${esc(plhStamp(Number(r.created_at_ms || 0)))} — ${r.duplicate ? "" : "برو لحد " + esc(plhCairoDayText(Number(r.pro_ends_at || 0)))}</div>`).join(""))
+                    ? ("<div style='color:#cbd5e1;font-weight:800;margin-bottom:3px'>آخر المدفوعات:</div>" + rows.map(r => `<div>• ${esc(r.player_name || r.player_id)} — ${Number(r.paid_egp || 0)} ج — ${esc(plhStamp(Number(r.created_at_ms || 0)))} — ${r.duplicate ? "" : "برو لحد " + esc(plhBundleDay(Number(r.pro_ends_at || 0)))}</div>`).join(""))
                     : "<div>مفيش مدفوعات باقة لسه.</div>";
             } catch (e) { out.innerHTML = "<div>مش قادر أقرا سجل المدفوعات دلوقتي.</div>"; }
         }
@@ -14508,10 +14516,10 @@ window.renderRRAdmin = renderRRAdmin;
                         ? `${b.name} اشترى الباقة في البطولة اللي مفتوحة دي بالفعل — مفيش حاجة اتضافت تاني.`
                         : `${b.name} متسجل قبل كده بنفس رقم العملية — مفيش تكرار.`, true);
                 } else if (r && r.ok) {
-                    const endTxt = plhCairoDayText(Number(r.pro_ends_at || 0));
+                    const endTxt = plhBundleDay(Number(r.pro_ends_at || 0));
                     showToast(`تم تسجيل ${egp} ج من ${b.name} — برو لحد ${endTxt}، ومقعد في البطولة ✅`);
                     const out = $("bundleReceiptOut");
-                    if (out) out.innerHTML = `<div style="color:#6ee7b7;font-weight:900;line-height:1.9">إيصال: ${esc(b.name)} — ${egp} ج — ${esc(plhStamp(Date.now()))}<br>برو لحد ${esc(endTxt)}<br>البطولة: ${esc(String(r.comp_id || ""))} — المتسجلين ${Number(r.entrants || 0)}</div>`;
+                    if (out) out.innerHTML = `<div style="color:#6ee7b7;font-weight:900;line-height:1.9">إيصال: ${esc(b.name)} — ${egp} ج — ${esc(plhBundleDay(Date.now()))}<br>برو لحد ${esc(endTxt)}<br>البطولة: ${esc(String(r.comp_id || ""))} — المتسجلين ${Number(r.entrants || 0)}</div>`;
                 }
                 $("bundleNoteIn").value = "";
                 plhBundleReceipts();

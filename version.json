@@ -1,7 +1,7 @@
 {
-  "version": "2026.12.25.587",
-  "build": "2026.12.25.587",
-  "note": "Build 587: the Clasico radar counts from the full match archive instead of the newest 60 rows (it reported 2 meetings for Abdelrahman vs Hamza when there are 11). Also carries 586: the activity log reads pack_history so pack openings appear in السجل.",
-  "built": "2026-12-28T17:47:48Z",
-  "at": "2026-12-28T17:47:48Z"
+  "version": "2026.12.25.588",
+  "build": "2026.12.25.588",
+  "note": "Build 588: competition pages and standings read the full match archive instead of the newest 60 rows, so finished matches outside the live window count in the tables.",
+  "built": "2026-12-28T17:49:44Z",
+  "at": "2026-12-28T17:49:44Z"
 }

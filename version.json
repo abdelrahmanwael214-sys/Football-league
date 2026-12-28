@@ -1,7 +1,7 @@
 {
-  "version": "2026.12.25.565",
-  "build": "2026.12.25.565",
-  "note": "Build 565: a voice note goes to the coach function and the audio itself is attached, so the coach hears it instead of us handing it a transcript.",
-  "built": "2026-12-28T02:55:30Z",
-  "at": "2026-12-28T02:55:30Z"
+  "version": "2026.12.25.566",
+  "build": "2026.12.25.566",
+  "note": "Build 566: the admin store list shows pending requests only, so an approved request leaves the list instead of sitting there.",
+  "built": "2026-12-28T02:57:20Z",
+  "at": "2026-12-28T02:57:20Z"
 }

@@ -5,7 +5,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.25.565">
+    <meta name="plh-build" content="2026.12.25.566">
 <script>
 /* الوضع محفوظ على الجهاز وبيتطبّق قبل أول رسم — مفيش وميض أبيض بعد اختياره */
 (function(){try{var t=localStorage.getItem("plh_theme");if(t!=="dark"&&t!=="light")t="light";document.documentElement.setAttribute("data-theme",t);if(t==="dark")document.documentElement.classList.add("plh-dark");}catch(e){}})();
@@ -4841,8 +4841,8 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
     <script type="module">
         import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js';
         import { getAuth, signInWithCustomToken, signOut } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js';
-        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.565';
-        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.565';
+        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.566';
+        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.566';
         try { window.__PLH_MODULE_OK = true; } catch (e) {}
         /* v478: التعريفات دي بتتقرا من رسم ممكن يحصل أثناء تحميل الموديول نفسه (المراقب بيرسم أول
            قراءة فوراً)، وكانت معرّفة تحت، فكانت بترمي «Cannot access X before initialization»
@@ -5070,7 +5070,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.25.565";
+        const PLH_APP_VERSION = "2026.12.25.566";
 
         /* ===== صور اللاعب والمدرب =====
            الصورة بتتحفظ في مستند اللاعب نفسه (avatar) بحجم صغير جداً، وصورة المدرب
@@ -13164,7 +13164,10 @@ window.renderRRAdmin = renderRRAdmin;
                 </div>`; }).join("");
 
             $("orderPendingBadge").textContent = `${pOrders.length} معلق`;
-            $("adminOrdersList").innerHTML = !storeOrdersCache.length ? `<div class="empty" style="padding:12px;">لا توجد طلبات متجر.</div>` : storeOrdersCache.slice(0, 20).map(o => `
+            /* v566: القائمة كانت بترسم كل الطلبات مهما كانت حالتها، فالطلب المعتمد يفضل
+               ظاهر كأنه معلق. بقت ترسم المعلق بس — والتاريخ في سجل النشاط. */
+            const _shownOrders = pOrders.slice(0, 20);
+            $("adminOrdersList").innerHTML = !_shownOrders.length ? `<div class="empty" style="padding:12px;">لا توجد طلبات متجر معلقة.</div>` : _shownOrders.map(o => `
                 <div class="notif-card ${o.status === "pending" ? "comp" : o.status === "approved" ? "result" : "request"}">
                     <div>
                         <div style="font-size:13.5px;font-weight:900;">${esc(o.playerName)} ← ${esc(o.itemName)} (${o.cost} نقطة)</div>

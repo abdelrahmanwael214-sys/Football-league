@@ -1,7 +1,7 @@
 {
-  "version": "2026.12.25.569",
-  "build": "2026.12.25.569",
-  "note": "Build 569: clips read their bytes through a signed link from the media function (Storage refuses the page's Firebase token, which is why every clip said its file was missing), and the standings row keeps the name on one line with the badge small beside it.",
-  "built": "2026-12-28T01:04:16Z",
-  "at": "2026-12-28T01:04:16Z"
+  "version": "2026.12.25.570",
+  "build": "2026.12.25.570",
+  "note": "Build 570: the title button sends a real timestamp (or null for a permanent title) instead of 0, which Postgres rejected, so custom titles were never saved.",
+  "built": "2026-12-28T01:08:33Z",
+  "at": "2026-12-28T01:08:33Z"
 }

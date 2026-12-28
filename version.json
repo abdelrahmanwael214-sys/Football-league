@@ -1,7 +1,7 @@
 {
-  "version": "2026.12.25.599",
-  "build": "2026.12.25.599",
-  "note": "Build 599: on a narrow portrait screen the standings name cell keeps its full width - the analysis button and the title chips step aside so nothing overlaps.",
-  "built": "2026-12-28T23:01:19Z",
-  "at": "2026-12-28T23:01:19Z"
+  "version": "2026.12.25.600",
+  "build": "2026.12.25.600",
+  "note": "Build 600: the standings header labels stop colliding on a narrow portrait screen.",
+  "built": "2026-12-28T23:03:18Z",
+  "at": "2026-12-28T23:03:18Z"
 }

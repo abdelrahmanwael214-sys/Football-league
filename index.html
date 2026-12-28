@@ -5,7 +5,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.25.571">
+    <meta name="plh-build" content="2026.12.25.572">
 <script>
 /* الوضع محفوظ على الجهاز وبيتطبّق قبل أول رسم — مفيش وميض أبيض بعد اختياره */
 (function(){try{var t=localStorage.getItem("plh_theme");if(t!=="dark"&&t!=="light")t="light";document.documentElement.setAttribute("data-theme",t);if(t==="dark")document.documentElement.classList.add("plh-dark");}catch(e){}})();
@@ -3954,6 +3954,17 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
                             </div>
                         </div>
 
+                        <div id="bundlePanel" style="padding-top:10px;border-top:1px dashed #334155;margin-bottom:12px;">
+                            <div style="font-size:12px;color:#fcd34d;font-weight:800;margin-bottom:6px;">باقة البطولة — 15 جنيه كاش/تحويل: أسبوع برو + مقعد في بطولة خروج المغلوب (برو فقط، والمشترين بس)</div>
+                            <div id="bundleBuyerLine" style="font-size:12.5px;font-weight:900;color:#e2e8f0;margin-bottom:6px;">المشتري: —</div>
+                            <div style="display:grid;grid-template-columns:0.7fr 1.1fr auto;gap:6px;margin-bottom:8px;">
+                                <input type="number" id="bundleEgpIn" value="15" min="0" step="1" style="padding:8px;font-size:12.5px;">
+                                <input id="bundleNoteIn" placeholder="ملاحظة (اختياري)" style="padding:8px 10px;font-size:12.5px;">
+                                <button id="bundleBuyBtn" class="btn btn-gold btn-sm" type="button" style="white-space:nowrap;">تم الدفع — سجّل</button>
+                            </div>
+                            <div id="bundleReceiptOut" style="font-size:11.5px;color:#94a3b8;line-height:1.9;"></div>
+                        </div>
+
                         <div style="padding-top:10px;border-top:1px dashed #334155;margin-bottom:12px;">
                             <div class="field">
                                 <label>العضو اللي هيتغير رمزه (PIN)</label>
@@ -4841,8 +4852,8 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
     <script type="module">
         import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js';
         import { getAuth, signInWithCustomToken, signOut } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js';
-        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.571';
-        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.571';
+        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.572';
+        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.572';
         try { window.__PLH_MODULE_OK = true; } catch (e) {}
         /* v478: التعريفات دي بتتقرا من رسم ممكن يحصل أثناء تحميل الموديول نفسه (المراقب بيرسم أول
            قراءة فوراً)، وكانت معرّفة تحت، فكانت بترمي «Cannot access X before initialization»
@@ -5070,7 +5081,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.25.571";
+        const PLH_APP_VERSION = "2026.12.25.572";
 
         /* ===== صور اللاعب والمدرب =====
            الصورة بتتحفظ في مستند اللاعب نفسه (avatar) بحجم صغير جداً، وصورة المدرب
@@ -14377,6 +14388,8 @@ window.renderRRAdmin = renderRRAdmin;
             } catch (e) {}
             if (prevSquad && playersCache.some(p => p.id === prevSquad)) $("adminSquadPlayerSel").value = prevSquad;
             if (prevPts && playersCache.some(p => p.id === prevPts)) $("ptsPlayerSel").value = prevPts;
+            try { plhBundlePaintBuyer(); } catch (e) {}
+            try { if (!$("bundleReceiptOut") || !$("bundleReceiptOut").dataset.loaded) { if ($("bundleReceiptOut")) $("bundleReceiptOut").dataset.loaded = "1"; plhBundleReceipts(); } } catch (e) {}
             try { plhAdminShowCurrentPin(); } catch (e) {}
 
             if ($("cSeasonSel")) {
@@ -14452,6 +14465,62 @@ window.renderRRAdmin = renderRRAdmin;
             $("adminDirectTitleIn").value = "";
             showToast(t ? `تم تعيين اللقب "${t}"${hrs > 0 ? ` لمدة ${hrs} ساعة` : " (دائم)"}!` : "تمت إزالة اللقب عن العضو.");
         };
+
+        /* ===== v572: باقة البطولة — المدير بيسجل إن اللاعب دفع، والسيرفر بيعمل الباقي كله ===== */
+        function plhBundleBuyerName() {
+            try {
+                const pid = ($("ptsPlayerSel") || {}).value || "";
+                const pl = (playersCache || []).find(x => x && String(x.id) === String(pid));
+                return { id: String(pid), name: pl ? String(pl.name || pl.id) : String(pid) };
+            } catch (e) { return { id: "", name: "" }; }
+        }
+        function plhBundlePaintBuyer() {
+            try {
+                const b = plhBundleBuyerName();
+                const el = $("bundleBuyerLine");
+                if (el) el.textContent = b.id ? ("المشتري: " + b.name) : "المشتري: — (اختار العضو من فوق)";
+            } catch (e) {}
+        }
+        async function plhBundleReceipts() {
+            const out = $("bundleReceiptOut");
+            if (!out) return;
+            try {
+                const j = await window.plhAdminRpc("plh_bundle_receipts", { p_limit: 8 });
+                const rows = (j && j.rows) || [];
+                out.innerHTML = rows.length
+                    ? ("<div style='color:#cbd5e1;font-weight:800;margin-bottom:3px'>آخر المدفوعات:</div>" + rows.map(r => `<div>• ${esc(r.player_name || r.player_id)} — ${Number(r.paid_egp || 0)} ج — ${esc(plhStamp(Number(r.created_at_ms || 0)))} — ${r.duplicate ? "" : "برو لحد " + esc(plhCairoDayText(Number(r.pro_ends_at || 0)))}</div>`).join(""))
+                    : "<div>مفيش مدفوعات باقة لسه.</div>";
+            } catch (e) { out.innerHTML = "<div>مش قادر أقرا سجل المدفوعات دلوقتي.</div>"; }
+        }
+        if ($("bundleBuyBtn")) $("bundleBuyBtn").onclick = async () => {
+            if (!isAdminUser()) return;
+            const b = plhBundleBuyerName();
+            if (!b.id) return showToast("اختار العضو من فوق الأول", true);
+            const egp = Math.max(0, Number(($("bundleEgpIn") || {}).value || 15));
+            const note = String(($("bundleNoteIn") || {}).value || "").trim();
+            const btn = $("bundleBuyBtn");
+            btn.disabled = true;
+            try {
+                const r = await window.plhAdminRpc("plh_bundle_buy", { p_player_id: b.id, p_paid_egp: egp, p_note: note, p_idem: "bundle:" + b.id + ":" + Date.now() });
+                if (r && r.duplicate) {
+                    const why = String(r.reason || "");
+                    showToast(why === "already_in_bundle_comp"
+                        ? `${b.name} اشترى الباقة في البطولة اللي مفتوحة دي بالفعل — مفيش حاجة اتضافت تاني.`
+                        : `${b.name} متسجل قبل كده بنفس رقم العملية — مفيش تكرار.`, true);
+                } else if (r && r.ok) {
+                    const endTxt = plhCairoDayText(Number(r.pro_ends_at || 0));
+                    showToast(`تم تسجيل ${egp} ج من ${b.name} — برو لحد ${endTxt}، ومقعد في البطولة ✅`);
+                    const out = $("bundleReceiptOut");
+                    if (out) out.innerHTML = `<div style="color:#6ee7b7;font-weight:900;line-height:1.9">إيصال: ${esc(b.name)} — ${egp} ج — ${esc(plhStamp(Date.now()))}<br>برو لحد ${esc(endTxt)}<br>البطولة: ${esc(String(r.comp_id || ""))} — المتسجلين ${Number(r.entrants || 0)}</div>`;
+                }
+                $("bundleNoteIn").value = "";
+                plhBundleReceipts();
+            } catch (e) {
+                const msg = String((e && (e.message || e.code)) || e || "");
+                showToast(msg.indexOf("not_allowed") >= 0 ? "الأمر ده للمدير بس" : ("ما تسجلش — " + msg.slice(0, 90)), true);
+            } finally { btn.disabled = false; }
+        };
+        if ($("ptsPlayerSel")) $("ptsPlayerSel").addEventListener("change", () => { try { plhBundlePaintBuyer(); } catch (e) {} });
 
         $("adminSetFrameBtn").onclick = async () => {
             if (!isAdminUser()) return;
@@ -14953,7 +15022,18 @@ window.renderRRAdmin = renderRRAdmin;
             const comp = adminSelectedComp(), p1Id = $("champSel1").value, p2Id = $("champSel2").value, p3Id = $("champSel3").value;
             if (!comp || !p1Id || comp.championName) return showToast("اختر البطل أو البطولة منتهية!", true);
             const p1 = playersCache.find(p => p.id === p1Id), p2 = p2Id ? playersCache.find(p => p.id === p2Id) : null, p3 = p3Id ? playersCache.find(p => p.id === p3Id) : null;
-            const r1 = Number(comp.reward1 ?? comp.winnerPoints ?? 0), r2 = Number(comp.reward2 || 0), r3 = Number(comp.reward3 || 0);
+            let r1 = Number(comp.reward1 ?? comp.winnerPoints ?? 0), r2 = Number(comp.reward2 || 0), r3 = Number(comp.reward3 || 0);
+            /* v572: بطولة الباقة — الجوايز بتتحدد على السيرفر حسب عدد المتسجلين وقت البدء،
+               وما فيهاش بدء أقل من ٤ لاعبين. الفشل بيوقف الاعتماد بدل ما يدفع رقم غلط. */
+            if (String(comp.bundleId || "") === "tournament_bundle") {
+                try {
+                    const st = await window.plhAdminRpc("plh_bundle_start", { p_comp_id: comp.id });
+                    if (st && st.ok) { r1 = Number(st.reward1 || 0); r2 = Number(st.reward2 || 0); r3 = Number(st.reward3 || 0); }
+                } catch (e) {
+                    const msg = String((e && (e.message || e.code)) || e || "");
+                    return showToast(msg.indexOf("not_enough_players") >= 0 ? "البطولة أقل من ٤ لاعبين — مش هتبدأ ومفيش جوايز" : ("مش قادر أبدأ البطولة: " + msg.slice(0, 80)), true);
+                }
+            }
             if (!await plhAsk(`اعتماد النتائج النهائية لـ "${comp.name}"؟\n🥇 ${p1.name} (+${r1})`)) return;
             await updateDoc(doc(db, "competitions", comp.id), { championName: p1.name, secondName: p2 ? p2.name : "", thirdName: p3 ? p3.name : "", status: "completed", completedAt: serverTimestamp() });
             try { await PLH_D.rpc("plh_award_trophy", { p_player_id: p1.id, p_award_id: "competition", p_reason: "بطل " + (comp.name || "بطولة") }); } catch (e) { console.warn("trophy award", e); }

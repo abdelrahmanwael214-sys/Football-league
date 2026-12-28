@@ -1,7 +1,7 @@
 {
-  "version": "2026.12.25.571",
-  "build": "2026.12.25.571",
-  "note": "Build 571: a knockout bracket now adds a third-place match between the two semi-final losers when the final is generated, and the podium press pre-picks its winner for third.",
-  "built": "2026-12-28T02:55:50Z",
-  "at": "2026-12-28T02:55:50Z"
+  "version": "2026.12.25.572",
+  "build": "2026.12.25.572",
+  "note": "Build 572: admin panel marks a bundle purchase (buyer, 15 EGP, receipt with pro end and tournament), and the bundle tournament's podium press takes its rewards from the server tier.",
+  "built": "2026-12-28T02:58:55Z",
+  "at": "2026-12-28T02:58:55Z"
 }

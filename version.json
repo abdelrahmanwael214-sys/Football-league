@@ -1,7 +1,7 @@
 {
-  "version": "2026.12.25.590",
-  "build": "2026.12.25.590",
-  "note": "Build 590: «بلّغ عن مشكلة» in the player drawer - text plus an optional screenshot, sent straight to the database with the app version, the section and the device; the player sees «وصلت» and is capped at five a day.",
-  "built": "2026-12-28T19:01:00Z",
-  "at": "2026-12-28T19:01:00Z"
+  "version": "2026.12.25.591",
+  "build": "2026.12.25.591",
+  "note": "Build 591: the report form reads correctly - dark text box, emerald send button, placeholder visible.",
+  "built": "2026-12-28T19:02:32Z",
+  "at": "2026-12-28T19:02:32Z"
 }

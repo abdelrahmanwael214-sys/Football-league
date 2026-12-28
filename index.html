@@ -5,7 +5,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.25.593">
+    <meta name="plh-build" content="2026.12.25.594">
 <script>
 /* الوضع محفوظ على الجهاز وبيتطبّق قبل أول رسم — مفيش وميض أبيض بعد اختياره */
 (function(){try{var t=localStorage.getItem("plh_theme");if(t!=="dark"&&t!=="light")t="light";document.documentElement.setAttribute("data-theme",t);if(t==="dark")document.documentElement.classList.add("plh-dark");}catch(e){}})();
@@ -4852,8 +4852,8 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
     <script type="module">
         import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js';
         import { getAuth, signInWithCustomToken, signOut } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js';
-        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.593';
-        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.593';
+        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.594';
+        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.594';
         try { window.__PLH_MODULE_OK = true; } catch (e) {}
         /* v478: التعريفات دي بتتقرا من رسم ممكن يحصل أثناء تحميل الموديول نفسه (المراقب بيرسم أول
            قراءة فوراً)، وكانت معرّفة تحت، فكانت بترمي «Cannot access X before initialization»
@@ -5081,7 +5081,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.25.593";
+        const PLH_APP_VERSION = "2026.12.25.594";
 
         /* ===== صور اللاعب والمدرب =====
            الصورة بتتحفظ في مستند اللاعب نفسه (avatar) بحجم صغير جداً، وصورة المدرب
@@ -32661,7 +32661,7 @@ html[data-theme="dark"] [style*="background: #fcd34d"]{background:#243146!import
 <script type="module">
 /* v590: «بلّغ عن مشكلة» — اللاعب يبعت نص أو صورة، والتقرير بيتحفظ في قاعدة البيانات
    للإدارة بس. مفيش أي قايمة بلاغات في التطبيق، ومفيش أي مسار بيقرا الجدول من الواجهة. */
-import * as SHIM from './plh-shim.js?v=2026.12.25.593';
+import * as SHIM from './plh-shim.js?v=2026.12.25.594';
 (function () {
   var MAXDIM = 1100, QUALITY = 0.72;
   function toast(m, err) {
@@ -32805,6 +32805,81 @@ import * as SHIM from './plh-shim.js?v=2026.12.25.593';
   setTimeout(mount, 5000);
   try { document.addEventListener("plh:nav", mount); } catch (e) {}
   window.plhOpenReport = open;
+})();
+</script>
+
+
+<style id="plhLandCss">
+/* v594: وضع العرض بالعرض (landscape) — الجداول تبان كاملة في شاشة واحدة،
+   والهيدر ما ياكلش الطول، وشريط التنقل السفلي يفضل في متناول الإيد.
+   كل اللي هنا مربوط بـ orientation: landscape، فالشاشة الطولية زي ما هي بالحرف. */
+@media (orientation: landscape) {
+  html.plh-land .topbar.plh-top { padding-top: 2px !important; padding-bottom: 2px !important; min-height: 0 !important; }
+  html.plh-land .topbar.plh-top .plh-top-sub,
+  html.plh-land .topbar.plh-top .plh-brand-sub { display: none !important; }
+  html.plh-land .sec { padding-left: 6px !important; padding-right: 6px !important; }
+  html.plh-land .panel { padding: 7px 9px !important; margin-bottom: 7px !important; border-radius: 12px !important; }
+  html.plh-land .sec-head { margin-bottom: 5px !important; }
+  html.plh-land .sec-title { font-size: 12.5px !important; }
+
+  /* الجداول: عرض الشاشة كله، من غير سكرول أفقي ومن غير قص */
+  html.plh-land .table-wrap { overflow-x: visible !important; overflow-y: visible !important; }
+  html.plh-land .table-wrap table {
+    min-width: 0 !important; width: 100% !important; table-layout: auto !important;
+    border-spacing: 0 2px !important; font-size: 11.5px !important;
+  }
+  html.plh-land .table-wrap th { padding: 3px 4px !important; font-size: 10.5px !important; white-space: nowrap; }
+  html.plh-land .table-wrap td { padding: 2px 4px !important; font-size: 11.5px !important; white-space: nowrap; }
+  html.plh-land .table-wrap .team-cell { gap: 4px !important; min-width: 0 !important; }
+  html.plh-land .table-wrap .team-cell img,
+  html.plh-land .table-wrap .crest,
+  html.plh-land .table-wrap .crest img { width: 15px !important; height: 15px !important; border-radius: 50% !important; }
+  html.plh-land .table-wrap .plh-nm { min-width: 0 !important; overflow: hidden; text-overflow: ellipsis; }
+  html.plh-land .table-wrap .plh-nm-top { font-size: 11.5px !important; }
+  html.plh-land .table-wrap .rank { width: 17px !important; height: 17px !important; font-size: 10px !important; }
+  html.plh-land .table-wrap .pts-pill { padding: 1px 6px !important; font-size: 11px !important; }
+  html.plh-land .table-wrap .btn-sm { padding: 2px 6px !important; font-size: 10px !important; }
+
+  /* شريط التنقل السفلي يفضل ظاهر ومتاح */
+  html.plh-land body { padding-bottom: 52px !important; }
+  html.plh-land #mobileDock { border-radius: 14px 14px 0 0 !important; }
+  html.plh-land #mobileDock .dock-item span { font-size: 9.5px !important; }
+
+  /* الشاشات الكاملة تاخد الطول كله والهيدر يختفي وهي مفتوحة */
+  html.plh-land #clipsSec:not(.hidden), html.plh-land #coachSec:not(.hidden) { position: fixed !important; inset: 0 !important; z-index: 400 !important; height: 100vh !important; }
+  html.plh-land:has(#clipsSec:not(.hidden)) .topbar.plh-top,
+  html.plh-land:has(#coachSec:not(.hidden)) .topbar.plh-top { display: none !important; }
+}
+@media (orientation: landscape) and (max-height: 430px) {
+  html.plh-land .topbar.plh-top { display: none !important; }
+  html.plh-land body { padding-bottom: 46px !important; }
+}
+</style>
+<script type="module">
+/* v594: مستمع دوران الشاشة — بيعيد الرسم من غير أي reload.
+   الـ APK بقى بيمنع إعادة إنشاء الـ Activity، فالصفحة لازم تعيد ترتيب نفسها بنفسها. */
+(function () {
+  let last = "";
+  function apply() {
+    try {
+      const w = window.innerWidth || 0, h = window.innerHeight || 0;
+      const land = w > h;
+      const key = (land ? "L" : "P") + w + "x" + h;
+      if (key === last) return;
+      last = key;
+      document.documentElement.classList.toggle("plh-land", land);
+      document.documentElement.style.setProperty("--plh-vh", h + "px");
+      try { if (window.plhBkWires) window.plhBkWires(); } catch (e) {}
+      try { if (window.plhLogoFix) window.plhLogoFix(); } catch (e) {}
+      try { if (window.lucide && lucide.createIcons) lucide.createIcons(); } catch (e) {}
+    } catch (e) {}
+  }
+  apply();
+  window.addEventListener("resize", apply, { passive: true });
+  window.addEventListener("orientationchange", function () { setTimeout(apply, 60); setTimeout(apply, 350); }, { passive: true });
+  try { if (window.screen && screen.orientation && screen.orientation.addEventListener) screen.orientation.addEventListener("change", function () { setTimeout(apply, 60); setTimeout(apply, 350); }); } catch (e) {}
+  try { window.visualViewport && window.visualViewport.addEventListener("resize", apply, { passive: true }); } catch (e) {}
+  window.plhLandApply = apply;
 })();
 </script>
 

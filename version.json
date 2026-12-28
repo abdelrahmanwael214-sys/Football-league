@@ -1,7 +1,7 @@
 {
-  "version": "2026.12.25.593",
-  "build": "2026.12.25.593",
-  "note": "Build 593: player names in notification text are bidi-isolated in the in-app list, so a Latin name inside an Arabic sentence no longer jumps position.",
-  "built": "2026-12-28T19:40:51Z",
-  "at": "2026-12-28T19:40:51Z"
+  "version": "2026.12.25.594",
+  "build": "2026.12.25.594",
+  "note": "Build 594: landscape pass - standings and matches tables fit the full width with compact rows and no horizontal scroll, the header shrinks, the bottom dock stays reachable, and full-screen views fill the height. Portrait unchanged.",
+  "built": "2026-12-28T21:22:58Z",
+  "at": "2026-12-28T21:22:58Z"
 }

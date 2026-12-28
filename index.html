@@ -5,7 +5,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.25.570">
+    <meta name="plh-build" content="2026.12.25.571">
 <script>
 /* الوضع محفوظ على الجهاز وبيتطبّق قبل أول رسم — مفيش وميض أبيض بعد اختياره */
 (function(){try{var t=localStorage.getItem("plh_theme");if(t!=="dark"&&t!=="light")t="light";document.documentElement.setAttribute("data-theme",t);if(t==="dark")document.documentElement.classList.add("plh-dark");}catch(e){}})();
@@ -4841,8 +4841,8 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
     <script type="module">
         import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js';
         import { getAuth, signInWithCustomToken, signOut } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js';
-        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.570';
-        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.570';
+        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.571';
+        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.571';
         try { window.__PLH_MODULE_OK = true; } catch (e) {}
         /* v478: التعريفات دي بتتقرا من رسم ممكن يحصل أثناء تحميل الموديول نفسه (المراقب بيرسم أول
            قراءة فوراً)، وكانت معرّفة تحت، فكانت بترمي «Cannot access X before initialization»
@@ -5070,7 +5070,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.25.570";
+        const PLH_APP_VERSION = "2026.12.25.571";
 
         /* ===== صور اللاعب والمدرب =====
            الصورة بتتحفظ في مستند اللاعب نفسه (avatar) بحجم صغير جداً، وصورة المدرب
@@ -14425,6 +14425,19 @@ window.renderRRAdmin = renderRRAdmin;
             $("mHomeSel").innerHTML = tOpts; $("mAwaySel").innerHTML = tOpts;
             const cOpts = `<option value="">اختر...</option>` + parts.map(p => `<option value="${p.id}">${esc(p.name)}</option>`).join("");
             $("champSel1").innerHTML = cOpts; $("champSel2").innerHTML = cOpts; $("champSel3").innerHTML = cOpts;
+            /* v571: لو مباراة المركز الثالث اتعملت، الفايز بيها هو اللي بيتحط تالت تلقائي */
+            try {
+                const _tp = matchesCache.filter(m => m.compId === comp.id && plhMatchAlive(m) && String(m.roundName || "") === "مباراة المركز الثالث" && m.status === "completed");
+                if (_tp.length) {
+                    const m0 = _tp[0], hg = Number(m0.homeGoals || 0), ag = Number(m0.awayGoals || 0);
+                    let _w = hg > ag ? m0.homeName : ag > hg ? m0.awayName : null;
+                    if (!_w && hasPenalties(m0)) _w = Number(m0.penHome) > Number(m0.penAway) ? m0.homeName : m0.awayName;
+                    if (_w) {
+                        const _opt = [...$("champSel3").options].find(o => String(o.textContent || "").trim() === String(_w).trim());
+                        if (_opt) $("champSel3").value = _opt.value;
+                    }
+                }
+            } catch (e) { console.warn("third preselect", e); }
         }
 
         $("adminSetTitleBtn").onclick = async () => {
@@ -14813,6 +14826,19 @@ window.renderRRAdmin = renderRRAdmin;
             for (let i = 0; i + 1 < winners.length; i += 2) {
                 await addDoc(collection(db, "comp_matches"), { compId: comp.id, stage: "knockout", groupName: "", roundName: nextRoundName, leg: legs === 2 ? 1 : 0, homeName: winners[i], awayName: winners[i+1], isPeak: nextRoundName === "النهائي", status: "scheduled", createdAt: serverTimestamp() });
                 if (legs === 2) await addDoc(collection(db, "comp_matches"), { compId: comp.id, stage: "knockout", groupName: "", roundName: nextRoundName, leg: 2, homeName: winners[i+1], awayName: winners[i], isPeak: false, status: "scheduled", createdAt: serverTimestamp() });
+            }
+            /* v571: خروج المغلوب بقى فيه مباراة مركز ثالث — خاسري نصف النهائي بيلعبوا عليها،
+               والفايز بيها بياخد جائزة المركز الثالث. بتتولد مرة واحدة وقت توليد النهائي،
+               فالبطولات القديمة اللي النهائي بتاعها اتولد خلاص ما بتتغيرش. */
+            if (nextRoundName === "النهائي" && latestTies.length === 2) {
+                try {
+                    const _losers = latestTies.map(t => (t.winner === t.teamA ? t.teamB : t.teamA)).filter(Boolean);
+                    const _hasThird = koMatches.some(m => String(m.roundName || "") === "مباراة المركز الثالث");
+                    if (_losers.length === 2 && !_hasThird) {
+                        await addDoc(collection(db, "comp_matches"), { compId: comp.id, stage: "knockout", groupName: "", roundName: "مباراة المركز الثالث", leg: 0, homeName: _losers[0], awayName: _losers[1], isThirdPlace: true, status: "scheduled", createdAt: serverTimestamp() });
+                        showToast("اتولدت مباراة المركز الثالث بين خاسري نصف النهائي 🥉");
+                    }
+                } catch (e) { console.warn("third place", e); }
             }
             await announce("match", `⚡ انطلاق ${nextRoundName} (${comp.name})`, `المتأهلون: ${winners.join(" - ")}`);
             showToast(`تم توليد ${nextRoundName} تلقائياً!`); switchSec("standingsSec");

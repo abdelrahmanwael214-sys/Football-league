@@ -1,8 +1,8 @@
 {
-  "versionCode": 40,
-  "versionName": "2.38",
+  "versionCode": 41,
+  "versionName": "2.39",
   "apkUrl": "https://abdelrahmanwael214-sys.github.io/Football-league/ProLeagueHub.apk",
-  "sha256": "13894d53fc8f39a4ba27ead9b6a4c53214a674055b6f7e1e6238630158628036",
+  "sha256": "ced901fe43e6de0e8f8d48d692b1b0b81e5c4ae86e1b4bd1fd49d9f2989cf135",
   "size": 4766240,
-  "note": "نسخة 2.38: الإشعارات بقت توصل والتطبيق مقفول، من غير أي إشعار ثابت في شريط الإشعارات."
+  "note": "نسخة 2.39: الإشعارات بتوصل والتطبيق مقفول من غير إشعار ثابت، والتطبيق بقى يلف معاك بالعرض."
 }

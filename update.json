@@ -1,8 +1,8 @@
 {
-  "versionCode": 36,
-  "versionName": "2.34",
+  "versionCode": 37,
+  "versionName": "2.35",
   "apkUrl": "https://abdelrahmanwael214-sys.github.io/Football-league/ProLeagueHub.apk",
-  "sha256": "7f51772fcb25c2cb30e588e5c21a652abcc6f80d7f14e3b3394b4a04d7f85147",
+  "sha256": "54ae7d537409c239b87cef38cb89184a88048dc9856862a1efd57d111d8a247c",
   "size": 4631072,
-  "note": "نسخة 2.34: كل المكتبات اللي فايربيز بيحتاجها وقت التشغيل بقت جوه البرنامج، وفشل الإقلاع اتقفل من أصله."
+  "note": "نسخة 2.35: نصوص جوجل بلاي بقت موجودة فعلاً جوه البرنامج، فايربيز مش هيفشل وهو بيدور على اسم الحزمة."
 }

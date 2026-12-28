@@ -5,7 +5,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.25.573">
+    <meta name="plh-build" content="2026.12.25.574">
 <script>
 /* الوضع محفوظ على الجهاز وبيتطبّق قبل أول رسم — مفيش وميض أبيض بعد اختياره */
 (function(){try{var t=localStorage.getItem("plh_theme");if(t!=="dark"&&t!=="light")t="light";document.documentElement.setAttribute("data-theme",t);if(t==="dark")document.documentElement.classList.add("plh-dark");}catch(e){}})();
@@ -4852,8 +4852,8 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
     <script type="module">
         import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js';
         import { getAuth, signInWithCustomToken, signOut } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js';
-        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.573';
-        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.573';
+        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.574';
+        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.574';
         try { window.__PLH_MODULE_OK = true; } catch (e) {}
         /* v478: التعريفات دي بتتقرا من رسم ممكن يحصل أثناء تحميل الموديول نفسه (المراقب بيرسم أول
            قراءة فوراً)، وكانت معرّفة تحت، فكانت بترمي «Cannot access X before initialization»
@@ -5081,7 +5081,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.25.573";
+        const PLH_APP_VERSION = "2026.12.25.574";
 
         /* ===== صور اللاعب والمدرب =====
            الصورة بتتحفظ في مستند اللاعب نفسه (avatar) بحجم صغير جداً، وصورة المدرب
@@ -19524,10 +19524,15 @@ function plhGateDismissClearAll() {
         Object.keys(sessionStorage).filter(k => k.indexOf(PLH_GATE_DISMISS_KEY + ":") === 0).forEach(k => sessionStorage.removeItem(k));
     } catch (e) {}
 }
+/* v574: الإقفال مربوط بمحتوى الجولة — لقطة جديدة بترجّع البوابة حتى لو اللاعب قفلها قبل كده */
+function plhGateDismissKeyOf(roundId) {
+    const ids = (clipsCache || []).filter(c => c && String(c.roundId) === String(roundId)).map(c => String(c.id)).sort();
+    return String(roundId || "") + "@" + ids.join(",");
+}
 function plhGateIsDismissed(roundIds) {
     const d = plhGateDismissList();
     if (!d.length || !roundIds || !roundIds.length) return false;
-    return roundIds.every(r => d.indexOf(r) >= 0);
+    return roundIds.every(r => d.indexOf(r) >= 0 || d.indexOf(plhGateDismissKeyOf(r)) >= 0);
 }
 function plhGateDismiss(roundIds) {
     try {
@@ -19618,8 +19623,10 @@ window.plhGatePlay = async function (clipId) {
 function plhVoteGateRender() {
     const all = plhVoteGateGroups();
     const el = plhVoteGateEl();
-    /* القسم اللي صوّت فيه خلاص مش بيمنع البوابة، بس بيفضل معروض عشان يقدر يغيّر صوته */
-    const groups = all.filter(g => !g.myPick || !g.clips.some(c => c.id === g.myPick));
+    /* v574: القاعدة بقت لكل كليب، مش لكل جولة. أي لقطة جديدة في جولة مفتوحة بترجّع البوابة
+       لكل اللاعبين لحد ما يتفرّجوا عليها هي بالذات — والباقي اللي اتفرّجوا عليه مش بيتطلب تاني.
+       (قبل كده: الجولة اللي صوّت فيها كانت بتخرج من البوابة خلاص، والنازل الجديد كان بيبقى تنبيه بس.) */
+    const groups = all.filter(g => (g.clips || []).some(c => !plhWatched(c.id)));
     if (!groups.length) { plhVoteGateSigLast = ""; plhVoteGateClose(); return; }
     /* قفلنا البوابة في الجلسة دي بعد كليب بايظ؟ مش بنرجّعها لنفس الجولة */
     if (plhGateIsDismissed([...new Set(groups.map(g => g.roundId))])) { plhVoteGateSigLast = ""; plhVoteGateClose(); return; }
@@ -19670,7 +19677,7 @@ function plhVoteGateRender() {
                                 </div>
                                 <span class="plh-gate-chip${plhWatched(c.id) ? " on" : ""}" data-gate-chip="${esc(c.id)}">${plhWatched(c.id) ? "✓ اتفرّجت" : "لسه"}</span>
                                 ${g.myPick === c.id
-                                    ? `<button class="plh-gate-vote voted" type="button" disabled>✓ صوتك</button>`
+                                    ? `<button class="plh-gate-vote voted" type="button" data-vote-type="${g.kind}" data-vote-clip="${esc(c.id)}" data-same="1">✓ صوتك — ثبّته</button>`
                                     : `<button class="plh-gate-vote" type="button" data-vote-type="${g.kind}" data-vote-clip="${esc(c.id)}" data-switch="${g.myPick ? "1" : "0"}">${g.myPick ? "غيّر صوتك له" : "صوّت"}</button>`}
                             </div>`).join("")}
                     </div>`).join("") : `<div class="plh-gate-sec-empty">مفيش ${k === "goal" ? "أهداف" : "تصديات"} في الجولة المفتوحة دلوقتي.</div>`}
@@ -19687,7 +19694,14 @@ function plhVoteGateRender() {
             try { plhStopGateVideo(); } catch (e) {}      /* الكليب بيقف أول ما يصوّت */
             plhVoteGateBusy = true;
             btn.disabled = true;
-            try { await clipsVote(btn.dataset.voteType, btn.dataset.voteClip); }
+            const _same = btn.dataset.same === "1";
+            try {
+                await clipsVote(btn.dataset.voteType, btn.dataset.voteClip);
+                /* v574: تأكيد مقصود — كلمة مختلفة لو ثبّت نفس الاختيار، وكلمة تانية لو غيّره */
+                if (_same) showToast("ثبّتت اختيارك: صوتك فضل زي ما هو ✅");
+                else if (btn.dataset.switch === "1") showToast("غيّرت صوتك — الاختيار الجديد اتسجل ✅");
+                else showToast("صوتك اتسجل ✅");
+            }
             finally { plhVoteGateBusy = false; btn.disabled = false; }
             plhVoteGateRender();
             /* البوابة اتقفلت خلاص؟ بنوديه على الكليبات على طول */

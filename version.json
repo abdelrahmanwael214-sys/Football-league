@@ -1,7 +1,7 @@
 {
-  "version": "2026.12.25.573",
-  "build": "2026.12.25.573",
-  "note": "Build 573: the bundle receipt formats its dates itself, so marking a payment no longer ends in a formatting error after the server already recorded it.",
-  "built": "2026-12-28T03:00:41Z",
-  "at": "2026-12-28T03:00:41Z"
+  "version": "2026.12.25.574",
+  "build": "2026.12.25.574",
+  "note": "Build 574: the voting gate is per clip, so a newly posted clip reopens it for everyone until that clip is watched; the current pick can be re-confirmed and the two confirmations say whether the vote stayed or changed.",
+  "built": "2026-12-28T03:13:35Z",
+  "at": "2026-12-28T03:13:35Z"
 }

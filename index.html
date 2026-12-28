@@ -5,7 +5,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.25.597">
+    <meta name="plh-build" content="2026.12.25.598">
 <script>
 /* الوضع محفوظ على الجهاز وبيتطبّق قبل أول رسم — مفيش وميض أبيض بعد اختياره */
 (function(){try{var t=localStorage.getItem("plh_theme");if(t!=="dark"&&t!=="light")t="light";document.documentElement.setAttribute("data-theme",t);if(t==="dark")document.documentElement.classList.add("plh-dark");}catch(e){}})();
@@ -4852,8 +4852,8 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
     <script type="module">
         import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js';
         import { getAuth, signInWithCustomToken, signOut } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js';
-        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.597';
-        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.597';
+        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.598';
+        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.598';
         try { window.__PLH_MODULE_OK = true; } catch (e) {}
         /* v478: التعريفات دي بتتقرا من رسم ممكن يحصل أثناء تحميل الموديول نفسه (المراقب بيرسم أول
            قراءة فوراً)، وكانت معرّفة تحت، فكانت بترمي «Cannot access X before initialization»
@@ -5081,7 +5081,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.25.597";
+        const PLH_APP_VERSION = "2026.12.25.598";
 
         /* ===== صور اللاعب والمدرب =====
            الصورة بتتحفظ في مستند اللاعب نفسه (avatar) بحجم صغير جداً، وصورة المدرب
@@ -9618,9 +9618,9 @@ window.plhDebugRole = () => {
 
         function tableHTML(rows, admin, compId) {
             if (!rows.length) return `<div class="empty">لا توجد فرق مشاركة بعد.</div>`;
-            return `<div class="table-wrap"><table><thead><tr><th>#</th><th>الفريق</th><th>لعب</th><th>فوز</th><th>تعادل</th><th>خسارة</th><th>له:عليه</th><th>الفارق</th><th>النقاط</th>${admin ? "<th>حذف</th>" : ""}</tr></thead><tbody>${rows.map((r, i) => {
+            return `<div class="table-wrap"><table><thead><tr><th>#</th><th>الفريق</th><th>لعب</th><th>فوز</th><th>تعادل</th><th>خسارة</th><th>له</th><th>عليه</th><th class="gd-col">الفارق</th><th>النقاط</th>${admin ? "<th>حذف</th>" : ""}</tr></thead><tbody>${rows.map((r, i) => {
                 const gd = r.gf - r.ga;
-                return `<tr><td><div class="rank ${i<3 ? "rank-"+(i+1) : ""}">${i+1}</div></td><td><div class="team-cell">${crestHTML(r.name)}<div class="plh-nm"><span class="plh-nm-top">${styledNameHTML(r.name)}</span></div>${(window.plhOppBtn ? window.plhOppBtn(r.name) : "")}</div></td><td>${r.p}</td><td style="color:#34d399;">${r.w}</td><td>${r.d}</td><td style="color:#f87171;">${r.l}</td><td><span style="display:inline-flex;direction:rtl;gap:4px;align-items:center;"><span>${r.gf}</span><span>:</span><span>${r.ga}</span></span></td><td style="color:${gd>0?'#34d399':gd<0?'#f87171':'#94a3b8'};" dir="ltr">${gd>0?'+'+gd:gd}</td><td><span class="pts-pill">${r.pts}</span></td>${admin ? `<td><button class="btn btn-danger btn-sm" onclick="removePart('${compId}','${escJs(r.name)}')">✕</button></td>` : ""}</tr>`;
+                return `<tr><td><div class="rank ${i<3 ? "rank-"+(i+1) : ""}">${i+1}</div></td><td><div class="team-cell">${crestHTML(r.name)}<div class="plh-nm"><span class="plh-nm-top">${styledNameHTML(r.name)}</span></div>${(window.plhOppBtn ? window.plhOppBtn(r.name) : "")}</div></td><td>${r.p}</td><td style="color:#34d399;">${r.w}</td><td>${r.d}</td><td style="color:#f87171;">${r.l}</td><td style="color:#34d399;">${r.gf}</td><td style="color:#f87171;">${r.ga}</td><td class="gd-col" style="color:${gd>0?'#34d399':gd<0?'#f87171':'#94a3b8'};" dir="ltr">${gd>0?'+'+gd:gd}</td><td><span class="pts-pill">${r.pts}</span></td>${admin ? `<td><button class="btn btn-danger btn-sm" onclick="removePart('${compId}','${escJs(r.name)}')">✕</button></td>` : ""}</tr>`;
             }).join("")}</tbody></table></div>`;
         }
 
@@ -32678,7 +32678,7 @@ html[data-theme="dark"] [style*="background: #fcd34d"]{background:#243146!import
 <script type="module">
 /* v590: «بلّغ عن مشكلة» — اللاعب يبعت نص أو صورة، والتقرير بيتحفظ في قاعدة البيانات
    للإدارة بس. مفيش أي قايمة بلاغات في التطبيق، ومفيش أي مسار بيقرا الجدول من الواجهة. */
-import * as SHIM from './plh-shim.js?v=2026.12.25.597';
+import * as SHIM from './plh-shim.js?v=2026.12.25.598';
 (function () {
   var MAXDIM = 1100, QUALITY = 0.72;
   function toast(m, err) {
@@ -32905,7 +32905,7 @@ import * as SHIM from './plh-shim.js?v=2026.12.25.597';
 /* v597: هدية من الإدارة — بوب أب في نص الشاشة مرة واحدة بس لكل لاعب لكل هدية.
    الإقرار بيتسجل على السيرفر (player_gift_acks) مش على الجهاز، فالتحديث أو
    فتح التطبيق من موبايل تاني مش بيرجّعها. اللاعب اللي مش ليه هدية مش بيشوف حاجة. */
-import * as SHIM from './plh-shim.js?v=2026.12.25.597';
+import * as SHIM from './plh-shim.js?v=2026.12.25.598';
 (function () {
   var shown = false;
   function toast(m, err) {
@@ -32973,6 +32973,25 @@ import * as SHIM from './plh-shim.js?v=2026.12.25.597';
   window.plhGiftCheck = function () { shown = false; return check(); };
 })();
 </script>
+
+
+<style id="plhTablePortrait">
+/* v598: الجدول في الوضع الطولي — عمود «الفارق» بيتشال تحت ٥٢٠ بكسل (بيتحسب من له وعليه
+   على أي حال)، والاسم والحشو بيضيقوا، فكل الأعمدة بتبان من غير سحب أفقي. */
+@media (max-width: 520px) {
+  .table-wrap { overflow-x: hidden !important; }
+  .table-wrap table { min-width: 0 !important; width: 100% !important; table-layout: fixed !important; border-spacing: 0 3px !important; font-size: 10.5px !important; }
+  .table-wrap th, .table-wrap td { padding: 3px 2px !important; font-size: 10.5px !important; }
+  .table-wrap th.gd-col, .table-wrap td.gd-col { display: none !important; }
+  .table-wrap .team-cell { gap: 3px !important; min-width: 0 !important; }
+  .table-wrap .team-cell img, .table-wrap .crest, .table-wrap .crest img { width: 14px !important; height: 14px !important; }
+  .table-wrap .plh-nm-top { font-size: 10.5px !important; }
+  .table-wrap .rank { width: 15px !important; height: 15px !important; font-size: 9px !important; }
+  .table-wrap .pts-pill { padding: 1px 4px !important; font-size: 10px !important; }
+  .table-wrap .btn-sm { padding: 1px 4px !important; font-size: 9px !important; }
+  .table-wrap th:nth-child(2), .table-wrap td:nth-child(2) { width: 34%; }
+}
+</style>
 
 </body>
 </html>

@@ -5,7 +5,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.25.588">
+    <meta name="plh-build" content="2026.12.25.589">
 <script>
 /* الوضع محفوظ على الجهاز وبيتطبّق قبل أول رسم — مفيش وميض أبيض بعد اختياره */
 (function(){try{var t=localStorage.getItem("plh_theme");if(t!=="dark"&&t!=="light")t="light";document.documentElement.setAttribute("data-theme",t);if(t==="dark")document.documentElement.classList.add("plh-dark");}catch(e){}})();
@@ -4852,8 +4852,8 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
     <script type="module">
         import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js';
         import { getAuth, signInWithCustomToken, signOut } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js';
-        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.588';
-        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.588';
+        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.589';
+        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.589';
         try { window.__PLH_MODULE_OK = true; } catch (e) {}
         /* v478: التعريفات دي بتتقرا من رسم ممكن يحصل أثناء تحميل الموديول نفسه (المراقب بيرسم أول
            قراءة فوراً)، وكانت معرّفة تحت، فكانت بترمي «Cannot access X before initialization»
@@ -5081,7 +5081,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.25.588";
+        const PLH_APP_VERSION = "2026.12.25.589";
 
         /* ===== صور اللاعب والمدرب =====
            الصورة بتتحفظ في مستند اللاعب نفسه (avatar) بحجم صغير جداً، وصورة المدرب
@@ -7386,7 +7386,31 @@ window.plhDebugRole = () => {
             PLH_DV_LAST_CHECK = Date.now();
         };
         try { setInterval(() => { if (!document.hidden) plhDataVSync(false); }, 120000); } catch (e) {}
-        try { document.addEventListener("visibilitychange", () => { if (!document.hidden) plhDataVSync(false); }); } catch (e) {}
+        /* v589: الرجوع للتطبيق لازم يقرا من جديد فورًا — قبل كده كان plhDataVSync(false)
+           بيتمنع 120 ثانية، والمجموعات اللي مش من ضمن بصمة الداتا (الباكدجات، السجل، الإشعارات)
+           كانت بتفضل زي ما هي لحد ما اللاعب يفتح الشاشة تاني أو يعمل reload. */
+        function plhResumeRefresh() {
+            try { PLH_DV_LAST_CHECK = 0; } catch (e) {}
+            try { plhDataVSync(true); } catch (e) {}
+            try {
+                const names = {};
+                (PLH_WATCH || []).forEach(e => { if (e && e.name) names[e.name] = 1; });
+                Object.keys(names).forEach(n => { try { plhWatchRefresh(n, true); } catch (e) {} });
+            } catch (e) {}
+            try { if (window.__plhShimKick) window.__plhShimKick(); } catch (e) {}
+        }
+        window.plhResumeRefresh = plhResumeRefresh;
+        try { document.addEventListener("visibilitychange", () => { if (!document.hidden) plhResumeRefresh(); }); } catch (e) {}
+        try { window.addEventListener("pageshow", () => { try { plhResumeRefresh(); } catch (e) {} }); } catch (e) {}
+        try { window.addEventListener("focus", () => { try { plhResumeRefresh(); } catch (e) {} }); } catch (e) {}
+        /* v589: حرس على المؤقّت نفسه — لو الـ poll وقف لأي سبب والتطبيق على الشاشة، بنعيد تشغيله */
+        try { setInterval(() => {
+            try {
+                if (document.hidden) return;
+                const lt = window.__plhShimLastTick ? window.__plhShimLastTick() : 0;
+                if (lt && Date.now() - lt > 45000) { if (window.__plhShimKick) window.__plhShimKick(); }
+            } catch (e) {}
+        }, 20000); } catch (e) {}
         function plhDataVSave() {
             try { if (window.__PLH_DV) localStorage.setItem("plh_data_v", String(window.__PLH_DV)); } catch (e) {}
         }

@@ -586,11 +586,14 @@ export async function runTransaction(_db, fn) {
 // ---------------------------------------------------------------------------
 const listeners = new Set();
 let timer = null;
+let lastTick = 0;
+function kick() { try { tick(); } catch (e) {} }
 
 function schedule() {
   if (timer || !listeners.size) return;
   /* v400: مش بنقرا والتطبيق في الخلفية — ده كان بيستهلك قراءات وهو مش على الشاشة */
   timer = setInterval(() => { if (typeof window !== 'undefined' && window.PLH_MAINT) return; try { if (document.hidden) return; } catch (e) {} tick(); }, CFG.pollMs);
+  try { if (typeof window !== 'undefined') { window.__plhShimKick = kick; window.__plhShimLastTick = () => lastTick; } } catch (e) {}
   if (timer.unref) timer.unref();
 }
 
@@ -617,6 +620,7 @@ function staleBanner(on) {
 }
 
 async function tick() {
+  lastTick = Date.now();
   for (const l of Array.from(listeners)) {
     try {
       const snap = l.isDoc ? await getDoc(l.ref) : await getDocs(l.ref);

@@ -5,7 +5,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.25.595">
+    <meta name="plh-build" content="2026.12.25.596">
 <script>
 /* الوضع محفوظ على الجهاز وبيتطبّق قبل أول رسم — مفيش وميض أبيض بعد اختياره */
 (function(){try{var t=localStorage.getItem("plh_theme");if(t!=="dark"&&t!=="light")t="light";document.documentElement.setAttribute("data-theme",t);if(t==="dark")document.documentElement.classList.add("plh-dark");}catch(e){}})();
@@ -4852,8 +4852,8 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
     <script type="module">
         import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js';
         import { getAuth, signInWithCustomToken, signOut } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js';
-        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.595';
-        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.595';
+        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.596';
+        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.596';
         try { window.__PLH_MODULE_OK = true; } catch (e) {}
         /* v478: التعريفات دي بتتقرا من رسم ممكن يحصل أثناء تحميل الموديول نفسه (المراقب بيرسم أول
            قراءة فوراً)، وكانت معرّفة تحت، فكانت بترمي «Cannot access X before initialization»
@@ -5081,7 +5081,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.25.595";
+        const PLH_APP_VERSION = "2026.12.25.596";
 
         /* ===== صور اللاعب والمدرب =====
            الصورة بتتحفظ في مستند اللاعب نفسه (avatar) بحجم صغير جداً، وصورة المدرب
@@ -9620,7 +9620,7 @@ window.plhDebugRole = () => {
             if (!rows.length) return `<div class="empty">لا توجد فرق مشاركة بعد.</div>`;
             return `<div class="table-wrap"><table><thead><tr><th>#</th><th>الفريق</th><th>لعب</th><th>فوز</th><th>تعادل</th><th>خسارة</th><th>له:عليه</th><th>الفارق</th><th>النقاط</th>${admin ? "<th>حذف</th>" : ""}</tr></thead><tbody>${rows.map((r, i) => {
                 const gd = r.gf - r.ga;
-                return `<tr><td><div class="rank ${i<3 ? "rank-"+(i+1) : ""}">${i+1}</div></td><td><div class="team-cell">${crestHTML(r.name)}<div class="plh-nm"><span class="plh-nm-top">${styledNameHTML(r.name)}</span></div>${(window.plhOppBtn ? window.plhOppBtn(r.name) : "")}</div></td><td>${r.p}</td><td style="color:#34d399;">${r.w}</td><td>${r.d}</td><td style="color:#f87171;">${r.l}</td><td><span style="display:inline-flex;direction:ltr;gap:4px;align-items:center;"><span>${r.gf}</span><span>:</span><span>${r.ga}</span></span></td><td style="color:${gd>0?'#34d399':gd<0?'#f87171':'#94a3b8'};" dir="ltr">${gd>0?'+'+gd:gd}</td><td><span class="pts-pill">${r.pts}</span></td>${admin ? `<td><button class="btn btn-danger btn-sm" onclick="removePart('${compId}','${escJs(r.name)}')">✕</button></td>` : ""}</tr>`;
+                return `<tr><td><div class="rank ${i<3 ? "rank-"+(i+1) : ""}">${i+1}</div></td><td><div class="team-cell">${crestHTML(r.name)}<div class="plh-nm"><span class="plh-nm-top">${styledNameHTML(r.name)}</span></div>${(window.plhOppBtn ? window.plhOppBtn(r.name) : "")}</div></td><td>${r.p}</td><td style="color:#34d399;">${r.w}</td><td>${r.d}</td><td style="color:#f87171;">${r.l}</td><td><span style="display:inline-flex;direction:rtl;gap:4px;align-items:center;"><span>${r.gf}</span><span>:</span><span>${r.ga}</span></span></td><td style="color:${gd>0?'#34d399':gd<0?'#f87171':'#94a3b8'};" dir="ltr">${gd>0?'+'+gd:gd}</td><td><span class="pts-pill">${r.pts}</span></td>${admin ? `<td><button class="btn btn-danger btn-sm" onclick="removePart('${compId}','${escJs(r.name)}')">✕</button></td>` : ""}</tr>`;
             }).join("")}</tbody></table></div>`;
         }
 
@@ -9760,7 +9760,7 @@ window.plhDebugRole = () => {
                 let winnerHTML = "المواجهة لم تكتمل بعد";
                 if (t.allDone) {
                     if (t.winner && t.aTotal !== t.bTotal) winnerHTML = `المتأهل: ${esc(t.winner)}`;
-                    else if (t.winner && t.aPen !== null) winnerHTML = `المتأهل: ${esc(t.winner)} • 🥅 ترجيح (<span style="display:inline-flex;direction:ltr;gap:4px;color:#fcd34d;"><span>${t.aPen}</span><span>:</span><span>${t.bPen}</span></span>)`;
+                    else if (t.winner && t.aPen !== null) winnerHTML = `المتأهل: ${esc(t.winner)} • 🥅 ترجيح (<span style="display:inline-flex;direction:rtl;gap:4px;color:#fcd34d;"><span>${t.aPen}</span><span>:</span><span>${t.bPen}</span></span>)`;
                     else winnerHTML = "تعادل في المجموع (أضف ركلات الترجيح)";
                 }
                 return `<div class="match-card"><div class="match-top"><span>${esc(t.round)}</span><span>${t.matches.length > 1 ? `ذهاب وعودة (${t.matches.length})` : "مباراة واحدة"}</span></div><div class="match-row" dir="ltr"><div class="m-side">${crestHTML(t.teamA)}<span class="m-name">${esc(t.teamA)}</span></div><div class="score-box ${t.doneCount ? "" : "vs"}" dir="ltr">${t.doneCount ? `<span>${t.aTotal}</span><span style="color:var(--emerald);">:</span><span>${t.bTotal}</span>` : "VS"}</div><div class="m-side away"><span class="m-name">${esc(t.teamB)}</span>${crestHTML(t.teamB)}</div></div><div class="agg-bar">${winnerHTML}</div></div>`;
@@ -10055,7 +10055,7 @@ window.renderRRAdmin = renderRRAdmin;
         function penDisplayHTML(m) {
             if (!hasPenalties(m)) return "";
             const w = Number(m.penHome) > Number(m.penAway) ? m.homeName : m.awayName;
-            return `<div class="pen-tag">🥅 ركلات الترجيح: <span style="display:inline-flex;direction:ltr;gap:5px;color:#fcd34d;font-weight:900;margin:0 4px;"><span>${m.penHome}</span><span>:</span><span>${m.penAway}</span></span> • الفائز: <strong>${esc(w)}</strong></div>`;
+            return `<div class="pen-tag">🥅 ركلات الترجيح: <span style="display:inline-flex;direction:rtl;gap:5px;color:#fcd34d;font-weight:900;margin:0 4px;"><span>${m.penHome}</span><span>:</span><span>${m.penAway}</span></span> • الفائز: <strong>${esc(w)}</strong></div>`;
         }
 
         function timeWindowHTML(m) {
@@ -11068,7 +11068,7 @@ window.renderRRAdmin = renderRRAdmin;
                                 ${timeWindowHTML(m)}
                             </div>
                             ${(plhLiveOn(m) || plhLiveCanSet(m)) ? plhLiveRoomHTML(m, plhLiveCanSet(m)) : ""}
-                            ${(m.htHome !== undefined && m.htHome !== null && m.htHome !== "") ? `<div class="ht-tag">الشوط الأول: <span style="display:inline-flex;direction:ltr;gap:4px;color:#cbd5e1;"><span>${m.htHome}</span><span>:</span><span>${m.htAway}</span></span></div>` : ""}
+                            ${(m.htHome !== undefined && m.htHome !== null && m.htHome !== "") ? `<div class="ht-tag">الشوط الأول: <span style="display:inline-flex;direction:rtl;gap:4px;color:#cbd5e1;"><span>${m.htHome}</span><span>:</span><span>${m.htAway}</span></span></div>` : ""}
                             ${penDisplayHTML(m)}
                             ${pressConferenceHTML(m, admin)}
                             ${(window.plhReportBtn ? window.plhReportBtn(m) : "")}
@@ -32678,7 +32678,7 @@ html[data-theme="dark"] [style*="background: #fcd34d"]{background:#243146!import
 <script type="module">
 /* v590: «بلّغ عن مشكلة» — اللاعب يبعت نص أو صورة، والتقرير بيتحفظ في قاعدة البيانات
    للإدارة بس. مفيش أي قايمة بلاغات في التطبيق، ومفيش أي مسار بيقرا الجدول من الواجهة. */
-import * as SHIM from './plh-shim.js?v=2026.12.25.595';
+import * as SHIM from './plh-shim.js?v=2026.12.25.596';
 (function () {
   var MAXDIM = 1100, QUALITY = 0.72;
   function toast(m, err) {

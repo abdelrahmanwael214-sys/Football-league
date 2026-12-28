@@ -1,7 +1,7 @@
 {
-  "version": "2026.12.25.595",
-  "build": "2026.12.25.595",
-  "note": "Build 595: the Hall of Legends counts from the full match archive instead of the newest 60 rows, so old finished matches count in the all-time records again.",
-  "built": "2026-12-28T22:27:54Z",
-  "at": "2026-12-28T22:27:54Z"
+  "version": "2026.12.25.596",
+  "build": "2026.12.25.596",
+  "note": "Build 596: standings goals column reads له then عليه in the same order as its header, and the goal pairs (penalties, half-time) match the fixture card. The numbers themselves were always right; the display order was reversed.",
+  "built": "2026-12-28T22:34:21Z",
+  "at": "2026-12-28T22:34:21Z"
 }

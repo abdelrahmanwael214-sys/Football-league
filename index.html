@@ -5,7 +5,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.25.577">
+    <meta name="plh-build" content="2026.12.25.578">
 <script>
 /* الوضع محفوظ على الجهاز وبيتطبّق قبل أول رسم — مفيش وميض أبيض بعد اختياره */
 (function(){try{var t=localStorage.getItem("plh_theme");if(t!=="dark"&&t!=="light")t="light";document.documentElement.setAttribute("data-theme",t);if(t==="dark")document.documentElement.classList.add("plh-dark");}catch(e){}})();
@@ -4852,8 +4852,8 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
     <script type="module">
         import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js';
         import { getAuth, signInWithCustomToken, signOut } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js';
-        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.577';
-        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.577';
+        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.578';
+        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.578';
         try { window.__PLH_MODULE_OK = true; } catch (e) {}
         /* v478: التعريفات دي بتتقرا من رسم ممكن يحصل أثناء تحميل الموديول نفسه (المراقب بيرسم أول
            قراءة فوراً)، وكانت معرّفة تحت، فكانت بترمي «Cannot access X before initialization»
@@ -5081,7 +5081,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.25.577";
+        const PLH_APP_VERSION = "2026.12.25.578";
 
         /* ===== صور اللاعب والمدرب =====
            الصورة بتتحفظ في مستند اللاعب نفسه (avatar) بحجم صغير جداً، وصورة المدرب
@@ -17906,24 +17906,46 @@ function plhB64ToBytes(b64) {
 function clipChunkId(clipId, i) { return clipId + "__c" + String(i); }
 
 /* حذف وسائط الكليب: المستند الواحد القديم + كل القطع */
+/* v578: مسح ملف من المساحة بقى يعدي على دالة الوسائط — نفس سبب الرفع والقراءة:
+   الصفحة بتوقّع بتوكن Firebase و Storage بيرفضه، فالمسح المباشر كان بيفشل ساكت
+   والملف بيفضل في الباكدج بعد ما الكليب يتمسح. */
+async function plhStorageRemove(path) {
+    const tk = await plhStorageToken();
+    if (!tk) throw new Error("محتاج تسجيل دخول من جديد");
+    const sp = String(path || "").replace(/^\/+/, "").split("/");
+    const bucket = sp.shift() || "clips";
+    const obj = sp.join("/");
+    if (!obj) throw new Error("مسار الملف غلط");
+    const r = await fetch(PLH_UPLOAD_FN, {
+        method: "POST",
+        headers: { "Content-Type": "text/plain;charset=utf-8" },
+        body: JSON.stringify({ idToken: tk, action: "remove", bucket, path: obj })
+    });
+    const j = await r.json().catch(() => null);
+    if (!r.ok || !j || j.ok !== true) throw new Error((j && (j.error || j.code)) || ("remove " + r.status));
+    return true;
+}
+window.plhStorageRemove = plhStorageRemove;
+
+/* الترتيب بقى مقصود: الملف الأول، وبعديه الصفوف.
+   لو مسح الملف فشل، بنرمي خطأ والصاحب بيوقف — الصف بيفضل موجود والملف بيفضل معروف،
+   فالمحاولة التانية بتكمل من مكانها. العكس (صف يتمسح وملف يفضل) هو اللي كنا فيه. */
 async function clipDeleteMedia(clip) {
     if (!clip || !clip.id) return;
-    const jobs = [];
-    jobs.push(deleteDoc(doc(db, "clip_media", clip.id)).catch(() => {}));
-    const n = Number((clip.media && clip.media.chunks) || 0);
-    for (let i = 0; i < n; i++) jobs.push(deleteDoc(doc(db, "clip_chunks", clipChunkId(clip.id, i))).catch(() => {}));
-    /* v362: الفيديو على المساحة بيتشال كمان */
     const sp = plhStoragePathOf(clip.videoUrl);
     if (sp) {
-        jobs.push((async () => {
-            try {
-                const tk = await plhStorageToken();
-                if (!tk) return;
-                await fetch(`${PLH_STORE_URL}/storage/v1/object/${sp}`, { method: "DELETE", headers: { apikey: PLH_STORE_KEY, Authorization: "Bearer " + tk } });
-            } catch (e) { console.warn("storage delete", e); }
-        })());
+        try {
+            await plhStorageRemove(sp);
+        } catch (e) {
+            console.warn("clip storage remove", e);
+            throw new Error("ملف الكليب لسه على المساحة — وقفت قبل ما أمسح الصف. جرّب تاني.");
+        }
     }
-    await Promise.all(jobs);
+    try { await deleteDoc(doc(db, "clip_media", clip.id)); } catch (e) { console.warn("clip_media delete", e); }
+    const n = Number((clip.media && clip.media.chunks) || 0);
+    for (let i = 0; i < n; i++) {
+        try { await deleteDoc(doc(db, "clip_chunks", clipChunkId(clip.id, i))); } catch (e) { console.warn("chunk delete", e); }
+    }
 }
 
 /* v354: أي قيمة مش بدائية (Blob/File/كائن من كلاس/canvas) بتوقّف كتابة الكليب
@@ -19191,7 +19213,9 @@ window.clipsSendPost = async () => {
                 title: "حذف الكليب؟", subtitle: "الفيديو هيتشال من قاعدة البيانات خالص — مفيش رجوع.", items: items, confirmText: "احذف الكليب",
                 onConfirm: async () => {
                     for (const v of votes) { try { await updateDoc(doc(db, "clip_votes", v.id), { [kind]: "" }); } catch (e) { console.warn(e); } }
-                    await clipDeleteMedia(clip);
+                    /* v578: لو الملف ما اتشالش، الصف بيفضل — مفيش كليب بيتمسح وملفه يفضل مدفون */
+                    try { await clipDeleteMedia(clip); }
+                    catch (e) { return showToast(String((e && e.message) || e).slice(0, 140), true); }
                     await deleteDoc(doc(db, "clips", clipId));
                     clipCacheDel(clipId);
                     showToast("الكليب وفيديوه اتشالوا 🗑️");

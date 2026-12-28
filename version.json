@@ -1,7 +1,7 @@
 {
-  "version": "2026.12.25.577",
-  "build": "2026.12.25.577",
-  "note": "Build 577: deleting a player goes through the admin function with the service key, copies the row to players_archive first, and scrambles the login PIN so the removed account cannot sign in.",
-  "built": "2026-12-28T03:27:30Z",
-  "at": "2026-12-28T03:27:30Z"
+  "version": "2026.12.25.578",
+  "build": "2026.12.25.578",
+  "note": "Build 578: deleting a clip removes its file through the media function first and only then the row, so a clip can no longer disappear while its video stays in the bucket.",
+  "built": "2026-12-28T03:30:26Z",
+  "at": "2026-12-28T03:30:26Z"
 }

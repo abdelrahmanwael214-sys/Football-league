@@ -5,7 +5,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.25.596">
+    <meta name="plh-build" content="2026.12.25.597">
 <script>
 /* الوضع محفوظ على الجهاز وبيتطبّق قبل أول رسم — مفيش وميض أبيض بعد اختياره */
 (function(){try{var t=localStorage.getItem("plh_theme");if(t!=="dark"&&t!=="light")t="light";document.documentElement.setAttribute("data-theme",t);if(t==="dark")document.documentElement.classList.add("plh-dark");}catch(e){}})();
@@ -4852,8 +4852,8 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
     <script type="module">
         import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js';
         import { getAuth, signInWithCustomToken, signOut } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js';
-        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.596';
-        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.596';
+        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.597';
+        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.597';
         try { window.__PLH_MODULE_OK = true; } catch (e) {}
         /* v478: التعريفات دي بتتقرا من رسم ممكن يحصل أثناء تحميل الموديول نفسه (المراقب بيرسم أول
            قراءة فوراً)، وكانت معرّفة تحت، فكانت بترمي «Cannot access X before initialization»
@@ -5081,7 +5081,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.25.596";
+        const PLH_APP_VERSION = "2026.12.25.597";
 
         /* ===== صور اللاعب والمدرب =====
            الصورة بتتحفظ في مستند اللاعب نفسه (avatar) بحجم صغير جداً، وصورة المدرب
@@ -32678,7 +32678,7 @@ html[data-theme="dark"] [style*="background: #fcd34d"]{background:#243146!import
 <script type="module">
 /* v590: «بلّغ عن مشكلة» — اللاعب يبعت نص أو صورة، والتقرير بيتحفظ في قاعدة البيانات
    للإدارة بس. مفيش أي قايمة بلاغات في التطبيق، ومفيش أي مسار بيقرا الجدول من الواجهة. */
-import * as SHIM from './plh-shim.js?v=2026.12.25.596';
+import * as SHIM from './plh-shim.js?v=2026.12.25.597';
 (function () {
   var MAXDIM = 1100, QUALITY = 0.72;
   function toast(m, err) {
@@ -32897,6 +32897,80 @@ import * as SHIM from './plh-shim.js?v=2026.12.25.596';
   try { if (window.screen && screen.orientation && screen.orientation.addEventListener) screen.orientation.addEventListener("change", function () { setTimeout(apply, 60); setTimeout(apply, 350); }); } catch (e) {}
   try { window.visualViewport && window.visualViewport.addEventListener("resize", apply, { passive: true }); } catch (e) {}
   window.plhLandApply = apply;
+})();
+</script>
+
+
+<script type="module">
+/* v597: هدية من الإدارة — بوب أب في نص الشاشة مرة واحدة بس لكل لاعب لكل هدية.
+   الإقرار بيتسجل على السيرفر (player_gift_acks) مش على الجهاز، فالتحديث أو
+   فتح التطبيق من موبايل تاني مش بيرجّعها. اللاعب اللي مش ليه هدية مش بيشوف حاجة. */
+import * as SHIM from './plh-shim.js?v=2026.12.25.597';
+(function () {
+  var shown = false;
+  function toast(m, err) {
+    try {
+      var t = document.getElementById("toast"); if (!t) return;
+      t.textContent = m; t.className = "toast show" + (err ? " err" : "");
+      clearTimeout(window.__plhGiftT); window.__plhGiftT = setTimeout(function () { t.classList.remove("show"); }, 3200);
+    } catch (e) {}
+  }
+  function css() {
+    if (document.getElementById("plhGiftCss")) return;
+    var st = document.createElement("style"); st.id = "plhGiftCss";
+    st.textContent = `
+    #plhGiftWrap{position:fixed;inset:0;z-index:10001;display:flex;align-items:center;justify-content:center;background:rgba(3,6,18,.74);backdrop-filter:blur(3px);padding:18px}
+    #plhGiftWrap.hidden{display:none}
+    .plh-gift-card{width:100%;max-width:360px;text-align:center;background:linear-gradient(180deg,#121a3d,#0a1024);border:1px solid #3a2f6b;border-radius:20px;padding:20px 18px 16px;color:#eef2ff;font-family:inherit;box-shadow:0 24px 60px rgba(0,0,0,.6)}
+    .plh-gift-ico{font-size:40px;line-height:1;margin-bottom:6px}
+    .plh-gift-pts{font-size:34px;font-weight:900;color:#fcd34d;margin:6px 0 2px;letter-spacing:.5px}
+    .plh-gift-pts small{font-size:14px;color:#cbd5e1;font-weight:800}
+    .plh-gift-title{font-size:15px;font-weight:900;margin-bottom:6px}
+    .plh-gift-body{font-size:12.5px;color:#a9b6d8;line-height:1.7;margin-bottom:14px}
+    #plhGiftOk{width:100%;background:linear-gradient(180deg,#10b981,#059669);color:#04140e;border:0;border-radius:12px;padding:12px;font-weight:900;font-size:14px;font-family:inherit}
+    `;
+    document.head.appendChild(st);
+  }
+  function show(g) {
+    try {
+      css();
+      var w = document.getElementById("plhGiftWrap");
+      if (!w) {
+        w = document.createElement("div"); w.id = "plhGiftWrap";
+        w.innerHTML = `<div class="plh-gift-card">
+            <div class="plh-gift-ico">🎁</div>
+            <div class="plh-gift-title"></div>
+            <div class="plh-gift-pts"></div>
+            <div class="plh-gift-body"></div>
+            <button type="button" id="plhGiftOk">تمام، شكراً</button>
+          </div>`;
+        document.body.appendChild(w);
+      }
+      w.querySelector(".plh-gift-title").textContent = String(g.title || "هدية من الإدارة");
+      w.querySelector(".plh-gift-pts").innerHTML = "+" + (Number(g.points || 0) || 0) + " <small>نقطة</small>";
+      w.querySelector(".plh-gift-body").textContent = String(g.body || "");
+      w.classList.remove("hidden");
+      w.querySelector("#plhGiftOk").onclick = function () { ack(g.id); };
+    } catch (e) {}
+  }
+  function hide() { try { document.getElementById("plhGiftWrap").classList.add("hidden"); } catch (e) {} }
+  async function ack(id) {
+    hide();
+    try { await SHIM.rpc("plh_gift_ack", { p_gift_id: id }); } catch (e) { toast("مش قادر أسجل إنك شفت الهدية", true); }
+  }
+  async function check() {
+    if (shown) return;
+    try {
+      var g = await SHIM.rpc("plh_gift_pending", {});
+      if (!g || !g.id) return;
+      shown = true;
+      show(g);
+    } catch (e) {}
+  }
+  setTimeout(check, 3500);
+  setTimeout(check, 9000);
+  try { document.addEventListener("visibilitychange", function () { if (!document.hidden && !shown) check(); }); } catch (e) {}
+  window.plhGiftCheck = function () { shown = false; return check(); };
 })();
 </script>
 

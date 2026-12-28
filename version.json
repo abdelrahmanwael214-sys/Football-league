@@ -1,7 +1,7 @@
 {
-  "version": "2026.12.25.596",
-  "build": "2026.12.25.596",
-  "note": "Build 596: standings goals column reads له then عليه in the same order as its header, and the goal pairs (penalties, half-time) match the fixture card. The numbers themselves were always right; the display order was reversed.",
-  "built": "2026-12-28T22:34:21Z",
-  "at": "2026-12-28T22:34:21Z"
+  "version": "2026.12.25.597",
+  "build": "2026.12.25.597",
+  "note": "Build 597: a one-time centred gift popup - 20 points from the admin, acknowledged server-side per player per gift so it never repeats.",
+  "built": "2026-12-28T22:52:19Z",
+  "at": "2026-12-28T22:52:19Z"
 }

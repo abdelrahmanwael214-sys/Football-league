@@ -1,7 +1,7 @@
 {
-  "version": "2026.12.25.586",
-  "build": "2026.12.25.586",
-  "note": "Build 586: the activity log (السجل والنشاط) now reads pack_history too, so a free pack opening — which moves no points and therefore wrote no points_log row — shows up in the history, and opening the log loads the pack history.",
-  "built": "2026-12-28T17:47:01Z",
-  "at": "2026-12-28T17:47:01Z"
+  "version": "2026.12.25.587",
+  "build": "2026.12.25.587",
+  "note": "Build 587: the Clasico radar counts from the full match archive instead of the newest 60 rows (it reported 2 meetings for Abdelrahman vs Hamza when there are 11). Also carries 586: the activity log reads pack_history so pack openings appear in السجل.",
+  "built": "2026-12-28T17:47:48Z",
+  "at": "2026-12-28T17:47:48Z"
 }

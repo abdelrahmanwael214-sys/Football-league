@@ -5,7 +5,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.25.594">
+    <meta name="plh-build" content="2026.12.25.595">
 <script>
 /* الوضع محفوظ على الجهاز وبيتطبّق قبل أول رسم — مفيش وميض أبيض بعد اختياره */
 (function(){try{var t=localStorage.getItem("plh_theme");if(t!=="dark"&&t!=="light")t="light";document.documentElement.setAttribute("data-theme",t);if(t==="dark")document.documentElement.classList.add("plh-dark");}catch(e){}})();
@@ -4852,8 +4852,8 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
     <script type="module">
         import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js';
         import { getAuth, signInWithCustomToken, signOut } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js';
-        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.594';
-        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.594';
+        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.595';
+        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.595';
         try { window.__PLH_MODULE_OK = true; } catch (e) {}
         /* v478: التعريفات دي بتتقرا من رسم ممكن يحصل أثناء تحميل الموديول نفسه (المراقب بيرسم أول
            قراءة فوراً)، وكانت معرّفة تحت، فكانت بترمي «Cannot access X before initialization»
@@ -5081,7 +5081,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.25.594";
+        const PLH_APP_VERSION = "2026.12.25.595";
 
         /* ===== صور اللاعب والمدرب =====
            الصورة بتتحفظ في مستند اللاعب نفسه (avatar) بحجم صغير جداً، وصورة المدرب
@@ -5884,7 +5884,13 @@ window.plhDebugRole = () => {
 
         function getValidMatches() {
             const ids = new Set(compsCache.map(c => c.id));
-            return matchesCache.filter(m => m.compId === FRIENDLY_COMP_ID || ids.has(m.compId));
+            /* v595: قاعة الأساطير كانت بتعد من matchesCache — آخر ٦٠ ماتش بس من ١٢٦ —
+               فالماتشات القديمة اللي خرجت من نافذة الشاشة الحيّة مكانتش بتتحسب في
+               السجل التاريخي خالص. بنقرا من الأرشيف الكامل لما يكون محمّل، مع نفس
+               فلتر الماتشات الحيّة، وبنسيب الكاش لما الأرشيف لسه ما وصلش. */
+            const full = (window.PLH_ALL_MATCHES && window.PLH_ALL_MATCHES.length) ? window.PLH_ALL_MATCHES : null;
+            const src = full ? full.filter(m => { try { return plhMatchAlive(m); } catch (e) { return true; } }) : (matchesCache || []);
+            return src.filter(m => m.compId === FRIENDLY_COMP_ID || ids.has(m.compId));
         }
 
         /* v588: صفحات البطولة كانت بتقرا آخر ٦٠ ماتش بس (حد الشاشة الحيّة) من أصل ١٢٦،
@@ -8535,7 +8541,18 @@ window.plhDebugRole = () => {
                 </div>`;
         }
 
+        let PLH_LEG_FULL_WAIT = false;
         function renderLegends() {
+            /* v595: لازم الأرشيف الكامل قبل الحساب — بنطلبه مرة واحدة ونعيد الرسم لما يوصل */
+            try {
+                if (!(window.PLH_ALL_MATCHES && window.PLH_ALL_MATCHES.length) && !PLH_LEG_FULL_WAIT) {
+                    PLH_LEG_FULL_WAIT = true;
+                    if (window.plhEnsureMatchesFull) {
+                        window.plhEnsureMatchesFull();
+                        setTimeout(function () { try { renderLegends(); } catch (e) {} }, 1500);
+                    }
+                }
+            } catch (e) {}
             const { list, closedSeasons, records } = computeAllTimeLegends();
 
             // 1. Champions Finals Arena
@@ -32661,7 +32678,7 @@ html[data-theme="dark"] [style*="background: #fcd34d"]{background:#243146!import
 <script type="module">
 /* v590: «بلّغ عن مشكلة» — اللاعب يبعت نص أو صورة، والتقرير بيتحفظ في قاعدة البيانات
    للإدارة بس. مفيش أي قايمة بلاغات في التطبيق، ومفيش أي مسار بيقرا الجدول من الواجهة. */
-import * as SHIM from './plh-shim.js?v=2026.12.25.594';
+import * as SHIM from './plh-shim.js?v=2026.12.25.595';
 (function () {
   var MAXDIM = 1100, QUALITY = 0.72;
   function toast(m, err) {

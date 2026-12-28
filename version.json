@@ -1,7 +1,7 @@
 {
-  "version": "2026.12.25.598",
-  "build": "2026.12.25.598",
-  "note": "Build 598: the standings table shows له and عليه as two labelled columns (no ambiguous pair), and in portrait the الفارق column folds away and the rows tighten so the whole table fits with no sideways drag.",
-  "built": "2026-12-28T22:59:24Z",
-  "at": "2026-12-28T22:59:24Z"
+  "version": "2026.12.25.599",
+  "build": "2026.12.25.599",
+  "note": "Build 599: on a narrow portrait screen the standings name cell keeps its full width - the analysis button and the title chips step aside so nothing overlaps.",
+  "built": "2026-12-28T23:01:19Z",
+  "at": "2026-12-28T23:01:19Z"
 }

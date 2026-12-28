@@ -1,8 +1,8 @@
 {
-  "versionCode": 37,
-  "versionName": "2.35",
+  "versionCode": 38,
+  "versionName": "2.36",
   "apkUrl": "https://abdelrahmanwael214-sys.github.io/Football-league/ProLeagueHub.apk",
-  "sha256": "54ae7d537409c239b87cef38cb89184a88048dc9856862a1efd57d111d8a247c",
-  "size": 4631072,
-  "note": "نسخة 2.35: نصوص جوجل بلاي بقت موجودة فعلاً جوه البرنامج، فايربيز مش هيفشل وهو بيدور على اسم الحزمة."
+  "sha256": "8e2507b0c9fa90206f95fb507e25b226e76f832d80fc7af2dfe254e7213ffc20",
+  "size": 4766240,
+  "note": "نسخة 2.36: مكتبة أندرويد إكس اتحدّثت، ودالة الإشعارات اللي فايربيز بينادي عليها بقت موجودة."
 }

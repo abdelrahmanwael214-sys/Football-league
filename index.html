@@ -5,7 +5,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.25.562">
+    <meta name="plh-build" content="2026.12.25.563">
 <script>
 /* الوضع محفوظ على الجهاز وبيتطبّق قبل أول رسم — مفيش وميض أبيض بعد اختياره */
 (function(){try{var t=localStorage.getItem("plh_theme");if(t!=="dark"&&t!=="light")t="light";document.documentElement.setAttribute("data-theme",t);if(t==="dark")document.documentElement.classList.add("plh-dark");}catch(e){}})();
@@ -4841,8 +4841,8 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
     <script type="module">
         import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js';
         import { getAuth, signInWithCustomToken, signOut } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js';
-        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.562';
-        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.562';
+        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.563';
+        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.563';
         try { window.__PLH_MODULE_OK = true; } catch (e) {}
         /* v478: التعريفات دي بتتقرا من رسم ممكن يحصل أثناء تحميل الموديول نفسه (المراقب بيرسم أول
            قراءة فوراً)، وكانت معرّفة تحت، فكانت بترمي «Cannot access X before initialization»
@@ -5070,7 +5070,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.25.562";
+        const PLH_APP_VERSION = "2026.12.25.563";
 
         /* ===== صور اللاعب والمدرب =====
            الصورة بتتحفظ في مستند اللاعب نفسه (avatar) بحجم صغير جداً، وصورة المدرب
@@ -27332,8 +27332,10 @@ Object.assign(window, {
     const id = "ci_" + String(C.pid || "x") + "_" + Date.now();
     /* v437: مستند واحد ليه حد — بنختار النسخة الصغيرة قبل الكتابة بدل ما نفشل ونقول «مش بتترفع» */
     const _CAP = 900000;
-    let _b64 = String(img.b64 || "");
+    let _b64 = String(img.b64 || String(img.dataUrl || "").split(",")[1] || "");
     if (_b64.length > _CAP) _b64 = String(img.smallB64 || "");
+    /* v563: مستند فاضي كان بيتبعت للمدرب كأنه صورة موجودة — الأفضل نقف ونقول */
+    if (!_b64) throw new Error("الصورة ما اترفعتش — مفيش بيانات للصورة");
     if (_b64.length > _CAP) throw new Error("الصورة كبيرة على الحفظ (" + Math.round(_b64.length / 1024) + " كيلو) — جرّب صورة أصغر");
     const row = { playerId: C.pid, mime: img.mime, b64: _b64, bytes: _b64.length, at: Date.now(), createdAt: serverTimestamp() };
     try {
@@ -30032,7 +30034,14 @@ Object.assign(window, {
     if (!C.formation || !C.formation.dataUrl) return B.showToast("ارفع صورة التشكيلة الأول", true);
     if (!C.thread || !C.thread.open) return B.showToast("ابدأ الجلسة الأول", true);
     if (C.busy) return;
-    C.img = { dataUrl: C.formation.dataUrl };
+    /* v563: كان بياخد المعاينة بس من غير البايتس، فالرفع كان بيكتب مستند فاضي
+       والمدرب يرد «نسيت ترفق صورة». البايتس بقت بتتبعت معاها. */
+    C.img = {
+      dataUrl: C.formation.dataUrl,
+      mime: "image/jpeg",
+      b64: C.formation.b64 || String(C.formation.dataUrl || "").split(",")[1] || "",
+      smallB64: C.formation.smallB64 || String(C.formation.smallDataUrl || "").split(",")[1] || ""
+    };
     render();
     await sendMessage("دي صورة تشكيلتي — حلّلها واديني رأيك في مراكزي");
   };

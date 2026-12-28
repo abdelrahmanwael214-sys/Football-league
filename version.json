@@ -1,7 +1,7 @@
 {
-  "version": "2026.12.25.562",
-  "build": "2026.12.25.562",
-  "note": "Build 562: the update card and the full-screen update prompt are off behind one switch (PLH_UPD_UI). The code stays; flipping the switch brings it back.",
-  "built": "2026-12-28T01:33:40Z",
-  "at": "2026-12-28T01:33:40Z"
+  "version": "2026.12.25.563",
+  "build": "2026.12.25.563",
+  "note": "Build 563: the squad image sent to the coach now carries its bytes, and an image that failed to upload is refused instead of being sent empty.",
+  "built": "2026-12-28T02:50:00Z",
+  "at": "2026-12-28T02:50:00Z"
 }

@@ -1,7 +1,7 @@
 {
-  "version": "2026.12.25.576",
-  "build": "2026.12.25.576",
-  "note": "Build 576: for the admin the bell and banner count every notification including his own actions; players keep excluding their own. Opening the screen marks what exists now, not whatever lands next.",
-  "built": "2026-12-28T03:22:40Z",
-  "at": "2026-12-28T03:22:40Z"
+  "version": "2026.12.25.577",
+  "build": "2026.12.25.577",
+  "note": "Build 577: deleting a player goes through the admin function with the service key, copies the row to players_archive first, and scrambles the login PIN so the removed account cannot sign in.",
+  "built": "2026-12-28T03:27:30Z",
+  "at": "2026-12-28T03:27:30Z"
 }

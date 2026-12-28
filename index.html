@@ -5,7 +5,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.25.576">
+    <meta name="plh-build" content="2026.12.25.577">
 <script>
 /* الوضع محفوظ على الجهاز وبيتطبّق قبل أول رسم — مفيش وميض أبيض بعد اختياره */
 (function(){try{var t=localStorage.getItem("plh_theme");if(t!=="dark"&&t!=="light")t="light";document.documentElement.setAttribute("data-theme",t);if(t==="dark")document.documentElement.classList.add("plh-dark");}catch(e){}})();
@@ -4852,8 +4852,8 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
     <script type="module">
         import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js';
         import { getAuth, signInWithCustomToken, signOut } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js';
-        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.576';
-        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.576';
+        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.577';
+        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.577';
         try { window.__PLH_MODULE_OK = true; } catch (e) {}
         /* v478: التعريفات دي بتتقرا من رسم ممكن يحصل أثناء تحميل الموديول نفسه (المراقب بيرسم أول
            قراءة فوراً)، وكانت معرّفة تحت، فكانت بترمي «Cannot access X before initialization»
@@ -5081,7 +5081,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.25.576";
+        const PLH_APP_VERSION = "2026.12.25.577";
 
         /* ===== صور اللاعب والمدرب =====
            الصورة بتتحفظ في مستند اللاعب نفسه (avatar) بحجم صغير جداً، وصورة المدرب
@@ -13084,12 +13084,20 @@ window.renderRRAdmin = renderRRAdmin;
             if (pid === ADMIN_ID) return showToast("لا يمكن حذف حساب المدير!", true);
             const pl = playersCache.find(p => p.id === pid), name = pl ? pl.name : pid;
             if (!await plhAsk(`أرشفة "${name}"؟ هيختفي من الجداول والسوق وقوايم اللاعبين، وسجله كله (نقاط، باكدجات، مباريات) يفضل محفوظ وتقدر ترجّعه.`)) return;
-            /* v416: أرشفة مش حذف — حذف صف اللاعب كان بيمسح سجله كله بـ CASCADE في قاعدة البيانات */
+            /* v577: الحذف بقى يعدي على admin-action بمفتاح الخدمة — الصفحة مالها صلاحية DELETE
+               على players، فكان بيرجع 401 وما بيحصلش حذف. والصف بيتنسخ في players_archive قبل
+               ما يتشال، فالسجل ما يضيعش. وقبل الحذف بنغيّر رمز الدخول بتاع الحساب عشان
+               الحساب القديم ما يفضلش يقدر يدخل بعد ما الصف راح. */
             try {
-                await deleteDoc(doc(db, "players", pid));
+                try {
+                    const _rnd = String(Math.floor(100000 + Math.random() * 900000));
+                    const _pr = await plhAdminSetPinCall(pid, _rnd, plhNewAdminRequestId("delpin"));
+                    if (!_pr || !_pr.ok) console.warn("delete: pin scramble refused", _pr && (_pr.error || _pr.code));
+                } catch (e) { console.warn("delete: pin scramble failed", e); }
+                await window.plhAdminCall({ op: "delete_player", id: pid, name });
             } catch (e) {
-                console.error("archive player", e);
-                return showToast("الأرشفة ما تمّتش — " + (String(e && (e.message || e)) || "جرّب تاني"), true);
+                console.error("delete player", e);
+                return showToast("الحذف ما تمّش — " + (String(e && (e.message || e)) || "جرّب تاني"), true);
             }
             /* بنتأكد بالقراءة إن الصف اتأرشف فعلاً (موجود + archived) قبل ما نقول إنه اختفى */
             let still = false, isArch = false;
@@ -13099,7 +13107,7 @@ window.renderRRAdmin = renderRRAdmin;
                 const d = (still && after.data && after.data()) || {};
                 isArch = d.archived === true || d.status === "archived";
             } catch (e) { console.warn("verify archive", e); }
-            if (!isArch) return showToast("الأرشفة ماوصلتش لقاعدة البيانات — العضو لسه زي ما هو. جرّب تاني.", true);
+            if (still) return showToast("الحذف ماوصلش لقاعدة البيانات — العضو لسه زي ما هو. جرّب تاني.", true);
             try { await deleteDoc(doc(db, "join_requests", pid)); } catch (_) {}
             for (const c of compsCache) {
                 const parts = plhArr(c.participants);

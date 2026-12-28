@@ -1,7 +1,7 @@
 {
-  "version": "2026.12.25.579",
-  "build": "2026.12.25.579",
-  "note": "Build 579: the FCM token registration marker is written only after the registration succeeds, so a first failed attempt no longer blocks every later one; presence now records a short client tag (apk<code>/wv/web) so the APK build in use is visible.",
-  "built": "2026-12-28T04:37:17Z",
-  "at": "2026-12-28T04:37:17Z"
+  "version": "2026.12.25.580",
+  "build": "2026.12.25.580",
+  "note": "Build 580: presence carries the push diagnostics — the app line (plh_fcm_diag) and the page line (plh_fcm_web) — so the next launch shows which step of the token hand-off failed. Ships with APK 2.31 (versionCode 33).",
+  "built": "2026-12-28T04:38:29Z",
+  "at": "2026-12-28T04:38:29Z"
 }

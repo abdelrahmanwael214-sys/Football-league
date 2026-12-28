@@ -5,7 +5,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.25.579">
+    <meta name="plh-build" content="2026.12.25.580">
 <script>
 /* الوضع محفوظ على الجهاز وبيتطبّق قبل أول رسم — مفيش وميض أبيض بعد اختياره */
 (function(){try{var t=localStorage.getItem("plh_theme");if(t!=="dark"&&t!=="light")t="light";document.documentElement.setAttribute("data-theme",t);if(t==="dark")document.documentElement.classList.add("plh-dark");}catch(e){}})();
@@ -4852,8 +4852,8 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
     <script type="module">
         import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js';
         import { getAuth, signInWithCustomToken, signOut } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js';
-        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.579';
-        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.579';
+        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.580';
+        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.580';
         try { window.__PLH_MODULE_OK = true; } catch (e) {}
         /* v478: التعريفات دي بتتقرا من رسم ممكن يحصل أثناء تحميل الموديول نفسه (المراقب بيرسم أول
            قراءة فوراً)، وكانت معرّفة تحت، فكانت بترمي «Cannot access X before initialization»
@@ -5081,7 +5081,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.25.579";
+        const PLH_APP_VERSION = "2026.12.25.580";
 
         /* ===== صور اللاعب والمدرب =====
            الصورة بتتحفظ في مستند اللاعب نفسه (avatar) بحجم صغير جداً، وصورة المدرب
@@ -8947,10 +8947,12 @@ window.plhDebugRole = () => {
         async function plhFcmRegister(tok) {
             try {
                 const t = String(tok || "").trim();
-                if (!t || !currentUser) return;
+                const _dw = function (m) { try { localStorage.setItem("plh_fcm_web", String(m).slice(0, 120) + " @" + Date.now()); } catch (e) {} };
+                if (!t) { _dw("no-token"); return; }
+                if (!currentUser) { _dw("no-user"); return; }
                 /* v546: مفيش تسجيل متكرر لنفس التوكن، ولو التوكن اتغير بيتبعت الجديد فوراً */
                 const _k = "plh_fcm_reg_" + String(currentUser.id || "");
-                if (String(localStorage.getItem(_k) || "") === t) return;
+                if (String(localStorage.getItem(_k) || "") === t) { _dw("skip-same"); return; }
                 /* v579: العلامة كانت بتتحط قبل محاولة التسجيل — فأول محاولة تفشل (RLS أو الدالة
                    لسه مش موجودة) كانت بتقفل الباب على كل المحاولات بعدها، والتوكن عمره ما يتسجل
                    والجدول يفضل فاضي. بقت بتتحط بعد نجاح التسجيل بس. */
@@ -8969,8 +8971,8 @@ window.plhDebugRole = () => {
                             p_ua: String(navigator.userAgent || "").slice(0, 160)
                         });
                         const rj = Array.isArray(rr) ? (rr[0] || {}) : (rr || {});
-                        if (rj && rj.ok) { _done = true; _mark(); }
-                        else console.warn("fcm register rpc", rj && rj.why);
+                        if (rj && rj.ok) { _done = true; _mark(); _dw("rpc-ok"); }
+                        else { _dw("rpc-fail:" + String((rj && rj.why) || "?")); console.warn("fcm register rpc", rj && rj.why); }
                     }
                 } catch (e) { console.warn("fcm register rpc", e); }
                 if (!_done) {
@@ -8982,8 +8984,8 @@ window.plhDebugRole = () => {
                             headers: { apikey: PLH_STORE_KEY, Authorization: "Bearer " + idtk, "Content-Type": "application/json", Prefer: "resolution=merge-duplicates,return=minimal" },
                             body: JSON.stringify([row])
                         });
-                        if (!r.ok) console.warn("fcm register", r.status, (await r.text()).slice(0, 120));
-                        else _mark();
+                        if (!r.ok) { _dw("legacy-fail:" + r.status); console.warn("fcm register", r.status, (await r.text()).slice(0, 120)); }
+                        else { _mark(); _dw("legacy-ok"); }
                     } catch (e) { console.warn("fcm register legacy", e); }
                 }
             } catch (e) { console.warn("fcm register", e); }
@@ -20438,6 +20440,10 @@ async function plhPresenceBeat(extra) {
             /* v579: الوسم ده هو اللي بيقول العميل إيه فعلاً — مفيش نسخة APK بتبعت الحدث اللي
                apkCode بيقرأ منه، فكان فاضي لكل اللاعبين. الوسم مقتضب ومش بيحمل بيانات شخصية:
                apk<رقم> لو الـUA فيه توكن PLH/، أو wv لو WebView من غير توكن، أو web. */
+            /* v580: تشخيص الإشعارات — سطر التطبيق (plh_fcm_diag) وسطره من الصفحة (plh_fcm_web)
+               بيتنقلوا في نفس مستند الحضور، فمن غير ما حد يفتح التطبيق نعرف أي خطوة فشلت. */
+            fcmDiag: (function () { try { return String(localStorage.getItem("plh_fcm_diag") || "").slice(0, 220); } catch (e) { return ""; } })(),
+            fcmWeb: (function () { try { return String(localStorage.getItem("plh_fcm_web") || "").slice(0, 140); } catch (e) { return ""; } })(),
             clientTag: (function () { try {
                 const ua = String(navigator.userAgent || "");
                 const m = ua.match(/PLH\/([0-9][0-9A-Za-z.\-]*)/);

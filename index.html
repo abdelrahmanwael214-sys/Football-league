@@ -5,7 +5,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.25.580">
+    <meta name="plh-build" content="2026.12.25.581">
 <script>
 /* الوضع محفوظ على الجهاز وبيتطبّق قبل أول رسم — مفيش وميض أبيض بعد اختياره */
 (function(){try{var t=localStorage.getItem("plh_theme");if(t!=="dark"&&t!=="light")t="light";document.documentElement.setAttribute("data-theme",t);if(t==="dark")document.documentElement.classList.add("plh-dark");}catch(e){}})();
@@ -4852,8 +4852,8 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
     <script type="module">
         import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js';
         import { getAuth, signInWithCustomToken, signOut } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js';
-        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.580';
-        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.580';
+        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.581';
+        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.581';
         try { window.__PLH_MODULE_OK = true; } catch (e) {}
         /* v478: التعريفات دي بتتقرا من رسم ممكن يحصل أثناء تحميل الموديول نفسه (المراقب بيرسم أول
            قراءة فوراً)، وكانت معرّفة تحت، فكانت بترمي «Cannot access X before initialization»
@@ -5081,7 +5081,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.25.580";
+        const PLH_APP_VERSION = "2026.12.25.581";
 
         /* ===== صور اللاعب والمدرب =====
            الصورة بتتحفظ في مستند اللاعب نفسه (avatar) بحجم صغير جداً، وصورة المدرب
@@ -8861,6 +8861,10 @@ window.plhDebugRole = () => {
             return new Promise((resolve) => {
                 let done = false;
                 const fin = (v) => { if (done) return; done = true; try { mkDialogClose(); } catch (e) {} resolve(v); };
+                /* v581: plhAskRaw عايش في موديول تاني ومكنش على window، فالنداء بيه هنا كان بيرمي
+                   ReferenceError جوه try اللي تحت، وcatch كان بيرجّع null — يعني زرار اسم الراعي
+                   كان بيقفل ساكت من غير أي ديالوج. بقى فيه اسكاف محلي هنا، ومفيش اعتماد على موديول تاني. */
+                const _esc = (x) => String(x == null ? "" : x).replace(/[&<>"]/g, ch => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[ch])).replace(/\n/g, "<br>");
                 const id = "askt" + Date.now() + Math.floor(Math.random() * 1000);
                 window["__plhAskText_" + id] = () => {
                     const el = document.getElementById("plhAskTextIn");
@@ -8868,8 +8872,8 @@ window.plhDebugRole = () => {
                 };
                 try {
                     mkDialog(`<div class="mk-dlg-h">اسم الراعي</div>
-                      <div class="mk-prev" style="font-size:12.5px;color:#cbd5e1;text-align:center;line-height:1.7">${plhAskRaw(msg)}</div>
-                      <input id="plhAskTextIn" type="text" maxlength="24" value="${plhAskRaw(cur || "")}" style="width:100%;box-sizing:border-box;padding:11px 12px;border-radius:12px;border:1px solid rgba(148,163,184,.35);background:#0b1220;color:#e8eefc;font-family:inherit;font-size:14px;text-align:center;margin:8px 0 10px" />
+                      <div class="mk-prev" style="font-size:12.5px;color:#cbd5e1;text-align:center;line-height:1.7">${_esc(msg)}</div>
+                      <input id="plhAskTextIn" type="text" maxlength="24" value="${_esc(cur || "")}" style="width:100%;box-sizing:border-box;padding:11px 12px;border-radius:12px;border:1px solid rgba(148,163,184,.35);background:#0b1220;color:#e8eefc;font-family:inherit;font-size:14px;text-align:center;margin:8px 0 10px" />
                       <div class="mk-dlg-actions">
                         <button class="mk-btn mk-btn-ghost" type="button" onclick="mkDialogClose()">إلغاء</button>
                         <button class="mk-btn mk-btn-gold" type="button" onclick="window['__plhAskText_${id}']()">حفظ</button>
@@ -23479,6 +23483,8 @@ window.__plhDlgClose = () => {
 };
 window.mkDialogClose = mkDialogClose;
 window.mkDialog = mkDialog;
+/* v581: أي موديول تاني بيستخدم plhAskRaw لازم يلاقيه على window */
+window.plhAskRaw = plhAskRaw;
 /* v337: أي promise بيترفض من غير ما حد يمسكه (زرار onclick async مثلاً) كان بيموت ساكت.
    بقى يقول نصه — بنفس الرسالة مرة واحدة كل 3 ثواني عشان مايتكررش. */
 try {

@@ -1,7 +1,7 @@
 {
-  "version": "2026.12.25.580",
-  "build": "2026.12.25.580",
-  "note": "Build 580: presence carries the push diagnostics — the app line (plh_fcm_diag) and the page line (plh_fcm_web) — so the next launch shows which step of the token hand-off failed. Ships with APK 2.31 (versionCode 33).",
-  "built": "2026-12-28T04:38:29Z",
-  "at": "2026-12-28T04:38:29Z"
+  "version": "2026.12.25.581",
+  "build": "2026.12.25.581",
+  "note": "Build 581: the sponsor-name button works again. plhAskText called plhAskRaw, which lived in another module and was never on window, so the call threw a ReferenceError inside its try block and the dialog resolved to null — the button did nothing at all. It now uses a local escaper, and plhAskRaw is exported on window for any other module.",
+  "built": "2026-12-28T04:39:54Z",
+  "at": "2026-12-28T04:39:54Z"
 }

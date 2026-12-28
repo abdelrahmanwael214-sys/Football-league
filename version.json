@@ -1,7 +1,7 @@
 {
-  "version": "2026.12.25.583",
-  "build": "2026.12.25.583",
-  "note": "Build 583: a paid quiz attempt now counts as finished in the client even if its row was rewritten, matching the new server trigger that freezes every paid attempt row.",
-  "built": "2026-12-28T05:53:37Z",
-  "at": "2026-12-28T05:53:37Z"
+  "version": "2026.12.25.584",
+  "build": "2026.12.25.584",
+  "note": "Build 584: web-push registration goes through plh_register_push_subscription (the direct insert was refused by RLS for every player, so no subscription ever existed), and a pack opening now keeps the packs cache in step so the card stops showing an opened pack as still open.",
+  "built": "2026-12-28T17:42:42Z",
+  "at": "2026-12-28T17:42:42Z"
 }

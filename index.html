@@ -5,7 +5,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.25.583">
+    <meta name="plh-build" content="2026.12.25.584">
 <script>
 /* الوضع محفوظ على الجهاز وبيتطبّق قبل أول رسم — مفيش وميض أبيض بعد اختياره */
 (function(){try{var t=localStorage.getItem("plh_theme");if(t!=="dark"&&t!=="light")t="light";document.documentElement.setAttribute("data-theme",t);if(t==="dark")document.documentElement.classList.add("plh-dark");}catch(e){}})();
@@ -4852,8 +4852,8 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
     <script type="module">
         import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js';
         import { getAuth, signInWithCustomToken, signOut } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js';
-        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.583';
-        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.583';
+        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.584';
+        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.584';
         try { window.__PLH_MODULE_OK = true; } catch (e) {}
         /* v478: التعريفات دي بتتقرا من رسم ممكن يحصل أثناء تحميل الموديول نفسه (المراقب بيرسم أول
            قراءة فوراً)، وكانت معرّفة تحت، فكانت بترمي «Cannot access X before initialization»
@@ -5081,7 +5081,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.25.583";
+        const PLH_APP_VERSION = "2026.12.25.584";
 
         /* ===== صور اللاعب والمدرب =====
            الصورة بتتحفظ في مستند اللاعب نفسه (avatar) بحجم صغير جداً، وصورة المدرب
@@ -9111,12 +9111,33 @@ window.plhDebugRole = () => {
                 const j = sub.toJSON();
                 const tk = await auth.currentUser.getIdToken();
                 const row = { id: (j.endpoint || "").slice(-48), player_id: String(currentUser.id), endpoint: j.endpoint, p256dh: (j.keys || {}).p256dh, auth: (j.keys || {}).auth, ua: String(navigator.userAgent || "").slice(0, 120) };
-                const r = await fetch(PLH_STORE_URL + "/rest/v1/push_subscriptions?on_conflict=endpoint", {
-                    method: "POST",
-                    headers: { apikey: PLH_STORE_KEY, Authorization: "Bearer " + tk, "Content-Type": "application/json", Prefer: "resolution=merge-duplicates,return=minimal" },
-                    body: JSON.stringify([row])
-                });
-                if (!r.ok) { const t = await r.text(); throw new Error("save " + r.status + " " + t.slice(0, 80)); }
+                /* v584: الكتابة المباشرة على push_subscriptions كانت بترجع 401 دايماً — الصفحة بتدخل
+                   بـ Firebase، وSupabase شايفها anon، وسياسة الجدول بتقبل authenticated بس. يعني
+                   ولا اشتراك ويب اتسجل ولا مرة، والجدول فضل فاضي. التسجيل بقى بيمر بدالة على
+                   السيرفر بتتأكد من اللاعب، والمسار القديم باقي احتياطي. */
+                let _saved = false;
+                try {
+                    if (PLH_D && typeof PLH_D.rpc === "function") {
+                        const rr = await PLH_D.rpc("plh_register_push_subscription", {
+                            p_player_id: String(currentUser.id),
+                            p_endpoint: String(j.endpoint || ""),
+                            p_p256dh: String((j.keys || {}).p256dh || ""),
+                            p_auth: String((j.keys || {}).auth || ""),
+                            p_ua: String(navigator.userAgent || "").slice(0, 120)
+                        });
+                        const rj = Array.isArray(rr) ? (rr[0] || {}) : (rr || {});
+                        if (rj && rj.ok) _saved = true;
+                        else console.warn("push sub rpc", rj && rj.why);
+                    }
+                } catch (e) { console.warn("push sub rpc", e); }
+                if (!_saved) {
+                    const r = await fetch(PLH_STORE_URL + "/rest/v1/push_subscriptions?on_conflict=endpoint", {
+                        method: "POST",
+                        headers: { apikey: PLH_STORE_KEY, Authorization: "Bearer " + tk, "Content-Type": "application/json", Prefer: "resolution=merge-duplicates,return=minimal" },
+                        body: JSON.stringify([row])
+                    });
+                    if (!r.ok) { const t = await r.text(); throw new Error("save " + r.status + " " + t.slice(0, 80)); }
+                }
                 showToast("تم تفعيل الإشعارات على المتصفح ✅");
                 plhPushRefreshUI();
             } catch (e) {
@@ -11769,6 +11790,13 @@ window.renderRRAdmin = renderRRAdmin;
                     } catch (e) {}
                 }
                 await updateDoc(doc(db, "packs", pk.id), { [`openedCounts.${meDocId}`]: increment(1) });
+                /* v584: العدّاد اتكتب على السيرفر والكارت فضل يقول «متبقي 1» — لأن الشاشة بترسم
+                   من كاش packs اللي لسه شايف صفر. بنحدّث النسخة المحلية ونسقط الكاش ونرفع الإصدار
+                   زي ما التصفير بيعمل بالظبط. */
+                try {
+                    pk.openedCounts = Object.assign({}, pk.openedCounts || {});
+                    pk.openedCounts[meDocId] = opensSoFar + 1;
+                } catch (e) {}
                 if (!useFree && price > 0) {
                     /* مفيش فتح باكدج من غير خصم مؤكد: لو الكتابة فشلت بنرجّع العدّاد والتذكرة والمطالبة */
                     const paid = await adjustPoints(meDocId, me.name, -price, `فتح باكدج: ${pk.name}`, false);
@@ -11884,6 +11912,10 @@ window.renderRRAdmin = renderRRAdmin;
                     /* بعد ما تخلص: الزر يرجع بس لو لسه فيه فتحات، وبيوري المتبقي */
                     plhPackBusy(packId, false);
                     try { renderPacks(); } catch (e) {}
+                    try { plhCacheDrop(["packs"]); } catch (e) {}
+                    try { if (window.plhDataVBumpNow) window.plhDataVBumpNow(["packs"]); } catch (e) {}
+                    try { plhWatchRefresh("packs"); } catch (e) {}
+                    try { plhWatchRefresh("pack_history"); } catch (e) {}
                     announcePack();          /* الإعلان بعد ما الصورة اتفتحت */
                 }, 1400);
             } catch (e) {

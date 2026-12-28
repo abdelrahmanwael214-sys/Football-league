@@ -5,7 +5,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.25.563">
+    <meta name="plh-build" content="2026.12.25.564">
 <script>
 /* الوضع محفوظ على الجهاز وبيتطبّق قبل أول رسم — مفيش وميض أبيض بعد اختياره */
 (function(){try{var t=localStorage.getItem("plh_theme");if(t!=="dark"&&t!=="light")t="light";document.documentElement.setAttribute("data-theme",t);if(t==="dark")document.documentElement.classList.add("plh-dark");}catch(e){}})();
@@ -4841,8 +4841,8 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
     <script type="module">
         import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js';
         import { getAuth, signInWithCustomToken, signOut } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js';
-        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.563';
-        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.563';
+        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.564';
+        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.564';
         try { window.__PLH_MODULE_OK = true; } catch (e) {}
         /* v478: التعريفات دي بتتقرا من رسم ممكن يحصل أثناء تحميل الموديول نفسه (المراقب بيرسم أول
            قراءة فوراً)، وكانت معرّفة تحت، فكانت بترمي «Cannot access X before initialization»
@@ -5070,7 +5070,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.25.563";
+        const PLH_APP_VERSION = "2026.12.25.564";
 
         /* ===== صور اللاعب والمدرب =====
            الصورة بتتحفظ في مستند اللاعب نفسه (avatar) بحجم صغير جداً، وصورة المدرب
@@ -5953,7 +5953,7 @@ window.plhDebugRole = () => {
             /* v444: المشترك في برو أيقونته صورته هو، وبتظهر للكل — طلبه 26 ديسمبر 9:00 */
             /* v514: المشترك في برو أيقونته صورته هو في كل مكان بيظهر فيه اسمه، ولو مالوش صورة
                بتظهر أيقونة التطبيق نفسها — مش شارة فاضية */
-            const _proAvRaw = _pro ? String((pl && (pl.avatar || pl.squadImg)) || "").trim() : "";
+            const _proAvRaw = _pro ? String((pl && (pl.avatar || pl.squadImg || (pl.squad && pl.squad.squadImg))) || "").trim() : "";
             const _proAv = _pro ? (/^(data:image\/|https?:\/\/)/.test(_proAvRaw) ? _proAvRaw : "bedo-logo-128.png") : "";
             const _proAvImg = _proAv ? `<img src="${esc(_proAv)}" alt="">` : "";
             const proChip = _isAdmin ? `<span class="role-chip admin" title="مدير">مدير</span>`
@@ -12282,7 +12282,16 @@ window.renderRRAdmin = renderRRAdmin;
         };
         $("profileSquadInput").onchange = async (e) => {
             if (!currentUser || !e.target.files?.[0]) return;
-            try { await updateDoc(doc(db, "players", currentUser.id), { squadImg: await compressImageFile(e.target.files[0], 780, 560, 0.72, false), squadUpdatedAt: serverTimestamp() }); showToast("تم تحديث صورة تشكيلتك بنجاح! ⚽📸"); }
+            try {
+                /* v564: الصورة كانت بتتكتب في حقل top-level (squadImg) والشيم بيرسل الأعمدة
+                   المعروفة بس، فالصورة كانت بتضيع والبرواز يفضل فاضي. بقت جوه كائن squad
+                   اللي ليه عمود فعلاً — وهو نفس المكان اللي لوحة الأدمن بتكتب فيه. */
+                const _img = await compressImageFile(e.target.files[0], 780, 560, 0.72, false);
+                const _cur = (playersCache.find(x => x && x.id === currentUser.id) || {});
+                const _sq = Object.assign({}, (_cur.squad || {}), { squadImg: _img });
+                await updateDoc(doc(db, "players", currentUser.id), { squad: _sq, squadUpdatedAt: serverTimestamp() });
+                showToast("تم تحديث صورة تشكيلتك بنجاح! ⚽📸");
+            }
             catch { showToast("فشل رفع صورة التشكيلة!", true); }
         };
         $("saveMySquadInfoBtn").onclick = async () => {

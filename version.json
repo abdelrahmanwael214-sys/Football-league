@@ -1,7 +1,7 @@
 {
-  "version": "2026.12.25.563",
-  "build": "2026.12.25.563",
-  "note": "Build 563: the squad image sent to the coach now carries its bytes, and an image that failed to upload is refused instead of being sent empty.",
-  "built": "2026-12-28T02:50:00Z",
-  "at": "2026-12-28T02:50:00Z"
+  "version": "2026.12.25.564",
+  "build": "2026.12.25.564",
+  "note": "Build 564: the profile squad image is saved into the squad object that actually persists, so it renders back in the box.",
+  "built": "2026-12-28T02:52:00Z",
+  "at": "2026-12-28T02:52:00Z"
 }

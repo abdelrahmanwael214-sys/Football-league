@@ -5,7 +5,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.25.567">
+    <meta name="plh-build" content="2026.12.25.568">
 <script>
 /* الوضع محفوظ على الجهاز وبيتطبّق قبل أول رسم — مفيش وميض أبيض بعد اختياره */
 (function(){try{var t=localStorage.getItem("plh_theme");if(t!=="dark"&&t!=="light")t="light";document.documentElement.setAttribute("data-theme",t);if(t==="dark")document.documentElement.classList.add("plh-dark");}catch(e){}})();
@@ -4841,8 +4841,8 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
     <script type="module">
         import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js';
         import { getAuth, signInWithCustomToken, signOut } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js';
-        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.567';
-        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.567';
+        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.568';
+        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.568';
         try { window.__PLH_MODULE_OK = true; } catch (e) {}
         /* v478: التعريفات دي بتتقرا من رسم ممكن يحصل أثناء تحميل الموديول نفسه (المراقب بيرسم أول
            قراءة فوراً)، وكانت معرّفة تحت، فكانت بترمي «Cannot access X before initialization»
@@ -5070,7 +5070,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.25.567";
+        const PLH_APP_VERSION = "2026.12.25.568";
 
         /* ===== صور اللاعب والمدرب =====
            الصورة بتتحفظ في مستند اللاعب نفسه (avatar) بحجم صغير جداً، وصورة المدرب
@@ -8993,6 +8993,13 @@ window.plhDebugRole = () => {
             return plhAdminCall({ op: "patch", table, id, patch });
         }
         async function plhAdminRpc(fn, params) {
+            /* v568: دوال السيرفر اللي بتتحقق من المدير لازم تتنادى بتوكن اللاعب نفسه —
+               admin-action بيناديها بمفتاح الخدمة، والمفتاح ده مالوش claim admin، فالدالة
+               كانت بترفض ويرجع rpc_failed. النداء المباشر شغال ومجرّب. */
+            try {
+                const direct = await PLH_D.rpc(fn, params || {});
+                if (direct !== undefined && direct !== null) return direct;
+            } catch (e) { console.warn("admin rpc direct", fn, e && e.message); }
             const j = await plhAdminCall({ op: "rpc", fn, params: params || {} });
             return j.result;
         }

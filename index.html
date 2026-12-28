@@ -5,7 +5,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.25.585">
+    <meta name="plh-build" content="2026.12.25.586">
 <script>
 /* الوضع محفوظ على الجهاز وبيتطبّق قبل أول رسم — مفيش وميض أبيض بعد اختياره */
 (function(){try{var t=localStorage.getItem("plh_theme");if(t!=="dark"&&t!=="light")t="light";document.documentElement.setAttribute("data-theme",t);if(t==="dark")document.documentElement.classList.add("plh-dark");}catch(e){}})();
@@ -4852,8 +4852,8 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
     <script type="module">
         import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js';
         import { getAuth, signInWithCustomToken, signOut } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js';
-        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.585';
-        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.585';
+        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.586';
+        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.586';
         try { window.__PLH_MODULE_OK = true; } catch (e) {}
         /* v478: التعريفات دي بتتقرا من رسم ممكن يحصل أثناء تحميل الموديول نفسه (المراقب بيرسم أول
            قراءة فوراً)، وكانت معرّفة تحت، فكانت بترمي «Cannot access X before initialization»
@@ -5081,7 +5081,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.25.585";
+        const PLH_APP_VERSION = "2026.12.25.586";
 
         /* ===== صور اللاعب والمدرب =====
            الصورة بتتحفظ في مستند اللاعب نفسه (avatar) بحجم صغير جداً، وصورة المدرب
@@ -7961,7 +7961,7 @@ window.plhDebugRole = () => {
             matchesSec: [watchPredictions, watchMatchComments, watchFriendlyReqs],
             standingsSec: [watchActiveCards],
             packsSec: [watchPacks, watchPackHistory],   /* الباكدجات نفسها بتتقرا مع فتح الشاشة — قبل كده كانت الشاشة تفضل فاضية */
-            logSec: [watchPointsLog],
+            logSec: [watchPointsLog, watchPackHistory],   /* v586: السجل بيقرا فتحات الباكدج كمان */
             adminSec: [watchJoinRequests, watchStoreOrders, watchFriendlyReqs]
         };
         /* كل المستمعين بيتعملوا مرة واحدة مع فتح التطبيق — plhLazy بيمنع التكرار */
@@ -12991,6 +12991,7 @@ window.renderRRAdmin = renderRRAdmin;
             const r = String(reason || "");
             if (/حذف/.test(r)) return { key: "delete", label: "حذف عضو", col: "#fca5a5" };
             if (LOG_MARKET_RE.test(r)) return { key: "market", label: "السوق", col: "#fcd34d" };
+            if (/^فتح باكدج/.test(r)) return { key: "pack", label: "باكدجات", col: "#f5c453" };
             if (/المدير|موافقة|رفض|قرار|طلب|اعتماد/.test(r)) return { key: "admin", label: "قرارات الإدارة", col: "#c4b5fd" };
             return { key: "points", label: "نقاط", col: "#6ee7b7" };
         }
@@ -13038,8 +13039,30 @@ window.renderRRAdmin = renderRRAdmin;
                 };
             });
         }
+        /* v586: فتح الباكدج المجاني مكانش بيكتب أي سطر في points_log (مفيش نقاط بتتحرك)،
+           فكان بيغيب عن السجل تماماً رغم إنه متسجل في pack_history. السجل بقى يقرا
+           pack_history كمان، فكل فتحة بتبان — مجانية أو بخصم. */
+        function plhLogPackRows() {
+            try {
+                return (typeof packHistoryCache !== "undefined" && packHistoryCache ? packHistoryCache : []).map(h => {
+                    const nm = String((h && (h.packName || h.pack_name)) || "باكدج");
+                    const rw = String((h && (h.rewardLabel || h.reward)) || "").trim();
+                    const free = !!(h && (h.usedFree === true || h.usedFree === "true"));
+                    const who = String((h && (h.playerName || h.player_name)) || "");
+                    return {
+                        _pack: true,
+                        playerId: String((h && (h.playerId || h.player_id)) || ""),
+                        playerName: who,
+                        delta: 0,
+                        reason: `فتح باكدج: ${nm}` + (rw ? ` — ${rw}` : "") + (free ? " (مجاناً)" : ""),
+                        actorName: who,
+                        createdAt: (h && (h.createdAt || h.at)) || 0
+                    };
+                });
+            } catch (e) { return []; }
+        }
         function plhLogFiltered(pv, tv) {
-            const all = (typeof plhPlogRows === "function" ? plhPlogRows() : (pointsLogCache || [])).concat(plhLogJoinRows());
+            const all = (typeof plhPlogRows === "function" ? plhPlogRows() : (pointsLogCache || [])).concat(plhLogJoinRows()).concat(plhLogPackRows());
             return all
                 .filter(l => l && (!pv || String(l.playerId) === pv))
                 .filter(l => !tv || (l._join ? tv === "admin" : logTypeOf(l.reason).key === tv))

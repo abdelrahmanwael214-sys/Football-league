@@ -5,7 +5,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.25.589">
+    <meta name="plh-build" content="2026.12.25.590">
 <script>
 /* الوضع محفوظ على الجهاز وبيتطبّق قبل أول رسم — مفيش وميض أبيض بعد اختياره */
 (function(){try{var t=localStorage.getItem("plh_theme");if(t!=="dark"&&t!=="light")t="light";document.documentElement.setAttribute("data-theme",t);if(t==="dark")document.documentElement.classList.add("plh-dark");}catch(e){}})();
@@ -4852,8 +4852,8 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
     <script type="module">
         import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js';
         import { getAuth, signInWithCustomToken, signOut } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js';
-        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.589';
-        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.589';
+        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.590';
+        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.590';
         try { window.__PLH_MODULE_OK = true; } catch (e) {}
         /* v478: التعريفات دي بتتقرا من رسم ممكن يحصل أثناء تحميل الموديول نفسه (المراقب بيرسم أول
            قراءة فوراً)، وكانت معرّفة تحت، فكانت بترمي «Cannot access X before initialization»
@@ -5081,7 +5081,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.25.589";
+        const PLH_APP_VERSION = "2026.12.25.590";
 
         /* ===== صور اللاعب والمدرب =====
            الصورة بتتحفظ في مستند اللاعب نفسه (avatar) بحجم صغير جداً، وصورة المدرب
@@ -32638,5 +32638,154 @@ html[data-theme="dark"] [style*="background: #fcd34d"]{background:#243146!import
   window.plhAutoUpdateCheck = check;
 })();
 </script>
+
+<script type="module">
+/* v590: «بلّغ عن مشكلة» — اللاعب يبعت نص أو صورة، والتقرير بيتحفظ في قاعدة البيانات
+   للإدارة بس. مفيش أي قايمة بلاغات في التطبيق، ومفيش أي مسار بيقرا الجدول من الواجهة. */
+import * as SHIM from './plh-shim.js?v=2026.12.25.590';
+(function () {
+  var MAXDIM = 1100, QUALITY = 0.72;
+  function toast(m, err) {
+    try {
+      var t = document.getElementById("toast"); if (!t) return alert(m);
+      t.textContent = m; t.className = "toast show" + (err ? " err" : "");
+      clearTimeout(window.__plhRepT);
+      window.__plhRepT = setTimeout(function () { t.classList.remove("show"); }, 3600);
+    } catch (e) {}
+  }
+  function css() {
+    try {
+      if (document.getElementById("plhRepCss")) return;
+      var st = document.createElement("style"); st.id = "plhRepCss";
+      st.textContent = `
+      #plhRepWrap{position:fixed;inset:0;z-index:9999;display:flex;align-items:center;justify-content:center;background:rgba(3,6,18,.72);backdrop-filter:blur(3px);padding:16px}
+      #plhRepWrap.hidden{display:none}
+      .plh-rep-card{width:100%;max-width:430px;background:linear-gradient(180deg,#101636,#0a0f24);border:1px solid #253058;border-radius:16px;padding:14px;color:#e7ecff;font-family:inherit;box-shadow:0 18px 50px rgba(0,0,0,.55)}
+      .plh-rep-head{display:flex;align-items:center;justify-content:space-between;font-weight:900;font-size:14px;margin-bottom:10px}
+      .plh-rep-head button{background:transparent;border:0;color:#93a0c8;font-size:18px;line-height:1;cursor:pointer;font-family:inherit}
+      #plhRepText{width:100%;min-height:96px;resize:vertical;background:#070c1e;border:1px solid #24305a;border-radius:11px;color:#e7ecff;padding:10px;font-family:inherit;font-size:13px;line-height:1.6}
+      .plh-rep-file{display:flex;align-items:center;gap:8px;margin:10px 0 6px;font-size:12px;font-weight:800;color:#9fb0dd;background:#0b1229;border:1px dashed #2b3a6b;border-radius:11px;padding:9px 10px;cursor:pointer}
+      .plh-rep-file input{display:none}
+      .plh-rep-prev{display:none;margin:6px 0}
+      .plh-rep-prev img{max-width:100%;max-height:150px;border-radius:10px;border:1px solid #2b3a6b}
+      .plh-rep-note{font-size:10.5px;color:#6b78a8;margin-top:8px;line-height:1.6}
+      #plhRepSend{width:100%;margin-top:10px}
+      `;
+      document.head.appendChild(st);
+    } catch (e) {}
+  }
+  function html() {
+    if (document.getElementById("plhRepWrap")) return;
+    var d = document.createElement("div");
+    d.id = "plhRepWrap"; d.className = "hidden";
+    d.innerHTML = `<div class="plh-rep-card">
+      <div class="plh-rep-head"><span>بلّغ عن مشكلة 🛠️</span><button type="button" id="plhRepClose">✕</button></div>
+      <textarea id="plhRepText" placeholder="اكتب المشكلة اللي حصلت بالتفصيل..."></textarea>
+      <label class="plh-rep-file" for="plhRepFile"><span>📷</span><span id="plhRepFileLbl">أضف صورة من الموبايل (اختياري)</span><input type="file" id="plhRepFile" accept="image/*"></label>
+      <div class="plh-rep-prev" id="plhRepPrev"><img id="plhRepImg" alt=""></div>
+      <button class="btn btn-emerald" type="button" id="plhRepSend">إرسال</button>
+      <div class="plh-rep-note">التقرير بيوصل للإدارة على طول مع نسخة التطبيق والشاشة اللي كنت فيها.</div>
+    </div>`;
+    document.body.appendChild(d);
+  }
+  var picked = "";
+  function reset() {
+    picked = "";
+    try { document.getElementById("plhRepText").value = ""; } catch (e) {}
+    try { document.getElementById("plhRepImg").src = ""; document.getElementById("plhRepPrev").style.display = "none"; } catch (e) {}
+    try { document.getElementById("plhRepFileLbl").textContent = "أضف صورة من الموبايل (اختياري)"; } catch (e) {}
+    try { document.getElementById("plhRepFile").value = ""; } catch (e) {}
+  }
+  function open() { css(); html(); try { document.getElementById("plhRepWrap").classList.remove("hidden"); } catch (e) {} }
+  function close() { try { document.getElementById("plhRepWrap").classList.add("hidden"); } catch (e) {} }
+  function readImage(file) {
+    try {
+      var r = new FileReader();
+      r.onload = function () {
+        try {
+          var im = new Image();
+          im.onload = function () {
+            try {
+              var w = im.width, h = im.height, k = Math.min(1, MAXDIM / Math.max(w, h));
+              var cv = document.createElement("canvas");
+              cv.width = Math.max(1, Math.round(w * k)); cv.height = Math.max(1, Math.round(h * k));
+              cv.getContext("2d").drawImage(im, 0, 0, cv.width, cv.height);
+              picked = cv.toDataURL("image/jpeg", QUALITY);
+              var pr = document.getElementById("plhRepPrev");
+              document.getElementById("plhRepImg").src = picked;
+              pr.style.display = "block";
+              document.getElementById("plhRepFileLbl").textContent = "تم اختيار صورة ✓ (اضغط لتغييرها)";
+            } catch (e) { picked = String(r.result || ""); }
+          };
+          im.onerror = function () { picked = String(r.result || ""); };
+          im.src = String(r.result || "");
+        } catch (e) {}
+      };
+      r.readAsDataURL(file);
+    } catch (e) { toast("مش قادر أقرا الصورة", true); }
+  }
+  function deviceStr() {
+    var ua = "";
+    try { ua = navigator.userAgent || ""; } catch (e) {}
+    var apk = "";
+    try { apk = (window.PlhAndroid ? "apk" : "web"); } catch (e) { apk = "web"; }
+    return (apk + " | " + ua).slice(0, 220);
+  }
+  function buildStr() {
+    try { return String((document.querySelector('meta[name="plh-build"]') || {}).content || ""); } catch (e) { return ""; }
+  }
+  function secStr() {
+    try { if (typeof window.plhNavCur === "function") return String(window.plhNavCur() || ""); } catch (e) {}
+    try { var a = document.querySelector(".drawer-item.active"); return a ? String(a.getAttribute("data-sec") || "") : ""; } catch (e) {}
+    return "";
+  }
+  async function send() {
+    var btn = document.getElementById("plhRepSend");
+    var txt = "";
+    try { txt = String(document.getElementById("plhRepText").value || "").trim(); } catch (e) {}
+    if (!txt && !picked) { toast("اكتب المشكلة أو ابعت صورة", true); return; }
+    if (btn) { btn.disabled = true; btn.textContent = "بيتبعت..."; }
+    try {
+      await SHIM.rpc("plh_report_send", { p: { body: txt, image: picked || "", appVersion: buildStr(), screen: secStr(), device: deviceStr() } });
+      reset(); close();
+      toast("وصلت ✅ شكراً — هنراجعها");
+    } catch (e) {
+      var m = String((e && (e.message || e.error_description || e.details)) || e || "");
+      if (/report_limit/.test(m)) toast("وصلت الحد الأقصى للبلاغات النهارده — جرّب بكرة", true);
+      else if (/auth_required|unauthenticated/.test(m)) toast("محتاج تسجل دخول تاني", true);
+      else toast("مش عارف أبعت دلوقتي — جرّب تاني", true);
+    } finally {
+      if (btn) { btn.disabled = false; btn.textContent = "إرسال"; }
+    }
+  }
+  function mount() {
+    try {
+      if (document.querySelector('.drawer-item[data-rep="1"]')) return;
+      var anchor = document.querySelector('.drawer-item[data-sec="profileSec"]') || document.querySelector('.drawer-item[data-sec="storeSec"]');
+      if (!anchor || !anchor.parentElement) return;
+      var b = document.createElement("button");
+      b.className = "drawer-item"; b.type = "button"; b.setAttribute("data-rep", "1");
+      b.innerHTML = '<span class="drawer-item-left"><i data-lucide="life-buoy" style="width:18px;height:18px;color:#f59e0b;"></i><span>بلّغ عن مشكلة</span></span>';
+      b.addEventListener("click", function (ev) { try { ev.preventDefault(); } catch (e) {} open(); });
+      anchor.parentElement.insertBefore(b, anchor.nextSibling);
+    } catch (e) {}
+    try {
+      css(); html();
+      document.getElementById("plhRepClose").addEventListener("click", close);
+      document.getElementById("plhRepWrap").addEventListener("click", function (e) { if (e.target && e.target.id === "plhRepWrap") close(); });
+      document.getElementById("plhRepSend").addEventListener("click", send);
+      document.getElementById("plhRepFile").addEventListener("change", function (e) {
+        var f = e && e.target && e.target.files && e.target.files[0];
+        if (f) readImage(f);
+      });
+    } catch (e) {}
+  }
+  setTimeout(mount, 1800);
+  setTimeout(mount, 5000);
+  try { document.addEventListener("plh:nav", mount); } catch (e) {}
+  window.plhOpenReport = open;
+})();
+</script>
+
 </body>
 </html>

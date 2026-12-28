@@ -5,7 +5,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.25.592">
+    <meta name="plh-build" content="2026.12.25.593">
 <script>
 /* الوضع محفوظ على الجهاز وبيتطبّق قبل أول رسم — مفيش وميض أبيض بعد اختياره */
 (function(){try{var t=localStorage.getItem("plh_theme");if(t!=="dark"&&t!=="light")t="light";document.documentElement.setAttribute("data-theme",t);if(t==="dark")document.documentElement.classList.add("plh-dark");}catch(e){}})();
@@ -4852,8 +4852,8 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
     <script type="module">
         import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js';
         import { getAuth, signInWithCustomToken, signOut } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js';
-        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.592';
-        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.592';
+        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.593';
+        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.593';
         try { window.__PLH_MODULE_OK = true; } catch (e) {}
         /* v478: التعريفات دي بتتقرا من رسم ممكن يحصل أثناء تحميل الموديول نفسه (المراقب بيرسم أول
            قراءة فوراً)، وكانت معرّفة تحت، فكانت بترمي «Cannot access X before initialization»
@@ -5081,7 +5081,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.25.592";
+        const PLH_APP_VERSION = "2026.12.25.593";
 
         /* ===== صور اللاعب والمدرب =====
            الصورة بتتحفظ في مستند اللاعب نفسه (avatar) بحجم صغير جداً، وصورة المدرب
@@ -5823,6 +5823,25 @@ window.plhDebugRole = () => {
         try {
             window.showToast = showToast;
             window.esc = esc;
+
+            /* v593: أسماء اللاعبين عربي ولاتيني مع بعض، والجملة العربية بتتلخبط لما
+               الاسم اللاتيني يقع في نصها. بنعزل كل اسم معروف بـ LRI/PDI (U+2066/U+2069)
+               بدل ما نعزل الجملة كلها — نفس اللي بيعمله السيرفر قبل ما يبعت الإشعار. */
+            function plhBidi(v) {
+                try {
+                    let t = String(v == null ? "" : v);
+                    if (!t) return t;
+                    const set = new Set();
+                    const add = (x) => { const q = String(x == null ? "" : x).trim(); if (q.length >= 2) set.add(q); };
+                    try { (window.playersCache || []).forEach(pp => { if (pp) { add(pp.name); add(pp.id); } }); } catch (e) {}
+                    try { (playersCache || []).forEach(pp => { if (pp) { add(pp.name); add(pp.id); } }); } catch (e) {}
+                    Array.from(set).sort((a, b) => b.length - a.length).forEach(nm => {
+                        if (t.indexOf(nm) >= 0) t = t.split(nm).join("\u2066" + nm + "\u2069");
+                    });
+                    return t;
+                } catch (e) { return String(v == null ? "" : v); }
+            }
+            window.plhBidi = plhBidi;
             window.escJs = escJs;
             window.isAdminUser = isAdminUser;
             [["playersCache", () => playersCache], ["compsCache", () => compsCache],
@@ -13324,7 +13343,7 @@ window.renderRRAdmin = renderRRAdmin;
             $("notifsTotalBadge").textContent = `${myNotifs.length}`;
             $("notifsList").innerHTML = !myNotifs.length ? `<div class="empty">لا توجد إشعارات بعد.</div>` : myNotifs.slice(0, 40).map(n => `
                 <div class="notif-card ${esc(n.type || "")}${plhNotifIsRead(n.id) ? "" : " plh-unread"}" onclick="plhNotifOpen('${n.id}','${esc(n.type || "")}')" style="cursor:pointer;${plhNotifIsRead(n.id) ? "" : "border-right:3px solid #f5c453;"}">
-                    <div><div style="font-size:14px;font-weight:900;">${plhNotifIsRead(n.id) ? "" : '<span style="display:inline-block;width:7px;height:7px;border-radius:50%;background:#f5c453;margin-left:6px;vertical-align:middle"></span>'}${esc(n.title)}</div><div style="font-size:12.5px;color:#526d8e;margin-top:2px;">${esc(n.body)}</div><div class="notif-time">${formatTime(n.createdAt)}</div></div>
+                    <div><div style="font-size:14px;font-weight:900;">${plhNotifIsRead(n.id) ? "" : '<span style="display:inline-block;width:7px;height:7px;border-radius:50%;background:#f5c453;margin-left:6px;vertical-align:middle"></span>'}${plhBidi(esc(n.title))}</div><div style="font-size:12.5px;color:#526d8e;margin-top:2px;">${plhBidi(esc(n.body))}</div><div class="notif-time">${formatTime(n.createdAt)}</div></div>
                     ${admin ? `<button class="btn btn-danger btn-sm" onclick="event.stopPropagation();delNotif('${n.id}')">✕</button>` : ""}
                 </div>`).join("");
             updateTopAlertDot();
@@ -32642,7 +32661,7 @@ html[data-theme="dark"] [style*="background: #fcd34d"]{background:#243146!import
 <script type="module">
 /* v590: «بلّغ عن مشكلة» — اللاعب يبعت نص أو صورة، والتقرير بيتحفظ في قاعدة البيانات
    للإدارة بس. مفيش أي قايمة بلاغات في التطبيق، ومفيش أي مسار بيقرا الجدول من الواجهة. */
-import * as SHIM from './plh-shim.js?v=2026.12.25.592';
+import * as SHIM from './plh-shim.js?v=2026.12.25.593';
 (function () {
   var MAXDIM = 1100, QUALITY = 0.72;
   function toast(m, err) {

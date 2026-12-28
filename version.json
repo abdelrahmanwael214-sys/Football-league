@@ -1,7 +1,7 @@
 {
-  "version": "2026.12.25.592",
-  "build": "2026.12.25.592",
-  "note": "Build 592: the line under the report form now says the report goes to him, not to management.",
-  "built": "2026-12-28T19:04:06Z",
-  "at": "2026-12-28T19:04:06Z"
+  "version": "2026.12.25.593",
+  "build": "2026.12.25.593",
+  "note": "Build 593: player names in notification text are bidi-isolated in the in-app list, so a Latin name inside an Arabic sentence no longer jumps position.",
+  "built": "2026-12-28T19:40:51Z",
+  "at": "2026-12-28T19:40:51Z"
 }

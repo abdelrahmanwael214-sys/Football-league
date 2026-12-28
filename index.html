@@ -5,7 +5,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.25.574">
+    <meta name="plh-build" content="2026.12.25.575">
 <script>
 /* الوضع محفوظ على الجهاز وبيتطبّق قبل أول رسم — مفيش وميض أبيض بعد اختياره */
 (function(){try{var t=localStorage.getItem("plh_theme");if(t!=="dark"&&t!=="light")t="light";document.documentElement.setAttribute("data-theme",t);if(t==="dark")document.documentElement.classList.add("plh-dark");}catch(e){}})();
@@ -4852,8 +4852,8 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
     <script type="module">
         import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js';
         import { getAuth, signInWithCustomToken, signOut } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js';
-        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.574';
-        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.574';
+        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.575';
+        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.575';
         try { window.__PLH_MODULE_OK = true; } catch (e) {}
         /* v478: التعريفات دي بتتقرا من رسم ممكن يحصل أثناء تحميل الموديول نفسه (المراقب بيرسم أول
            قراءة فوراً)، وكانت معرّفة تحت، فكانت بترمي «Cannot access X before initialization»
@@ -5081,7 +5081,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.25.574";
+        const PLH_APP_VERSION = "2026.12.25.575";
 
         /* ===== صور اللاعب والمدرب =====
            الصورة بتتحفظ في مستند اللاعب نفسه (avatar) بحجم صغير جداً، وصورة المدرب
@@ -19417,9 +19417,26 @@ function plhSeenStoreSave(kind, set) {
     try { localStorage.setItem(plhSeenStoreKey(kind), JSON.stringify([...set].slice(-600))); } catch (e) {}
 }
 let plhWatchedClips = plhSeenStoreLoad("watched");   /* بتتعاد من مفتاح اللاعب الحالي مع كل دخول/خروج */
-function plhWatched(clipId) { return plhWatchedClips.has(String(clipId || "")); }
-function plhMarkWatched(clipId) {
+/* v575: الفرجة بقت مربوطة بمحتوى الجولة. أي لقطة جديدة بتغيّر بصمة الجولة،
+   فكل اللقطات فيها بترجع «لسه» والبوابة بتطلبهم كلهم من الأول تاني — قاعدة صريحة منه. */
+function plhRoundClipSig(roundId) {
+    try {
+        const ids = (clipsCache || []).filter(c => c && String(c.roundId) === String(roundId)).map(c => String(c.id)).sort();
+        const str = ids.join("|");
+        let h = 0;
+        for (let i = 0; i < str.length; i++) h = (str.charCodeAt(i) + ((h << 5) - h)) | 0;
+        return Math.abs(h).toString(36) + ":" + ids.length;
+    } catch (e) { return "0"; }
+}
+function plhWatchedKeyOf(clipId) {
     const id = String(clipId || "");
+    const c = (clipsCache || []).find(x => x && String(x.id) === id);
+    if (!c) return id;
+    return id + "#" + plhRoundClipSig(c.roundId);
+}
+function plhWatched(clipId) { return plhWatchedClips.has(plhWatchedKeyOf(clipId)); }
+function plhMarkWatched(clipId) {
+    const id = plhWatchedKeyOf(clipId);
     if (!id || plhWatchedClips.has(id)) return;
     plhWatchedClips.add(id);
     plhSeenStoreSave("watched", plhWatchedClips);

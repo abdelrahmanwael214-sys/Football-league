@@ -5,7 +5,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.25.575">
+    <meta name="plh-build" content="2026.12.25.576">
 <script>
 /* الوضع محفوظ على الجهاز وبيتطبّق قبل أول رسم — مفيش وميض أبيض بعد اختياره */
 (function(){try{var t=localStorage.getItem("plh_theme");if(t!=="dark"&&t!=="light")t="light";document.documentElement.setAttribute("data-theme",t);if(t==="dark")document.documentElement.classList.add("plh-dark");}catch(e){}})();
@@ -4852,8 +4852,8 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
     <script type="module">
         import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js';
         import { getAuth, signInWithCustomToken, signOut } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js';
-        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.575';
-        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.575';
+        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.576';
+        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.576';
         try { window.__PLH_MODULE_OK = true; } catch (e) {}
         /* v478: التعريفات دي بتتقرا من رسم ممكن يحصل أثناء تحميل الموديول نفسه (المراقب بيرسم أول
            قراءة فوراً)، وكانت معرّفة تحت، فكانت بترمي «Cannot access X before initialization»
@@ -5081,7 +5081,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.25.575";
+        const PLH_APP_VERSION = "2026.12.25.576";
 
         /* ===== صور اللاعب والمدرب =====
            الصورة بتتحفظ في مستند اللاعب نفسه (avatar) بحجم صغير جداً، وصورة المدرب
@@ -7867,7 +7867,9 @@ window.plhDebugRole = () => {
                 .filter(n => !(n && n.archived === true))
                 .sort((a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0));
             if (notifsCache.length) {
-                const newest = notifsCache.find(n => n && !n._mine) || notifsCache[0];
+                /* v576: للمدير البانر بيقرا الأحدث من غير استثناء أفعاله — زي الجرس بالظبط */
+                const _adm = (() => { try { return isAdminUser(); } catch (e) { return false; } })();
+                const newest = (_adm ? notifsCache[0] : (notifsCache.find(n => n && !n._mine) || notifsCache[0]));
                 if (notifsInitialized && lastSeenNotifId && newest.id !== lastSeenNotifId) showLiveBanner(newest.title, newest.body);
                 lastSeenNotifId = newest.id;
             }
@@ -13235,7 +13237,11 @@ window.renderRRAdmin = renderRRAdmin;
         }
         async function plhNotifSeenMark() {
             if (!currentUser) return;
-            plhNotifSeenAt = Date.now();
+            /* v576: بنعلّم «شاف لحد أحدث إشعار موجود دلوقتي» — مش «دلوقتي».
+               لو حطينا الساعة الحالية، أي إشعار بيوصل بعد كده بثانية كان بيتحسب مقروء. */
+            let _newest = 0;
+            try { (notifsCache || []).forEach(n => { const t = plhNotifMs(n); if (t > _newest) _newest = t; }); } catch (e) {}
+            plhNotifSeenAt = _newest || Date.now();
             plhNotifSeenPut(plhNotifSeenAt);
             try { updateTopAlertDot(); } catch (e) {}
             try { await setDoc(doc(db, "notif_seen", String(currentUser.id)), { at: plhNotifSeenAt, playerId: String(currentUser.id) }, { merge: true }); } catch (e) {}
@@ -13246,9 +13252,13 @@ window.renderRRAdmin = renderRRAdmin;
         function plhMyNotifs() {
             return (notifsCache || []).filter(n => n && (!n.toId || !currentUser || normId(n.toId) === normId(currentUser.id)));
         }
+        /* v576: المدير بيشوف الجرس يولّع على أي إشعار — حتى اللي هو نفسه عمله،
+           لأنه هو اللي بيعمل كل حاجة في التطبيق، وجرس بيستثني أفعاله ما بينوّرش أبداً.
+           اللاعب زي ما هو: أفعاله هو مش بتزنّ عليه. */
         function plhUnreadNotifs() {
-            const list = plhMyNotifs().filter(n => !n._mine);
-            if (!plhNotifSeenAt) return 0;
+            const mine = (() => { try { return isAdminUser(); } catch (e) { return false; } })();
+            const list = mine ? plhMyNotifs() : plhMyNotifs().filter(n => !n._mine);
+            if (!plhNotifSeenAt) return list.filter(n => !plhNotifIsRead(n.id)).length;
             return list.filter(n => plhNotifMs(n) > plhNotifSeenAt && !plhNotifIsRead(n.id)).length;
         }
         /* كارت الاعتذار: بيظهر مرة واحدة لكل لاعب، لما يكون على مستنده apology5 وما اتقفلش بعد.

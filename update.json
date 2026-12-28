@@ -1,8 +1,8 @@
 {
-  "versionCode": 38,
-  "versionName": "2.36",
+  "versionCode": 39,
+  "versionName": "2.37",
   "apkUrl": "https://abdelrahmanwael214-sys.github.io/Football-league/ProLeagueHub.apk",
-  "sha256": "8e2507b0c9fa90206f95fb507e25b226e76f832d80fc7af2dfe254e7213ffc20",
+  "sha256": "170f13d9c5ffdeab12450f9809a9979c9ff277cb05dd72cf4ef71468af279a87",
   "size": 4766240,
-  "note": "نسخة 2.36: مكتبة أندرويد إكس اتحدّثت، ودالة الإشعارات اللي فايربيز بينادي عليها بقت موجودة."
+  "note": "نسخة 2.37: شيلنا الإشعار الثابت «الإشعارات شغالة» من شريط الإشعارات."
 }

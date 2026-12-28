@@ -1,7 +1,7 @@
 {
-  "version": "2026.12.25.584",
-  "build": "2026.12.25.584",
-  "note": "Build 584: web-push registration goes through plh_register_push_subscription (the direct insert was refused by RLS for every player, so no subscription ever existed), and a pack opening now keeps the packs cache in step so the card stops showing an opened pack as still open.",
-  "built": "2026-12-28T17:42:42Z",
-  "at": "2026-12-28T17:42:42Z"
+  "version": "2026.12.25.585",
+  "build": "2026.12.25.585",
+  "note": "Build 585: notification read/sent state lives on the server per player (notif_state + plh_notif_claim / plh_notif_mark_read / plh_notif_state), so a reminder is announced once across all of a player's open clients and a read notification stays read.",
+  "built": "2026-12-28T17:45:38Z",
+  "at": "2026-12-28T17:45:38Z"
 }

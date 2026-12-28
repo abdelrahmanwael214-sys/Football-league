@@ -5,7 +5,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.25.584">
+    <meta name="plh-build" content="2026.12.25.585">
 <script>
 /* الوضع محفوظ على الجهاز وبيتطبّق قبل أول رسم — مفيش وميض أبيض بعد اختياره */
 (function(){try{var t=localStorage.getItem("plh_theme");if(t!=="dark"&&t!=="light")t="light";document.documentElement.setAttribute("data-theme",t);if(t==="dark")document.documentElement.classList.add("plh-dark");}catch(e){}})();
@@ -4852,8 +4852,8 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
     <script type="module">
         import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js';
         import { getAuth, signInWithCustomToken, signOut } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js';
-        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.584';
-        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.584';
+        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.585';
+        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.585';
         try { window.__PLH_MODULE_OK = true; } catch (e) {}
         /* v478: التعريفات دي بتتقرا من رسم ممكن يحصل أثناء تحميل الموديول نفسه (المراقب بيرسم أول
            قراءة فوراً)، وكانت معرّفة تحت، فكانت بترمي «Cannot access X before initialization»
@@ -5081,7 +5081,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.25.584";
+        const PLH_APP_VERSION = "2026.12.25.585";
 
         /* ===== صور اللاعب والمدرب =====
            الصورة بتتحفظ في مستند اللاعب نفسه (avatar) بحجم صغير جداً، وصورة المدرب
@@ -6842,6 +6842,7 @@ window.plhDebugRole = () => {
             /* بعد الدخول: توقعات اللاعب نفسه بدل قراءة كل توقعات الدوري */
             try { if (typeof watchPredictions === "function") setTimeout(function () { try { watchPredictions(); } catch (e) {} }, 0); } catch (e) {}
             try { plhSeenRehydrate(); } catch (e) {}          /* مخازن الفرجة بتاعت اللاعب ده */
+            try { plhNotifStateLoad(); } catch (e) {}          /* v585: حالة «مقروء/اتبعت» من السيرفر */
             try { plhNotifSeenLoad(); } catch (e) {}
             try { clipsOnAuthChange(); } catch (e) { console.warn("clips auth", e); }
             try { plhHealScheduled = false; setTimeout(function () { plhScheduleHeal(0); }, 800); } catch (e) {}
@@ -9161,13 +9162,44 @@ window.plhDebugRole = () => {
         window.plhPushRefreshUI = plhPushRefreshUI;
         /* v389 — الإشعارات بقت زي الماسنجر: لكل إشعار مقروء/مش مقروء، والضغط بيفتح الشاشة الصح */
         const PLH_NREAD_KEY = "plh_notif_read_v1";
+        /* v585: «مقروء» و«اتبعت» كانوا في localStorage بس — يعني على الجهاز ده لوحده.
+           فتحتين للتطبيق (APK + متصفح، أو جهازين) كل واحدة بتشوف الإشعار «جديد» وتبعته تاني،
+           والإشعار اللي اتقرأ يرجع يبان. الحالة بقت على السيرفر لكل لاعب في notif_state. */
+        let plhNotifServerRead = null;   /* Set من ids اتقرأت على السيرفر */
+        let plhNotifServerSent = null;   /* Set من مفاتيح اتقالت خلاص (تذكيرات) */
         function plhNotifReadMap() { try { return JSON.parse(localStorage.getItem(PLH_NREAD_KEY) || "{}") || {}; } catch (e) { return {}; } }
-        function plhNotifIsRead(id) { try { return !!plhNotifReadMap()[String(id)]; } catch (e) { return false; } }
+        async function plhNotifStateLoad() {
+            try {
+                if (!currentUser || !PLH_D || typeof PLH_D.rpc !== "function") return;
+                const r = await PLH_D.rpc("plh_notif_state", { p_player_id: String(currentUser.id) });
+                const j = Array.isArray(r) ? (r[0] || {}) : (r || {});
+                if (j && j.ok) {
+                    plhNotifServerRead = new Set((j.read || []).map(String));
+                    plhNotifServerSent = new Set((j.sent || []).map(String));
+                }
+            } catch (e) { console.warn("notif state load", e); }
+        }
+        window.plhNotifStateLoad = plhNotifStateLoad;
+        function plhNotifIsRead(id) {
+            try {
+                const k = String(id || "");
+                if (plhNotifServerRead && plhNotifServerRead.has(k)) return true;
+                return !!plhNotifReadMap()[k];
+            } catch (e) { return false; }
+        }
         function plhNotifMarkRead(id) {
             try {
-                const o = plhNotifReadMap(); o[String(id)] = 1;
-                const ks = Object.keys(o); if (ks.length > 600) ks.slice(0, 300).forEach(k => delete o[k]);
+                const k = String(id || "");
+                if (plhNotifServerRead) plhNotifServerRead.add(k);
+                const o = plhNotifReadMap(); o[k] = 1;
+                const ks = Object.keys(o); if (ks.length > 600) ks.slice(0, 300).forEach(kk => delete o[kk]);
                 localStorage.setItem(PLH_NREAD_KEY, JSON.stringify(o));
+                /* السيرفر هو المرجع — الكتابة المحلية للسرعة بس */
+                try {
+                    if (currentUser && PLH_D && typeof PLH_D.rpc === "function") {
+                        PLH_D.rpc("plh_notif_mark_read", { p_player_id: String(currentUser.id), p_ids: [k] }).catch(() => {});
+                    }
+                } catch (e) {}
             } catch (e) {}
         }
         window.plhNotifIsRead = plhNotifIsRead;
@@ -9196,8 +9228,28 @@ window.plhDebugRole = () => {
         /* v389 — تذكير قبل الماتش بساعة، للاعبين الاتنين، مرة واحدة بس لكل ماتش.
            المصدر: startAt (ميلي ثانية) اللي المدير بيحطه وقت إنشاء الماتش. لو مش موجود مفيش تذكير. */
         const PLH_REM_KEY = "plh_match_rem_v1";
-        function plhRemSent(id) { try { const raw = localStorage.getItem(PLH_REM_KEY); const o = raw ? JSON.parse(raw) : {}; return !!o[id]; } catch (e) { return false; } }
+        function plhRemSent(id) {
+            try {
+                if (plhNotifServerSent && plhNotifServerSent.has("rem:" + String(id))) return true;
+                const raw = localStorage.getItem(PLH_REM_KEY); const o = raw ? JSON.parse(raw) : {}; return !!o[id];
+            } catch (e) { return false; }
+        }
         function plhRemMark(id) { try { const raw = localStorage.getItem(PLH_REM_KEY); const o = raw ? JSON.parse(raw) : {}; o[id] = 1; const ks = Object.keys(o); if (ks.length > 400) ks.slice(0, 200).forEach(k => delete o[k]); localStorage.setItem(PLH_REM_KEY, JSON.stringify(o)); } catch (e) {} }
+        /* v585: المطالبة على السيرفر — أول جهاز بياخد true هو اللي بيبعت، والباقي بيسكت */
+        async function plhRemClaim(matchId, playerId) {
+            const key = "rem:" + String(matchId);
+            try {
+                if (PLH_D && typeof PLH_D.rpc === "function") {
+                    const r = await PLH_D.rpc("plh_notif_claim", { p_player_id: String(playerId), p_key: key, p_kind: "sent" });
+                    const v = Array.isArray(r) ? r[0] : r;
+                    if (v === true) { try { if (plhNotifServerSent) plhNotifServerSent.add(key); } catch (e) {} plhRemMark(matchId); return true; }
+                    if (v === false) { plhRemMark(matchId); return false; }
+                }
+            } catch (e) { console.warn("rem claim", e); }
+            if (plhRemSent(matchId)) return false;
+            plhRemMark(matchId);
+            return true;
+        }
         function plhMatchReminderTick() {
             try {
                 const me = (typeof getCurrentPlayerDoc === "function") ? getCurrentPlayerDoc() : null;
@@ -9215,12 +9267,14 @@ window.plhDebugRole = () => {
                     const inIt = (String(m.homeName || "").trim().toLowerCase() === myName) || (String(m.awayName || "").trim().toLowerCase() === myName);
                     if (!inIt) return;
                     if (plhRemSent(m.id)) return;
-                    plhRemMark(m.id);
                     const opp = (String(m.homeName || "").trim().toLowerCase() === myName) ? m.awayName : m.homeName;
                     const mins = Math.max(1, Math.round(left / 60000));
-                    try {
-                        notifyPrivate("match", "ماتشك بعد " + mins + " دقيقة ⏰", "ماتشك ضد " + (opp || "الخصم") + " — اتفق على الميعاد وادخل في الوقت.", myId);
-                    } catch (e) { console.warn("match reminder", e); }
+                    plhRemClaim(m.id, myId).then((okSend) => {
+                        if (!okSend) return;
+                        try {
+                            notifyPrivate("match", "ماتشك بعد " + mins + " دقيقة ⏰", "ماتشك ضد " + (opp || "الخصم") + " — اتفق على الميعاد وادخل في الوقت.", myId);
+                        } catch (e) { console.warn("match reminder", e); }
+                    });
                 });
             } catch (e) {}
         }

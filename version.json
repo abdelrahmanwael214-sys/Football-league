@@ -1,7 +1,7 @@
 {
-  "version": "2026.12.25.581",
-  "build": "2026.12.25.581",
-  "note": "Build 581: the sponsor-name button works again. plhAskText called plhAskRaw, which lived in another module and was never on window, so the call threw a ReferenceError inside its try block and the dialog resolved to null — the button did nothing at all. It now uses a local escaper, and plhAskRaw is exported on window for any other module.",
-  "built": "2026-12-28T04:39:54Z",
-  "at": "2026-12-28T04:39:54Z"
+  "version": "2026.12.25.582",
+  "build": "2026.12.25.582",
+  "note": "Build 582: coachIsPro and coachPlanName are exported on window. They live in one module and the player-card code called them bare from another, so every call threw and the PRO badge silently fell back to the old cached group — the v556 fix never actually ran.",
+  "built": "2026-12-28T04:43:37Z",
+  "at": "2026-12-28T04:43:37Z"
 }

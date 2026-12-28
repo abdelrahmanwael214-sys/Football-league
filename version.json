@@ -1,7 +1,7 @@
 {
-  "version": "2026.12.25.582",
-  "build": "2026.12.25.582",
-  "note": "Build 582: coachIsPro and coachPlanName are exported on window. They live in one module and the player-card code called them bare from another, so every call threw and the PRO badge silently fell back to the old cached group — the v556 fix never actually ran.",
-  "built": "2026-12-28T04:43:37Z",
-  "at": "2026-12-28T04:43:37Z"
+  "version": "2026.12.25.583",
+  "build": "2026.12.25.583",
+  "note": "Build 583: a paid quiz attempt now counts as finished in the client even if its row was rewritten, matching the new server trigger that freezes every paid attempt row.",
+  "built": "2026-12-28T05:53:37Z",
+  "at": "2026-12-28T05:53:37Z"
 }

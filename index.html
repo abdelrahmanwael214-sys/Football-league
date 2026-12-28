@@ -5,7 +5,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.25.564">
+    <meta name="plh-build" content="2026.12.25.565">
 <script>
 /* الوضع محفوظ على الجهاز وبيتطبّق قبل أول رسم — مفيش وميض أبيض بعد اختياره */
 (function(){try{var t=localStorage.getItem("plh_theme");if(t!=="dark"&&t!=="light")t="light";document.documentElement.setAttribute("data-theme",t);if(t==="dark")document.documentElement.classList.add("plh-dark");}catch(e){}})();
@@ -4841,8 +4841,8 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
     <script type="module">
         import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js';
         import { getAuth, signInWithCustomToken, signOut } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js';
-        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.564';
-        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.564';
+        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.565';
+        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.565';
         try { window.__PLH_MODULE_OK = true; } catch (e) {}
         /* v478: التعريفات دي بتتقرا من رسم ممكن يحصل أثناء تحميل الموديول نفسه (المراقب بيرسم أول
            قراءة فوراً)، وكانت معرّفة تحت، فكانت بترمي «Cannot access X before initialization»
@@ -5070,7 +5070,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.25.564";
+        const PLH_APP_VERSION = "2026.12.25.565";
 
         /* ===== صور اللاعب والمدرب =====
            الصورة بتتحفظ في مستند اللاعب نفسه (avatar) بحجم صغير جداً، وصورة المدرب
@@ -28673,9 +28673,19 @@ Object.assign(window, {
        وفشل الشبكة لحظة واحدة ما لازمش يضيّع التسجيل. وأي فشل بيقول سببه الحقيقي. */
     const attempt = async (n) => {
         const ctrl = new AbortController();
-        const timer = setTimeout(() => { try { ctrl.abort(); } catch (e) {} }, n === 1 ? 25000 : 45000);
+        const timer = setTimeout(() => { try { ctrl.abort(); } catch (e) {} }, n === 1 ? 45000 : 70000);
         try {
-            const r = await fetch(COACH_PROXY_URL, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body, signal: ctrl.signal });
+            /* v565: الفويس بيروح لدالة المدرب على Supabase، والصوت بيتحط للموديل كصوت
+               مش كنص. الوسيط القديم (Apps Script) بقى احتياطي بس. */
+            let r = null;
+            try {
+                r = await fetch(COACH_FN_URL, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body, signal: ctrl.signal });
+                if (r && r.ok) {
+                    const jf = await r.clone().json().catch(() => null);
+                    if (jf && jf.ok) return jf;
+                }
+            } catch (e1) { console.warn("voiceask fn", e1 && e1.message); }
+            r = await fetch(COACH_PROXY_URL, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body, signal: ctrl.signal });
             const raw = await r.text();
             let j = null;
             try { j = JSON.parse(raw); } catch (e) {

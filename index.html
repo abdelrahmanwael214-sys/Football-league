@@ -5,7 +5,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.25.568">
+    <meta name="plh-build" content="2026.12.25.569">
 <script>
 /* الوضع محفوظ على الجهاز وبيتطبّق قبل أول رسم — مفيش وميض أبيض بعد اختياره */
 (function(){try{var t=localStorage.getItem("plh_theme");if(t!=="dark"&&t!=="light")t="light";document.documentElement.setAttribute("data-theme",t);if(t==="dark")document.documentElement.classList.add("plh-dark");}catch(e){}})();
@@ -4841,8 +4841,8 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
     <script type="module">
         import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js';
         import { getAuth, signInWithCustomToken, signOut } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js';
-        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.568';
-        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.568';
+        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.569';
+        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.569';
         try { window.__PLH_MODULE_OK = true; } catch (e) {}
         /* v478: التعريفات دي بتتقرا من رسم ممكن يحصل أثناء تحميل الموديول نفسه (المراقب بيرسم أول
            قراءة فوراً)، وكانت معرّفة تحت، فكانت بترمي «Cannot access X before initialization»
@@ -5070,7 +5070,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.25.568";
+        const PLH_APP_VERSION = "2026.12.25.569";
 
         /* ===== صور اللاعب والمدرب =====
            الصورة بتتحفظ في مستند اللاعب نفسه (avatar) بحجم صغير جداً، وصورة المدرب
@@ -17886,6 +17886,30 @@ async function plhStorageUpload(path, blob) {
 async function plhStorageFetchBlob(path, onProgress) {
     const tk = await plhStorageToken();
     if (!tk) throw new Error("محتاج تسجيل دخول من جديد");
+    /* v569: نفس مرض الرفع اللي اتصلّح في v518 — الصفحة بتوقّع بتوكن Firebase و Storage بيرفضه،
+       فالكليب اللي ملفه موجود على المساحة كان بيقول «الملف نفسه ناقص» وكل الكليبات كانت مش بتتشغل.
+       بنطلب من الدالة لينك موقّع (بتتحقق من التوكن بنفسها) وبننزّل منه. */
+    try {
+        const _sp = String(path || "").replace(/^\/+/, "").split("/");
+        const _bucket = _sp.shift() || "clips";
+        const _obj = _sp.join("/");
+        const r = await fetch(PLH_UPLOAD_FN, {
+            method: "POST",
+            headers: { "Content-Type": "text/plain;charset=utf-8" },
+            body: JSON.stringify({ idToken: tk, action: "read", bucket: _bucket, path: _obj })
+        });
+        const j = await r.json().catch(() => null);
+        if (r.ok && j && j.ok === true && j.url) {
+            try { if (onProgress) onProgress(0.25); } catch (e) {}
+            const res = await fetch(j.url);
+            if (!res.ok) throw new Error("signed " + res.status);
+            const blob = await res.blob();
+            if (!blob || blob.size === 0) throw new Error("empty_signed");
+            try { if (onProgress) onProgress(1); } catch (e) {}
+            return blob;
+        }
+        console.warn("signed read refused", j && (j.error || j.code));
+    } catch (e) { console.warn("signed read failed", e); }
     const res = await fetch(`${PLH_STORE_URL}/storage/v1/object/${path}`, { headers: { apikey: PLH_STORE_KEY, Authorization: "Bearer " + tk } });
     if (!res.ok) throw new Error("storage " + res.status);
     try { if (onProgress) onProgress(0.6); } catch (e) {}
@@ -32045,7 +32069,36 @@ html[data-theme="dark"] [style*="background: #fcd34d"]{background:#243146!import
 .plh-nm-line > .clickable-name { flex: 1 1 auto !important; min-width: 0 !important; }
 .plh-nm-line > .title-chip, .plh-nm-line > .bounty-chip, .plh-nm-line > .role-chip { flex: 0 1 auto !important; }
 
-        /* v494: قاعدة الألوان المعنوية — أي خسارة أو سالب أحمر، وأي موجب أخضر، في الوضعين */
+        /* v569: جدول الترتيب كان بيكسر الاسم حرف في سطر والشارة بقت عامود طويل.
+           الاسم دلوقتي سطر واحد بعرضه الكامل (مش بيتقص ومش بيتكسر)، والشارة صغيرة جنبه،
+           والجدول بيسحب أفقي لو الأعمدة ما دخلتش — بدل ما الاسم يتشرّح. */
+        .table-wrap table { width: auto; min-width: 100%; }
+        .table-wrap th, .table-wrap td { white-space: nowrap; }
+        .table-wrap .team-cell { flex-wrap: nowrap !important; gap: 5px; }
+        .team-cell .plh-nm-top, .table-wrap .plh-nm-top { max-width: none !important; }
+        .team-cell .plh-nm-line,
+        .cl-nm .plh-nm-line,
+        .mk-card-nm .plh-nm-line,
+        .mk-auc-nm .plh-nm-line { flex-wrap: nowrap !important; }
+        .team-cell .plh-nm-line .plh-nm-name, .team-cell .plh-nm-line > .clickable-name,
+        .cl-nm .plh-nm-line .plh-nm-name, .cl-nm .plh-nm-line > .clickable-name,
+        .mk-card-nm .plh-nm-line .plh-nm-name, .mk-card-nm .plh-nm-line > .clickable-name,
+        .mk-auc-nm .plh-nm-line .plh-nm-name, .mk-auc-nm .plh-nm-line > .clickable-name {
+          white-space: nowrap !important; overflow-wrap: normal !important; word-break: normal !important;
+          flex: 0 1 auto !important; min-width: max-content !important; text-overflow: clip !important;
+        }
+        .team-cell .plh-nm-line > .role-chip, .cl-nm .plh-nm-line > .role-chip,
+        .mk-card-nm .plh-nm-line > .role-chip, .mk-auc-nm .plh-nm-line > .role-chip {
+          flex: 0 0 auto !important; white-space: nowrap !important; font-size: 8px !important;
+          padding: 1px 4px !important; line-height: 1.3 !important; max-width: none !important;
+          align-self: center !important; margin: 0 !important;
+        }
+        .team-cell .plh-nm-line > .role-chip img, .cl-nm .plh-nm-line > .role-chip img,
+        .mk-card-nm .plh-nm-line > .role-chip img, .mk-auc-nm .plh-nm-line > .role-chip img { width: 11px !important; height: 11px !important; }
+        .team-cell .plh-nm-line > .title-chip, .cl-nm .plh-nm-line > .title-chip,
+        .mk-card-nm .plh-nm-line > .title-chip { white-space: nowrap !important; font-size: 8.5px !important; }
+
+        /* v494: قاعدة الألوان المعنوية — أي خسارة أو سالب أحمر، أي موجب أخضر، في الوضعين */
         .badge-red, .plh-neg, .down, .mk-neg, .plh-loss { color: var(--neg) !important; }
         .badge-red { background: var(--neg-bg) !important; border-color: var(--neg-border) !important; }
         .up, .plh-pos { color: var(--pos) !important; }

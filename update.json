@@ -1,8 +1,8 @@
 {
-  "versionCode": 34,
-  "versionName": "2.32",
+  "versionCode": 35,
+  "versionName": "2.33",
   "apkUrl": "https://abdelrahmanwael214-sys.github.io/Football-league/ProLeagueHub.apk",
-  "sha256": "37842d8fa292a40f480e5a9d85c50e3f7845f99abc082a6f9301cf0f12b725bd",
-  "size": 3889696,
-  "note": "نسخة 2.32: مكتبات فايربيز الناقصة اتضافت — Firebase كان بيفشل على الموبايل قبل ما يطلب التوكن أصلاً."
+  "sha256": "2bd7fddb010a93cbc4e5ba3eba1bcfc6175a8a8e930afe9f1d808d5f6d057a53",
+  "size": 4106784,
+  "note": "نسخة 2.33: ArrayMap والمكتبات الناقصة بقت جوه البرنامج فعلاً — فايربيز بيقوم على الموبايل من غير ما يفشل."
 }

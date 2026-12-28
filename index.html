@@ -5,7 +5,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.25.566">
+    <meta name="plh-build" content="2026.12.25.567">
 <script>
 /* الوضع محفوظ على الجهاز وبيتطبّق قبل أول رسم — مفيش وميض أبيض بعد اختياره */
 (function(){try{var t=localStorage.getItem("plh_theme");if(t!=="dark"&&t!=="light")t="light";document.documentElement.setAttribute("data-theme",t);if(t==="dark")document.documentElement.classList.add("plh-dark");}catch(e){}})();
@@ -4841,8 +4841,8 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
     <script type="module">
         import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js';
         import { getAuth, signInWithCustomToken, signOut } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js';
-        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.566';
-        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.566';
+        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.567';
+        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.567';
         try { window.__PLH_MODULE_OK = true; } catch (e) {}
         /* v478: التعريفات دي بتتقرا من رسم ممكن يحصل أثناء تحميل الموديول نفسه (المراقب بيرسم أول
            قراءة فوراً)، وكانت معرّفة تحت، فكانت بترمي «Cannot access X before initialization»
@@ -5070,7 +5070,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.25.566";
+        const PLH_APP_VERSION = "2026.12.25.567";
 
         /* ===== صور اللاعب والمدرب =====
            الصورة بتتحفظ في مستند اللاعب نفسه (avatar) بحجم صغير جداً، وصورة المدرب
@@ -20640,7 +20640,9 @@ window.plhPgApproveOrder = async (orderId) => {
     try {
         const r = await PLH_D.rpc('approve_store_order', { p_order_id: orderId });
         showToast('تم تفعيل الطلب');
-        try { plhWatchRefresh('players'); plhWatchRefresh('store_orders'); plhWatchRefresh('active_cards'); } catch (e) {}
+        /* v567: الريفريش العادي بيحترم أرضية الخمس دقايق، فالطلب المعتمد كان يفضل ظاهر
+           معلق لحد ما الأرضية تخلص. بعد أمر إداري بنقرا بالقوة. */
+        try { plhWatchRefresh('players', true); plhWatchRefresh('store_orders', true); plhWatchRefresh('active_cards', true); } catch (e) {}
         try { scheduleFullRender(); } catch (e) {}
         return r;
     } catch (e) { showToast(await plhPgError(e), true); return null; }

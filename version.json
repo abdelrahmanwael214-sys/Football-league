@@ -1,7 +1,7 @@
 {
-  "version": "2026.12.25.566",
-  "build": "2026.12.25.566",
-  "note": "Build 566: the admin store list shows pending requests only, so an approved request leaves the list instead of sitting there.",
-  "built": "2026-12-28T02:57:20Z",
-  "at": "2026-12-28T02:57:20Z"
+  "version": "2026.12.25.567",
+  "build": "2026.12.25.567",
+  "note": "Build 567: an admin action forces a re-read, so an approved store request leaves the list at once.",
+  "built": "2026-12-28T02:58:50Z",
+  "at": "2026-12-28T02:58:50Z"
 }

@@ -5,7 +5,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.25.606">
+    <meta name="plh-build" content="2026.12.25.607">
 <script>
 /* الوضع محفوظ على الجهاز وبيتطبّق قبل أول رسم — مفيش وميض أبيض بعد اختياره */
 (function(){try{var t=localStorage.getItem("plh_theme");if(t!=="dark"&&t!=="light")t="light";document.documentElement.setAttribute("data-theme",t);if(t==="dark")document.documentElement.classList.add("plh-dark");}catch(e){}})();
@@ -4852,8 +4852,8 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
     <script type="module">
         import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js';
         import { getAuth, signInWithCustomToken, signOut } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js';
-        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.606';
-        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.606';
+        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.607';
+        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.607';
         try { window.__PLH_MODULE_OK = true; } catch (e) {}
         /* v478: التعريفات دي بتتقرا من رسم ممكن يحصل أثناء تحميل الموديول نفسه (المراقب بيرسم أول
            قراءة فوراً)، وكانت معرّفة تحت، فكانت بترمي «Cannot access X before initialization»
@@ -5081,7 +5081,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.25.606";
+        const PLH_APP_VERSION = "2026.12.25.607";
 
         /* ===== صور اللاعب والمدرب =====
            الصورة بتتحفظ في مستند اللاعب نفسه (avatar) بحجم صغير جداً، وصورة المدرب
@@ -9252,16 +9252,25 @@ window.plhDebugRole = () => {
         let plhNotifServerRead = null;   /* Set من ids اتقرأت على السيرفر */
         let plhNotifServerSent = null;   /* Set من مفاتيح اتقالت خلاص (تذكيرات) */
         function plhNotifReadMap() { try { return JSON.parse(localStorage.getItem(PLH_NREAD_KEY) || "{}") || {}; } catch (e) { return {}; } }
-        async function plhNotifStateLoad() {
-            try {
-                if (!currentUser || !PLH_D || typeof PLH_D.rpc !== "function") return;
-                const r = await PLH_D.rpc("plh_notif_state", { p_player_id: String(currentUser.id) });
-                const j = Array.isArray(r) ? (r[0] || {}) : (r || {});
-                if (j && j.ok) {
-                    plhNotifServerRead = new Set((j.read || []).map(String));
-                    plhNotifServerSent = new Set((j.sent || []).map(String));
-                }
-            } catch (e) { console.warn("notif state load", e); }
+        /* v607: نداء واحد لكل فتحة، واللي بييجي وهو شغال بينضم له، والنتيجة بتتحفظ دقيقة */
+        let __notifLoading = null, __notifAt = 0;
+        async function plhNotifStateLoad(force) {
+            if (__notifLoading) return __notifLoading;
+            if (!force && __notifAt && (Date.now() - __notifAt) < 60000) return;
+            __notifLoading = (async () => {
+                try {
+                    if (!currentUser || !PLH_D || typeof PLH_D.rpc !== "function") return;
+                    const r = await PLH_D.rpc("plh_notif_state", { p_player_id: String(currentUser.id) });
+                    const j = Array.isArray(r) ? (r[0] || {}) : (r || {});
+                    if (j && j.ok) {
+                        plhNotifServerRead = new Set((j.read || []).map(String));
+                        plhNotifServerSent = new Set((j.sent || []).map(String));
+                    }
+                    __notifAt = Date.now();
+                } catch (e) { console.warn("notif state load", e); __notifAt = Date.now(); }
+                finally { __notifLoading = null; }
+            })();
+            return __notifLoading;
         }
         window.plhNotifStateLoad = plhNotifStateLoad;
         function plhNotifIsRead(id) {
@@ -32797,7 +32806,7 @@ html[data-theme="dark"] [style*="background: #fcd34d"]{background:#243146!import
 <script type="module">
 /* v590: «بلّغ عن مشكلة» — اللاعب يبعت نص أو صورة، والتقرير بيتحفظ في قاعدة البيانات
    للإدارة بس. مفيش أي قايمة بلاغات في التطبيق، ومفيش أي مسار بيقرا الجدول من الواجهة. */
-import * as SHIM from './plh-shim.js?v=2026.12.25.606';
+import * as SHIM from './plh-shim.js?v=2026.12.25.607';
 (function () {
   var MAXDIM = 1100, QUALITY = 0.72;
   function toast(m, err) {
@@ -33024,7 +33033,7 @@ import * as SHIM from './plh-shim.js?v=2026.12.25.606';
 /* v597: هدية من الإدارة — بوب أب في نص الشاشة مرة واحدة بس لكل لاعب لكل هدية.
    الإقرار بيتسجل على السيرفر (player_gift_acks) مش على الجهاز، فالتحديث أو
    فتح التطبيق من موبايل تاني مش بيرجّعها. اللاعب اللي مش ليه هدية مش بيشوف حاجة. */
-import * as SHIM from './plh-shim.js?v=2026.12.25.606';
+import * as SHIM from './plh-shim.js?v=2026.12.25.607';
 (function () {
   var shown = false;
   function toast(m, err) {
@@ -33077,19 +33086,29 @@ import * as SHIM from './plh-shim.js?v=2026.12.25.606';
     hide();
     try { await SHIM.rpc("plh_gift_ack", { p_gift_id: id }); } catch (e) { toast("مش قادر أسجل إنك شفت الهدية", true); }
   }
-  async function check() {
+  /* v607: نداء واحد بس. قبل كده كان في مؤقتين (٣.٥ ث و٩ ث) وكل واحد بيعمل RPC لوحده —
+     والنداء لما بياخد ٢٥ ثانية التاني كان بيتبعت وراه، فبيبقى نداءين على نفس الفتحة. */
+  var __checking = null, __lastCheck = 0, __checkedOnce = false;
+  async function check(force) {
     if (shown) return;
-    try {
-      var g = await SHIM.rpc("plh_gift_pending", {});
-      if (!g || !g.id) return;
-      shown = true;
-      show(g);
-    } catch (e) {}
+    if (__checking) return __checking;                                   /* اللي جاي بينضم للنداء الشغال */
+    if (!force && __checkedOnce && (Date.now() - __lastCheck) < 60000) return;   /* نتيجة محفوظة للجلسة دقيقة */
+    __checking = (async function () {
+      try {
+        var g = await SHIM.rpc("plh_gift_pending", {});
+        __lastCheck = Date.now(); __checkedOnce = true;
+        if (!g || !g.id) return;
+        shown = true;
+        show(g);
+      } catch (e) { __lastCheck = Date.now(); __checkedOnce = true; }
+      finally { __checking = null; }
+    })();
+    return __checking;
   }
-  setTimeout(check, 3500);
-  setTimeout(check, 9000);
+  setTimeout(function () { check(); }, 3500);
+  setTimeout(function () { check(); }, 9000);
   try { document.addEventListener("visibilitychange", function () { if (!document.hidden && !shown) check(); }); } catch (e) {}
-  window.plhGiftCheck = function () { shown = false; return check(); };
+  window.plhGiftCheck = function () { shown = false; return check(true); };
 })();
 </script>
 

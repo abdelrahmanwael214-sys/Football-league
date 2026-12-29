@@ -5,7 +5,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.25.613">
+    <meta name="plh-build" content="2026.12.25.614">
 <script>
 /* الوضع محفوظ على الجهاز وبيتطبّق قبل أول رسم — مفيش وميض أبيض بعد اختياره */
 (function(){try{var t=localStorage.getItem("plh_theme");if(t!=="dark"&&t!=="light")t="light";document.documentElement.setAttribute("data-theme",t);if(t==="dark")document.documentElement.classList.add("plh-dark");}catch(e){}})();
@@ -4852,8 +4852,8 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
     <script type="module">
         import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js';
         import { getAuth, signInWithCustomToken, signOut } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js';
-        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.613';
-        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.613';
+        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.614';
+        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.614';
         try { window.__PLH_MODULE_OK = true; } catch (e) {}
         /* v478: التعريفات دي بتتقرا من رسم ممكن يحصل أثناء تحميل الموديول نفسه (المراقب بيرسم أول
            قراءة فوراً)، وكانت معرّفة تحت، فكانت بترمي «Cannot access X before initialization»
@@ -5081,7 +5081,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.25.613";
+        const PLH_APP_VERSION = "2026.12.25.614";
 
         /* ===== صور اللاعب والمدرب =====
            الصورة بتتحفظ في مستند اللاعب نفسه (avatar) بحجم صغير جداً، وصورة المدرب
@@ -11024,6 +11024,23 @@ window.renderRRAdmin = renderRRAdmin;
             try { (window.PLH_ALL_MATCHES || []).forEach(x => { if (x && x.id === mid) Object.assign(x, patch); }); } catch (e) {}
         }
         window.plhPatchMatchLocal = plhPatchMatchLocal;
+        /* v614: الكتابة على صف مش موجود بترجع نجاح من غير ما تكتب حاجة (اتأكدت بالتجربة على
+           id وهمي: التوست قال «اتظبطت» والصف مش موجود). فبنقرا الصف بعد الكتابة ونتأكد
+           إن القيمة وصلت فعلاً قبل ما نقول للمدير إنها اتظبطت. */
+        async function plhVerifyDeadline(mid, at) {
+            for (let i = 0; i < 4; i++) {
+                try {
+                    const s = await getDoc(doc(db, "comp_matches", mid));
+                    const ex = s && (typeof s.exists === "function" ? s.exists() : !!s.exists);
+                    if (ex) {
+                        const v = Number(((s.data && s.data()) || {}).deadlineAt || 0);
+                        if (v && Math.abs(v - at) <= 2000) return true;
+                    }
+                } catch (e) {}
+                await new Promise(r => setTimeout(r, 700));
+            }
+            return false;
+        }
         window.plhDeadlineBoxHTML = plhDeadlineBoxHTML;
         window.plhSetDeadline = async (mid) => {
             if (!isAdminUser()) return;
@@ -11037,6 +11054,7 @@ window.renderRRAdmin = renderRRAdmin;
                 console.warn("set deadline", e);
                 return showToast("المهلة ماتحفظتش — السيرفر رفض الكتابة. جرّب تاني", true);
             }
+            if (!await plhVerifyDeadline(mid, at)) return showToast("المهلة ماتحفظتش — السيرفر مارجّعش القيمة. جرّب تاني", true);
             plhPatchMatchLocal(mid, { deadlineAt: at });
             try { plhWatchRefresh("comp_matches", true); } catch (e) {}
             showToast(`المهلة اتظبطت: ${hrs} ساعة`); renderAll(true);
@@ -11057,8 +11075,11 @@ window.renderRRAdmin = renderRRAdmin;
             if (!await plhAsk(`أضبط مهلة ${hrs} ساعة على ${same.length} ماتش في الدور «${base.roundName || "—"}»؟`)) return;
             let ok = 0, fail = 0;
             for (const mm of same) {
-                try { await updateDoc(doc(db, "comp_matches", mm.id), { deadlineAt: at }); plhPatchMatchLocal(mm.id, { deadlineAt: at }); ok++; }
-                catch (e) { console.warn("round deadline", mm.id, e); fail++; }
+                try {
+                    await updateDoc(doc(db, "comp_matches", mm.id), { deadlineAt: at });
+                    if (await plhVerifyDeadline(mm.id, at)) { plhPatchMatchLocal(mm.id, { deadlineAt: at }); ok++; }
+                    else fail++;
+                } catch (e) { console.warn("round deadline", mm.id, e); fail++; }
             }
             try { plhWatchRefresh("comp_matches", true); } catch (e) {}
             showToast(fail ? `اتظبطت على ${ok} وفشلت ${fail} — جرّب التانيين تاني` : `اتظبطت على ${ok} ماتش`, fail > 0);
@@ -32935,7 +32956,7 @@ html[data-theme="dark"] [style*="background: #fcd34d"]{background:#243146!import
 <script type="module">
 /* v590: «بلّغ عن مشكلة» — اللاعب يبعت نص أو صورة، والتقرير بيتحفظ في قاعدة البيانات
    للإدارة بس. مفيش أي قايمة بلاغات في التطبيق، ومفيش أي مسار بيقرا الجدول من الواجهة. */
-import * as SHIM from './plh-shim.js?v=2026.12.25.613';
+import * as SHIM from './plh-shim.js?v=2026.12.25.614';
 (function () {
   var MAXDIM = 1100, QUALITY = 0.72;
   function toast(m, err) {
@@ -33162,7 +33183,7 @@ import * as SHIM from './plh-shim.js?v=2026.12.25.613';
 /* v597: هدية من الإدارة — بوب أب في نص الشاشة مرة واحدة بس لكل لاعب لكل هدية.
    الإقرار بيتسجل على السيرفر (player_gift_acks) مش على الجهاز، فالتحديث أو
    فتح التطبيق من موبايل تاني مش بيرجّعها. اللاعب اللي مش ليه هدية مش بيشوف حاجة. */
-import * as SHIM from './plh-shim.js?v=2026.12.25.613';
+import * as SHIM from './plh-shim.js?v=2026.12.25.614';
 (function () {
   var shown = false;
   function toast(m, err) {

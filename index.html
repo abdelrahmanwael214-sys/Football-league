@@ -5,7 +5,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.25.621">
+    <meta name="plh-build" content="2026.12.25.622">
 <script>
 /* الوضع محفوظ على الجهاز وبيتطبّق قبل أول رسم — مفيش وميض أبيض بعد اختياره */
 (function(){try{var t=localStorage.getItem("plh_theme");if(t!=="dark"&&t!=="light")t="light";document.documentElement.setAttribute("data-theme",t);if(t==="dark")document.documentElement.classList.add("plh-dark");}catch(e){}})();
@@ -4853,8 +4853,8 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
     <script type="module">
         import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js';
         import { getAuth, signInWithCustomToken, signOut } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js';
-        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.621';
-        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.621';
+        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.622';
+        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.622';
         try { window.__PLH_MODULE_OK = true; } catch (e) {}
         /* v478: التعريفات دي بتتقرا من رسم ممكن يحصل أثناء تحميل الموديول نفسه (المراقب بيرسم أول
            قراءة فوراً)، وكانت معرّفة تحت، فكانت بترمي «Cannot access X before initialization»
@@ -5082,7 +5082,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.25.621";
+        const PLH_APP_VERSION = "2026.12.25.622";
 
         /* ===== صور اللاعب والمدرب =====
            الصورة بتتحفظ في مستند اللاعب نفسه (avatar) بحجم صغير جداً، وصورة المدرب
@@ -28165,6 +28165,15 @@ Object.assign(window, {
     if (nm === "TypeError" || /network|failed to fetch|fetch|net:|load failed|مفيش اتصال/i.test(msg + " " + diag)) return "مفيش اتصال — اتأكد من النت وجرّب تاني.";
     return "الخدمة ردت بخطأ — جرّب تاني بعد شوية.";
   }
+  /* v622: رد المدرب ممنوع يطلّع معرّفات داخلية أو يقول "الصورة مش موجودة" — ده خطأ عندنا مش عنده */
+  function coachCleanAnswer(t) {
+    let x = String(t == null ? "" : t);
+    x = x.replace(/\s*\bci_[A-Za-z0-9_\-]{3,}/g, "");
+    x = x.replace(/[^\n]*الصورة مش موجودة أو تعذر قراءتها[^\n]*/g, "");
+    x = x.replace(/[^\n]*(?:not found|No such object|404)[^\n]*(?:image|ci_)[^\n]*/gi, "");
+    x = x.replace(/\n{3,}/g, "\n\n").trim();
+    return x;
+  }
   async function coachPostAsk(question, imageDoc, mode, requestId, context, imgOwner) {
     const ctl = (typeof AbortController !== "undefined") ? new AbortController() : null;
     /* الخدمة بتاخد وقت معقول (سلسلة موديلات، محاولتين لكل واحد) — 90 ثانية بدل 45
@@ -28457,6 +28466,26 @@ Object.assign(window, {
       /* v334: الصورة بتتحسب بعد ما تترفع فعلاً — قبل كده الحد كان بيتقري وما بيتخصمش */
       try { if (window.plhUsageCharge) await window.plhUsageCharge("img"); } catch (e) { console.warn("img usage charge", e); }
     }
+    /* v622: كارت فضل مفتوح من سؤال قديم يتقفل بسطر واضح بدل ما يفضل معلق للأبد */
+    try {
+      if (C.pendingCmd) {
+        clearPending();
+        C.thread.msgs.push({ r: "c", t: "الكارت اللي قبلي اتلغى — سؤالك الجديد بدأ.", at: Date.now(), sys: true });
+      }
+    } catch (e0) {}
+    /* v622: نفس الرسالة بعد رد بخطأ = إعادة محاولة، مش رسالة جديدة — بنشيل المحاولة الفاشلة الأول */
+    try {
+      const _ms = (C.thread && C.thread.msgs) ? C.thread.msgs : [];
+      let _li = -1;
+      for (let i = _ms.length - 1; i >= 0; i--) { if (_ms[i] && _ms[i].r === "u") { _li = i; break; } }
+      if (_li > -1 && _ms[_li] && String(_ms[_li].t || "") === String(q || "شوف الصورة دي")) {
+        const _tail = _ms.slice(_li + 1);
+        const _failed = _tail.some(m => m && m.transient);
+        if (_failed && _tail.every(m => !m || m.r === "c")) {
+          _ms.splice(_li, _ms.length - _li);
+        }
+      }
+    } catch (e0) {}
     C.thread.msgs.push({ r: "u", t: q || "شوف الصورة دي", at: Date.now(), img: img ? img.dataUrl : null, imgDoc: imageDoc });
     if (imgOwner) C.thread.msgs.push({ r: "c", t: "شفت تشكيلة " + imgOwner.name + " المحفوظة.", at: Date.now(), sys: true });
     C.forceBottom = true;
@@ -28508,15 +28537,22 @@ Object.assign(window, {
           }
         }
         console.warn("coach proxy failed", e && (e.message || e.name), e && e.diag);
-        const m = coachErrLine(e) + "\n\n" + "المدرب مش متاح دلوقتي — الخدمة مش بترد. جرّب تاني بعد شوية.";
-        C.thread.msgs.push({ r: "c", t: m, at: Date.now(), err: true });
+        /* v622: سطر واحد بس، وعلامته transient — بيتشال أول ما ييجي رد حقيقي، ومش بيفضل في التاريخ */
+        const _em = coachErrLine(e);
+        const _arr = (C.thread && C.thread.msgs) ? C.thread.msgs : [];
+        let _lastC = null;
+        for (let i = _arr.length - 1; i >= 0; i--) { if (_arr[i] && _arr[i].r === "c") { _lastC = _arr[i]; break; } }
+        if (_lastC && _lastC.transient) { _lastC.t = _em; _lastC.at = Date.now(); }
+        else _arr.push({ r: "c", t: _em, at: Date.now(), err: true, transient: true });
         await saveThread();
         C.busy = false;
+        C.forceBottom = true;
         render();
         return;
       }
       await new Promise(r => setTimeout(r, 350));
-      C.thread.msgs.push({ r: "c", t: ans, at: Date.now() });
+      try { C.thread.msgs = C.thread.msgs.filter(m => !(m && m.transient)); } catch (e0) {}
+      C.thread.msgs.push({ r: "c", t: coachCleanAnswer(ans) || "مقدرتش أجهز رد واضح — اسألني تاني بصيغة أبسط.", at: Date.now() });
       await saveThread();
       /* ذاكرة مدرب قصيرة مرتبطة بحساب اللاعب — حفظ اختياري لا يعطل المحادثة */
       try {
@@ -28527,7 +28563,7 @@ Object.assign(window, {
           await coachSaveArtifact(q, ans);
         }
       } catch (_memoryErr) { console.warn("coach memory save", _memoryErr); }
-    } catch (e) { console.warn("coach reply", e); C.busy = false; C.thread.msgs.push({ r: "c", t: "حصلت مشكلة وأنا بجهز الرد — جرّب تبعت السؤال تاني.", at: Date.now() }); }
+    } catch (e) { console.warn("coach reply", e); C.busy = false; C.thread.msgs.push({ r: "c", t: "حصلت مشكلة وأنا بجهز الرد — جرّب تبعت السؤال تاني.", at: Date.now(), err: true, transient: true }); }
     C.busy = false;
     { const _c = document.getElementById("coChat"); if (_c && (_c.scrollHeight - _c.scrollTop - _c.clientHeight > 120)) C.newPill = true; }
     C.forceBottom = true;
@@ -33193,7 +33229,7 @@ html[data-theme="dark"] [style*="background: #fcd34d"]{background:#243146!import
 <script type="module">
 /* v590: «بلّغ عن مشكلة» — اللاعب يبعت نص أو صورة، والتقرير بيتحفظ في قاعدة البيانات
    للإدارة بس. مفيش أي قايمة بلاغات في التطبيق، ومفيش أي مسار بيقرا الجدول من الواجهة. */
-import * as SHIM from './plh-shim.js?v=2026.12.25.621';
+import * as SHIM from './plh-shim.js?v=2026.12.25.622';
 (function () {
   var MAXDIM = 1100, QUALITY = 0.72;
   function toast(m, err) {
@@ -33420,7 +33456,7 @@ import * as SHIM from './plh-shim.js?v=2026.12.25.621';
 /* v597: هدية من الإدارة — بوب أب في نص الشاشة مرة واحدة بس لكل لاعب لكل هدية.
    الإقرار بيتسجل على السيرفر (player_gift_acks) مش على الجهاز، فالتحديث أو
    فتح التطبيق من موبايل تاني مش بيرجّعها. اللاعب اللي مش ليه هدية مش بيشوف حاجة. */
-import * as SHIM from './plh-shim.js?v=2026.12.25.621';
+import * as SHIM from './plh-shim.js?v=2026.12.25.622';
 (function () {
   var shown = false;
   function toast(m, err) {

@@ -5,7 +5,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.25.608">
+    <meta name="plh-build" content="2026.12.25.609">
 <script>
 /* الوضع محفوظ على الجهاز وبيتطبّق قبل أول رسم — مفيش وميض أبيض بعد اختياره */
 (function(){try{var t=localStorage.getItem("plh_theme");if(t!=="dark"&&t!=="light")t="light";document.documentElement.setAttribute("data-theme",t);if(t==="dark")document.documentElement.classList.add("plh-dark");}catch(e){}})();
@@ -4852,8 +4852,8 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
     <script type="module">
         import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js';
         import { getAuth, signInWithCustomToken, signOut } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js';
-        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.608';
-        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.608';
+        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.609';
+        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.609';
         try { window.__PLH_MODULE_OK = true; } catch (e) {}
         /* v478: التعريفات دي بتتقرا من رسم ممكن يحصل أثناء تحميل الموديول نفسه (المراقب بيرسم أول
            قراءة فوراً)، وكانت معرّفة تحت، فكانت بترمي «Cannot access X before initialization»
@@ -5081,7 +5081,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.25.608";
+        const PLH_APP_VERSION = "2026.12.25.609";
 
         /* ===== صور اللاعب والمدرب =====
            الصورة بتتحفظ في مستند اللاعب نفسه (avatar) بحجم صغير جداً، وصورة المدرب
@@ -10960,6 +10960,108 @@ window.renderRRAdmin = renderRRAdmin;
                 <div style="font-size:24px;line-height:1;">⚽</div>
             </div></div>`;
         }
+        /* ===== v609: مهلة الماتش + «أنا جاهز» (٣٥ دقيقة، بتتشال على السيرفر) ===== */
+        let PLH_READY = {};            /* matchId -> [{playerId, expiresAt}] */
+        let PLH_READY_AT = 0;
+        async function plhReadyLoad(force) {
+            if (!force && Date.now() - PLH_READY_AT < 15000) return;
+            try {
+                const r = await PLH_D.rpc("plh_ready_all", { p_comp: null });
+                const j = Array.isArray(r) ? (r[0] || {}) : (r || {});
+                const map = {};
+                (j.rows || []).forEach(x => { (map[x.matchId] = map[x.matchId] || []).push(x); });
+                PLH_READY = map; PLH_READY_AT = Date.now();
+            } catch (e) { console.warn("ready load", e); }
+        }
+        window.plhReadyLoad = plhReadyLoad;
+        function plhReadyList(mid) { return (PLH_READY[mid] || []).filter(x => Number(x.expiresAt || 0) > Date.now()); }
+        function plhFmtLeft(ms) {
+            const d = Number(ms || 0) - Date.now();
+            if (d <= 0) return "خلصت";
+            const h = Math.floor(d / 3600000), mn = Math.floor((d % 3600000) / 60000);
+            return h > 0 ? `${h} ساعة ${mn ? "و" + mn + " دقيقة" : ""}` : `${mn} دقيقة`;
+        }
+        function plhDeadlineBoxHTML(m, admin) {
+            const dl = Number(m.deadlineAt || 0);
+            const me = currentUser ? String(currentUser.name || "") : "";
+            const mine = me && (normId(m.homeName) === normId(me) || normId(m.awayName) === normId(me));
+            const ready = plhReadyList(m.id);
+            const iAmReady = ready.some(x => normId(x.playerId) === normId(me));
+            const oppName = normId(m.homeName) === normId(me) ? m.awayName : m.homeName;
+            const oppReady = ready.some(x => normId(x.playerId) === normId(oppName));
+            const flag = m.pendingWithdrawal;
+            let html = `<div class="fx-extra" style="margin-top:6px;padding:8px 10px;border-radius:12px;background:rgba(56,189,248,.08);border:1px solid rgba(56,189,248,.35);">`;
+            html += `<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;justify-content:center;font-size:11.5px;font-weight:800;">`;
+            html += dl
+                ? `<span style="color:${Date.now() > dl ? "#fca5a5" : "#7dd3fc"};">⏳ المهلة: ${new Date(dl).toLocaleString("ar-EG", { timeZone: "Africa/Cairo", day: "numeric", month: "numeric", hour: "2-digit", minute: "2-digit" })} — باقي ${plhFmtLeft(dl)}</span>`
+                : `<span style="color:var(--muted);">⏳ مفيش مهلة محددة للماتش ده</span>`;
+            if (mine) {
+                html += iAmReady
+                    ? `<span style="color:#34d399;">✅ انت جاهز — باقي ${plhFmtLeft((ready.find(x => normId(x.playerId) === normId(me)) || {}).expiresAt)}</span>`
+                    : `<button class="btn btn-emerald btn-sm" onclick="plhReadySet('${m.id}')">أنا جاهز</button>`;
+                html += oppReady
+                    ? `<span style="color:#34d399;">🟢 ${esc(oppName)} جاهز</span>`
+                    : `<span style="color:#94a3b8;">⚪ ${esc(oppName)} لسه مقلش جاهز</span>`;
+            }
+            if (m.overdue && !flag) html += `<span style="color:#fbbf24;">⌛ فاتت المهلة</span>`;
+            if (flag && !flag.approved) html += `<span style="color:#fca5a5;">🚪 انسحاب مقترح لـ ${esc(flag.side === "home" ? m.homeName : m.awayName)} — مستني موافقة المدير</span>`;
+            html += `</div>`;
+            if (admin) {
+                html += `<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;justify-content:center;margin-top:6px;">
+                    <span style="font-size:11px;color:var(--muted);font-weight:800;">ينتهي بعد كام ساعة</span>
+                    <input type="number" min="1" step="1" class="mini-in" style="width:70px;font-size:11px;" id="dlh_${m.id}" placeholder="24">
+                    <button class="btn btn-gold btn-sm" onclick="plhSetDeadline('${m.id}')">ضبط</button>
+                    <button class="btn btn-ghost btn-sm" onclick="plhSetRoundDeadline('${m.id}')">نفس الرقم لكل الدور</button>
+                    ${(flag && !flag.approved) ? `<button class="btn btn-danger btn-sm" onclick="plhApproveWithdrawal('${m.id}','${flag.side}')">اعتماد الانسحاب</button><button class="btn btn-ghost btn-sm" onclick="plhDismissWithdrawal('${m.id}')">إلغاء الاقتراح</button>` : ""}
+                </div>`;
+            }
+            return html + `</div>`;
+        }
+        window.plhDeadlineBoxHTML = plhDeadlineBoxHTML;
+        window.plhSetDeadline = async (mid) => {
+            if (!isAdminUser()) return;
+            const el = document.getElementById("dlh_" + mid);
+            const hrs = Number((el && el.value) || 0);
+            if (!(hrs > 0)) return showToast("اكتب عدد ساعات أكبر من صفر", true);
+            const at = Date.now() + hrs * 3600000;
+            await updateDoc(doc(db, "comp_matches", mid), { "data.deadlineAt": at });
+            const m = matchesCache.find(x => x.id === mid); if (m) m.deadlineAt = at;
+            showToast(`المهلة اتظبطت: ${hrs} ساعة`); renderAll(true);
+        };
+        window.plhSetRoundDeadline = async (mid) => {
+            if (!isAdminUser()) return;
+            const el = document.getElementById("dlh_" + mid);
+            const hrs = Number((el && el.value) || 0);
+            if (!(hrs > 0)) return showToast("اكتب عدد ساعات أكبر من صفر", true);
+            const base = matchesCache.find(x => x.id === mid); if (!base) return;
+            const at = Date.now() + hrs * 3600000;
+            const same = matchesCache.filter(x => x && x.compId === base.compId && String(x.roundName || "") === String(base.roundName || "") && String(x.status || "") !== "completed");
+            if (!await plhAsk(`أضبط مهلة ${hrs} ساعة على ${same.length} ماتش في الدور «${base.roundName || "—"}»؟`)) return;
+            for (const mm of same) { try { await updateDoc(doc(db, "comp_matches", mm.id), { "data.deadlineAt": at }); mm.deadlineAt = at; } catch (e) {} }
+            showToast(`اتظبطت على ${same.length} ماتش`); renderAll(true);
+        };
+        window.plhReadySet = async (mid) => {
+            if (!currentUser) return;
+            try {
+                await PLH_D.rpc("plh_ready_set", { p_match: mid, p_player: String(currentUser.id), p_name: String(currentUser.name || "") });
+                await plhReadyLoad(true);
+                showToast("اتسجلت جاهز — الجاهزية ٣٥ دقيقة");
+                renderAll(true);
+            } catch (e) { showToast("مش قادرين نسجل الجاهزية — جرّب تاني", true); }
+        };
+        window.plhApproveWithdrawal = async (mid, side) => {
+            if (!isAdminUser()) return;
+            const m = matchesCache.find(x => x.id === mid); if (!m) return;
+            if (String(m.status || "") === "completed") return showToast("الماتش خلص خلاص — مفيش انسحاب", true);
+            await updateDoc(doc(db, "comp_matches", mid), { "data.pendingWithdrawal": { side, approved: true, approvedAt: Date.now(), approvedBy: (currentUser && currentUser.id) || "" } });
+            await window.saveWithdrawal(mid, side);
+        };
+        window.plhDismissWithdrawal = async (mid) => {
+            if (!isAdminUser()) return;
+            await updateDoc(doc(db, "comp_matches", mid), { "data.pendingWithdrawal": null });
+            showToast("الاقتراح اتلغى"); renderAll(true);
+        };
+
         function renderMatchCardsList(list, isDone, admin) {
             if (!list.length) return `<div class="empty">${isDone ? "لا توجد نتائج مسجلة بعد." : "لا توجد مباريات قادمة حالياً."}</div>`;
             const matchMetaTag = (m) => {
@@ -11009,6 +11111,7 @@ window.renderRRAdmin = renderRRAdmin;
                             </div>
                             ${(plhLiveOn(m) || plhLiveCanSet(m)) ? plhLiveRoomHTML(m, plhLiveCanSet(m)) : ""}
                             ${(m.resultStatus === "pending") ? `<div style="margin-top:6px;padding:8px 10px;border-radius:12px;background:rgba(245,196,83,.10);border:1px solid rgba(245,196,83,.4);font-size:11.5px;font-weight:800;color:#a16207;">📝 سجّلها ${esc(m.reportedByName || "لاعب")}: ${Number(m.homeGoals)} - ${Number(m.awayGoals)} — بانتظار تأكيد المدير</div>` : ""}
+                            ${plhDeadlineBoxHTML(m, admin)}
                             ${(!admin && m.resultStatus !== "pending" && String(m.status || "") !== "completed" && currentUser && (normId(m.homeName) === normId(currentUser.name) || normId(m.awayName) === normId(currentUser.name))) ? `<button class="btn btn-gold btn-sm" style="margin-top:6px;width:100%;" onclick="plhReportMatch('${m.id}')">سجّل النتيجة</button>` : ""}
                             ${predictionWidgetHTML(m)}
                             ${pressConferenceHTML(m, admin)}
@@ -32813,7 +32916,7 @@ html[data-theme="dark"] [style*="background: #fcd34d"]{background:#243146!import
 <script type="module">
 /* v590: «بلّغ عن مشكلة» — اللاعب يبعت نص أو صورة، والتقرير بيتحفظ في قاعدة البيانات
    للإدارة بس. مفيش أي قايمة بلاغات في التطبيق، ومفيش أي مسار بيقرا الجدول من الواجهة. */
-import * as SHIM from './plh-shim.js?v=2026.12.25.608';
+import * as SHIM from './plh-shim.js?v=2026.12.25.609';
 (function () {
   var MAXDIM = 1100, QUALITY = 0.72;
   function toast(m, err) {
@@ -33040,7 +33143,7 @@ import * as SHIM from './plh-shim.js?v=2026.12.25.608';
 /* v597: هدية من الإدارة — بوب أب في نص الشاشة مرة واحدة بس لكل لاعب لكل هدية.
    الإقرار بيتسجل على السيرفر (player_gift_acks) مش على الجهاز، فالتحديث أو
    فتح التطبيق من موبايل تاني مش بيرجّعها. اللاعب اللي مش ليه هدية مش بيشوف حاجة. */
-import * as SHIM from './plh-shim.js?v=2026.12.25.608';
+import * as SHIM from './plh-shim.js?v=2026.12.25.609';
 (function () {
   var shown = false;
   function toast(m, err) {

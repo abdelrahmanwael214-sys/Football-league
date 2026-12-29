@@ -1,7 +1,7 @@
 {
-  "version": "2026.12.25.609",
-  "build": "2026.12.25.609",
-  "note": "Build 609: per-match deadline, 35-minute ready marks, and a withdrawal proposal that waits for the admin.",
-  "built": "2026-12-29T18:30:00Z",
-  "at": "2026-12-29T18:30:00Z"
+  "version": "2026.12.25.610",
+  "build": "2026.12.25.610",
+  "note": "Build 610: the deadline and the withdrawal proposal now save to the match, not to a nested data.data key.",
+  "built": "2026-12-29T18:48:00Z",
+  "at": "2026-12-29T18:48:00Z"
 }

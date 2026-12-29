@@ -5,7 +5,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.25.618">
+    <meta name="plh-build" content="2026.12.25.619">
 <script>
 /* الوضع محفوظ على الجهاز وبيتطبّق قبل أول رسم — مفيش وميض أبيض بعد اختياره */
 (function(){try{var t=localStorage.getItem("plh_theme");if(t!=="dark"&&t!=="light")t="light";document.documentElement.setAttribute("data-theme",t);if(t==="dark")document.documentElement.classList.add("plh-dark");}catch(e){}})();
@@ -4853,8 +4853,8 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
     <script type="module">
         import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js';
         import { getAuth, signInWithCustomToken, signOut } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js';
-        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.618';
-        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.618';
+        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.619';
+        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.619';
         try { window.__PLH_MODULE_OK = true; } catch (e) {}
         /* v478: التعريفات دي بتتقرا من رسم ممكن يحصل أثناء تحميل الموديول نفسه (المراقب بيرسم أول
            قراءة فوراً)، وكانت معرّفة تحت، فكانت بترمي «Cannot access X before initialization»
@@ -5082,7 +5082,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.25.618";
+        const PLH_APP_VERSION = "2026.12.25.619";
 
         /* ===== صور اللاعب والمدرب =====
            الصورة بتتحفظ في مستند اللاعب نفسه (avatar) بحجم صغير جداً، وصورة المدرب
@@ -21597,6 +21597,8 @@ async function mkApplyValuation(playerId, name, reason) {
     if (!S.prices[id]) { try { await mkEnsurePlayer(pl); } catch (e) {} }
     if (!S.prices[id]) return { ok: false, why: "no_price" };
     const st = S.prices[id];
+    /* v619: سعر مثبّت يدوي من المدير — التقييم التلقائي ما بيلمسوش */
+    if (st.priceLock && Number(st.priceLock.price) > 0) return { ok: true, skipped: "locked", before: Number(st.price) || 0, after: Number(st.price) || 0 };
     const before = Number(st.price) || 0;
     st.valuation = v.value;
     st.valuationAt = Date.now();
@@ -23830,7 +23832,7 @@ function mkCard(pl) {
     return `<div class="mk-card">
         <div class="mk-ava">${mkEsc((pl.name || "?").trim().charAt(0))}</div>
         <div class="mk-card-mid">
-            <div class="mk-card-name">${mkEsc(pl.name)}</div>
+            <div class="mk-card-name">${mkEsc(mkNameOf(pl))}</div>
             <div class="mk-card-sub">القيمة السوقية ${mkMoney(st.price)} • ${state.ok ? "متاح" : mkEsc(state.txt)}</div>
             <div class="mk-card-val" style="font-size:10.5px;font-weight:800;color:#64748b;margin-top:2px;">تقييم من الإحصائيات: ${mkEsc(String((plhValuationOf(pl.name) || {}).value || 0))} نقطة</div>
             <button class="mk-openbtn" type="button" onclick="mkOpenPlayer('${mkEsc(pl.id)}')">ادخل على اللاعب</button>
@@ -24065,9 +24067,9 @@ function mkPortfolioHTML() {
         const pctv = Number(h.cost) > 0 ? (pl2 / Number(h.cost)) * 100 : 0;
         const up = pl2 >= 0;
         return `<div class="mk-card">
-            <div class="mk-ava">${mkEsc(((pl && pl.name) || "?").charAt(0))}</div>
+            <div class="mk-ava">${mkEsc((mkNameOf(pl) || "?").charAt(0))}</div>
             <div class="mk-card-mid">
-                <div class="mk-card-name">${mkEsc((pl && pl.name) || h.playerId)}</div>
+                <div class="mk-card-name">${mkEsc(mkNameOf(pl) || h.playerId)}</div>
                 <div class="mk-card-sub">${h.pct}% • اشتريت بـ ${mkMoney(avg)}/نسبة • قيمتهم ${mkMoney(val)}</div>
                 <button class="mk-openbtn" type="button" onclick="mkOpenPlayer('${mkEsc(h.playerId)}')">ادخل على اللاعب</button>
                 <button class="mk-mini" type="button" style="margin-top:6px" onclick="mkInstantExitUI('${mkEsc(h.playerId)}','${h.pct}')">خروج فوري (خصم ${Math.round(mkExitDiscount() * 100)}%)</button>
@@ -24154,7 +24156,7 @@ function mkPlayerHTML() {
     return `<div class="mk-wrap">
         <div class="mk-phead">
             <button class="mk-back" type="button" onclick="mkBack()">‹ السوق</button>
-            <div class="mk-pname">${mkEsc(pl.name)}</div>
+            <div class="mk-pname">${mkEsc(mkNameOf(pl))}</div>
             <div class="mk-pill ${state.ok ? "on" : "off"}">${state.ok ? "● السوق مفتوح" : "⏸️ " + mkEsc(state.txt)}</div>
         </div>
         <div class="mk-pricebox">
@@ -24172,7 +24174,7 @@ function mkPlayerHTML() {
             <div class="mk-pos-row"><span>السعر الحالي</span><b>${mkMoney(st.price)}</b></div>
             <div class="mk-pos-row"><span>قيمة حصتك</span><b>${mkMoney(val)}</b></div>
             <div class="mk-pos-row"><span>الربح/الخسارة</span><b class="${profit >= 0 ? "up" : "down"}">${profit >= 0 ? "+" : ""}${mkMoney(profit)} (${profitPct.toFixed(2)}%)</b></div>`
-            : `<div class="mk-pos-row"><span>لسه مامعاكش حصة في ${mkEsc(pl.name)}</span><b>—</b></div>`}
+            : `<div class="mk-pos-row"><span>لسه مامعاكش حصة في ${mkEsc(mkNameOf(pl))}</span><b>—</b></div>`}
         </div>
         ${mine ? `<div class="mk-own">
             <div class="mk-own-h">حصصك معروضة في السوق</div>
@@ -24255,7 +24257,7 @@ function mkOpenBuy() {
     const box = document.getElementById("mkSheet");
     if (!box || !pl) return;
     box.innerHTML = mkSheetHTML(`
-        <div class="mk-sheet-h">شراء حصة في ${mkEsc(pl.name)}</div>
+        <div class="mk-sheet-h">شراء حصة في ${mkEsc(mkNameOf(pl))}</div>
         <div class="mk-sheet-sub">السعر ${mkMoney(st.price)} • معاك ${held}% • تقدر تشتري لحد ${room}%</div>
         <label class="mk-lbl">النسبة %</label>
         <input id="mkBuyPct" class="mk-input" type="number" min="0.1" max="${room}" step="0.1" value="10" oninput="mkBuyPreview()">
@@ -24289,7 +24291,7 @@ function mkOpenSell() {
     const box = document.getElementById("mkSheet");
     if (!box || !pl) return;
     box.innerHTML = mkSheetHTML(`
-        <div class="mk-sheet-h">بيع حصة من ${mkEsc(pl.name)}</div>
+        <div class="mk-sheet-h">بيع حصة من ${mkEsc(mkNameOf(pl))}</div>
         <div class="mk-sheet-sub">معاك ${held}% • السعر ${mkMoney(st.price)} • عمولة ${mkFeePartsPct().fee}% (${mkFeePartsPct().player}% للاعب و${mkFeePartsPct().burned}% بيتحرق)</div>
         <label class="mk-lbl">النسبة %</label>
         <input id="mkSellPct" class="mk-input" type="number" min="0.1" max="${held}" step="0.1" value="${Math.min(held, 10)}" oninput="mkSellPreview()">
@@ -26507,6 +26509,9 @@ const plhValuationOf = (M && M.valuationOf) ? M.valuationOf : function (name) { 
 const PLH_VAL = (M && M.VAL) ? M.VAL : { base: 60, goal: 6, win: 8, draw: 2, loss: -2, gd: 1, trophy: 30, floor: 10, ceil: 700, version: "val-v2", priceFloor: 40, priceCap: 230, priceTop: 225, curve: 82 };
 
 function mkAdminBox() { return document.getElementById("mkAdminBox"); }
+/* v619: اسم السوق — المدير يقدر يغيّر الاسم اللي بيظهر في السوق من غير ما يلمس الاسم الحقيقي */
+function mkNameOf(p) { try { return (p && (p.marketName || p.name)) || ""; } catch (e) { return ""; } }
+window.mkNameOf = mkNameOf;
 
 /* لوحة السوق لازم ترسم حاجة دايمًا: لو أي جزء رمى استثناء، بنرسم نسخة مبسطة بدل شاشة فاضية */
 function mkAdminRender() {
@@ -26663,7 +26668,7 @@ function mkAdminRenderInner() {
                 ${(AB.players || []).slice().sort((a, b) => (plhValuationOf(b.name).value) - (plhValuationOf(a.name).value)).map(pl => {
                     const v = plhValuationOf(pl.name), s = v.stats, cur = Number((S.prices[pl.id] || {}).price || 0);
                     return `<tr style="border-top:1px solid rgba(148,163,184,.18);">
-                        <td style="padding:5px 4px;font-weight:800;">${esc2(pl.name)}</td>
+                        <td style="padding:5px 4px;font-weight:800;">${esc2(mkNameOf(pl))}</td>
                         <td style="text-align:center;">${s.p}</td><td style="text-align:center;">${s.w}</td><td style="text-align:center;">${s.d}</td><td style="text-align:center;">${s.l}</td>
                         <td style="text-align:center;">${s.gf}</td><td style="text-align:center;">${s.gd}</td><td style="text-align:center;">${s.t}</td>
                         <td style="text-align:center;font-weight:900;color:#fcd34d;">${v.value}</td>
@@ -26681,11 +26686,19 @@ function mkAdminRenderInner() {
                 const l = S.listings[pl.id] || {};
                 const holders = (S.holdings || []).filter(h => h.playerId === pl.id && Number(h.pct) > 0);
                 return `<div class="mk-admin-item">
-                    <div class="mk-admin-name">${esc2(pl.name)} <span class="mk-admin-state">${l.paused ? "موقوف" : "متاح"}</span></div>
-                    <div class="mk-admin-actions">
-                        <input id="mkPrice_${esc2(pl.id)}" class="mk-input" style="width:88px;padding:7px;margin:0;font-size:13px;" type="number" min="10" max="700" value="${Number(st.price) || 0}">
-                        <button class="mk-mini" type="button" onclick="mkAdminSetPrice('${esc2(pl.id)}')">تعيين السعر</button>
-                        <button class="mk-mini" type="button" onclick="mkAdminResetPrice('${esc2(pl.id)}')">سعر الأساس</button>
+                    <div class="mk-admin-name">${esc2(mkNameOf(pl))}${pl.marketName ? ` <span class="mk-admin-state">اسم سوق</span>` : ""} <span class="mk-admin-state">${l.paused ? "موقوف" : "متاح"}</span>${st.priceLock && Number(st.priceLock.price) > 0 ? ` <span class="mk-admin-state" style="background:#065f46;border-color:#10b981;color:#d1fae5;">🔒 سعر مثبّت ${mkMoney(Number(st.priceLock.price))}</span>` : ""}</div>
+                    <div class="mk-admin-actions" style="flex-wrap:wrap;">
+                        <label class="mk-lbl" style="margin:0;font-size:11px;">السعر
+                            <input id="mkEditPrice_${esc2(pl.id)}" class="mk-input" style="width:86px;padding:6px;margin:0;font-size:13px;" type="number" min="10" max="700" value="${Number(st.price) || 0}">
+                        </label>
+                        <label class="mk-lbl" style="margin:0;font-size:11px;">اسم السوق
+                            <input id="mkEditName_${esc2(pl.id)}" class="mk-input" style="width:130px;padding:6px;margin:0;font-size:13px;" type="text" maxlength="40" value="${esc2(pl.marketName || "")}" placeholder="${esc2(pl.name)}">
+                        </label>
+                        <label class="mk-lbl" style="margin:0;font-size:11px;">نسبة المعروض %
+                            <input id="mkEditPct_${esc2(pl.id)}" class="mk-input" style="width:76px;padding:6px;margin:0;font-size:13px;" type="number" min="0" max="100" value="${Number(l.pct) || 0}">
+                        </label>
+                        <button class="mk-mini" type="button" style="background:#065f46;border-color:#10b981;color:#d1fae5;" onclick="mkAdminEditSave('${esc2(pl.id)}')">حفظ التعديل</button>
+                        <button class="mk-mini" type="button" onclick="mkAdminResetPrice('${esc2(pl.id)}')">${st.priceLock && Number(st.priceLock.price) > 0 ? "فك التثبيت" : "سعر الأساس"}</button>
                         <button class="mk-mini" type="button" onclick="mkAdminPause('${esc2(pl.id)}')">${l.paused ? "افتح" : "وقّف"}</button>
                     </div>
                     <div class="mk-admin-holders">${holders.length
@@ -26760,6 +26773,49 @@ async function mkAdminResetWeights() {
     } catch (e) { AB.showToast("ماحفظتش — جرّب تاني", true); }
     mkAdminRender();
 }
+/* v619: تعديل كامل لصف السوق — سعر (تثبيت يدوي)، اسم سوق، نسبة معروض. كل تغيير بيتسجل. */
+async function mkAdminEditSave(id) {
+    if (!AB.isAdmin()) return AB.showToast("للمدير بس", true);
+    const pl = (AB.players || []).find(p => p && p.id === id); if (!pl) return AB.showToast("اللاعب مش موجود", true);
+    const st = S.prices[id] || {};
+    const l = S.listings[id] || {};
+    const priceEl = document.getElementById("mkEditPrice_" + id);
+    const nameEl = document.getElementById("mkEditName_" + id);
+    const pctEl = document.getElementById("mkEditPct_" + id);
+    const beforePrice = Number(st.price) || 0;
+    const beforeName = String(pl.marketName || "");
+    const beforePct = Number(l.pct) || 0;
+    const price = Number((priceEl || {}).value);
+    const name = String((nameEl || {}).value || "").trim();
+    const pct = Number((pctEl || {}).value);
+    const changes = [];
+    try {
+        if (isFinite(price) && price >= 10 && price <= 700 && Math.abs(price - beforePrice) >= 0.01) {
+            await M.setPrice(id, price, { admin: true });
+            await AB.setDoc(AB.doc(AB.db, "market_prices", id), { priceLock: { price: Number(price), at: Date.now(), by: (AB.user && AB.user.id) || "" } }, { merge: true });
+            changes.push({ field: "price", from: beforePrice, to: Number(price) });
+        }
+        if (name !== beforeName) {
+            await AB.updateDoc(AB.doc(AB.db, "players", id), { marketName: name });
+            pl.marketName = name;
+            changes.push({ field: "name", from: beforeName || pl.name, to: name || pl.name });
+        }
+        if (isFinite(pct) && pct >= 0 && pct <= 100 && Math.abs(pct - beforePct) >= 0.01) {
+            await AB.setDoc(AB.doc(AB.db, "market_listings", id), { playerId: id, pct: Number(pct), updatedAt: AB.serverTimestamp() }, { merge: true });
+            S.listings[id] = Object.assign({}, l, { playerId: id, pct: Number(pct) });
+            changes.push({ field: "listed_pct", from: beforePct, to: Number(pct) });
+        }
+    } catch (e) { console.warn("market edit", e); return AB.showToast("التعديل ماحصلش — جرّب تاني", true); }
+    if (!changes.length) return AB.showToast("مفيش تغيير");
+    try {
+        await window.plhAdminRpc("plh_market_edit_log", { p_player: id, p_changes: changes });
+    } catch (e) { console.warn("market edit log", e); }
+    AB.showToast(`اتحفظ: ${changes.map(c => c.field).join(" + ")}`);
+    try { mkAdminRender(); } catch (e) {}
+    try { mkRender(); } catch (e) {}
+}
+window.mkAdminEditSave = mkAdminEditSave;
+
 async function mkAdminSetPrice(id) {
     const v = Number((document.getElementById("mkPrice_" + id) || {}).value) || 0;
     if (v < 10 || v > 700) return AB.showToast("السعر من 10 لـ 700", true);
@@ -26770,8 +26826,13 @@ async function mkAdminSetPrice(id) {
 async function mkAdminResetPrice(id) {
     const pl = (AB.players || []).find(p => p && p.id === id);
     if (!pl) return;
-    await M.setPrice(id, M.base(pl), { admin: true });
-    AB.showToast("رجع لسعر الأساس");
+    const before = Number((S.prices[id] || {}).price) || 0;
+    const base = M.base(pl);
+    await M.setPrice(id, base, { admin: true });
+    /* v619: «سعر الأساس» بيفك تثبيت السعر كمان، وإلا التقييم التلقائي يفضل واقف */
+    try { await AB.setDoc(AB.doc(AB.db, "market_prices", id), { priceLock: null }, { merge: true }); } catch (e) {}
+    try { await window.plhAdminRpc("plh_market_edit_log", { p_player: id, p_changes: [{ field: "price_unlock", from: before, to: base }] }); } catch (e) {}
+    AB.showToast("رجع لسعر الأساس والتثبيت اتفك");
     mkAdminRender();
 }
 async function mkAdminPause(id) { await M.setListing(id, { paused: !((S.listings[id] || {}).paused) }); mkAdminRender(); }
@@ -33061,7 +33122,7 @@ html[data-theme="dark"] [style*="background: #fcd34d"]{background:#243146!import
 <script type="module">
 /* v590: «بلّغ عن مشكلة» — اللاعب يبعت نص أو صورة، والتقرير بيتحفظ في قاعدة البيانات
    للإدارة بس. مفيش أي قايمة بلاغات في التطبيق، ومفيش أي مسار بيقرا الجدول من الواجهة. */
-import * as SHIM from './plh-shim.js?v=2026.12.25.618';
+import * as SHIM from './plh-shim.js?v=2026.12.25.619';
 (function () {
   var MAXDIM = 1100, QUALITY = 0.72;
   function toast(m, err) {
@@ -33288,7 +33349,7 @@ import * as SHIM from './plh-shim.js?v=2026.12.25.618';
 /* v597: هدية من الإدارة — بوب أب في نص الشاشة مرة واحدة بس لكل لاعب لكل هدية.
    الإقرار بيتسجل على السيرفر (player_gift_acks) مش على الجهاز، فالتحديث أو
    فتح التطبيق من موبايل تاني مش بيرجّعها. اللاعب اللي مش ليه هدية مش بيشوف حاجة. */
-import * as SHIM from './plh-shim.js?v=2026.12.25.618';
+import * as SHIM from './plh-shim.js?v=2026.12.25.619';
 (function () {
   var shown = false;
   function toast(m, err) {

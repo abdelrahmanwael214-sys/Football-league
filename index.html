@@ -5,7 +5,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.25.623">
+    <meta name="plh-build" content="2026.12.25.624">
 <script>
 /* الوضع محفوظ على الجهاز وبيتطبّق قبل أول رسم — مفيش وميض أبيض بعد اختياره */
 (function(){try{var t=localStorage.getItem("plh_theme");if(t!=="dark"&&t!=="light")t="light";document.documentElement.setAttribute("data-theme",t);if(t==="dark")document.documentElement.classList.add("plh-dark");}catch(e){}})();
@@ -3656,7 +3656,11 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
                             <button id="randomDrawBtn" class="btn btn-purple btn-sm" type="button"><i data-lucide="shuffle" style="width:14px;height:14px;"></i>قرعة عشوائية</button>
                         </div>
                         <button id="editCompOpenBtn" class="btn btn-cyan btn-full btn-sm" type="button" style="margin-bottom:8px;">✏️ تعديل اسم/نوع/موسم المسابقة</button>
-                        <button id="nextRoundBtn" class="btn btn-emerald btn-full btn-sm" type="button" style="margin-bottom:11px;">⚡ توليد الدور التالي بالمتأهلين (خروج المغلوب)</button>
+                        <button id="nextRoundBtn" class="btn btn-emerald btn-full btn-sm" type="button" style="margin-bottom:8px;">⚡ توليد الدور التالي بالمتأهلين (خروج المغلوب)</button>
+                        <div style="display:grid;grid-template-columns:1fr auto;gap:8px;margin-bottom:11px;">
+                            <select id="addNextSel"></select>
+                            <button id="addNextBtn" class="btn btn-emerald btn-sm" type="button" style="white-space:nowrap;">➕ ضم لاعب للدور الجاي</button>
+                        </div>
                         <div id="adminBracketBox" style="margin-bottom:11px;"></div>
                         <div class="field"><label>إضافة عضو يدوياً</label><select id="addPartSel"></select></div>
                         <div id="partGroupWrap" class="field hidden"><label>المجموعة</label><select id="partGroupSel"><option value="A">A</option><option value="B">B</option><option value="C">C</option><option value="D">D</option></select></div>
@@ -4853,8 +4857,8 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
     <script type="module">
         import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js';
         import { getAuth, signInWithCustomToken, signOut } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js';
-        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.623';
-        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.623';
+        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.624';
+        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.624';
         try { window.__PLH_MODULE_OK = true; } catch (e) {}
         /* v478: التعريفات دي بتتقرا من رسم ممكن يحصل أثناء تحميل الموديول نفسه (المراقب بيرسم أول
            قراءة فوراً)، وكانت معرّفة تحت، فكانت بترمي «Cannot access X before initialization»
@@ -5082,7 +5086,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.25.623";
+        const PLH_APP_VERSION = "2026.12.25.624";
 
         /* ===== صور اللاعب والمدرب =====
            الصورة بتتحفظ في مستند اللاعب نفسه (avatar) بحجم صغير جداً، وصورة المدرب
@@ -14893,7 +14897,7 @@ window.renderRRAdmin = renderRRAdmin;
             __plhPSig = _sig;
             const pOpts = `<option value="">اختر عضواً...</option>` + playersCache.map(p => `<option value="${p.id}">${esc(p.name)} (${p.points || 0} نقطة)</option>`).join("");
             const prevSquad = $("adminSquadPlayerSel").value, prevPts = $("ptsPlayerSel").value;
-            ["ptsPlayerSel","adminPinPlayerSel","addPartSel","adminSquadPlayerSel","fHomeSel","fAwaySel","mutePlayerSel"].forEach(id => { if ($(id)) $(id).innerHTML = pOpts; });
+            ["ptsPlayerSel","adminPinPlayerSel","addPartSel","addNextSel","adminSquadPlayerSel","fHomeSel","fAwaySel","mutePlayerSel"].forEach(id => { if ($(id)) $(id).innerHTML = pOpts; });
             try {
                 const pinSel = $("adminPinPlayerSel");
                 if (pinSel) {
@@ -15437,6 +15441,42 @@ window.renderRRAdmin = renderRRAdmin;
             }
             await announce("match", `⚡ انطلاق ${nextRoundName} (${comp.name})`, `المتأهلون: ${winners.join(" - ")}`);
             showToast(`تم توليد ${nextRoundName} تلقائياً!`); switchSec("standingsSec");
+        };
+
+        /* v624: ضم لاعب للدور الجاي — بيكمّل العدد الفردي بدل ما التطبيق يعمل دوري مصغّر.
+           نفس مسار التوليد، والكارت والقرعة بيمشوا في نفس القناة، والإشعارات بتتولد من قاعدة البيانات. */
+        if ($("addNextBtn")) $("addNextBtn").onclick = async () => {
+            if (!isAdminUser()) return;
+            const comp = adminSelectedComp();
+            if (!comp || comp.type === "league") return showToast("هذه الميزة لبطولات خروج المغلوب فقط!", true);
+            const koMatches = matchesCache.filter(m => m.compId === comp.id && plhMatchAlive(m) && (comp.type === "knockout" || m.stage === "knockout"));
+            if (!koMatches.length) return showToast("لا توجد مباريات خروج مغلوب حالية!", true);
+            const ties = buildKnockoutTies(koMatches);
+            const rounds = [...new Set(ties.map(t => t.round))].sort((a, b) => roundSortWeight(a) - roundSortWeight(b));
+            const latestTies = ties.filter(t => t.round === rounds[rounds.length - 1]);
+            if (latestTies.some(t => !t.winner)) return showToast("أكمل جميع مواجهات الدور الحالي وحدد الفائز أولاً!", true);
+            const winners = latestTies.map(t => t.winner).filter(Boolean);
+            const pid = (($("addNextSel") || {}).value || "");
+            const pl = playersCache.find(p => p && p.id === pid);
+            if (!pl) return showToast("اختار اللاعب اللي عايز تضمه", true);
+            const nm = String(pl.name || pid);
+            if (winners.some(w => String(w) === nm)) return showToast("اللاعب ده متأهل بالفعل", true);
+            const entrants = winners.concat([nm]);
+            if (entrants.length < 2) return showToast("محتاج متأهلين على الأقل", true);
+            if (entrants.length % 2 !== 0) return showToast("العدد هيبقى فردي (" + entrants.length + ") — ضم لاعب واحد بس", true);
+            const nextRoundName = entrants.length === 2 ? "النهائي" : entrants.length <= 4 ? "نصف النهائي" : entrants.length <= 8 ? "ربع النهائي" : "الدور التالي";
+            if (!(await plhConfirmDlg("ضم لاعب للدور الجاي",
+                `المتأهلون: <b>${winners.map(w => esc(w)).join(" • ")}</b><br>هيتضم <b>${esc(nm)}</b> ويكتمل العدد ${entrants.length}.<br>هيتم توليد <b>${nextRoundName}</b> بـ${entrants.length / 2} مواجهة.`,
+                `ولّد ${nextRoundName}`))) return;
+            const pool = entrants.slice().sort(() => Math.random() - 0.5);
+            const legs = nextRoundName === "النهائي" ? 1 : Number(comp.legs || 1);
+            for (let i = 0; i + 1 < pool.length; i += 2) {
+                await addDoc(collection(db, "comp_matches"), { compId: comp.id, stage: "knockout", groupName: "", roundName: nextRoundName, leg: legs === 2 ? 1 : 0, homeName: pool[i], awayName: pool[i+1], isPeak: nextRoundName === "النهائي", status: "scheduled", createdAt: serverTimestamp() });
+                if (legs === 2) await addDoc(collection(db, "comp_matches"), { compId: comp.id, stage: "knockout", groupName: "", roundName: nextRoundName, leg: 2, homeName: pool[i+1], awayName: pool[i], isPeak: false, status: "scheduled", createdAt: serverTimestamp() });
+            }
+            await announce("match", `⚡ انطلاق ${nextRoundName} (${comp.name})`, `المتأهلون: ${pool.join(" - ")}`);
+            showToast(`تم توليد ${nextRoundName} — ${nm} اتضم للدور`);
+            switchSec("standingsSec");
         };
 
         if ($("rrCompSel")) $("rrCompSel").onchange = () => {
@@ -33278,7 +33318,7 @@ html[data-theme="dark"] [style*="background: #fcd34d"]{background:#243146!import
 <script type="module">
 /* v590: «بلّغ عن مشكلة» — اللاعب يبعت نص أو صورة، والتقرير بيتحفظ في قاعدة البيانات
    للإدارة بس. مفيش أي قايمة بلاغات في التطبيق، ومفيش أي مسار بيقرا الجدول من الواجهة. */
-import * as SHIM from './plh-shim.js?v=2026.12.25.623';
+import * as SHIM from './plh-shim.js?v=2026.12.25.624';
 (function () {
   var MAXDIM = 1100, QUALITY = 0.72;
   function toast(m, err) {
@@ -33505,7 +33545,7 @@ import * as SHIM from './plh-shim.js?v=2026.12.25.623';
 /* v597: هدية من الإدارة — بوب أب في نص الشاشة مرة واحدة بس لكل لاعب لكل هدية.
    الإقرار بيتسجل على السيرفر (player_gift_acks) مش على الجهاز، فالتحديث أو
    فتح التطبيق من موبايل تاني مش بيرجّعها. اللاعب اللي مش ليه هدية مش بيشوف حاجة. */
-import * as SHIM from './plh-shim.js?v=2026.12.25.623';
+import * as SHIM from './plh-shim.js?v=2026.12.25.624';
 (function () {
   var shown = false;
   function toast(m, err) {

@@ -5,7 +5,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.25.603">
+    <meta name="plh-build" content="2026.12.25.604">
 <script>
 /* الوضع محفوظ على الجهاز وبيتطبّق قبل أول رسم — مفيش وميض أبيض بعد اختياره */
 (function(){try{var t=localStorage.getItem("plh_theme");if(t!=="dark"&&t!=="light")t="light";document.documentElement.setAttribute("data-theme",t);if(t==="dark")document.documentElement.classList.add("plh-dark");}catch(e){}})();
@@ -4852,8 +4852,8 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
     <script type="module">
         import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js';
         import { getAuth, signInWithCustomToken, signOut } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js';
-        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.603';
-        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.603';
+        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.604';
+        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.604';
         try { window.__PLH_MODULE_OK = true; } catch (e) {}
         /* v478: التعريفات دي بتتقرا من رسم ممكن يحصل أثناء تحميل الموديول نفسه (المراقب بيرسم أول
            قراءة فوراً)، وكانت معرّفة تحت، فكانت بترمي «Cannot access X before initialization»
@@ -5081,7 +5081,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.25.603";
+        const PLH_APP_VERSION = "2026.12.25.604";
 
         /* ===== صور اللاعب والمدرب =====
            الصورة بتتحفظ في مستند اللاعب نفسه (avatar) بحجم صغير جداً، وصورة المدرب
@@ -22616,6 +22616,19 @@ async function mkRequestBuyback(playerId, investorId, pctWanted) {
     const bal = await mkVerifyPoints(me.id);
     if (!bal.ok) return B.showToast("مش قادرين نتأكد من رصيدك دلوقتي — الطلب مش هيتبعت", true);
     if (bal.points < q.gross) return B.showToast(`رصيدك ${money(bal.points)} مش كفاية (المطلوب ${money(q.gross)})`, true);
+    /* v604: شاشة تأكيد قبل الإرسال — «رجوع» ظاهر، وزر رجوع الموبايل بيقفلها ويرجع خطوة */
+    const goGo = await mkConfirmBox(`
+        <div style="padding:4px 14px 16px">
+            <div class="mk-card-name" style="font-size:15.5px;margin-bottom:8px;">أنت عايز تشتري رجوع ${pct}% من أسهمك من ${mkEsc(h.investorName || investorId)}</div>
+            <div class="mk-card-sub">السعر ${mkMoney(st.price)} نقطة للنسبة = هتدفع <b>${mkMoney(q.gross)}</b> نقطة</div>
+            <div class="mk-card-sub">الطلب بيروح للمستثمر — مفيش نقاط بتتحرك غير لما يوافق.</div>
+            <div style="display:flex;gap:8px;margin-top:14px;">
+                <button class="mk-btn mk-btn-gold" type="button" style="flex:1" onclick="window.__plhMkConfirm(true)">ابعت الطلب</button>
+                <button class="mk-btn mk-btn-ghost" type="button" style="flex:1" onclick="window.__plhMkConfirm(false)">رجوع</button>
+            </div>
+        </div>`);
+    if (!goGo) return;
+
     const row = {
         type: "buyback", playerId, playerName: pl.name,
         investorId, investorName: h.investorName || "", pct, price: st.price,
@@ -23452,7 +23465,8 @@ function mkPendingHTML() {
     /* 1) طلبات استثمار بعتها ومستنية المدير */
     (S.requests || []).filter(r => r && r.status === "pending" && r.type !== "buyback" && mine(r.investorId)).forEach(r => {
         const pd = r.playerDecision === "approved" ? " • اللاعب وافق" : r.playerDecision === "refused" ? " • اللاعب رفض (قرار المدير هو النافذ)" : "";
-        rows.push({ k: "req", id: r.id, title: `أنت عايز تشتري ${r.pct}% من أسهم ${r.playerName || r.playerId}`, sub: `بـ ${mkMoney(r.price)} نقطة للنسبة = ${mkMoney(r.cost)} نقطة • لو المدير وافق، هيتخصم منك ويزيد عندك`, state: `مستني موافقة المدير${pd}` });
+        rows.push({ k: "req", id: r.id, title: `أنت عايز تشتري ${r.pct}% من أسهم ${r.playerName || r.playerId}`, sub: `بـ ${mkMoney(r.price)} نقطة للنسبة = ${mkMoney(r.cost)} نقطة • لو المدير وافق، هيتخصم منك ويزيد عندك`, state: `مستني موافقة المدير${pd}`,
+            action: `<button class="mk-mini" type="button" style="background:#7f1d1d;border-color:#ef4444;color:#fee2e2;" onclick="mkCancelRequest('${mkEsc(r.id)}')">إلغاء الطلب</button>` });
     });
     /* 2) عروض البيع المفتوحة بتاعته */
     (S.orders || []).filter(o => o && o.status === "open" && mine(o.investorId)).forEach(o => {
@@ -23465,7 +23479,8 @@ function mkPendingHTML() {
     });
     /* 3) طلبات شراء حصته اللي هو بعتها لمستثمر */
     (S.requests || []).filter(r => r && r.type === "buyback" && r.status === "pending" && mine(r.playerId)).forEach(r => {
-        rows.push({ k: "bb-out", id: r.id, title: `أنت عايز تشتري رجوع ${r.pct}% من أسهمك من ${r.investorName || r.investorId}`, sub: `بـ ${mkMoney(r.price)} نقطة للنسبة = هتدفع ${mkMoney(r.gross)} نقطة`, state: "مستني رد المستثمر" });
+        rows.push({ k: "bb-out", id: r.id, title: `أنت عايز تشتري رجوع ${r.pct}% من أسهمك من ${r.investorName || r.investorId}`, sub: `بـ ${mkMoney(r.price)} نقطة للنسبة = هتدفع ${mkMoney(r.gross)} نقطة`, state: "مستني رد المستثمر",
+            action: `<button class="mk-mini" type="button" style="background:#7f1d1d;border-color:#ef4444;color:#fee2e2;" onclick="mkCancelRequest('${mkEsc(r.id)}')">إلغاء الطلب</button>` });
     });
     /* 4) طلبات شراء حصة جاية عليه كمستثمر */
     (S.requests || []).filter(r => r && r.type === "buyback" && r.status === "pending" && mine(r.investorId)).forEach(r => {
@@ -24058,6 +24073,61 @@ async function mkDoSell(pct) {
     await mkCreateSell(S.playerId, pct, { confirmed: true });
 }
 /* إلغاء عرضي أنا */
+/* ===== v604: إلغاء طلب معلّق من صاحبه — إلغاء حقيقي في قاعدة البيانات، مش إخفاء للصف ===== */
+function mkConfirmBox(html) {
+    return new Promise((resolve) => {
+        let done = false;
+        const finish = (v) => { if (done) return; done = true; try { window.__plhMkConfirm = null; } catch (e) {} resolve(!!v); };
+        try { mkDialog(html); } catch (e) { return finish(false); }
+        window.__plhMkConfirm = (v) => { try { mkDialogClose(); } catch (e) {} finish(v); };
+        /* أي طريق تاني يقفل الشاشة (✕، رجوع في الهيدر، زر الموبايل، الضغط على الخلفية) = رجوع */
+        const mo = new MutationObserver(() => {
+            if (!document.querySelector(".mk-dlg-bg")) { try { mo.disconnect(); } catch (e) {} finish(false); }
+        });
+        try { mo.observe(document.body, { childList: true, subtree: true }); } catch (e) {}
+    });
+}
+window.mkConfirmBox = mkConfirmBox;
+
+async function mkCancelRequest(reqId) {
+    const me = B.user;
+    if (!me) return B.showToast("سجّل دخول الأول", true);
+    const req = (S.requests || []).find(x => x.id === reqId);
+    if (!req) return B.showToast("الطلب مش موجود", true);
+    if (req.status !== "pending") return B.showToast("الطلب مش معلّق خلاص — حد رد عليه", true);
+    /* مين يقدر يلغي: صاحب الطلب بس — المستثمر بيلغي طلبه، واللاعب بيلغي طلب شرا الرجوع بتاعه */
+    const asInvestor = B.normId(req.investorId) === B.normId(me.id);
+    const asPlayer = B.normId(req.playerId) === B.normId(me.id);
+    const allowed = (req.type === "buyback") ? asPlayer : asInvestor;
+    if (!allowed) return B.showToast(req.type === "buyback" ? "الطلب ده جاي عليك — ردّ عليه بدل ما تلغيه" : "ده مش طلبك", true);
+
+    const otherId = (req.type === "buyback") ? req.investorId : req.playerId;
+    const otherName = (req.type === "buyback") ? (req.investorName || req.investorId) : (req.playerName || req.playerId);
+    const what = (req.type === "buyback")
+        ? `طلب شرا رجوع ${req.pct}% من أسهمك من ${otherName}`
+        : `طلب شرا ${req.pct}% من أسهم ${otherName}`;
+
+    let go = true;
+    try { if (typeof window.plhAsk === "function") go = await window.plhAsk(`تلغي ${what}؟\nالطلب هيتشال من عند الطرف التاني على طول، ومفيش أي نقاط بتتحرك.`); } catch (e) { go = true; }
+    if (!go) return;
+
+    try {
+        await mkWithTimeout(setDoc(doc(db, "market_requests", reqId), {
+            status: "cancelled", cancelledAt: Date.now(), cancelledBy: me.id, cancelledByRole: "requester"
+        }, { merge: true }), 20000, "الإلغاء");
+        req.status = "cancelled";
+        S.requests = (S.requests || []).map(x => (x && x.id === reqId) ? Object.assign({}, x, { status: "cancelled" }) : x);
+        B.showToast("الطلب اتلغى — اتشال من عند الطرف التاني");
+        try { B.notifyPrivate("market", "🚫 طلب اتلغى", `${me.name} لغى ${what} — مفيش حاجة هتتنفذ ومفيش نقاط بتتحرك.`, otherId); } catch (e) {}
+    } catch (e) {
+        console.warn("cancel request", e);
+        B.showToast("الإلغاء ماحصلش — جرّب تاني", true);
+    }
+    mkRender();
+    try { if (window.mkAdminRender) window.mkAdminRender(); } catch (e) {}
+}
+window.mkCancelRequest = mkCancelRequest;
+
 async function mkCancelMyOffer(orderId) {
     const me = B.user;
     const o = (S.orders || []).find(x => x.id === orderId);
@@ -32710,7 +32780,7 @@ html[data-theme="dark"] [style*="background: #fcd34d"]{background:#243146!import
 <script type="module">
 /* v590: «بلّغ عن مشكلة» — اللاعب يبعت نص أو صورة، والتقرير بيتحفظ في قاعدة البيانات
    للإدارة بس. مفيش أي قايمة بلاغات في التطبيق، ومفيش أي مسار بيقرا الجدول من الواجهة. */
-import * as SHIM from './plh-shim.js?v=2026.12.25.603';
+import * as SHIM from './plh-shim.js?v=2026.12.25.604';
 (function () {
   var MAXDIM = 1100, QUALITY = 0.72;
   function toast(m, err) {
@@ -32937,7 +33007,7 @@ import * as SHIM from './plh-shim.js?v=2026.12.25.603';
 /* v597: هدية من الإدارة — بوب أب في نص الشاشة مرة واحدة بس لكل لاعب لكل هدية.
    الإقرار بيتسجل على السيرفر (player_gift_acks) مش على الجهاز، فالتحديث أو
    فتح التطبيق من موبايل تاني مش بيرجّعها. اللاعب اللي مش ليه هدية مش بيشوف حاجة. */
-import * as SHIM from './plh-shim.js?v=2026.12.25.603';
+import * as SHIM from './plh-shim.js?v=2026.12.25.604';
 (function () {
   var shown = false;
   function toast(m, err) {

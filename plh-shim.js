@@ -179,8 +179,23 @@ export const serverTimestamp = () => ({ __op: 'serverTimestamp' });
 // ---------------------------------------------------------------------------
 // http
 // ---------------------------------------------------------------------------
+/* v606: التوكن بيتطلب مرة واحدة. قبل كده كل قراءة كانت بتطلب getIdToken من Firebase،
+   وطلبين في نفس اللحظة كانوا بيعملوا refresh مرتين (~360ms لكل واحد) قبل أي كتابة. */
+let __TK = { v: '', at: 0 };
+let __TK_INFLIGHT = null;
 async function token(force) {
-  try { return (await CFG.getToken(!!force)) || ''; } catch (e) { return ''; }
+  const now = Date.now();
+  if (!force && __TK.v && (now - __TK.at) < 45000) return __TK.v;
+  if (__TK_INFLIGHT) return __TK_INFLIGHT;
+  __TK_INFLIGHT = (async () => {
+    try {
+      const v = (await CFG.getToken(!!force)) || '';
+      if (v) __TK = { v, at: Date.now() };
+      return v;
+    } catch (e) { return ''; }
+    finally { __TK_INFLIGHT = null; }
+  })();
+  return __TK_INFLIGHT;
 }
 
 /* v400: نفس القراءة بالظبط اللي بتتطلب في نفس اللحظة بتتنفذ مرة واحدة — كان بيحصل players?select=* مرتين */

@@ -1,7 +1,7 @@
 {
-  "version": "2026.12.25.610",
-  "build": "2026.12.25.610",
-  "note": "Build 610: the deadline and the withdrawal proposal now save to the match, not to a nested data.data key.",
-  "built": "2026-12-29T18:48:00Z",
-  "at": "2026-12-29T18:48:00Z"
+  "version": "2026.12.25.611",
+  "build": "2026.12.25.611",
+  "note": "Build 611: the deadline shows on the card immediately, and a failed write reports an error instead of a success toast.",
+  "built": "2026-12-29T19:03:00Z",
+  "at": "2026-12-29T19:03:00Z"
 }

@@ -1,7 +1,7 @@
 {
-  "version": "2026.12.25.615",
-  "build": "2026.12.25.615",
-  "note": "Build 615: admin readiness panel in the tournament matches screen — both players, deadline, pending withdrawal, and a ready-count line.",
-  "built": "2026-12-29T19:14:00Z",
-  "at": "2026-12-29T19:14:00Z"
+  "version": "2026.12.25.616",
+  "build": "2026.12.25.616",
+  "note": "Build 616: the readiness panel loads its data on entry and repaints when it arrives.",
+  "built": "2026-12-29T19:15:30Z",
+  "at": "2026-12-29T19:15:30Z"
 }

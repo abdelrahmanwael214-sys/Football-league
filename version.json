@@ -1,7 +1,7 @@
 {
-  "version": "2026.12.25.611",
-  "build": "2026.12.25.611",
-  "note": "Build 611: the deadline shows on the card immediately, and a failed write reports an error instead of a success toast.",
-  "built": "2026-12-29T19:03:00Z",
-  "at": "2026-12-29T19:03:00Z"
+  "version": "2026.12.25.612",
+  "build": "2026.12.25.612",
+  "note": "Build 612: one withdrawal control per side on the result card; duplicate withdrawal and walkover buttons removed.",
+  "built": "2026-12-29T19:05:00Z",
+  "at": "2026-12-29T19:05:00Z"
 }

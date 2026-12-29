@@ -5,7 +5,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.25.617">
+    <meta name="plh-build" content="2026.12.25.618">
 <script>
 /* الوضع محفوظ على الجهاز وبيتطبّق قبل أول رسم — مفيش وميض أبيض بعد اختياره */
 (function(){try{var t=localStorage.getItem("plh_theme");if(t!=="dark"&&t!=="light")t="light";document.documentElement.setAttribute("data-theme",t);if(t==="dark")document.documentElement.classList.add("plh-dark");}catch(e){}})();
@@ -4853,8 +4853,8 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
     <script type="module">
         import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js';
         import { getAuth, signInWithCustomToken, signOut } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js';
-        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.617';
-        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.617';
+        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.618';
+        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.618';
         try { window.__PLH_MODULE_OK = true; } catch (e) {}
         /* v478: التعريفات دي بتتقرا من رسم ممكن يحصل أثناء تحميل الموديول نفسه (المراقب بيرسم أول
            قراءة فوراً)، وكانت معرّفة تحت، فكانت بترمي «Cannot access X before initialization»
@@ -5082,7 +5082,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.25.617";
+        const PLH_APP_VERSION = "2026.12.25.618";
 
         /* ===== صور اللاعب والمدرب =====
            الصورة بتتحفظ في مستند اللاعب نفسه (avatar) بحجم صغير جداً، وصورة المدرب
@@ -12943,8 +12943,31 @@ window.renderRRAdmin = renderRRAdmin;
             showToast("تم إرسال طلب شراء الإطار للمدير! (الخصم عند الموافقة فقط)");
         };
 
+        /* v618: حماية من الضريبة — عدد الدورات المتبقية للاعب الحالي (قراءة بس) */
+        window.PLH_SHIELD_CYCLES = 0;
+        let _plhShieldAt = 0, _plhShieldBusy = false;
+        async function plhShieldLoad(force) {
+            if (_plhShieldBusy) return;
+            if (!force && Date.now() - _plhShieldAt < 20000) return;
+            const me = getCurrentPlayerDoc(); if (!me) return;
+            _plhShieldBusy = true;
+            try {
+                const r = await PLH_D.rpc("plh_tax_shield_state", { p_player: String(me.id) });
+                const c = Number((r && (r.cycles !== undefined ? r.cycles : (r[0] && r[0].cycles))) || 0);
+                if (c !== Number(window.PLH_SHIELD_CYCLES || 0)) {
+                    window.PLH_SHIELD_CYCLES = c;
+                    try { plhSigs = {}; } catch (e) {}
+                    try { scheduleFullRender(); } catch (e) {}
+                }
+                _plhShieldAt = Date.now();
+            } catch (e) { console.warn("shield load", e); }
+            finally { _plhShieldBusy = false; }
+        }
+        window.plhShieldLoad = plhShieldLoad;
+
         function renderStore() {
             const grid = $("storeItemsGrid"), admin = isAdminUser(), myPts = plhMoneyText(getCurrentPlayerDoc()?.points);
+            try { plhShieldLoad(false); } catch (e) {}
             const builtIn = [
                 { key: "swap_opponent", name: "🎲 كارت تغيير المنافس في القرعة", desc: "اطلب تبديل خصمك لمنافس آخر؛ لا تُخصم النقاط إلا عند موافقة المدير ويتم التبديل تلقائياً.", cost: cardPrices.swap },
                 { key: "custom_title", name: "🏷️ لقب مميز جنب الاسم", desc: "لقب فخم يظهر بجانب اسمك دائماً في الجداول (👑 الملك / ⚡ الأسطورة / 🐐 الجوت).", cost: cardPrices.title },
@@ -12968,6 +12991,7 @@ window.renderRRAdmin = renderRRAdmin;
                     <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;"><strong style="font-size:14.5px;">🎁 ${esc(it.name)}</strong><span class="badge badge-gold">${it.cost} نقطة${was > Number(it.cost) ? ` <s style="opacity:.55;font-weight:600;">${was}</s>` : ""}</span></div>
                     ${need ? `<div style="display:flex;gap:6px;flex-wrap:wrap;margin:7px 0 3px;"><span class="badge" style="background:#ede9fe;border:1px solid #7c3aed;color:#5b21b6;font-weight:900;">${locked ? "🔒" : "✅"} عرض ${esc(needName)}</span></div>` : ""}
                     ${it.desc ? `<p style="font-size:12px;color:var(--muted);">${esc(it.desc)}</p>` : ""}
+                    ${it.effect === "tax_shield" ? `<p style="font-size:12px;font-weight:900;margin:2px 0 4px;color:${Number(window.PLH_SHIELD_CYCLES || 0) > 0 ? "#047857" : "#64748b"};">${Number(window.PLH_SHIELD_CYCLES || 0) > 0 ? `🛡️ عندك ${Number(window.PLH_SHIELD_CYCLES)} دورة محمية — الشراء بيضيف ٥ كمان` : "🛡️ مش مفعّلة عندك دلوقتي"}</p>` : ""}
                     ${need ? `<p style="font-size:11.5px;line-height:1.55;color:${locked ? "#b91c1c" : "#047857"};margin:0 0 7px;">${locked ? `العرض ده لـ«${esc(needName)}» بس — السعر ${it.cost} نقطة ظاهر للكل، والشراء مقفول لحد ما تشترك في «${esc(needName)}».` : `مفتوح ليك لأنك على «${esc(needName)}» — ${it.cost} نقطة.`}</p>` : ""}
                     <div style="display:flex;gap:7px;margin-top:auto;">
                         ${locked
@@ -33037,7 +33061,7 @@ html[data-theme="dark"] [style*="background: #fcd34d"]{background:#243146!import
 <script type="module">
 /* v590: «بلّغ عن مشكلة» — اللاعب يبعت نص أو صورة، والتقرير بيتحفظ في قاعدة البيانات
    للإدارة بس. مفيش أي قايمة بلاغات في التطبيق، ومفيش أي مسار بيقرا الجدول من الواجهة. */
-import * as SHIM from './plh-shim.js?v=2026.12.25.617';
+import * as SHIM from './plh-shim.js?v=2026.12.25.618';
 (function () {
   var MAXDIM = 1100, QUALITY = 0.72;
   function toast(m, err) {
@@ -33264,7 +33288,7 @@ import * as SHIM from './plh-shim.js?v=2026.12.25.617';
 /* v597: هدية من الإدارة — بوب أب في نص الشاشة مرة واحدة بس لكل لاعب لكل هدية.
    الإقرار بيتسجل على السيرفر (player_gift_acks) مش على الجهاز، فالتحديث أو
    فتح التطبيق من موبايل تاني مش بيرجّعها. اللاعب اللي مش ليه هدية مش بيشوف حاجة. */
-import * as SHIM from './plh-shim.js?v=2026.12.25.617';
+import * as SHIM from './plh-shim.js?v=2026.12.25.618';
 (function () {
   var shown = false;
   function toast(m, err) {

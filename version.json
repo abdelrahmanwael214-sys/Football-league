@@ -1,7 +1,7 @@
 {
-  "version": "2026.12.25.617",
-  "build": "2026.12.25.617",
-  "note": "Build 617: four dependency caches in the render signature were dead names, so frames/store/join-requests/finals sections never repainted after a write. Fixed, plus every local write now drops the render signatures.",
-  "built": "2026-12-29T19:33:00Z",
-  "at": "2026-12-29T19:33:00Z"
+  "version": "2026.12.25.618",
+  "build": "2026.12.25.618",
+  "note": "Build 618: tax shield item (40 points, 5 cycles) in the store with the remaining cycles shown; tax rate now 5% every 4 days from settings.",
+  "built": "2026-12-29T19:42:00Z",
+  "at": "2026-12-29T19:42:00Z"
 }

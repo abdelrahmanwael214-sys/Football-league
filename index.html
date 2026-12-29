@@ -5,7 +5,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.25.600">
+    <meta name="plh-build" content="2026.12.25.601">
 <script>
 /* الوضع محفوظ على الجهاز وبيتطبّق قبل أول رسم — مفيش وميض أبيض بعد اختياره */
 (function(){try{var t=localStorage.getItem("plh_theme");if(t!=="dark"&&t!=="light")t="light";document.documentElement.setAttribute("data-theme",t);if(t==="dark")document.documentElement.classList.add("plh-dark");}catch(e){}})();
@@ -4852,8 +4852,8 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
     <script type="module">
         import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js';
         import { getAuth, signInWithCustomToken, signOut } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js';
-        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.600';
-        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.600';
+        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.601';
+        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.601';
         try { window.__PLH_MODULE_OK = true; } catch (e) {}
         /* v478: التعريفات دي بتتقرا من رسم ممكن يحصل أثناء تحميل الموديول نفسه (المراقب بيرسم أول
            قراءة فوراً)، وكانت معرّفة تحت، فكانت بترمي «Cannot access X before initialization»
@@ -5081,7 +5081,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.25.600";
+        const PLH_APP_VERSION = "2026.12.25.601";
 
         /* ===== صور اللاعب والمدرب =====
            الصورة بتتحفظ في مستند اللاعب نفسه (avatar) بحجم صغير جداً، وصورة المدرب
@@ -12715,15 +12715,25 @@ window.renderRRAdmin = renderRRAdmin;
                     <p style="font-size:12px;color:var(--muted);line-height:1.5;">${it.desc}</p>
                     <button class="btn ${myPts >= it.cost ? "btn-gold" : "btn-danger"} btn-sm btn-full" style="margin-top:auto;" onclick="openSpecialCardOrder('${it.key}')">طلب الكارت (الخصم عند الموافقة)</button>
                 </div>`).join("");
-            const cHTML = storeItemsCache.map(it => `
-                <div class="comp-card">
-                    <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;"><strong style="font-size:14.5px;">🎁 ${esc(it.name)}</strong><span class="badge badge-gold">${it.cost} نقطة</span></div>
+            const myPlanId = plhMyPlanId();
+            const cHTML = storeItemsCache.map(it => {
+                const need = String(it.planRequired || "");
+                const needName = need === "p15" ? "برو بلس" : need;
+                const locked = !!need && myPlanId !== need;
+                const was = Number(it.wasPrice || 0);
+                return `
+                <div class="comp-card"${need ? ' style="border-color:rgba(167,139,250,.55);"' : ""}>
+                    <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;"><strong style="font-size:14.5px;">🎁 ${esc(it.name)}</strong><span class="badge badge-gold">${it.cost} نقطة${was > Number(it.cost) ? ` <s style="opacity:.55;font-weight:600;">${was}</s>` : ""}</span></div>
+                    ${need ? `<div style="display:flex;gap:6px;flex-wrap:wrap;margin:7px 0 3px;"><span class="badge" style="background:rgba(167,139,250,.18);border-color:#a78bfa;color:#ddd6fe;">${locked ? "🔒" : "✅"} عرض ${esc(needName)}</span></div>` : ""}
                     ${it.desc ? `<p style="font-size:12px;color:var(--muted);">${esc(it.desc)}</p>` : ""}
+                    ${need ? `<p style="font-size:11.5px;line-height:1.55;color:${locked ? "#fca5a5" : "#86efac"};margin:0 0 7px;">${locked ? `العرض ده لـ«${esc(needName)}» بس — السعر ${it.cost} نقطة ظاهر للكل، والشراء مقفول لحد ما تشترك في «${esc(needName)}».` : `مفتوح ليك لأنك مشترك في «${esc(needName)}» — ${it.cost} نقطة.`}</p>` : ""}
                     <div style="display:flex;gap:7px;margin-top:auto;">
-                        <button class="btn ${myPts >= it.cost ? "btn-emerald" : "btn-danger"} btn-sm" style="flex:1;" onclick="requestCustomStoreItem('${it.id}')">طلب الجائزة</button>
+                        ${locked
+                            ? `<button class="btn btn-sm" disabled style="flex:1;opacity:.5;cursor:not-allowed;" title="لـ«${esc(needName)}» فقط">🔒 مقفول — ${esc(needName)} فقط</button>`
+                            : `<button class="btn ${myPts >= it.cost ? "btn-emerald" : "btn-danger"} btn-sm" style="flex:1;" onclick="requestCustomStoreItem('${it.id}')">طلب الجائزة</button>`}
                         ${admin ? `<button class="btn btn-danger btn-sm" onclick="delStoreItem('${it.id}')">✕</button>` : ""}
                     </div>
-                </div>`).join("");
+                </div>`; }).join("");
             grid.innerHTML = bHTML + cHTML;
         }
 
@@ -12786,13 +12796,32 @@ window.renderRRAdmin = renderRRAdmin;
             showToast("تم إرسال طلبك للمدير! (الخصم عند الموافقة فقط)");
         };
 
+        /* v601: خطة اللاعب السارية — p15 هي «برو بلس» */
+        function plhMyPlanId(p) {
+            try {
+                const me = p || getCurrentPlayerDoc() || {};
+                const act = (typeof window.coachActivePlan === "function") ? window.coachActivePlan(me) : null;
+                return act ? String(act.id || "free") : "free";
+            } catch (e) { return "free"; }
+        }
+        window.plhMyPlanId = plhMyPlanId;
+
         window.requestCustomStoreItem = async (itemId) => {
             const item = storeItemsCache.find(i => i.id === itemId), me = getCurrentPlayerDoc();
             if (!item || !me) return;
+            const need = String(item.planRequired || ""), needName = need === "p15" ? "برو بلس" : need;
+            if (need && plhMyPlanId(me) !== need) return showToast(`العرض ده لـ«${needName}» بس — اشترك في «${needName}» الأول.`, true);
             if ((me.points || 0) < Number(item.cost)) return showToast(`المطلوب ${item.cost} نقطة!`, true);
             if (!await plhAsk(`طلب "${item.name}" مقابل ${item.cost} نقطة؟ (الخصم عند موافقة المدير فقط)`)) return;
-            await addDoc(collection(db, "store_orders"), { playerId: me.id, playerName: me.name, cardType: "custom_item", itemName: item.name, cost: Number(item.cost), detail: item.desc || "", status: "pending", createdAt: serverTimestamp() });
-            showToast("تم إرسال طلبك للمدير!");
+            try {
+                await addDoc(collection(db, "store_orders"), { playerId: me.id, playerName: me.name, cardType: "custom_item", itemId: item.id, itemName: item.name, cost: Number(item.cost), detail: item.desc || "", status: "pending", createdAt: serverTimestamp() });
+                showToast("تم إرسال طلبك للمدير!");
+            } catch (e) {
+                const msg = String((e && e.message) || e || "");
+                if (msg.indexOf("plan_required") >= 0) return showToast(`السيرفر رفض الطلب: العرض ده لـ«${needName}» بس.`, true);
+                if (msg.indexOf("price_mismatch") >= 0) return showToast("السيرفر رفض الطلب: سعر الجائزة اتغيّر — نزّل الصفحة من جديد.", true);
+                showToast("مش قادرين نبعت الطلب دلوقتي — جرّب تاني.", true);
+            }
         };
         $("closeCardOrderModal").onclick = () => $("cardOrderModal").classList.add("hidden");
         window.delStoreItem = async (id) => { if (!isAdminUser()) return; await deleteDoc(doc(db, "reward_store", id)); showToast("اتأرشف من المتجر — السجل محفوظ."); };
@@ -27054,7 +27083,7 @@ Object.assign(window, {
   /* v582: الدالتين دول عايشين في الموديول ده، وموديول تاني (بطاقات اللاعبين) بينادوهم
      بالاسم من غير window — فكان كل نداء بيرمي ReferenceError والـtry/catch حواليه
      كان بيرجّع false، يعني شارة v556 («بتقرا الخطة نفسها») كانت شغالة على الاحتياطي القديم. */
-  try { window.coachIsPro = coachIsPro; window.coachPlanName = coachPlanName; } catch (e) {}
+  try { window.coachIsPro = coachIsPro; window.coachPlanName = coachPlanName; window.coachActivePlan = coachActivePlan; } catch (e) {}
   /* علامة برو للجميع: إطار الاسم ولونه في كل القوايم — بيتحسب محليًا من غير أي قراءة */
   /* إلغاء برو التجربة: أي حساب خد برو من التجربة بيرجع مجاني لوحده أول ما بياناته تحمّل.
      مش بنلمس حساب المدير، ومفيش قراءة زيادة — بنستخدم مستند اللاعب المتخزن أصلاً. */
@@ -32678,7 +32707,7 @@ html[data-theme="dark"] [style*="background: #fcd34d"]{background:#243146!import
 <script type="module">
 /* v590: «بلّغ عن مشكلة» — اللاعب يبعت نص أو صورة، والتقرير بيتحفظ في قاعدة البيانات
    للإدارة بس. مفيش أي قايمة بلاغات في التطبيق، ومفيش أي مسار بيقرا الجدول من الواجهة. */
-import * as SHIM from './plh-shim.js?v=2026.12.25.600';
+import * as SHIM from './plh-shim.js?v=2026.12.25.601';
 (function () {
   var MAXDIM = 1100, QUALITY = 0.72;
   function toast(m, err) {
@@ -32905,7 +32934,7 @@ import * as SHIM from './plh-shim.js?v=2026.12.25.600';
 /* v597: هدية من الإدارة — بوب أب في نص الشاشة مرة واحدة بس لكل لاعب لكل هدية.
    الإقرار بيتسجل على السيرفر (player_gift_acks) مش على الجهاز، فالتحديث أو
    فتح التطبيق من موبايل تاني مش بيرجّعها. اللاعب اللي مش ليه هدية مش بيشوف حاجة. */
-import * as SHIM from './plh-shim.js?v=2026.12.25.600';
+import * as SHIM from './plh-shim.js?v=2026.12.25.601';
 (function () {
   var shown = false;
   function toast(m, err) {

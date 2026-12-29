@@ -1,7 +1,7 @@
 {
-  "version": "2026.12.25.614",
-  "build": "2026.12.25.614",
-  "note": "Build 614: the deadline is read back after the write; a write that did not land reports an error instead of a success toast.",
-  "built": "2026-12-29T19:11:00Z",
-  "at": "2026-12-29T19:11:00Z"
+  "version": "2026.12.25.615",
+  "build": "2026.12.25.615",
+  "note": "Build 615: admin readiness panel in the tournament matches screen — both players, deadline, pending withdrawal, and a ready-count line.",
+  "built": "2026-12-29T19:14:00Z",
+  "at": "2026-12-29T19:14:00Z"
 }

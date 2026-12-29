@@ -5,7 +5,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.25.619">
+    <meta name="plh-build" content="2026.12.25.620">
 <script>
 /* الوضع محفوظ على الجهاز وبيتطبّق قبل أول رسم — مفيش وميض أبيض بعد اختياره */
 (function(){try{var t=localStorage.getItem("plh_theme");if(t!=="dark"&&t!=="light")t="light";document.documentElement.setAttribute("data-theme",t);if(t==="dark")document.documentElement.classList.add("plh-dark");}catch(e){}})();
@@ -4853,8 +4853,8 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
     <script type="module">
         import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js';
         import { getAuth, signInWithCustomToken, signOut } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js';
-        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.619';
-        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.619';
+        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.620';
+        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.620';
         try { window.__PLH_MODULE_OK = true; } catch (e) {}
         /* v478: التعريفات دي بتتقرا من رسم ممكن يحصل أثناء تحميل الموديول نفسه (المراقب بيرسم أول
            قراءة فوراً)، وكانت معرّفة تحت، فكانت بترمي «Cannot access X before initialization»
@@ -5082,7 +5082,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.25.619";
+        const PLH_APP_VERSION = "2026.12.25.620";
 
         /* ===== صور اللاعب والمدرب =====
            الصورة بتتحفظ في مستند اللاعب نفسه (avatar) بحجم صغير جداً، وصورة المدرب
@@ -11659,10 +11659,19 @@ window.renderRRAdmin = renderRRAdmin;
             if (!await plhAsk(`تسجيل انسحاب "${withdrawer}"؟ الفوز لـ "${winner}" 3-0، وبتتحسب ماتش اتلعب للاتنين.`)) return;
             const hg = side === "home" ? 0 : 3, ag = side === "away" ? 0 : 3;
             const mkPrevW = { homeGoals: m.homeGoals, awayGoals: m.awayGoals, penHome: m.penHome, penAway: m.penAway, status: m.status };
-            await updateDoc(doc(db, "comp_matches", matchId), {
-                homeGoals: hg, awayGoals: ag, htHome: null, htAway: null, penHome: null, penAway: null,
-                isWalkover: false, withdrewBy: side, status: "completed"
-            });
+            try {
+                await updateDoc(doc(db, "comp_matches", matchId), {
+                    homeGoals: hg, awayGoals: ag, htHome: null, htAway: null, penHome: null, penAway: null,
+                    isWalkover: false, withdrewBy: side, status: "completed"
+                });
+            } catch (e) {
+                console.warn("withdraw write", e);
+                return showToast("الانسحاب ماتسجلش — السيرفر رفض الكتابة. جرّب تاني", true);
+            }
+            /* الحالة المحلية بتتحدّث قبل الإشعار: لو أي خطوة بعد كده وقعت، الشاشة تفضل صح */
+            m.status = "completed"; m.homeGoals = hg; m.awayGoals = ag; m.withdrewBy = side; m.isWalkover = false;
+            try { if (typeof plhSigs !== "undefined") plhSigs = {}; } catch (e) {}
+            try { scheduleFullRender(); } catch (e) {}
             try {
                 if (window.MKT && window.MKT.applyMatchToMatch) {
                     await window.MKT.applyMatchToMatch({ homeName: m.homeName, awayName: m.awayName, homeGoals: hg, awayGoals: ag, penHome: "", penAway: "", compId: m.compId, prev: mkPrevW });
@@ -11670,8 +11679,7 @@ window.renderRRAdmin = renderRRAdmin;
             } catch (e) { console.warn("market result", e); }
             const cName = m.compId === FRIENDLY_COMP_ID ? "ودية" : (compsCache.find(c => c.id === m.compId)?.name || "");
             try { await announce("match", `🚪 انسحاب (${cName})`, `${withdrawer} انسحب — الفوز لـ ${winner} 3-0.`); } catch (e) {}
-            await settleBountyAndWager(m, winner, withdrawer);
-            m.status = "completed"; m.homeGoals = hg; m.awayGoals = ag; m.withdrewBy = side; m.isWalkover = false;
+            try { await settleBountyAndWager(m, winner, withdrawer); } catch (e) { console.warn("withdraw settle", e); }
             await settleMatchPredictions(m, hg, ag);
             await checkAndGrantWinBonus(winner);
             showToast(`اتسجل انسحاب ${withdrawer} — الفوز لـ ${winner} 3-0`);
@@ -27911,7 +27919,18 @@ Object.assign(window, {
       try {
         await setDoc(doc(db, "coach_messages", k), coachMsgFields(m), { merge: true });
         m._saved = true; m.unsent = false; m.sending = false;
-      } catch (e) { failed += 1; m.unsent = true; lastErr = e; console.warn("coach msg save", e); }
+      } catch (e) {
+        /* v620: لو الحفظ بالحقول الكاملة فشل، بنحفظ الحد الأدنى المضمون (الدور والنص والوقت)
+           عشان المحادثة ما تضيعش — الرسالة بتتسجل حتى لو الأمر اللي جواها فشل. */
+        console.warn("coach msg save", e);
+        try {
+          await setDoc(doc(db, "coach_messages", k), {
+            playerId: String(C.pid), role: String(m.r || "c"), body: String(m.t || ""),
+            at: serverTimestamp(), kind: m.card ? "card" : (m.err ? "err" : "text")
+          }, { merge: true });
+          m._saved = true; m.unsent = false; m.sending = false;
+        } catch (e2) { failed += 1; m.unsent = true; lastErr = e2; console.warn("coach msg save (min)", e2); }
+      }
     }
     if (todo.length) {
       try { localStorage.setItem("plh_coach_th_" + C.pid, JSON.stringify(th)); } catch (e) {}
@@ -29406,6 +29425,42 @@ Object.assign(window, {
     await saveThread();
     render();
   }
+  /* v620: إيجاد الماتش — مطابقة مطبّعة (عربي/لاتيني، مسافات، همزات) على الأرشيف الكامل،
+     وقراءة من السيرفر لو لسه مش موجود في الذاكرة. openOnly=true يعني الماتشات اللي لسه مفتوحة. */
+  function coachNormName(x) {
+    return String(x == null ? "" : x)
+      .replace(/[\u064B-\u0652\u0640\u0670]/g, "")
+      .replace(/[أإآٱ]/g, "ا").replace(/ى/g, "ي").replace(/ة/g, "ه")
+      .replace(/[^\w\u0600-\u06FF]+/g, "").toLowerCase();
+  }
+  function coachPickMatch(list, r, openOnly) {
+    const wantA = coachNormName(r.a && r.a.name), wantB = coachNormName(r.b && r.b.name);
+    const compId = String((r.c && r.c.id) || "");
+    if (!wantA || !wantB) return null;
+    const pool = (list || []).filter(x => {
+      if (!x) return false;
+      const st = String(x.status || "");
+      if (openOnly && (st === "completed" || st === "cancelled")) return false;
+      return String(x.compId || "") === compId;
+    });
+    return pool.find(x => {
+      const h = coachNormName(x.homeName), a = coachNormName(x.awayName);
+      return (h === wantA && a === wantB) || (h === wantB && a === wantA);
+    }) || null;
+  }
+  async function coachFindMatch(r, openOnly) {
+    const all = (window.PLH_ALL_MATCHES && window.PLH_ALL_MATCHES.length) ? window.PLH_ALL_MATCHES : null;
+    let m = coachPickMatch(all, r, openOnly) || coachPickMatch(B.matches, r, openOnly);
+    if (m) return m;
+    try {
+      const snap = await getDocs(collection(db, "comp_matches"));
+      const fresh = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+      try { window.PLH_ALL_MATCHES = fresh; } catch (e) {}
+      m = coachPickMatch(fresh, r, openOnly);
+    } catch (e) { console.warn("coach match lookup", e); }
+    return m || null;
+  }
+
   async function adminApply() {
     if (!B.isAdmin()) { try { B.showToast("الأمر ده للمدير بس", true); } catch (e) {} return; }
     const pc = C.pendingCmd;
@@ -29427,10 +29482,16 @@ Object.assign(window, {
       return;
     }
     if (!r.a || !r.b || !r.c) return B.showToast("فيه اسم مش مطابق — صحّحه من لوحة التحكم", true);
-    const m = (B.matches || []).find(x => x && x.compId === r.c.id && x.status !== "completed" &&
-      ((x.homeName === r.a.name && x.awayName === r.b.name) || (x.homeName === r.b.name && x.awayName === r.a.name)));
+    /* v620: البحث بقى على كل الماتشات (الأرشيف الكامل) وبأسماء مطبّعة، ومع قراءة من السيرفر
+       لو الماتش مش في الكاش — كان بيدوّر في آخر ٦٠ صف بس وبمقارنة حرفية، فماتشات مفتوحة
+       كانت بتترفض. ولو الماتش خلص فعلاً بنقول السبب بدل «مفيش مباراة». */
+    const m = await coachFindMatch(r, true);
     const targetId = m ? m.id : null;
-    if (!targetId) return B.showToast("مفيش مباراة مفتوحة بينهم في البطولة دي", true);
+    if (!targetId) {
+      const closed = await coachFindMatch(r, false);
+      if (closed) return B.showToast(`الماتش ده متسجل خلاص (${closed.homeGoals ?? 0}-${closed.awayGoals ?? 0}) — عدّله من لوحة التحكم`, true);
+      return B.showToast("مفيش مباراة مفتوحة بينهم في البطولة دي", true);
+    }
     const mHome = (B.matches || []).find(x => x.id === targetId);
     const homeIsA = mHome && mHome.homeName === r.a.name;
     const hg = homeIsA ? r.sa : r.sb, ag = homeIsA ? r.sb : r.sa;
@@ -33122,7 +33183,7 @@ html[data-theme="dark"] [style*="background: #fcd34d"]{background:#243146!import
 <script type="module">
 /* v590: «بلّغ عن مشكلة» — اللاعب يبعت نص أو صورة، والتقرير بيتحفظ في قاعدة البيانات
    للإدارة بس. مفيش أي قايمة بلاغات في التطبيق، ومفيش أي مسار بيقرا الجدول من الواجهة. */
-import * as SHIM from './plh-shim.js?v=2026.12.25.619';
+import * as SHIM from './plh-shim.js?v=2026.12.25.620';
 (function () {
   var MAXDIM = 1100, QUALITY = 0.72;
   function toast(m, err) {
@@ -33349,7 +33410,7 @@ import * as SHIM from './plh-shim.js?v=2026.12.25.619';
 /* v597: هدية من الإدارة — بوب أب في نص الشاشة مرة واحدة بس لكل لاعب لكل هدية.
    الإقرار بيتسجل على السيرفر (player_gift_acks) مش على الجهاز، فالتحديث أو
    فتح التطبيق من موبايل تاني مش بيرجّعها. اللاعب اللي مش ليه هدية مش بيشوف حاجة. */
-import * as SHIM from './plh-shim.js?v=2026.12.25.619';
+import * as SHIM from './plh-shim.js?v=2026.12.25.620';
 (function () {
   var shown = false;
   function toast(m, err) {

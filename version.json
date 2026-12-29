@@ -1,7 +1,7 @@
 {
-  "version": "2026.12.25.619",
-  "build": "2026.12.25.619",
-  "note": "Build 619: admin market edit panel — pinned price that survives auto revaluation, market display name, listed percentage, every edit logged.",
-  "built": "2026-12-29T19:47:00Z",
-  "at": "2026-12-29T19:47:00Z"
+  "version": "2026.12.25.620",
+  "build": "2026.12.25.620",
+  "note": "Build 620: coach finds the fixture on the full archive with normalized names and a server fallback; coach messages always save; withdrawal reports a refused write and updates the screen before notifying.",
+  "built": "2026-12-29T19:51:00Z",
+  "at": "2026-12-29T19:51:00Z"
 }

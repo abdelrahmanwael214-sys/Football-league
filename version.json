@@ -1,7 +1,7 @@
 {
-  "version": "2026.12.25.616",
-  "build": "2026.12.25.616",
-  "note": "Build 616: the readiness panel loads its data on entry and repaints when it arrives.",
-  "built": "2026-12-29T19:15:30Z",
-  "at": "2026-12-29T19:15:30Z"
+  "version": "2026.12.25.617",
+  "build": "2026.12.25.617",
+  "note": "Build 617: four dependency caches in the render signature were dead names, so frames/store/join-requests/finals sections never repainted after a write. Fixed, plus every local write now drops the render signatures.",
+  "built": "2026-12-29T19:33:00Z",
+  "at": "2026-12-29T19:33:00Z"
 }

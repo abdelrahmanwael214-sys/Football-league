@@ -5,7 +5,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.25.616">
+    <meta name="plh-build" content="2026.12.25.617">
 <script>
 /* الوضع محفوظ على الجهاز وبيتطبّق قبل أول رسم — مفيش وميض أبيض بعد اختياره */
 (function(){try{var t=localStorage.getItem("plh_theme");if(t!=="dark"&&t!=="light")t="light";document.documentElement.setAttribute("data-theme",t);if(t==="dark")document.documentElement.classList.add("plh-dark");}catch(e){}})();
@@ -4853,8 +4853,8 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
     <script type="module">
         import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js';
         import { getAuth, signInWithCustomToken, signOut } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js';
-        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.616';
-        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.616';
+        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.617';
+        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.617';
         try { window.__PLH_MODULE_OK = true; } catch (e) {}
         /* v478: التعريفات دي بتتقرا من رسم ممكن يحصل أثناء تحميل الموديول نفسه (المراقب بيرسم أول
            قراءة فوراً)، وكانت معرّفة تحت، فكانت بترمي «Cannot access X before initialization»
@@ -5082,7 +5082,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.25.616";
+        const PLH_APP_VERSION = "2026.12.25.617";
 
         /* ===== صور اللاعب والمدرب =====
            الصورة بتتحفظ في مستند اللاعب نفسه (avatar) بحجم صغير جداً، وصورة المدرب
@@ -7716,6 +7716,9 @@ window.plhDebugRole = () => {
         };
         function plhLocalUpsert(name, id, patch, mode) {
             if (!name || !id) return;
+            /* v617: أي كتابة محلية بتلغي بصمات الرسم — النتيجة الناجحة لازم تبان على الشاشة،
+               ومش بنسيب قسم يتخطى الرسم بسبب بصمة قديمة. */
+            try { plhSigs = {}; } catch (e) {}
             let e = plhEntryOf(name);
             if (!e) {
                 const ensure = PLH_ENSURE[name];
@@ -8218,13 +8221,16 @@ window.plhDebugRole = () => {
             const src = {
                 players: playersCache, comps: compsCache, matches: matchesCache, seasons: seasonsCache,
                 clips: clipsCache, votes: clipVotesCache, notifs: notifsCache, pointsLog: pointsLogCache,
-                finals: (typeof championsFinalsCache !== "undefined" ? championsFinalsCache : []),
-                frames: (typeof avatarFramesCache !== "undefined" ? avatarFramesCache : []),
+                finals: (typeof finalsCache !== "undefined" ? finalsCache : []),
+                /* v617: الأسماء دي كانت مش موجودة أصلاً (avatarFramesCache / championsFinalsCache /
+                   rewardStoreCache / joinRequestsCache) فالبصمة كانت بتتحسب على [] للأبد، والقسم
+                   ما كانش بيتعاد رسمه بعد أي كتابة ناجحة. الأسماء الحقيقية هي اللي تحت. */
+                frames: (typeof customFramesCache !== "undefined" ? customFramesCache : []),
                 packs: (typeof packsCache !== "undefined" ? packsCache : []),
                 packHistory: (typeof packHistoryCache !== "undefined" ? packHistoryCache : []),
-                store: (typeof rewardStoreCache !== "undefined" ? rewardStoreCache : []),
+                store: (typeof storeItemsCache !== "undefined" ? storeItemsCache : []),
                 activeCards: (typeof activeCardsCache !== "undefined" ? activeCardsCache : []),
-                joinRequests: (typeof joinRequestsCache !== "undefined" ? joinRequestsCache : []),
+                joinRequests: (typeof requestsCache !== "undefined" ? requestsCache : []),
                 storeOrders: (typeof storeOrdersCache !== "undefined" ? storeOrdersCache : []),
                 friendlyReqs: (typeof friendlyReqsCache !== "undefined" ? friendlyReqsCache : []),
                 predictions: (typeof predictionsCache !== "undefined" ? predictionsCache : []),
@@ -33031,7 +33037,7 @@ html[data-theme="dark"] [style*="background: #fcd34d"]{background:#243146!import
 <script type="module">
 /* v590: «بلّغ عن مشكلة» — اللاعب يبعت نص أو صورة، والتقرير بيتحفظ في قاعدة البيانات
    للإدارة بس. مفيش أي قايمة بلاغات في التطبيق، ومفيش أي مسار بيقرا الجدول من الواجهة. */
-import * as SHIM from './plh-shim.js?v=2026.12.25.616';
+import * as SHIM from './plh-shim.js?v=2026.12.25.617';
 (function () {
   var MAXDIM = 1100, QUALITY = 0.72;
   function toast(m, err) {
@@ -33258,7 +33264,7 @@ import * as SHIM from './plh-shim.js?v=2026.12.25.616';
 /* v597: هدية من الإدارة — بوب أب في نص الشاشة مرة واحدة بس لكل لاعب لكل هدية.
    الإقرار بيتسجل على السيرفر (player_gift_acks) مش على الجهاز، فالتحديث أو
    فتح التطبيق من موبايل تاني مش بيرجّعها. اللاعب اللي مش ليه هدية مش بيشوف حاجة. */
-import * as SHIM from './plh-shim.js?v=2026.12.25.616';
+import * as SHIM from './plh-shim.js?v=2026.12.25.617';
 (function () {
   var shown = false;
   function toast(m, err) {

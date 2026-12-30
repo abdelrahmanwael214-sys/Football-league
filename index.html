@@ -5,7 +5,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.25.629">
+    <meta name="plh-build" content="2026.12.25.630">
 <script>
 /* الوضع محفوظ على الجهاز وبيتطبّق قبل أول رسم — مفيش وميض أبيض بعد اختياره */
 (function(){try{var t=localStorage.getItem("plh_theme");if(t!=="dark"&&t!=="light")t="light";document.documentElement.setAttribute("data-theme",t);if(t==="dark")document.documentElement.classList.add("plh-dark");}catch(e){}})();
@@ -4863,8 +4863,8 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
     <script type="module">
         import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js';
         import { getAuth, signInWithCustomToken, signOut } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js';
-        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.629';
-        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.629';
+        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.630';
+        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.630';
         try { window.__PLH_MODULE_OK = true; } catch (e) {}
         /* v478: التعريفات دي بتتقرا من رسم ممكن يحصل أثناء تحميل الموديول نفسه (المراقب بيرسم أول
            قراءة فوراً)، وكانت معرّفة تحت، فكانت بترمي «Cannot access X before initialization»
@@ -5092,7 +5092,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.25.629";
+        const PLH_APP_VERSION = "2026.12.25.630";
 
         /* ===== صور اللاعب والمدرب =====
            الصورة بتتحفظ في مستند اللاعب نفسه (avatar) بحجم صغير جداً، وصورة المدرب
@@ -26692,6 +26692,63 @@ function qzProScaleText() {
     const parts = bands.filter(b => Number(b[1]) > 0).map(b => `من ${iso(b[0])} صح ← ${iso(b[1])} نقطة`);
     return parts.join(" · ") + ` · أقل من كده ← ${iso(0)} نقطة`;
 }
+/* v630: قائمة كويزات النهاردة — كل كويز وحالته، والمقفول بيقول الخطة اللي بتفتحه وسعرها */
+function qzPlanForRound(r) {
+    try {
+        const list = (typeof coachPlans === "function") ? (coachPlans() || []) : [];
+        let best = null;
+        for (const p of list) {
+            const q = Number(p && p.quiz);
+            if (!isFinite(q) || q < 0) continue;
+            if (q >= r && (!best || Number(p.price || 0) < Number(best.price || 0))) best = p;
+        }
+        return best;
+    } catch (e) { return null; }
+}
+function qzMaxRounds() {
+    try {
+        const list = (typeof coachPlans === "function") ? (coachPlans() || []) : [];
+        let mx = 1;
+        for (const p of list) { const q = Number(p && p.quiz); if (isFinite(q) && q > mx) mx = q; }
+        return Math.min(20, Math.max(1, mx));
+    } catch (e) { return 1; }
+}
+function qzQuizListHTML() {
+    const me = QB.user;
+    if (!me) return "";
+    const isAdm = String(me.role || "") === "admin";
+    const lim = Number(qzState.limit != null ? qzState.limit : qzQuizLimit());
+    const cur = Number(qzState.round || 1);
+    const max = qzMaxRounds();
+    const mine = (window.plhPlanBrief ? (window.plhPlanBrief(plhMyPlanId()) || {}).name : "") || "مجاني";
+    const rows = [];
+    for (let r = 1; r <= max; r++) {
+        let st;
+        if (isAdm) {
+            st = `<b style="color:#86efac;">مفتوح ليك (مدير)</b>`;
+        } else if (lim >= 0 && r > lim) {
+            const pl = qzPlanForRound(r);
+            const b = (pl && window.plhPlanBrief) ? (window.plhPlanBrief(pl.id) || {}) : {};
+            const nm = b.name || (pl && (pl.name || pl.label)) || "";
+            st = `<b style="color:#fca5a5;">محتاج «${qzEsc(String(nm))}»${b.text ? " " + qzEsc(String(b.text)) : ""}</b>`;
+        } else if (r < cur) {
+            st = `<b style="color:#86efac;">خلصت ✓</b>`;
+        } else if (r === cur) {
+            st = `<b style="color:#fcd34d;">مفتوح دلوقتي</b>`;
+        } else {
+            st = `<b style="color:#cbd5e1;">مفتوح لخطتك</b>`;
+        }
+        rows.push(`<div class="qz-row"><span>${qzRoundName(r)}</span>${st}</div>`);
+    }
+    const head = isAdm
+        ? "أنت المدير — كل الكويزات مفتوحة ليك"
+        : `خطتك «${qzEsc(String(mine))}» بتفتح ${qzLimitText(lim)} ${lim === 1 ? "كويز" : "كويزات"} في اليوم`;
+    return `<div class="qz-card" id="qzListCard" style="margin-top:10px;">
+        <div class="qz-h" style="font-size:14px;">🧠 كويزات النهاردة</div>
+        <div class="qz-sub">${head} — وكل كويز بأسئلة مختلفة عن اللي قبله.</div>
+        <div class="qz-rows">${rows.join("")}</div>
+    </div>`;
+}
 function qzProCardHTML() {
     const cnt = qzProCount();
     const st = qzCardStatus(qzState.proRow || null, cnt);
@@ -26754,7 +26811,7 @@ function qzRender() {
     }
     if (qzState.phase === "intro") {
         const _r = Number(qzState.round || 1), _l = Number(qzState.limit != null ? qzState.limit : qzQuizLimit());
-        root.innerHTML = stage(`${qzDailyCardHTML()}${qzProCardHTML()}${qzHistCard()}`);
+        root.innerHTML = stage(`${qzDailyCardHTML()}${qzQuizListHTML()}${qzProCardHTML()}${qzHistCard()}`);
         qzProStatusLoad();
         return;
     }
@@ -26774,7 +26831,7 @@ function qzRender() {
                    <button class="qz-btn" type="button" onclick="qzRetryPay()">حاول تاني</button>`}
             <div class="qz-sub" style="margin-top:8px;">${_unlimited ? "خطتك بتفتح كويزات بلا حد." : "خطتك بتفتح " + qzLimitText(_l) + " كويزات في اليوم — فاضل لك " + qzAr(Math.max(0, _l - _r)) + "."}</div>
             <button class="qz-btn" type="button" onclick="qzBackToList()">رجوع لقائمة الكويزات</button>
-        </div>${qzHistCard()}`);
+        </div>${qzQuizListHTML()}${qzHistCard()}`);
         return;
     }
     const q = qzState.qs[qzState.idx];
@@ -28036,7 +28093,8 @@ Object.assign(window, {
   window.plhUsageGate = usageGate;
   window.plhUsageCharge = usageCharge;
   /* v343: حد الخطة للكويزات (عدد الكويزات في اليوم) — الكويز محتاجه عشان يرقّم السلسلة */
-  window.plhUsageLimit = (kind) => { try { const l = Number(usageLimitOf(myPlayerDoc(), kind)); return isFinite(l) ? l : -1; } catch (e) { return 1; } };
+  /* v630: حساب المدير مايتقفلش على أي حد خطط — نفس الاستثناء الموجود على السيرفر */
+  window.plhUsageLimit = (kind) => { try { const _me = myPlayerDoc(); const _role = String(((_me && _me.role) || (window.QB && QB.user && QB.user.role) || "")); if (_role === "admin") return kind === "quiz" ? 12 : 999; const l = Number(usageLimitOf(_me, kind)); return isFinite(l) ? l : -1; } catch (e) { return 1; } };
   window.plhUsageLeft = (kind) => { try { const l = usageLeftOf(myPlayerDoc(), kind); return isFinite(l) ? l : -1; } catch (e) { return 0; } };
   async function usageGate(kind) {
     if (isCoachAdmin()) return true;
@@ -33606,7 +33664,7 @@ html[data-theme="dark"] [style*="background: #fcd34d"]{background:#243146!import
 <script type="module">
 /* v590: «بلّغ عن مشكلة» — اللاعب يبعت نص أو صورة، والتقرير بيتحفظ في قاعدة البيانات
    للإدارة بس. مفيش أي قايمة بلاغات في التطبيق، ومفيش أي مسار بيقرا الجدول من الواجهة. */
-import * as SHIM from './plh-shim.js?v=2026.12.25.629';
+import * as SHIM from './plh-shim.js?v=2026.12.25.630';
 /* v625: إعلان الدور بيتنادى مرة واحدة بعد ما القرعة تخلص — مش مع كل ماتش،
    عشان اللاعب اللي عنده مواجهة ياخد إشعاره الشخصي بس. */
 window.plhDrawAnnounce = async function (compId, roundName) {
@@ -33993,7 +34051,7 @@ window.plhDrawAnnounce = async function (compId, roundName) {
 /* v597: هدية من الإدارة — بوب أب في نص الشاشة مرة واحدة بس لكل لاعب لكل هدية.
    الإقرار بيتسجل على السيرفر (player_gift_acks) مش على الجهاز، فالتحديث أو
    فتح التطبيق من موبايل تاني مش بيرجّعها. اللاعب اللي مش ليه هدية مش بيشوف حاجة. */
-import * as SHIM from './plh-shim.js?v=2026.12.25.629';
+import * as SHIM from './plh-shim.js?v=2026.12.25.630';
 (function () {
   var shown = false;
   function toast(m, err) {

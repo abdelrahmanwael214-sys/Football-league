@@ -1,7 +1,7 @@
 {
-  "version": "2026.12.25.629",
-  "build": "2026.12.25.629",
-  "note": "Build 629: desktop/laptop layout — the sidebar nav scrolls on its own and the wallet and player block stay fixed in place, so nothing overlaps on a laptop screen. Includes build 628 (reports are a thread: our reply is stored on the report, the player can follow up for 3 days after it, and opening notifications re-reads them).",
+  "version": "2026.12.25.630",
+  "build": "2026.12.25.630",
+  "note": "Build 630: كويزات النهاردة بقت قائمة مرقّمة — كل كويز وحالته، والمقفول بيقول الخطة اللي بتفتحه وسعرها؛ السيرفر بقى يرفض أي كويز فوق عدد خطتك؛ وحساب المدير بقى مفتوح على كل بوابات الخطط من فحص واحد.",
   "built": "2026-12-30T10:10:00Z",
   "at": "2026-12-30T10:10:00Z"
 }

@@ -5,7 +5,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.25.633">
+    <meta name="plh-build" content="2026.12.25.634">
 <script>
 /* الوضع محفوظ على الجهاز وبيتطبّق قبل أول رسم — مفيش وميض أبيض بعد اختياره */
 (function(){try{var t=localStorage.getItem("plh_theme");if(t!=="dark"&&t!=="light")t="light";document.documentElement.setAttribute("data-theme",t);if(t==="dark")document.documentElement.classList.add("plh-dark");}catch(e){}})();
@@ -4863,8 +4863,8 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
     <script type="module">
         import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js';
         import { getAuth, signInWithCustomToken, signOut } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js';
-        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.633';
-        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.633';
+        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.634';
+        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.634';
         try { window.__PLH_MODULE_OK = true; } catch (e) {}
         /* v478: التعريفات دي بتتقرا من رسم ممكن يحصل أثناء تحميل الموديول نفسه (المراقب بيرسم أول
            قراءة فوراً)، وكانت معرّفة تحت، فكانت بترمي «Cannot access X before initialization»
@@ -5092,7 +5092,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.25.633";
+        const PLH_APP_VERSION = "2026.12.25.634";
 
         /* ===== صور اللاعب والمدرب =====
            الصورة بتتحفظ في مستند اللاعب نفسه (avatar) بحجم صغير جداً، وصورة المدرب
@@ -13749,7 +13749,9 @@ window.renderRRAdmin = renderRRAdmin;
                 if (!ack) { try { ack = String((getCurrentPlayerDoc() || {}).pointsNoticeAck || ""); } catch (e) {} }
                 const snap = await getDocs(query(collection(db, "points_log"), where("playerId", "==", String(me.id)), orderBy("createdAt", "desc"), limit(20)));
                 const rows = snap.docs.map(d => Object.assign({ id: d.id }, d.data() || {}));
-                const ded = rows.find(r => Number(r.delta) < 0 && /^\s*خصم/.test(String(r.reason || "")) && !(r.data && r.data.silentNotice));
+                const ded = rows.find(r => Number(r.delta) < 0 && /^\s*خصم/.test(String(r.reason || ""))
+                    && !(r.data && r.data.silentNotice)
+                    && String(r.idemKey || r.idem_key || "") !== "penalty_undeserved_win_20261231:out");
                 if (!ded) return;
                 if (String(ded.id) === String(ack)) return;
                 const amt = Math.abs(Number(ded.delta) || 0);
@@ -13779,7 +13781,10 @@ window.renderRRAdmin = renderRRAdmin;
                 try { ack = localStorage.getItem(ackKey) || ""; } catch (e) {}
                 const snap = await getDocs(query(collection(db, "points_log"), where("playerId", "==", pid), orderBy("createdAt", "desc"), limit(20)));
                 const rows = snap.docs.map(d => Object.assign({ id: d.id }, d.data() || {}));
-                const cr = rows.find(r => Number(r.delta) > 0 && r.data && String(r.data.pair || "") === PLH_CREDIT_PAIR);
+                const _isIn = (r) => String(r.idemKey || r.idem_key || "") === (PLH_CREDIT_PAIR + ":in")
+                    || (r.data && String(r.data.pair || "") === PLH_CREDIT_PAIR && Number(r.delta) > 0)
+                    || /اتحوّلت من معاذ/.test(String(r.reason || ""));
+                const cr = rows.find(r => Number(r.delta) > 0 && _isIn(r));
                 if (!cr) return;
                 if (String(cr.id) === String(ack)) return;
                 const amt = Math.abs(Number(cr.delta) || 0);
@@ -33748,7 +33753,7 @@ html[data-theme="dark"] [style*="background: #fcd34d"]{background:#243146!import
 <script type="module">
 /* v590: «بلّغ عن مشكلة» — اللاعب يبعت نص أو صورة، والتقرير بيتحفظ في قاعدة البيانات
    للإدارة بس. مفيش أي قايمة بلاغات في التطبيق، ومفيش أي مسار بيقرا الجدول من الواجهة. */
-import * as SHIM from './plh-shim.js?v=2026.12.25.633';
+import * as SHIM from './plh-shim.js?v=2026.12.25.634';
 /* v625: إعلان الدور بيتنادى مرة واحدة بعد ما القرعة تخلص — مش مع كل ماتش،
    عشان اللاعب اللي عنده مواجهة ياخد إشعاره الشخصي بس. */
 window.plhDrawAnnounce = async function (compId, roundName) {
@@ -34135,7 +34140,7 @@ window.plhDrawAnnounce = async function (compId, roundName) {
 /* v597: هدية من الإدارة — بوب أب في نص الشاشة مرة واحدة بس لكل لاعب لكل هدية.
    الإقرار بيتسجل على السيرفر (player_gift_acks) مش على الجهاز، فالتحديث أو
    فتح التطبيق من موبايل تاني مش بيرجّعها. اللاعب اللي مش ليه هدية مش بيشوف حاجة. */
-import * as SHIM from './plh-shim.js?v=2026.12.25.633';
+import * as SHIM from './plh-shim.js?v=2026.12.25.634';
 (function () {
   var shown = false;
   function toast(m, err) {

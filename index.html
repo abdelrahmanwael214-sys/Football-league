@@ -5,7 +5,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.25.627">
+    <meta name="plh-build" content="2026.12.25.628">
 <script>
 /* الوضع محفوظ على الجهاز وبيتطبّق قبل أول رسم — مفيش وميض أبيض بعد اختياره */
 (function(){try{var t=localStorage.getItem("plh_theme");if(t!=="dark"&&t!=="light")t="light";document.documentElement.setAttribute("data-theme",t);if(t==="dark")document.documentElement.classList.add("plh-dark");}catch(e){}})();
@@ -4857,8 +4857,8 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
     <script type="module">
         import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js';
         import { getAuth, signInWithCustomToken, signOut } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js';
-        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.627';
-        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.627';
+        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.628';
+        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.628';
         try { window.__PLH_MODULE_OK = true; } catch (e) {}
         /* v478: التعريفات دي بتتقرا من رسم ممكن يحصل أثناء تحميل الموديول نفسه (المراقب بيرسم أول
            قراءة فوراً)، وكانت معرّفة تحت، فكانت بترمي «Cannot access X before initialization»
@@ -5086,7 +5086,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.25.627";
+        const PLH_APP_VERSION = "2026.12.25.628";
 
         /* ===== صور اللاعب والمدرب =====
            الصورة بتتحفظ في مستند اللاعب نفسه (avatar) بحجم صغير جداً، وصورة المدرب
@@ -13787,6 +13787,174 @@ window.renderRRAdmin = renderRRAdmin;
                 };
             }
         } catch (e) { console.warn("reply card hook", e); }
+
+        /* v628: بلاغات بقت محادثة — البلاغ ورد الإدارة ورد اللاعب التاني في سجل واحد جوه تاب المشكلات.
+           الرد التاني متاح ٣ أيام من آخر رد مننا، والسيرفر هو اللي بيرفض بعد كده (plh_report_followup). */
+        (function () {
+            const PLH_WIN_DAYS = 3;
+            function t(ms) {
+                try { return new Intl.DateTimeFormat("ar-EG", { timeZone: "Africa/Cairo", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" }).format(new Date(Number(ms) || 0)); } catch (e) { return ""; }
+            }
+            function css() {
+                try {
+                    if (document.getElementById("plhThrCss")) return;
+                    var st = document.createElement("style"); st.id = "plhThrCss";
+                    st.textContent = `
+                    #plhThrWrap{position:fixed;inset:0;z-index:9998;display:flex;align-items:center;justify-content:center;background:rgba(3,6,18,.78);backdrop-filter:blur(3px);padding:14px}
+                    #plhThrWrap.hidden{display:none}
+                    .plh-thr-card{width:100%;max-width:460px;max-height:86vh;overflow:auto;background:linear-gradient(180deg,#101636,#0a0f24);border:1px solid #253058;border-radius:16px;padding:14px;color:#e7ecff;font-family:inherit;box-shadow:0 18px 50px rgba(0,0,0,.55)}
+                    .plh-thr-head{display:flex;align-items:center;justify-content:space-between;font-weight:900;font-size:14px;margin-bottom:10px}
+                    .plh-thr-head button{background:transparent;border:0;color:#93a0c8;font-size:18px;line-height:1;cursor:pointer;font-family:inherit}
+                    .plh-thr-rep{border:1px solid #253058;border-radius:12px;padding:10px;margin-bottom:10px;background:#0b1229}
+                    .plh-thr-rep .d{display:flex;justify-content:space-between;gap:8px;align-items:center;font-size:11px;color:#8ea2c9;font-weight:800;margin-bottom:6px}
+                    .plh-thr-rep .b{font-size:13px;line-height:1.8;white-space:pre-wrap}
+                    .plh-thr-msg{border-radius:12px;padding:9px 10px;margin:7px 0;font-size:12.5px;line-height:1.8}
+                    .plh-thr-msg .w{font-size:10.5px;font-weight:900;opacity:.85;margin-bottom:4px}
+                    .plh-thr-msg.adm{background:#151c3d;border:1px solid #3b3f8f;margin-inline-end:18px}
+                    .plh-thr-msg.me{background:#0e2b22;border:1px solid #1c6b4d;margin-inline-start:18px}
+                    .plh-thr-ask textarea{width:100%;min-height:74px;resize:vertical;background:#070c1e !important;border:1px solid #24305a !important;border-radius:11px !important;color:#e7ecff !important;padding:9px !important;font-family:inherit !important;font-size:13px !important;line-height:1.6;direction:rtl;text-align:right;-webkit-text-fill-color:#e7ecff !important}
+                    .plh-thr-ask button{width:100%;margin-top:7px;background:linear-gradient(180deg,#10b981,#059669);color:#04140e;border:0;border-radius:11px;font-weight:900;font-family:inherit;font-size:13px;padding:10px;cursor:pointer}
+                    .plh-thr-note{font-size:10.5px;color:#8ea2c9;margin-top:6px;text-align:center;font-weight:800}
+                    .plh-thr-closed{font-size:11.5px;color:#93a0c8;line-height:1.7;margin-top:8px;text-align:center}
+                    .plh-thr-closed button{margin-top:7px;background:#1b2547;color:#dbe6ff;border:1px solid #2f3d6b;border-radius:10px;padding:8px 12px;font-family:inherit;font-weight:900;font-size:12px;cursor:pointer}
+                    `;
+                    document.head.appendChild(st);
+                } catch (e) {}
+            }
+            function winNote(w) {
+                if (!w || !w.replyAt) return '<div class="plh-thr-note">البلاغ تحت المراجعة — هنرد هنا وهتلاقي الرد في السجل ده.</div>';
+                if (w.open) return '<div class="plh-thr-note">الرد التاني متاح لحد ' + esc(t(w.closesAt)) + '</div>';
+                return '<div class="plh-thr-closed">مدة الرد التاني خلصت (٣ أيام من آخر رد مننا). تقدر تقرا السجل، وتفتح بلاغ جديد في أي وقت.<br><button type="button" onclick="plhThreadNewReport()">بلّغ عن مشكلة جديدة</button></div>';
+            }
+            function msgsHtml(msgs) {
+                return (msgs || []).map(function (m) {
+                    var adm = String(m.author || "") === "admin";
+                    return '<div class="plh-thr-msg ' + (adm ? "adm" : "me") + '">'
+                        + '<div class="w">' + (adm ? "🛡️ الإدارة" : "🙋 إنت") + ' • ' + esc(t(m.createdAt)) + '</div>'
+                        + '<div>' + plhBidi(esc(String(m.body || ""))).replace(/\n/g, "<br>") + '</div></div>';
+                }).join("");
+            }
+            var CACHE = [];
+            window.plhMyReportsRender = function (rows) {
+                var box = document.getElementById("plhThrList");
+                if (!box) return;
+                CACHE = Array.isArray(rows) ? rows : [];
+                if (!CACHE.length) { box.innerHTML = '<div class="empty" style="padding:14px;">مفيش بلاغات لسه.</div>'; return; }
+                box.innerHTML = CACHE.map(function (r) {
+                    var w = r.window || null;
+                    var st = String(r.status || "new");
+                    var col = st === "done" ? "#10b981" : st === "working" ? "#f59e0b" : "#ef4444";
+                    var lbl = st === "done" ? "خلص" : st === "working" ? "في الشغل" : "جديد";
+                    return '<div class="plh-thr-rep">'
+                        + '<div class="d"><span>' + esc(t(r.createdAt)) + '</span><span style="color:' + col + ';font-weight:900">' + lbl + '</span></div>'
+                        + '<div class="b">' + plhBidi(esc(String(r.body || ""))) + '</div></div>'
+                        + msgsHtml(r.msgs)
+                        + (w && w.open
+                            ? '<div class="plh-thr-ask"><textarea id="plhFu_' + esc(r.id) + '" placeholder="اكتب ردك التاني على البلاغ ده…"></textarea>'
+                              + '<button type="button" onclick="plhThreadFollowup(\'' + esc(r.id) + '\')">ابعت الرد</button>' + winNote(w) + '</div>'
+                            : winNote(w));
+                }).join("");
+            };
+            window.plhThreadNewReport = function () {
+                try { var w = document.getElementById("plhThrWrap"); if (w) w.classList.add("hidden"); } catch (e) {}
+                try { if (typeof window.plhOpenReport === "function") window.plhOpenReport(); } catch (e) {}
+            };
+            window.plhThreadFollowup = async function (rid) {
+                var ta = document.getElementById("plhFu_" + rid);
+                var txt = ta ? String(ta.value || "").trim() : "";
+                if (!txt) { try { showToast("اكتب ردك الأول", true); } catch (e) {} return; }
+                var btn = ta ? ta.parentElement.querySelector("button") : null;
+                if (btn) { btn.disabled = true; btn.textContent = "بيبعت…"; }
+                try {
+                    await SHIM.rpc("plh_report_followup", { p_report: String(rid), p_body: txt });
+                    try { showToast("وصل ردك ✅"); } catch (e) {}
+                    await load();
+                } catch (e) {
+                    var m = String((e && (e.message || e.details)) || e || "");
+                    if (/followup_closed/.test(m)) { try { showToast("مدة الرد التاني خلصت — افتح بلاغ جديد", true); } catch (x) {} await load(); }
+                    else if (/no_reply_yet/.test(m)) { try { showToast("لسه مفيش رد مننا على البلاغ ده", true); } catch (x) {} }
+                    else { try { showToast("مش قادر أبعت الرد دلوقتي — جرّب تاني", true); } catch (x) {} }
+                    if (btn) { btn.disabled = false; btn.textContent = "ابعت الرد"; }
+                }
+            };
+            async function load() {
+                var box = document.getElementById("plhThrList");
+                if (box) box.innerHTML = '<div class="empty" style="padding:14px;">بنجيب بلاغاتك…</div>';
+                try {
+                    var rows = await SHIM.rpc("plh_my_reports", {});
+                    window.plhMyReportsRender(Array.isArray(rows) ? rows : (rows && Array.isArray(rows.data) ? rows.data : []));
+                } catch (e) {
+                    if (box) box.innerHTML = '<div class="empty" style="padding:14px;">مش قادرين نقرا بلاغاتك دلوقتي.</div>';
+                }
+            }
+            function html() {
+                if (document.getElementById("plhThrWrap")) return;
+                var d = document.createElement("div");
+                d.id = "plhThrWrap"; d.className = "hidden";
+                d.innerHTML = '<div class="plh-thr-card">'
+                    + '<div class="plh-thr-head"><span>بلاغاتي 🛠️</span><button type="button" id="plhThrClose">✕</button></div>'
+                    + '<div id="plhThrList" style="display:grid;gap:10px;"></div></div>';
+                document.body.appendChild(d);
+                document.getElementById("plhThrClose").onclick = function () { d.classList.add("hidden"); };
+                d.addEventListener("click", function (e) { if (e.target && e.target.id === "plhThrWrap") d.classList.add("hidden"); });
+            }
+            window.plhMyReportsOpen = function () {
+                css(); html();
+                document.getElementById("plhThrWrap").classList.remove("hidden");
+                load();
+            };
+            function mount() {
+                try {
+                    if (document.querySelector('.drawer-item[data-myreps="1"]')) return;
+                    var anchor = document.querySelector('.drawer-item[data-rep="1"]') || document.querySelector('.drawer-item[data-sec="profileSec"]');
+                    if (!anchor || !anchor.parentElement) return;
+                    var b = document.createElement("button");
+                    b.className = "drawer-item"; b.type = "button"; b.setAttribute("data-myreps", "1");
+                    b.innerHTML = '<span class="drawer-item-left"><i data-lucide="message-square" style="width:18px;height:18px;color:#8b5cf6;"></i><span>بلاغاتي</span></span>';
+                    b.addEventListener("click", function (ev) { try { ev.preventDefault(); } catch (e) {} window.plhMyReportsOpen(); });
+                    anchor.parentElement.insertBefore(b, anchor.nextSibling);
+                    try { if (window.lucide) window.lucide.createIcons(); } catch (e) {}
+                } catch (e) {}
+            }
+            setTimeout(mount, 2200);
+            setTimeout(mount, 6000);
+            try { document.addEventListener("plh:nav", mount); } catch (e) {}
+        })();
+
+        /* v628: الإشعارات بتتقري من جديد أول ما تفتح الشاشة — الكاش المحلي كان بيقعد قديم
+           لو الاستماع الحيّ اتوقف (سقف القراءات)، فالشاشة كانت تفضل فاضية والنقطة الحمرا شغالة. */
+        (function () {
+            let busy = false;
+            async function refreshNotifs() {
+                if (busy) return;
+                busy = true;
+                try {
+                    const snap = await getDocs(query(collection(db, "notifications"), orderBy("createdAt", "desc"), limit(PLH_NOTIF_LIMIT)));
+                    const rows = snap.docs.map(d => ({ id: d.id, ...d.data() })).map(n => {
+                        try {
+                            const me = (typeof currentUser !== "undefined" && currentUser && currentUser.id) ? String(currentUser.id) : "";
+                            const a = String((n && (n.actorId || n.actor_id)) || "");
+                            n._mine = !!(me && a && a === me);
+                        } catch (e) { n._mine = false; }
+                        return n;
+                    }).filter(n => !(n && n.archived === true));
+                    if (rows.length) {
+                        notifsCache = rows.sort((a, b) => (plhTsMs(b.createdAt) || 0) - (plhTsMs(a.createdAt) || 0));
+                        try { renderNotifications(); } catch (e) {}
+                    }
+                } catch (e) { console.warn("notifs refresh", e); }
+                busy = false;
+            }
+            window.plhNotifsForceRefresh = refreshNotifs;
+            document.addEventListener("click", function (ev) {
+                try {
+                    const el = ev.target && ev.target.closest ? ev.target.closest('[data-sec="notifsSec"]') : null;
+                    if (!el) return;
+                    setTimeout(refreshNotifs, 300);
+                } catch (e) {}
+            }, true);
+        })();
+
 
         function renderAdminInbox() {
             const pReqs = requestsCache.filter(r => r.status === "pending");
@@ -33432,7 +33600,7 @@ html[data-theme="dark"] [style*="background: #fcd34d"]{background:#243146!import
 <script type="module">
 /* v590: «بلّغ عن مشكلة» — اللاعب يبعت نص أو صورة، والتقرير بيتحفظ في قاعدة البيانات
    للإدارة بس. مفيش أي قايمة بلاغات في التطبيق، ومفيش أي مسار بيقرا الجدول من الواجهة. */
-import * as SHIM from './plh-shim.js?v=2026.12.25.627';
+import * as SHIM from './plh-shim.js?v=2026.12.25.628';
 /* v625: إعلان الدور بيتنادى مرة واحدة بعد ما القرعة تخلص — مش مع كل ماتش،
    عشان اللاعب اللي عنده مواجهة ياخد إشعاره الشخصي بس. */
 window.plhDrawAnnounce = async function (compId, roundName) {
@@ -33450,6 +33618,24 @@ window.plhDrawAnnounce = async function (compId, roundName) {
   function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]; }); }
   function when(ms) { try { return new Intl.DateTimeFormat("ar-EG", { timeZone: "Africa/Cairo", day: "numeric", month: "numeric", hour: "2-digit", minute: "2-digit" }).format(new Date(Number(ms) || 0)); } catch (e) { return ""; } }
   function badge(n) { var b = document.getElementById("repTabBadge"); if (!b) return; b.textContent = String(n); b.style.display = n > 0 ? "inline-block" : "none"; }
+  function _threadHtml(r) {
+    var msgs = Array.isArray(r.msgs) ? r.msgs : [];
+    var w = r.window || null;
+    var out = msgs.map(function (m) {
+      var adm = String(m.author || "") === "admin";
+      return '<div style="margin:6px 0;padding:8px 10px;border-radius:11px;font-size:12.5px;line-height:1.8;'
+        + (adm ? 'background:#151c3d;border:1px solid #3b3f8f;margin-inline-end:14px;' : 'background:#0e2b22;border:1px solid #1c6b4d;margin-inline-start:14px;')
+        + '"><div style="font-size:10.5px;font-weight:900;opacity:.85;margin-bottom:3px;">'
+        + (adm ? "\ud83d\udee1\ufe0f \u0627\u0644\u0625\u062f\u0627\u0631\u0629" : "\ud83d\ude4b \u0627\u0644\u0644\u0627\u0639\u0628") + ' \u2022 ' + esc(when(m.createdAt)) + '</div><div>'
+        + plhBidi(esc(String(m.body || ""))).replace(/\n/g, "<br>") + '</div></div>';
+    }).join("");
+    var win = !w || !w.replyAt
+      ? '<div style="font-size:10.5px;color:#93a0c8;margin-top:6px;">\u0644\u0633\u0647 \u0645\u0641\u064a\u0634 \u0631\u062f \u0645\u0646\u0646\u0627 \u0639\u0644\u0649 \u0627\u0644\u0628\u0644\u0627\u063a \u062f\u0647.</div>'
+      : (w.open
+          ? '<div style="font-size:10.5px;color:#10b981;font-weight:900;margin-top:6px;">\u0627\u0644\u0631\u062f \u0627\u0644\u062a\u0627\u0646\u064a \u0645\u0641\u062a\u0648\u062d \u0644\u0644\u0627\u0639\u0628 \u0644\u062d\u062f ' + esc(when(w.closesAt)) + '</div>'
+          : '<div style="font-size:10.5px;color:#93a0c8;margin-top:6px;">\u0627\u0644\u0631\u062f \u0627\u0644\u062a\u0627\u0646\u064a \u0645\u0642\u0641\u0648\u0644 (\u0639\u062f\u0651\u0649 \u0663 \u0623\u064a\u0627\u0645 \u0645\u0646 \u0622\u062e\u0631 \u0631\u062f).</div>');
+    return (out ? '<div style="margin:8px 0;border-top:1px dashed #2b3a6b;padding-top:8px;">' + out + '</div>' : '') + win;
+  }
   function render() {
     var box = document.getElementById("repAdminList"); if (!box) return;
     if (!CACHE.length) { box.innerHTML = '<div class="empty">مفيش بلاغات لسه.</div>'; return; }
@@ -33463,6 +33649,7 @@ window.plhDrawAnnounce = async function (compId, roundName) {
         + '<div style="font-size:12.5px;line-height:1.7;margin:6px 0;white-space:pre-wrap;">' + esc(r.body) + '</div>'
         + '<div style="font-size:11px;color:var(--muted);line-height:1.6;">' + esc(when(r.createdAt)) + ' • نسخة ' + esc(r.appVersion || "—") + ' • الشاشة: ' + esc(r.screen || "—") + '</div>'
         + (r.image ? '<button class="btn btn-ghost btn-sm" type="button" style="margin-top:7px;" onclick="plhReportOpenImage(\'' + esc(r.id) + '\')">📷 صورة مرفقة</button>' : '')
+        + _threadHtml(r)
         + '<div style="display:flex;gap:6px;margin-top:8px;flex-wrap:wrap;">'
         + ["new", "working", "done"].map(function (k) { return '<button class="btn btn-sm ' + (st === k ? 'btn-emerald' : 'btn-ghost') + '" type="button" onclick="plhReportSetStatus(\'' + esc(r.id) + '\',\'' + k + '\')">' + REP_STATUS[k] + '</button>'; }).join('')
         + '<button class="btn btn-gold btn-sm" type="button" style="margin-inline-start:auto;" onclick="plhReportReply(\'' + esc(r.id) + '\')">✉️ رد على اللاعب</button>'
@@ -33512,11 +33699,7 @@ window.plhDrawAnnounce = async function (compId, roundName) {
       var btn = wrap.querySelector("#plhRepReplySend");
       btn.disabled = true; btn.textContent = "بيبعت…";
       try {
-        await SHIM.addDoc(SHIM.collection(SHIM.db, "notifications"), {
-          type: "points", kind: "points", title: "📩 رد على بلاغك", body: text,
-          toId: String(r.playerId), section: "notifsSec", createdAt: SHIM.serverTimestamp(),
-          data: { type: "points", kind: "points", toId: String(r.playerId), title: "📩 رد على بلاغك", body: text, section: "notifsSec", reportId: String(r.id) }
-        });
+        await SHIM.rpc("plh_report_reply", { p_report: String(r.id), p_body: text });
         wrap.remove();
         if (typeof window.toast === "function") window.toast("اتبعت للاعب ✅");
       } catch (e) {
@@ -33803,7 +33986,7 @@ window.plhDrawAnnounce = async function (compId, roundName) {
 /* v597: هدية من الإدارة — بوب أب في نص الشاشة مرة واحدة بس لكل لاعب لكل هدية.
    الإقرار بيتسجل على السيرفر (player_gift_acks) مش على الجهاز، فالتحديث أو
    فتح التطبيق من موبايل تاني مش بيرجّعها. اللاعب اللي مش ليه هدية مش بيشوف حاجة. */
-import * as SHIM from './plh-shim.js?v=2026.12.25.627';
+import * as SHIM from './plh-shim.js?v=2026.12.25.628';
 (function () {
   var shown = false;
   function toast(m, err) {

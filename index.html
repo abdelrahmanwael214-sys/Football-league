@@ -13705,6 +13705,31 @@ window.renderRRAdmin = renderRRAdmin;
             try { if (!window.__plhDeductChecked) { window.__plhDeductChecked = true; setTimeout(() => { try { plhDeductNoticeShow(); } catch (e) {} }, 1400); } } catch (e) {}
         }
 
+        /* v627: بطاقة كبيرة في نص الشاشة — نفس الشكل للخصم ولرد البلاغ.
+           بتتبنى بنِسَب مش أرقام ثابتة، فالموبايل بياخد 94% من العرض والباقي بيقف عند 460. */
+        window.plhBigNotice = function (title, amountLine, factsLine, onOk) {
+            try {
+                const old = document.getElementById("plhBigNotice");
+                if (old) old.remove();
+                const wrap = document.createElement("div");
+                wrap.id = "plhBigNotice";
+                wrap.style.cssText = "position:fixed;inset:0;z-index:100000;background:rgba(3,8,16,.92);backdrop-filter:blur(7px);display:flex;align-items:center;justify-content:center;padding:16px";
+                const card = document.createElement("div");
+                card.style.cssText = "width:94%;max-width:460px;background:linear-gradient(180deg,#101a2e,#0a1220);border:1px solid rgba(139,92,246,.5);border-radius:22px;padding:26px 20px 20px;box-shadow:0 24px 60px rgba(0,0,0,.6);text-align:center;color:#fff;font-family:inherit";
+                card.innerHTML = '<div style="font-size:20px;font-weight:900;line-height:1.5;margin-bottom:14px;text-wrap:balance">' + String(title || "") + '</div>'
+                    + (amountLine ? '<div style="font-size:30px;font-weight:900;line-height:1.45;color:#fff;letter-spacing:0;margin-bottom:10px;text-wrap:balance">' + String(amountLine) + '</div>' : '')
+                    + (factsLine ? '<div style="font-size:13.5px;font-weight:700;line-height:1.9;color:#a9b7cf;margin:0 auto 18px;max-width:96%">' + String(factsLine) + '</div>' : '')
+                    + '<button type="button" id="plhBigNoticeOk" style="width:100%;height:52px;border:0;border-radius:14px;background:linear-gradient(90deg,#f5c453,#e0a92b);color:#0b1220;font-size:17px;font-weight:900;font-family:inherit;cursor:pointer">تمام</button>';
+                wrap.appendChild(card);
+                document.body.appendChild(wrap);
+                wrap.querySelector("#plhBigNoticeOk").onclick = function () {
+                    wrap.remove();
+                    try { if (typeof onOk === "function") onOk(); } catch (e) {}
+                };
+                return wrap;
+            } catch (e) { console.warn("big notice", e); return null; }
+        };
+
         /* v627: بطاقة الخصم — أول ما اللاعب يفتح التطبيق، لو عنده خصم أحدث من آخر مرة قال «تمام».
            بتقرا من دفتر النقاط، وبتكتب إقرار واحد بس — مفيش أي حركة على الرصيد. */
         async function plhDeductNoticeShow() {
@@ -13727,12 +13752,10 @@ window.renderRRAdmin = renderRRAdmin;
                     const ms = plhTsMs(ded.createdAt) || 0;
                     if (ms) when = new Intl.DateTimeFormat("ar-EG", { timeZone: "Africa/Cairo", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" }).format(new Date(ms));
                 } catch (e) {}
-                window.mkDialog(`<div class="mk-dlg-h">ليه اتخصم منك؟</div>
-                    <div class="mk-prev" style="font-size:13px;color:#e2e8f0;text-align:center;line-height:1.9">
-                      اتخصم منك <b style="color:#fca5a5">${plhBidi(esc(String(amt)))}</b> نقطة — ${plhBidi(esc(String(ded.reason || "")))}.
-                      ${when ? `<br><span style="font-size:11px;color:#94a3b8">${plhBidi(esc(when))}</span>` : ""}
-                    </div>
-                    <div class="mk-dlg-actions"><button class="mk-btn mk-btn-gold" type="button" onclick="plhDeductNoticeAck('${escJs(String(ded.id))}')">تمام</button></div>`);
+                window.plhBigNotice("📩 ليه اتخصم منك؟",
+                    "اتخصم منك " + plhBidi(esc(String(amt))) + " نقطة",
+                    "📌 " + plhBidi(esc(String(ded.reason || ""))) + (when ? "<br>" + plhBidi(esc(when)) : ""),
+                    function () { window.plhDeductNoticeAck(String(ded.id)); });
             } catch (e) { console.warn("deduct notice", e); }
         }
         window.plhDeductNoticeShow = plhDeductNoticeShow;
@@ -13745,6 +13768,25 @@ window.renderRRAdmin = renderRRAdmin;
             } catch (e) {}
             try { mkDialogClose(); } catch (e) {}
         };
+
+        /* v627: رد البلاغ بيتفتح بنفس البطاقة الكبيرة عند اللاعب */
+        try {
+            const _origNotifOpen = window.plhNotifOpen;
+            if (typeof _origNotifOpen === "function" && !window.__plhNotifOpenWrapped) {
+                window.__plhNotifOpenWrapped = true;
+                window.plhNotifOpen = function (id, type) {
+                    try {
+                        const n = (notifsCache || []).find(x => x && String(x.id) === String(id));
+                        if (n && n.reportId) {
+                            window.plhBigNotice("📩 رد على بلاغك", null, plhBidi(esc(String(n.body || ""))).replace(/\n/g, "<br>"), function () {});
+                            try { plhNotifMarkRead(String(id)); } catch (e) {}
+                            return;
+                        }
+                    } catch (e) {}
+                    return _origNotifOpen.apply(this, arguments);
+                };
+            }
+        } catch (e) { console.warn("reply card hook", e); }
 
         function renderAdminInbox() {
             const pReqs = requestsCache.filter(r => r.status === "pending");
@@ -33421,11 +33463,70 @@ window.plhDrawAnnounce = async function (compId, roundName) {
         + '<div style="font-size:12.5px;line-height:1.7;margin:6px 0;white-space:pre-wrap;">' + esc(r.body) + '</div>'
         + '<div style="font-size:11px;color:var(--muted);line-height:1.6;">' + esc(when(r.createdAt)) + ' • نسخة ' + esc(r.appVersion || "—") + ' • الشاشة: ' + esc(r.screen || "—") + '</div>'
         + (r.image ? '<button class="btn btn-ghost btn-sm" type="button" style="margin-top:7px;" onclick="plhReportOpenImage(\'' + esc(r.id) + '\')">📷 صورة مرفقة</button>' : '')
-        + '<div style="display:flex;gap:6px;margin-top:8px;">'
+        + '<div style="display:flex;gap:6px;margin-top:8px;flex-wrap:wrap;">'
         + ["new", "working", "done"].map(function (k) { return '<button class="btn btn-sm ' + (st === k ? 'btn-emerald' : 'btn-ghost') + '" type="button" onclick="plhReportSetStatus(\'' + esc(r.id) + '\',\'' + k + '\')">' + REP_STATUS[k] + '</button>'; }).join('')
+        + '<button class="btn btn-gold btn-sm" type="button" style="margin-inline-start:auto;" onclick="plhReportReply(\'' + esc(r.id) + '\')">✉️ رد على اللاعب</button>'
         + '</div></div>';
     }).join("");
   }
+  /* v627: رد على البلاغ — المسودة بتتبني من صف البلاغ ومن دفتر نقاط اللاعب نفسه،
+     مفيش رقم ولا سبب متألف. المدير يعدّل ويبعت، واللاعب يستلمها إشعار في التطبيق. */
+  function _fmtMs(ms) {
+    try { return new Intl.DateTimeFormat("ar-EG", { timeZone: "Africa/Cairo", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" }).format(new Date(Number(ms) || 0)); } catch (e) { return ""; }
+  }
+  window.plhReportReply = async function (id) {
+    var r = CACHE.filter(function (x) { return x.id === id; })[0];
+    if (!r) return;
+    var ded = null;
+    try {
+      var snap = await SHIM.getDocs(SHIM.query(SHIM.collection(SHIM.db, "points_log"), SHIM.where("playerId", "==", String(r.playerId)), SHIM.orderBy("createdAt", "desc"), SHIM.limit(20)));
+      var rows = snap.docs.map(function (d) { return Object.assign({ id: d.id }, d.data() || {}); });
+      ded = rows.filter(function (x) { return Number(x.delta) < 0 && /^\s*خصم/.test(String(x.reason || "")); })[0] || null;
+    } catch (e) { console.warn("reply lookup", e); }
+    var amt = ded ? Math.abs(Number(ded.delta) || 0) : 0;
+    var when = "";
+    try { when = _fmtMs(ded && ded.createdAt && (ded.createdAt.seconds ? ded.createdAt.seconds * 1000 : ded.createdAt)); } catch (e) {}
+    var head = "📩 بخصوص بلاغك: «" + String(r.body || "").slice(0, 140) + "»";
+    var facts = ded
+      ? ("📌 اتخصم منك " + amt + " نقطة — " + String(ded.reason || "") + (when ? " — " + when : ""))
+      : "📌 مفيش خصم مسجل على حسابك.";
+    var draft = head + "\n" + facts;
+    var wrap = document.createElement("div");
+    wrap.className = "mk-dlg-bg";
+    wrap.innerHTML = '<div class="mk-dlg" style="max-width:520px">'
+      + '<div class="mk-dlg-h">✉️ رد على ' + esc(r.playerName || r.playerId) + '</div>'
+      + '<div style="font-size:11px;color:#94a3b8;margin-bottom:6px;">اللي مكتوب ده مبني على البلاغ وعلى دفتر نقاطه — عدّله زي ما تحب قبل الإرسال.</div>'
+      + '<style>#plhRepReplyText{width:100%!important;min-height:150px!important;background:#070c1e!important;border:1px solid #24305a!important;border-radius:11px!important;color:#e7ecff!important;padding:10px!important;font-family:inherit!important;font-size:13px!important;line-height:1.7!important;direction:rtl!important;text-align:right!important;-webkit-text-fill-color:#e7ecff!important}</style>'
+      + '<textarea id="plhRepReplyText"></textarea>'
+      + '<div class="mk-dlg-actions" style="display:flex;gap:8px;margin-top:10px;">'
+      + '<button class="mk-btn mk-btn-ghost" type="button" id="plhRepReplyCancel">إلغاء</button>'
+      + '<button class="mk-btn mk-btn-gold" type="button" id="plhRepReplySend">ابعت للاعب</button>'
+      + '</div></div>';
+    document.body.appendChild(wrap);
+    var ta = wrap.querySelector("#plhRepReplyText");
+    ta.value = draft;
+    wrap.querySelector("#plhRepReplyCancel").onclick = function () { wrap.remove(); };
+    wrap.querySelector("#plhRepReplySend").onclick = async function () {
+      var text = String(ta.value || "").trim();
+      if (!text) return;
+      var btn = wrap.querySelector("#plhRepReplySend");
+      btn.disabled = true; btn.textContent = "بيبعت…";
+      try {
+        await SHIM.addDoc(SHIM.collection(SHIM.db, "notifications"), {
+          type: "points", kind: "points", title: "📩 رد على بلاغك", body: text,
+          toId: String(r.playerId), section: "notifsSec", createdAt: SHIM.serverTimestamp(),
+          data: { type: "points", kind: "points", toId: String(r.playerId), title: "📩 رد على بلاغك", body: text, section: "notifsSec", reportId: String(r.id) }
+        });
+        wrap.remove();
+        if (typeof window.toast === "function") window.toast("اتبعت للاعب ✅");
+      } catch (e) {
+        console.warn("reply send", e);
+        btn.disabled = false; btn.textContent = "ابعت للاعب";
+        if (typeof window.toast === "function") window.toast("مش قادر أبعت الرد دلوقتي", true);
+      }
+    };
+  };
+
   window.plhReportOpenImage = function (id) {
     var r = CACHE.filter(function (x) { return x.id === id; })[0];
     if (!r || !r.image) return;

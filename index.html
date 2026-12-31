@@ -5,7 +5,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.25.686">
+    <meta name="plh-build" content="2026.12.25.687">
 <script>
 /* الوضع محفوظ على الجهاز وبيتطبّق قبل أول رسم — مفيش وميض أبيض بعد اختياره */
 (function(){try{var t=localStorage.getItem("plh_theme");if(t!=="dark"&&t!=="light")t="light";document.documentElement.setAttribute("data-theme",t);if(t==="dark")document.documentElement.classList.add("plh-dark");}catch(e){}})();
@@ -4863,8 +4863,8 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
     <script type="module">
         import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js';
         import { getAuth, signInWithCustomToken, signOut } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js';
-        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.686';
-        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.686';
+        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.687';
+        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.687';
         try { window.__PLH_MODULE_OK = true; } catch (e) {}
         /* v478: التعريفات دي بتتقرا من رسم ممكن يحصل أثناء تحميل الموديول نفسه (المراقب بيرسم أول
            قراءة فوراً)، وكانت معرّفة تحت، فكانت بترمي «Cannot access X before initialization»
@@ -5093,7 +5093,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.25.686";
+        const PLH_APP_VERSION = "2026.12.25.687";
 
         /* ===== صور اللاعب والمدرب =====
            الصورة بتتحفظ في مستند اللاعب نفسه (avatar) بحجم صغير جداً، وصورة المدرب
@@ -13698,16 +13698,38 @@ window.renderRRAdmin = renderRRAdmin;
                     catch (e) { console.warn("comp cleanup", e); }
                 }
             }
-            /* v308: سطر في سجل النشاط لكل حذف ناجح — مين حذف مين */
+            /* v687: سطر سجل النشاط بقى بيتكتب من السيرفر (plh_log_activity).
+               الكتابة من الصفحة كانت بترجع مرفوضة بصمت، فالحذف كان بيتم والأثر بيضيع.
+               لو السيرفر رفض كمان، بنسجّل الحدث في admin_audit كخطة بديلة — مش بنسيب حذف من غير أثر. */
+            const _logReason = `أرشفة العضو ${name} بواسطة ${(currentUser && (currentUser.name || currentUser.id)) || "المدير"} — سجله محفوظ`;
+            let _logOk = false;
+            const _BR = window.PLH_BRIDGE;
             try {
-                await addDoc(collection(db, "points_log"), {
-                    playerId: pid, playerName: name, delta: 0,
-                    reason: `أرشفة العضو ${name} بواسطة ${(currentUser && (currentUser.name || currentUser.id)) || "المدير"} — سجله محفوظ`,
-                    actorId: (currentUser && currentUser.id) || "", actorName: (currentUser && (currentUser.name || currentUser.id)) || "المدير",
-                    createdAt: serverTimestamp()
-                });
-                try { plhWatchRefresh("points_log"); } catch (e) {}
-            } catch (e) { console.warn("delete activity log", e); }
+                if (_BR && typeof _BR.rpc === "function") {
+                    const _lr = await _BR.rpc("plh_log_activity", { p_player: pid, p_name: name, p_reason: _logReason });
+                    _logOk = !!(_lr && (_lr.ok || _lr.id || (_lr.data && _lr.data.ok)));
+                }
+            } catch (e) { console.warn("delete activity log rpc", e); }
+            if (!_logOk) {
+                try {
+                    await addDoc(collection(db, "points_log"), {
+                        playerId: pid, playerName: name, delta: 0, reason: _logReason,
+                        actorId: (currentUser && currentUser.id) || "", actorName: (currentUser && (currentUser.name || currentUser.id)) || "المدير",
+                        createdAt: serverTimestamp()
+                    });
+                    _logOk = true;
+                } catch (e) { console.warn("delete activity log addDoc", e); }
+            }
+            if (!_logOk) {
+                try {
+                    if (_BR && typeof _BR.rpc === "function") {
+                        await _BR.rpc("plh_audit", { p_action: "player_delete", p_target: "players/" + pid,
+                            p_detail: { reason: _logReason, player: name }, p_device: "admin", p_build: "2026.12.25.687", p_screen: "adminSec" });
+                    }
+                } catch (e) { console.warn("delete audit fallback", e); }
+                try { showToast("العضو اتأرشف — بس سطر سجل النشاط ما اتكتبش، اتسجل في الأوديت", true); } catch (e) {}
+            }
+            try { plhWatchRefresh("points_log"); } catch (e) {}
             try { playersCache = playersCache.filter(p => p.id !== pid); } catch (e) {}
             try { plhWatchRefresh("players"); } catch (e) {}
             try { scheduleFullRender(); } catch (e) {}
@@ -34242,7 +34264,7 @@ html[data-theme="dark"] [style*="background: #fcd34d"]{background:#243146!import
 <script type="module">
 /* v590: «بلّغ عن مشكلة» — اللاعب يبعت نص أو صورة، والتقرير بيتحفظ في قاعدة البيانات
    للإدارة بس. مفيش أي قايمة بلاغات في التطبيق، ومفيش أي مسار بيقرا الجدول من الواجهة. */
-import * as SHIM from './plh-shim.js?v=2026.12.25.686';
+import * as SHIM from './plh-shim.js?v=2026.12.25.687';
 /* v625: إعلان الدور بيتنادى مرة واحدة بعد ما القرعة تخلص — مش مع كل ماتش،
    عشان اللاعب اللي عنده مواجهة ياخد إشعاره الشخصي بس. */
 window.plhDrawAnnounce = async function (compId, roundName) {
@@ -34685,7 +34707,7 @@ window.plhDrawAnnounce = async function (compId, roundName) {
 /* v597: هدية من الإدارة — بوب أب في نص الشاشة مرة واحدة بس لكل لاعب لكل هدية.
    الإقرار بيتسجل على السيرفر (player_gift_acks) مش على الجهاز، فالتحديث أو
    فتح التطبيق من موبايل تاني مش بيرجّعها. اللاعب اللي مش ليه هدية مش بيشوف حاجة. */
-import * as SHIM from './plh-shim.js?v=2026.12.25.686';
+import * as SHIM from './plh-shim.js?v=2026.12.25.687';
 (function () {
   var shown = false;
   function toast(m, err) {
@@ -34792,6 +34814,6 @@ import * as SHIM from './plh-shim.js?v=2026.12.25.686';
 }
 </style>
 
-<script type="module" src="./wrapped.js?v=2026.12.25.686"></script>
+<script type="module" src="./wrapped.js?v=2026.12.25.687"></script>
 </body>
 </html>

@@ -200,8 +200,19 @@ async function token(force) {
 
 /* v400: نفس القراءة بالظبط اللي بتتطلب في نفس اللحظة بتتنفذ مرة واحدة — كان بيحصل players?select=* مرتين */
 const PLH_INFLIGHT = new Map();
+/* v696: كاش قراءة قصير. الـ polling كان بيعيد نفس القراءات كل ٥ ثواني، وده كان بيضاعف
+   الـ egress عشرات المرات من غير أي فايدة. النافذة ٣٠ ثانية، وأي كتابة من الجهاز ده
+   بتمسح الكاش فورًا، والبومة بتتمسح كمان مع أي تحديث قسري — فالنقط والترتيب بيتحدّثوا
+   مع أول تغيير، وبحد أقصى نص دقيقة لو التغيير جاي من جهاز تاني. */
+const PLH_GETCACHE = new Map();
+const PLH_GET_TTL_MS = 30000;
+export function clearReadCache() { try { PLH_GETCACHE.clear(); } catch (e) {} }
 async function http(method, path, { body, prefer, retry = true, forceToken = false } = {}) {
   if (method === 'GET' && body === undefined) {
+    const c = PLH_GETCACHE.get(path);
+    if (c && (Date.now() - c.at) < PLH_GET_TTL_MS) {
+      try { return JSON.parse(c.json); } catch (e) { PLH_GETCACHE.delete(path); }
+    }
     const k = path;
     const hit = PLH_INFLIGHT.get(k);
     if (hit) return hit;
@@ -228,6 +239,7 @@ async function httpRaw(method, path, { body, prefer, retry = true, forceToken = 
     return httpRaw(method, path, { body, prefer, retry: false });
   }
   const text = await res.text();
+  if (method !== 'GET') { try { PLH_GETCACHE.clear(); } catch (e) {} }
   if (!res.ok) {
     let msg = text;
     try { msg = JSON.parse(text).message || text; } catch (e) {}
@@ -245,7 +257,10 @@ async function httpRaw(method, path, { body, prefer, retry = true, forceToken = 
       throw err;
     }
     /* v361: التوكن ساعات بيكو منتهي والسيرفر بيرد «unauthenticated» — بنجدد مرة ونعيد */
-    if (retry && /unauthenticated/i.test(String(msg))) {
+    if (method === 'GET' && res.ok && text) {
+    try { PLH_GETCACHE.set(path, { at: Date.now(), json: text }); } catch (e) {}
+  }
+  if (retry && /unauthenticated/i.test(String(msg))) {
       try { await CFG.getToken(true); } catch (e) {}
       return http(method, path, { body, prefer, retry: false, forceToken: true });
     }

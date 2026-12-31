@@ -5,7 +5,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.25.648">
+    <meta name="plh-build" content="2026.12.25.649">
 <script>
 /* الوضع محفوظ على الجهاز وبيتطبّق قبل أول رسم — مفيش وميض أبيض بعد اختياره */
 (function(){try{var t=localStorage.getItem("plh_theme");if(t!=="dark"&&t!=="light")t="light";document.documentElement.setAttribute("data-theme",t);if(t==="dark")document.documentElement.classList.add("plh-dark");}catch(e){}})();
@@ -4863,8 +4863,8 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
     <script type="module">
         import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js';
         import { getAuth, signInWithCustomToken, signOut } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js';
-        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.648';
-        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.648';
+        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.649';
+        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.649';
         try { window.__PLH_MODULE_OK = true; } catch (e) {}
         /* v478: التعريفات دي بتتقرا من رسم ممكن يحصل أثناء تحميل الموديول نفسه (المراقب بيرسم أول
            قراءة فوراً)، وكانت معرّفة تحت، فكانت بترمي «Cannot access X before initialization»
@@ -5092,7 +5092,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.25.648";
+        const PLH_APP_VERSION = "2026.12.25.649";
 
         /* ===== صور اللاعب والمدرب =====
            الصورة بتتحفظ في مستند اللاعب نفسه (avatar) بحجم صغير جداً، وصورة المدرب
@@ -25854,6 +25854,16 @@ const QZ_STATIC = [
     { id: "n6_14", diff: "easy", q: "إيه اسم أشهر جائزة للهداف في الدوري الإنجليزي؟", opts: ["الحذاء الذهبي", "الكرة الذهبية", "القفاز الذهبي", "الدرع الذهبي"], a: 0, why: "الحذاء الذهبي لأكتر لاعب تسجيلاً." },
     { id: "n6_15", diff: "medium", q: "إيه اسم الكأس اللي بتتلعب بين أندية إنجلترا بنظام خروج المغلوب؟", opts: ["كأس الاتحاد الإنجليزي", "كأس الرابطة", "درع المجتمع", "السوبر الأوروبي"], a: 0, why: "كأس الاتحاد أقدم كأس في إنجلترا." },
     { id: "n6_16", diff: "medium", q: "إيه عدد اللاعبين في قايمة الفريق في الماتش الرسمي بعد التبديلات الخمسة؟", opts: ["11 أساسي + بدلاء", "11 بس", "20 أساسي", "7 أساسي"], a: 0, why: "11 أساسي ومعاهم بدلاء على الدكة." },
+    { id: "n7_01", diff: "easy", q: "كام دقيقة وقت الماتش الأصلي من غير الوقت الإضافي؟", opts: ["90", "80", "100", "120"], a: 0, why: "الماتش 90 دقيقة + وقت بدل ضايع." },
+    { id: "n7_02", diff: "medium", q: "إيه عدد التبديلات المسموحة في معظم البطولات دلوقتي؟", opts: ["5", "3", "7", "4"], a: 0, why: "5 تبديلات في 3 مراحل." },
+    { id: "n7_03", diff: "easy", q: "مين اللي بيدير الماتش وبيشيل الكارت الأصفر والأحمر؟", opts: ["الحكم", "الكابتن", "المدرب", "المراقب"], a: 0, why: "الحكم هو المسؤول عن إدارة الماتش." },
+    { id: "n7_04", diff: "medium", q: "إيه اللي بيحصل لو لاعب خد كارت أحمر؟", opts: ["بيطلع بره الملعب", "بيتوقف ماتش واحد", "بياخد إنذار", "مفيش حاجة"], a: 0, why: "الكارت الأحمر = طرد." },
+    { id: "n7_05", diff: "medium", q: "إيه اسم البطولة اللي بتتلعب كل 4 سنين بين منتخبات أوروبا؟", opts: ["يورو", "كوبا أمريكا", "كأس آسيا", "كأس القارات"], a: 0, why: "يورو كل 4 سنين." },
+    { id: "n7_06", diff: "hard", q: "كام منتخب كان بيلعب كأس العالم 2022؟", opts: ["32", "24", "48", "16"], a: 0, why: "2022 كان 32 منتخب، وبقى 48 من 2026." },
+    { id: "n7_07", diff: "medium", q: "إيه اسم المنطقة اللي بيقف فيها الحارس وبيدافع عنها؟", opts: ["منطقة الجزاء", "دايرة المنتصف", "الركنية", "خط التماس"], a: 0, why: "منطقة الجزاء." },
+    { id: "n7_08", diff: "easy", q: "إيه اللي بيتحسب لما الكورة تعدي خط المرمى بين القوايم؟", opts: ["جون", "ركنية", "تسلل", "رمية مرمى"], a: 0, why: "الجون." },
+    { id: "n7_09", diff: "medium", q: "إيه اسم الرمية اللي بتتحسب لما الكورة تخرج من خط المرمى بعد ما يلمسها مدافع؟", opts: ["ركنية", "رمية مرمى", "رمية تماس", "بلنتي"], a: 0, why: "ركنية للفريق المهاجم." },
+    { id: "n7_10", diff: "hard", q: "مين أكتر لاعب كسب الكرة الذهبية؟", opts: ["ميسي", "كريستيانو", "رونالدو البرازيلي", "بلاتيني"], a: 0, why: "ميسي 8 مرات." },
 ];
 
 async function qzEnsureFullMatches() {
@@ -33989,7 +33999,7 @@ html[data-theme="dark"] [style*="background: #fcd34d"]{background:#243146!import
 <script type="module">
 /* v590: «بلّغ عن مشكلة» — اللاعب يبعت نص أو صورة، والتقرير بيتحفظ في قاعدة البيانات
    للإدارة بس. مفيش أي قايمة بلاغات في التطبيق، ومفيش أي مسار بيقرا الجدول من الواجهة. */
-import * as SHIM from './plh-shim.js?v=2026.12.25.648';
+import * as SHIM from './plh-shim.js?v=2026.12.25.649';
 /* v625: إعلان الدور بيتنادى مرة واحدة بعد ما القرعة تخلص — مش مع كل ماتش،
    عشان اللاعب اللي عنده مواجهة ياخد إشعاره الشخصي بس. */
 window.plhDrawAnnounce = async function (compId, roundName) {
@@ -34380,7 +34390,7 @@ window.plhDrawAnnounce = async function (compId, roundName) {
 /* v597: هدية من الإدارة — بوب أب في نص الشاشة مرة واحدة بس لكل لاعب لكل هدية.
    الإقرار بيتسجل على السيرفر (player_gift_acks) مش على الجهاز، فالتحديث أو
    فتح التطبيق من موبايل تاني مش بيرجّعها. اللاعب اللي مش ليه هدية مش بيشوف حاجة. */
-import * as SHIM from './plh-shim.js?v=2026.12.25.648';
+import * as SHIM from './plh-shim.js?v=2026.12.25.649';
 (function () {
   var shown = false;
   function toast(m, err) {

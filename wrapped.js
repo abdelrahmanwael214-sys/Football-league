@@ -1,399 +1,501 @@
-/* ملخص ٢٠٢٦ — ستوري عمودي: شاشة لكل فكرة، رقم واحد كبير، لون واحد على أسود.
-   الأرقام كلها من الداتا الحقيقية: الدفتر للنقاط، الأرشيف للماتشات، السوق للأسعار والحصص. */
-import * as SHIM from './plh-shim.js?v=2026.12.25.658';
+/* ملخص السنة — ستوري عمودي لكل لاعب + إحصائيات التطبيق كله.
+   كل رقم من الداتا الحقيقية. الصور والأرقام بتتولد من نفس المصدر اللي الشاشات بتقرا منه. */
+import * as SHIM from './plh-shim.js?v=2026.12.25.661';
 
-const ACC = "#f5c453";
+const ACC = "#ff4d2e";
+const INK = "#141118";
 const nrm = (x) => String(x == null ? "" : x).trim().toLowerCase().replace(/[\s_\-]+/g, "");
-const r2 = (n) => Math.round((Number(n) || 0) * 100) / 100;
-const fmt = (n) => { const v = Number(n) || 0; return (Math.round(v * 100) / 100).toLocaleString("ar-EG"); };
+const num = (x) => { const v = Number(x); return isFinite(v) ? v : 0; };
+const r2 = (n) => Math.round(num(n) * 100) / 100;
+const fmt = (n) => (Math.round(num(n) * 100) / 100).toLocaleString("en-US");
 const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const tsMs = (t) => { try { if (!t) return 0; if (typeof t === "number") return t; if (t.seconds) return t.seconds * 1000; if (t.__type === "timestamp" && t.iso) return new Date(t.iso).getTime(); return new Date(t).getTime() || 0; } catch (e) { return 0; } };
+const day = (t) => { const ms = tsMs(t); if (!ms) return ""; try { return new Intl.DateTimeFormat("ar-EG", { timeZone: "Africa/Cairo", day: "numeric", month: "short" }).format(new Date(ms)); } catch (e) { return ""; } };
+const dget = (r, k) => (r && r[k] !== undefined && r[k] !== null) ? r[k] : (r && r.data ? r.data[k] : undefined);
 
 function css() {
   if (document.getElementById("plhWrCss")) return;
   const st = document.createElement("style");
   st.id = "plhWrCss";
-  st.textContent = `
-  #plhWr{position:fixed;inset:0;z-index:100050;background:#07090f;color:#fff;font-family:inherit;overflow:hidden;touch-action:pan-y;display:none}
-  #plhWr.on{display:block}
-  #plhWr .wr-bg{position:absolute;inset:0;background:
-     radial-gradient(1200px 600px at 80% -10%, ${ACC}22, transparent 60%),
-     radial-gradient(900px 500px at -10% 110%, ${ACC}14, transparent 60%),
-     #07090f}
-  #plhWr .wr-grid{position:absolute;inset:0;opacity:.10;background-image:linear-gradient(${ACC}55 1px,transparent 1px),linear-gradient(90deg,${ACC}55 1px,transparent 1px);background-size:56px 56px}
-  #plhWr .wr-dots{position:absolute;inset:0;opacity:.14;background-image:radial-gradient(${ACC} 1.2px, transparent 1.3px);background-size:22px 22px}
-  #plhWr .wr-top{position:absolute;top:0;left:0;right:0;display:flex;gap:5px;padding:12px 14px;z-index:3}
-  #plhWr .wr-seg{height:3px;flex:1;border-radius:3px;background:#ffffff22;overflow:hidden}
-  #plhWr .wr-seg i{display:block;height:100%;width:0;background:${ACC};border-radius:3px;transition:width .35s ease}
-  #plhWr .wr-seg.done i{width:100%}
-  #plhWr .wr-seg.cur i{width:100%;background:${ACC}}
-  #plhWr .wr-close{position:absolute;top:26px;left:14px;z-index:4;background:#ffffff14;border:1px solid #ffffff22;color:#fff;border-radius:12px;width:34px;height:34px;font-size:16px;line-height:1;cursor:pointer;font-family:inherit}
-  #plhWr .wr-stage{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;padding:64px 26px 84px;z-index:2;text-align:center}
-  #plhWr .wr-slide{max-width:520px;width:100%;animation:wrIn .42s cubic-bezier(.2,.8,.2,1) both}
-  @keyframes wrIn{from{opacity:0;transform:translateY(18px) scale(.985)}to{opacity:1;transform:none}}
-  #plhWr .wr-kicker{font-size:12px;font-weight:900;letter-spacing:.14em;color:${ACC};margin-bottom:14px;text-transform:uppercase}
-  #plhWr .wr-big{font-size:clamp(38px,13vw,84px);font-weight:900;line-height:1.05;color:#fff;word-break:break-word}
-  #plhWr .wr-big.sm{font-size:clamp(26px,7.4vw,44px);line-height:1.2}
-  #plhWr .wr-num{font-size:clamp(64px,22vw,150px);font-weight:900;line-height:.95;color:${ACC};letter-spacing:-.02em}
-  #plhWr .wr-sub{font-size:14.5px;font-weight:700;line-height:1.9;color:#c9d3e6;margin-top:16px}
-  #plhWr .wr-list{display:flex;flex-direction:column;gap:7px;margin-top:16px}
-  #plhWr .wr-row{display:flex;justify-content:space-between;gap:10px;font-size:13px;font-weight:800;color:#c9d3e6;border-bottom:1px solid #ffffff12;padding-bottom:6px}
-  #plhWr .wr-row b{color:#fff;font-weight:900}
-  #plhWr .wr-foot{position:absolute;bottom:0;left:0;right:0;padding:14px 20px 22px;z-index:3;display:flex;align-items:center;justify-content:space-between;color:#8f9bb3;font-size:11.5px;font-weight:800}
-  #plhWr .wr-nav{display:flex;gap:8px}
-  #plhWr .wr-nav button{background:#ffffff10;border:1px solid #ffffff20;color:#fff;border-radius:11px;padding:7px 12px;font-family:inherit;font-weight:900;font-size:12px;cursor:pointer}
-  #plhWr .wr-share{background:${ACC};color:#0b1220;border:0;border-radius:12px;padding:9px 14px;font-family:inherit;font-weight:900;font-size:13px;cursor:pointer}
-  `;
+  st.textContent = [
+    "#plhWr{position:fixed;inset:0;z-index:100050;overflow:hidden;display:none;font-family:inherit;color:" + INK + "}",
+    "#plhWr.on{display:block}",
+    "#plhWr .wr-bg{position:absolute;inset:0;background:linear-gradient(160deg,#fff8f2 0%,#ffe7d6 42%,#ffd9c2 70%,#fff3e8 100%)}",
+    "#plhWr .wr-glow{position:absolute;width:70vw;height:70vw;border-radius:50%;filter:blur(60px);opacity:.55;background:radial-gradient(circle," + ACC + "55,transparent 65%);top:-22vw;right:-18vw}",
+    "#plhWr .wr-glow2{position:absolute;width:60vw;height:60vw;border-radius:50%;filter:blur(70px);opacity:.35;background:radial-gradient(circle,#7c5cff55,transparent 65%);bottom:-24vw;left:-18vw}",
+    "#plhWr .wr-top{position:absolute;top:0;left:0;right:0;display:flex;gap:4px;padding:10px 12px;z-index:6}",
+    "#plhWr .wr-seg{height:3px;flex:1;border-radius:3px;background:#1411181f;overflow:hidden}",
+    "#plhWr .wr-seg i{display:block;height:100%;width:0;background:" + ACC + ";border-radius:3px;transition:width .45s cubic-bezier(.2,.8,.2,1)}",
+    "#plhWr .wr-seg.done i{width:100%}",
+    "#plhWr .wr-seg.cur i{width:100%}",
+    "#plhWr .wr-bar{position:absolute;top:20px;left:12px;right:12px;display:flex;align-items:center;gap:8px;z-index:6;justify-content:space-between}",
+    "#plhWr .wr-close{background:#ffffffcc;border:1px solid #1411181a;color:" + INK + ";border-radius:12px;width:34px;height:34px;font-size:15px;cursor:pointer;font-family:inherit;box-shadow:0 4px 14px #00000012}",
+    "#plhWr .wr-mute{background:#ffffffcc;border:1px solid #1411181a;color:" + INK + ";border-radius:12px;height:34px;padding:0 12px;font-size:12px;font-weight:900;cursor:pointer;font-family:inherit;box-shadow:0 4px 14px #00000012}",
+    "#plhWr .wr-stage{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;padding:72px 22px 96px;z-index:3;text-align:center}",
+    "#plhWr .wr-slide{max-width:560px;width:100%;animation:wrIn .5s cubic-bezier(.2,.85,.2,1) both}",
+    "@keyframes wrIn{from{opacity:0;transform:translateY(26px) scale(.97)}to{opacity:1;transform:none}}",
+    "#plhWr .wr-kicker{font-size:12.5px;font-weight:900;letter-spacing:.16em;color:" + ACC + ";margin-bottom:14px}",
+    "#plhWr .wr-big{font-size:clamp(30px,8.6vw,54px);font-weight:900;line-height:1.14;color:" + INK + ";word-break:break-word}",
+    "#plhWr .wr-num{font-size:clamp(70px,26vw,168px);font-weight:900;line-height:.92;color:" + ACC + ";letter-spacing:-.03em;text-shadow:0 18px 40px " + ACC + "33}",
+    "#plhWr .wr-sub{font-size:15px;font-weight:800;line-height:1.9;color:#5a5162;margin-top:16px}",
+    "#plhWr .wr-rowline{display:flex;justify-content:space-between;gap:12px;font-size:14px;font-weight:800;color:#4a4351;border-bottom:1px solid #14111814;padding:8px 0}",
+    "#plhWr .wr-rowline b{color:" + INK + ";font-weight:900}",
+    "#plhWr .wr-foot{position:absolute;bottom:0;left:0;right:0;padding:12px 18px 20px;z-index:6;display:flex;align-items:center;justify-content:space-between;gap:10px;color:#6b6273;font-size:11.5px;font-weight:800}",
+    "#plhWr .wr-nav{display:flex;gap:8px}",
+    "#plhWr .wr-nav button{background:#ffffffd9;border:1px solid #1411181a;color:" + INK + ";border-radius:12px;padding:9px 14px;font-family:inherit;font-weight:900;font-size:12.5px;cursor:pointer;box-shadow:0 6px 18px #00000010}",
+    "#plhWr .wr-nav button.pri{background:" + INK + ";color:#fff;border-color:" + INK + "}",
+    "#plhWr .wr-cd{font-variant-numeric:tabular-nums}"
+  ].join("\n");
   document.head.appendChild(st);
 }
 
 function shell() {
   css();
-  let el = document.getElementById("plhWr");
-  if (el) el.remove();
-  el = document.createElement("div");
+  const old = document.getElementById("plhWr");
+  if (old) old.remove();
+  const el = document.createElement("div");
   el.id = "plhWr";
-  el.innerHTML = '<div class="wr-bg"></div><div class="wr-grid"></div><div class="wr-dots"></div>'
+  el.innerHTML = '<div class="wr-bg"></div><div class="wr-glow"></div><div class="wr-glow2"></div>'
     + '<div class="wr-top" id="plhWrSegs"></div>'
-    + '<button type="button" class="wr-close" id="plhWrClose">✕</button>'
+    + '<div class="wr-bar"><button type="button" class="wr-close" id="plhWrClose">✕</button>'
+    + '<button type="button" class="wr-mute" id="plhWrMute">🔊 الصوت</button></div>'
     + '<div class="wr-stage" id="plhWrStage"></div>'
-    + '<div class="wr-foot"><span id="plhWrHint">دوس على يمين الشاشة تكمل</span><div class="wr-nav" id="plhWrNav"></div></div>';
+    + '<div class="wr-foot"><span id="plhWrCount"></span><div class="wr-nav" id="plhWrNav"></div></div>';
   document.body.appendChild(el);
   return el;
 }
 
-function slideHTML(s) {
-  if (s.kind === "num") {
-    return '<div class="wr-slide"><div class="wr-kicker">' + esc(s.kicker || "") + '</div>'
-      + '<div class="wr-num">' + esc(s.num) + '</div>'
-      + (s.big ? '<div class="wr-big sm" style="margin-top:10px">' + esc(s.big) + '</div>' : '')
-      + (s.sub ? '<div class="wr-sub">' + s.sub + '</div>' : '')
-      + '</div>';
-  }
-  if (s.kind === "list") {
-    return '<div class="wr-slide"><div class="wr-kicker">' + esc(s.kicker || "") + '</div>'
-      + (s.big ? '<div class="wr-big sm">' + esc(s.big) + '</div>' : '')
-      + '<div class="wr-list">' + (s.rows || []).map(r => '<div class="wr-row"><span>' + esc(r[0]) + '</span><b>' + esc(r[1]) + '</b></div>').join("") + '</div>'
-      + (s.sub ? '<div class="wr-sub">' + s.sub + '</div>' : '')
-      + '</div>';
-  }
-  return '<div class="wr-slide"><div class="wr-kicker">' + esc(s.kicker || "") + '</div>'
-    + '<div class="wr-big">' + esc(s.big || "") + '</div>'
-    + (s.sub ? '<div class="wr-sub">' + s.sub + '</div>' : '')
-    + '</div>';
-}
-
-/* ---------------- البيانات ---------------- */
+/* ---------- قراءة البيانات ---------- */
 async function readAll(coll, filters) {
   try {
     const cons = (filters || []).map(f => SHIM.where(f[0], "==", f[1]));
     const ref = cons.length ? SHIM.query(SHIM.collection(SHIM.db, coll), ...cons) : SHIM.collection(SHIM.db, coll);
-    const snap = await Promise.race([
-      SHIM.getDocs(ref),
-      new Promise((res) => setTimeout(() => res(null), 9000))
-    ]);
+    const snap = await Promise.race([SHIM.getDocs(ref), new Promise((res) => setTimeout(() => res(null), 12000))]);
     if (!snap) return [];
     return (snap.docs || []).map(d => Object.assign({ id: d.id }, d.data() || {}));
   } catch (e) { console.warn("wrapped read " + coll, e && e.message); return []; }
 }
 
-/* تصنيف الدفتر: كل صف بيتحسب مرة واحدة في الباب الصح، والمجموع لازم يساوي مجموع الدفتر */
-function incomeClass(reason) {
-  const t = String(reason || "");
-  if (/اختبار كروي|كويز/.test(t)) return "الكويز";
-  if (/مشاهدة لايف/.test(t)) return "مشاهدة اللايف";
-  if (/توقع صحيح/.test(t)) return "توقعات الماتشات";
-  if (/توزيع أرباح/.test(t)) return "أرباح من حصصك في لاعبين";
-  if (/بيع حصة/.test(t)) return "بيع حصص";
-  if (/جائزة باكدج/.test(t)) return "جوائز الباكدجات";
-  if (/مكافأة الدخول|حضور/.test(t)) return "مكافآت الدخول والحضور";
-  if (/تحقيق \d+ انتصار|مكافأة تحقيق/.test(t)) return "مكافآت الانتصارات";
-  if (/مطلوب للعدالة|المطلوب/.test(t)) return "مكافآت المطلوب للعدالة";
-  if (/كأس|بطولة|مركز|جائزة/.test(t)) return "البطولات والجوائز";
-  if (/ضريبة/.test(t)) return "إرجاع ضريبة";
-  if (/اعتذار/.test(t)) return "اعتذارات التطبيق";
-  if (/هدية|إضافة يدوية|بونص|مكافأة/.test(t)) return "إدارة ومكافآت يدوية";
-  if (/فوز في ماتش|ماتش/.test(t)) return "الماتشات";
-  return "دخل تاني";
+/* ---------- تطبيع البيانات ---------- */
+function normMatches(rows) {
+  return (rows || []).map(m => ({
+    id: m.id, compId: dget(m, "compId"), round: dget(m, "roundName"),
+    home: dget(m, "homeName"), away: dget(m, "awayName"),
+    hg: num(dget(m, "homeGoals")), ag: num(dget(m, "awayGoals")),
+    status: String(dget(m, "status") || ""), at: tsMs(dget(m, "completedAt")) || tsMs(dget(m, "createdAt")),
+    penH: num(dget(m, "penHome")), penA: num(dget(m, "penAway")),
+    walkover: !!dget(m, "isWalkover")
+  })).filter(m => m.home && m.away);
 }
-function spendClass(reason) {
-  const t = String(reason || "");
-  if (/فتح باكدج|فخ باكدج|باكدج/.test(t)) return "الباكدجات";
-  if (/شراء حصة|شراء/.test(t)) return "شراء حصص في السوق";
-  if (/ضريبة/.test(t)) return "الضريبة";
-  if (/حصة المستثمرين/.test(t)) return "حصص المستثمرين (20%)";
-  if (/رهان تحدي/.test(t)) return "رهانات التحدي";
-  if (/خصم يدوي|خصم/.test(t)) return "خصومات";
-  if (/اشتراك|برو|خطة/.test(t)) return "الاشتراكات";
-  if (/إطار|فريم/.test(t)) return "الإطارات";
-  if (/كويز/.test(t)) return "الكويز";
-  return "مصروف تاني";
+function normPlayers(rows) {
+  return (rows || []).filter(p => p && (p.name || p.username)).map(p => ({
+    id: String(p.id || ""), name: String(p.name || p.username || p.id || ""),
+    points: num(dget(p, "points")), trophies: num(dget(p, "trophies")),
+    streak: num(dget(p, "checkinStreak")), lastLogin: tsMs(dget(p, "lastLoginAt")),
+    coach: dget(p, "coach") || null
+  }));
 }
 
+const INCOME_RULES = [
+  [/اختبار كروي|كويز/i, "الكويز"],
+  [/مشاهدة لايف/i, "مشاهدة اللايف"],
+  [/توقع صحيح/i, "توقعات الماتشات"],
+  [/توزيع أرباح/i, "أرباح من حصصك"],
+  [/بيع حصة/i, "بيع حصص"],
+  [/جائزة باكدج/i, "جوائز الباكدجات"],
+  [/مكافأة الدخول|حضور/i, "مكافآت الدخول"],
+  [/تحقيق \d+ انتصار|مكافأة تحقيق/i, "مكافآت الانتصارات"],
+  [/المطلوب|مطلوب للعدالة/i, "المطلوب للعدالة"],
+  [/كأس|بطولة|مركز/i, "البطولات والجوائز"],
+  [/ضريبة/i, "إرجاع ضريبة"],
+  [/اعتذار/i, "اعتذارات التطبيق"],
+  [/هدية|إضافة يدوية|بونص|مكافأة/i, "إدارة ومكافآت يدوية"],
+  [/فوز في ماتش|ماتش/i, "الماتشات"]
+];
+const SPEND_RULES = [
+  [/فتح باكدج|فخ باكدج|باكدج/i, "الباكدجات"],
+  [/شراء حصة|شراء/i, "شراء حصص في السوق"],
+  [/ضريبة/i, "الضريبة"],
+  [/حصة المستثمرين/i, "حصص المستثمرين (20%)"],
+  [/رهان تحدي/i, "رهانات التحدي"],
+  [/خصم/i, "خصومات"],
+  [/اشتراك|برو|خطة/i, "الاشتراكات"],
+  [/إطار|فريم/i, "الإطارات"],
+  [/كويز/i, "الكويز"]
+];
+function classify(reason, rules, fallback) {
+  const t = String(reason || "");
+  for (let i = 0; i < rules.length; i++) if (rules[i][0].test(t)) return rules[i][1];
+  return fallback;
+}
+
+/* ---------- ستوري اللاعب ---------- */
 async function buildPlayer(pid) {
-  const [players, allMatches, ledger, allClips, votes, quiz] = await Promise.all([
-    readAll("players"), readAll("comp_matches"), readAll("points_log", [["playerId", pid]]),
-    readAll("clips"), readAll("clip_votes"), readAll("quiz_attempts", [["playerId", pid]])
+  const [playersRaw, matchesRaw, compsRaw, ledger, clipsAll, votesAll, quiz, holdOut, holdIn, pricesAll, hist] = await Promise.all([
+    readAll("players"), readAll("comp_matches"), readAll("competitions"),
+    readAll("points_log", [["playerId", pid]]),
+    readAll("clips"), readAll("clip_votes"), readAll("quiz_attempts", [["playerId", pid]]),
+    readAll("market_holdings", [["playerId", pid]]), readAll("market_holdings", [["investorId", pid]]),
+    readAll("market_prices"), readAll("market_history", [["playerId", pid]])
   ]);
-  const me = players.find(p => nrm(p.id) === nrm(pid)) || { id: pid, name: pid };
-  const matches = allMatches.filter(m => m && m.status === "completed" && m.homeName && m.awayName);
-  const mine = matches.filter(m => nrm(m.homeName) === nrm(me.name) || nrm(m.awayName) === nrm(me.name));
+  const players = normPlayers(playersRaw);
+  const me = players.find(p => nrm(p.id) === nrm(pid)) || { id: pid, name: pid, points: 0, trophies: 0, streak: 0, coach: null };
+  const matches = normMatches(matchesRaw).filter(m => m.status === "completed");
+  const compName = (id) => { const c = (compsRaw || []).find(x => nrm(x.id) === nrm(id)); return String((c && (c.name || c.title)) || "بطولة"); };
+  const priceOf = (id) => { const p = (pricesAll || []).find(x => nrm(x.playerId || x.id) === nrm(id)); return num(p && (p.price)); };
+
+  const mine = matches.filter(m => nrm(m.home) === nrm(me.name) || nrm(m.away) === nrm(me.name));
   let w = 0, d = 0, l = 0, gf = 0, ga = 0, cs = 0;
   const results = [];
   mine.forEach(m => {
-    const home = nrm(m.homeName) === nrm(me.name);
-    const my = Number(home ? m.homeGoals : m.awayGoals) || 0;
-    const op = Number(home ? m.awayGoals : m.homeGoals) || 0;
-    const opp = home ? m.awayName : m.homeName;
-    gf += my; ga += op;
-    if (op === 0) cs++;
+    const home = nrm(m.home) === nrm(me.name);
+    const my = home ? m.hg : m.ag, op = home ? m.ag : m.hg;
+    gf += my; ga += op; if (op === 0) cs++;
     if (my > op) w++; else if (my < op) l++; else d++;
-    results.push({ my, op, opp, m });
+    results.push({ my, op, opp: home ? m.away : m.home, m });
   });
-  const best = results.slice().sort((a, b) => (b.my - b.op) - (a.my - a.op))[0];
-  const worst = results.slice().sort((a, b) => (a.my - a.op) - (b.my - b.op))[0];
+  const byDiff = results.slice().sort((a, b) => (b.my - b.op) - (a.my - a.op));
+  const best = byDiff[0], worst = byDiff[byDiff.length - 1];
 
-  const earned = ledger.filter(x => Number(x.delta) > 0).reduce((s, x) => s + Number(x.delta || 0), 0);
-  const spent = ledger.filter(x => Number(x.delta) < 0).reduce((s, x) => s + Math.abs(Number(x.delta || 0)), 0);
-  const now = Number(me.points || 0);
+  const earned = ledger.filter(x => num(x.delta) > 0).reduce((s, x) => s + num(x.delta), 0);
+  const spent = ledger.filter(x => num(x.delta) < 0).reduce((s, x) => s + Math.abs(num(x.delta)), 0);
   const inc = {}, out = {};
-  ledger.filter(x => Number(x.delta) > 0).forEach(x => { const k = incomeClass(x.reason); inc[k] = (inc[k] || 0) + Number(x.delta || 0); });
-  ledger.filter(x => Number(x.delta) < 0).forEach(x => { const k = spendClass(x.reason); out[k] = (out[k] || 0) + Math.abs(Number(x.delta || 0)); });
-  const negs = ledger.filter(x => Number(x.delta) < 0).sort((a, b) => Math.abs(Number(b.delta)) - Math.abs(Number(a.delta)));
+  ledger.forEach(x => {
+    const dv = num(x.delta);
+    if (dv > 0) { const k = classify(x.reason, INCOME_RULES, "دخل تاني"); inc[k] = (inc[k] || 0) + dv; }
+    else if (dv < 0) { const k = classify(x.reason, SPEND_RULES, "مصروف تاني"); out[k] = (out[k] || 0) + Math.abs(dv); }
+  });
+  const negs = ledger.filter(x => num(x.delta) < 0).sort((a, b) => Math.abs(num(b.delta)) - Math.abs(num(a.delta)));
   const bigSpend = negs[0], smallSpend = negs[negs.length - 1];
+  const buys = ledger.filter(x => /شراء حصة|شراء/i.test(String(x.reason || "")) && num(x.delta) < 0);
+  const sells = ledger.filter(x => /بيع حصة/i.test(String(x.reason || "")) && num(x.delta) > 0);
+  const packsOpened = ledger.filter(x => /فتح باكدج/i.test(String(x.reason || "")));
+  const proPacks = packsOpened.filter(x => /pro|برو/i.test(String(x.reason || "")));
+  const bountyRows = ledger.filter(x => /المطلوب|مطلوب للعدالة/i.test(String(x.reason || "")));
 
-  const clips = allClips.filter(c => nrm(c.playerId) === nrm(pid));
-  const voteCount = {};
-  votes.forEach(v => { const k = String(v.clipId || ""); if (k) voteCount[k] = (voteCount[k] || 0) + 1; });
-  const myVotes = clips.reduce((s, c) => s + (voteCount[String(c.id)] || 0), 0);
-  const bestClip = clips.slice().sort((a, b) => (voteCount[String(b.id)] || 0) - (voteCount[String(a.id)] || 0))[0];
+  const clips = (clipsAll || []).filter(c => nrm(dget(c, "playerId")) === nrm(pid));
+  const vc = {};
+  (votesAll || []).forEach(v => { const k = String(dget(v, "clipId") || ""); if (k) vc[k] = (vc[k] || 0) + 1; });
+  const myVotes = clips.reduce((s, c) => s + (vc[String(c.id)] || 0), 0);
+  const bestClip = clips.slice().sort((a, b) => (vc[String(b.id)] || 0) - (vc[String(a.id)] || 0))[0];
 
-  const bestQuiz = quiz.map(q => Number(q.score || q.correct || 0)).sort((a, b) => b - a)[0];
+  const quizPlayed = quiz.length;
+  const quizPassed = quiz.filter(q => String(dget(q, "status") || "") === "finished" || num(dget(q, "score")) > 0).length;
+  const quizPts = quiz.reduce((s, q) => s + num(dget(q, "points")), 0);
+  const quizPaid = quiz.filter(q => dget(q, "paid") === true || String(dget(q, "paid")) === "true").length;
 
-  let price = 0, series = [];
-  const [hist, holders, hisBuys] = await Promise.all([
-    readAll("market_history", [["playerId", pid]]),
-    readAll("market_holdings", [["playerId", pid]]),
-    readAll("market_holdings", [["investorId", pid]])
-  ]);
-  try {
-    const snap = await Promise.race([SHIM.getDoc(SHIM.doc(SHIM.db, "market_prices", pid)), new Promise((r) => setTimeout(() => r(null), 6000))]);
-    const p = (snap && snap.exists && snap.exists() ? snap.data() : null) || null;
-    if (p) { price = Number(p.price || 0); series = Array.isArray(p.series) ? p.series.slice() : []; }
-  } catch (e) {}
-  const prices = hist.map(h => Number(h.price || 0)).filter(x => x > 0);
-  if (price > 0) prices.push(price);
-  const hi = prices.length ? Math.max.apply(null, prices) : 0;
-  const lo = prices.length ? Math.min.apply(null, prices) : 0;
-  const holderCost = holders.reduce((s, h) => s + Number(h.cost || 0), 0);
-  const holderNow = holders.reduce((s, h) => s + (Number(h.pct || 0) * price), 0);
+  const price = priceOf(pid);
+  const pricesList = (hist || []).map(h => num(dget(h, "price"))).filter(x => x > 0);
+  if (price > 0) pricesList.push(price);
+  const hi = pricesList.length ? Math.max.apply(null, pricesList) : 0;
+  const lo = pricesList.length ? Math.min.apply(null, pricesList) : 0;
+  const holdings = holdIn.map(h => ({ id: dget(h, "playerId") || h.id, pct: num(dget(h, "pct")), cost: num(dget(h, "cost")) }));
+  const myHoldings = holdOut.map(h => {
+    const hpid = String(dget(h, "playerId") || "");
+    const pct = num(dget(h, "pct")), cost = num(dget(h, "cost")), px = priceOf(hpid);
+    return { pid: hpid, pct: pct, cost: cost, px: px, val: pct * px, pl: (pct * px) - cost };
+  }).sort((a, b) => b.pl - a.pl);
 
   const S = [];
-  S.push({ kind: "title", kicker: "ملخص ٢٠٢٦", big: String(me.name || pid), sub: "سنة كاملة في دوري المحترفين" });
-  if (mine.length) {
-    S.push({ kind: "num", kicker: "الماتشات", num: fmt(mine.length), big: "ماتش لعبتهم", sub: "كسبت " + fmt(w) + " • تعادلت " + fmt(d) + " • خسرت " + fmt(l) });
-    S.push({ kind: "num", kicker: "الأهداف", num: fmt(gf), big: "جون سجلتهم", sub: "وعليك " + fmt(ga) + " جون" });
-    if (cs > 0) S.push({ kind: "num", kicker: "الشباك النظيفة", num: fmt(cs), big: "ماتش من غير ما تدخل فيك", sub: "" });
-    if (best && best.my > best.op) S.push({ kind: "num", kicker: "أحسن نتيجة", num: best.my + "-" + best.op, big: "قدام " + best.opp, sub: "" });
-    if (worst && worst.my < worst.op) S.push({ kind: "num", kicker: "أوحش نتيجة", num: worst.my + "-" + worst.op, big: "قدام " + worst.opp, sub: "" });
-  }
-  if (Number(me.trophies || 0) > 0) S.push({ kind: "num", kicker: "البطولات", num: fmt(me.trophies), big: "بطولة", sub: "" });
-  if (price > 0) {
-    S.push({ kind: "num", kicker: "سعرك في السوق", num: fmt(price), big: "نقطة النهاردة", sub: (hi ? "أعلى سعر " + fmt(hi) : "") + (lo ? " • أقل سعر " + fmt(lo) : "") });
-  }
-  if (hisBuys.length) {
-    const cost = hisBuys.reduce((s, h) => s + Number(h.cost || 0), 0);
-    S.push({ kind: "num", kicker: "استثماراتك", num: fmt(hisBuys.length), big: "لاعب شاري فيهم", sub: "دفعت فيهم " + fmt(cost) + " نقطة" });
-  }
-  if (holders.length) {
-    const diff = holderNow - holderCost;
-    S.push({ kind: "num", kicker: "اللي شاريين فيك", num: fmt(holders.length), big: "مستثمر", sub: "حصصهم بتساوي " + fmt(holderNow) + " نقطة • " + (diff >= 0 ? "كسبانين " : "خسرانين ") + fmt(Math.abs(diff)) });
-  }
-  if (clips.length) S.push({ kind: "num", kicker: "الكليبات", num: fmt(clips.length), big: "كليب نزلت بيه", sub: "خدوا " + fmt(myVotes) + " صوت" + (bestClip ? " • أحسن كليب خد " + fmt(voteCount[String(bestClip.id)] || 0) : "") });
-  if (quiz.length) S.push({ kind: "num", kicker: "الكويز", num: fmt(quiz.length), big: "مرة لعبت", sub: (bestQuiz != null ? "أحسن نتيجة " + fmt(bestQuiz) + " صح" : "") });
-  /* الاشتراك: من خطة اللاعب نفسها — الخطة السارية أو آخر خطة، ومدة الاشتراك، واللي عمله وهو مشترك */
-  try {
-    const plan = (me.coach && me.coach.plan) || null;
-    if (plan && (plan.pro || Number(plan.price) > 0)) {
-      const from = tsMs(plan.startsAt), to = tsMs(plan.endsAt);
-      const paidQuiz = quiz.filter(q => q && (q.paid === true || String(q.paid) === "true")).length;
-      const freeQuiz = quiz.length - paidQuiz;
-      const extraRounds = quiz.filter(q => Number(q.round || 1) > 1).length;
-      const dstr = (ms) => { try { return ms ? new Intl.DateTimeFormat("ar-EG", { timeZone: "Africa/Cairo", day: "numeric", month: "long", year: "numeric" }).format(new Date(ms)) : ""; } catch (e) { return ""; } };
-      const rows = [];
-      if (from) rows.push(["من", dstr(from)]);
-      if (to) rows.push(["لحد", dstr(to)]);
-      if (Number(plan.price) > 0) rows.push(["دفعت", fmt(plan.price) + " نقطة"]);
-      rows.push(["كويز على الخطة", fmt(paidQuiz)]);
-      if (freeQuiz > 0) rows.push(["كويز على المجاني", fmt(freeQuiz)]);
-      if (extraRounds > 0) rows.push(["جولات زيادة فتحتها", fmt(extraRounds)]);
-      S.push({ kind: "list", kicker: "الاشتراك", big: "خطة " + (plan.pro ? "برو" : "مدفوعة"), rows: rows });
-    }
-  } catch (e) {}
+  const put = (kicker, value, big, sub) => S.push({ kicker: kicker, value: value, big: big, sub: sub || "" });
+  const rows = (kicker, big, list, sub) => S.push({ kicker: kicker, big: big, list: list, sub: sub || "" });
 
-  /* تفصيل الماتشات: كل بطولة لوحدها */
+  S.push({ hero: true, kicker: "٢٠٢٦", big: me.name, sub: "سنتك في دوري المحترفين" });
+
   if (mine.length) {
-    const comps = await readAll("competitions");
-    const cname = (id) => { const c = comps.find(x => nrm(x.id) === nrm(id)); return (c && (c.name || c.title)) || "بطولة"; };
-    const by = {};
+    put("الماتشات", mine.length, "ماتش لعبتهم");
+    put("كسبت", w, "ماتش");
+    put("تعادلت", d, "ماتش");
+    put("خسرت", l, "ماتش");
+    put("جون سجلت", gf, "جون");
+    put("عليك", ga, "جون");
+    if (cs) put("شباك نظيفة", cs, "ماتش من غير ما تدخل فيك");
+    if (best && best.my > best.op) put("أحسن نتيجة", best.my + "-" + best.op, "قدام " + best.opp);
+    if (worst && worst.my < worst.op) put("أوحش نتيجة", worst.my + "-" + worst.op, "قدام " + worst.opp);
+    const byComp = {};
     mine.forEach(m => {
       const k = String(m.compId || "—");
-      const b = by[k] = by[k] || { n: 0, w: 0, d: 0, l: 0, name: cname(k) };
+      const b = byComp[k] = byComp[k] || { n: 0, w: 0, d: 0, l: 0, name: compName(k) };
       b.n++;
-      const home = nrm(m.homeName) === nrm(me.name);
-      const my = Number(home ? m.homeGoals : m.awayGoals) || 0, op = Number(home ? m.awayGoals : m.homeGoals) || 0;
+      const home = nrm(m.home) === nrm(me.name);
+      const my = home ? m.hg : m.ag, op = home ? m.ag : m.hg;
       if (my > op) b.w++; else if (my < op) b.l++; else b.d++;
     });
-    const rows = Object.keys(by).sort((a, b) => by[b].n - by[a].n).map(k => [by[k].name, "لعب " + fmt(by[k].n) + " • كسب " + fmt(by[k].w) + " • تعادل " + fmt(by[k].d) + " • خسر " + fmt(by[k].l)]);
-    if (rows.length) S.push({ kind: "list", kicker: "الماتشات", big: "تفصيل كل بطولة", rows: rows });
+    Object.keys(byComp).sort((a, b) => byComp[b].n - byComp[a].n).forEach(k => {
+      const b = byComp[k];
+      rows("بطولة", b.name, [["لعب", fmt(b.n)], ["كسب", fmt(b.w)], ["تعادل", fmt(b.d)], ["خسر", fmt(b.l)]]);
+    });
   }
-  /* الحضور */
-  const streak = Number(me.checkinStreak || me.checkin_streak || 0);
-  if (streak > 0) S.push({ kind: "num", kicker: "الحضور", num: fmt(streak), big: "يوم متتالي", sub: "أطول سلسلة مسجلة على حسابك" });
-  /* المطلوب للعدالة */
-  const bountyRows = ledger.filter(x => /المطلوب|مطلوب للعدالة/.test(String(x.reason || "")));
+  if (me.trophies > 0) put("البطولات", me.trophies, "بطولة معاك");
+  if (me.streak > 0) put("أطول سلسلة حضور", me.streak, "يوم متتالي");
+
+  if (price > 0) {
+    put("سعرك النهاردة", price, "نقطة");
+    if (hi) put("أعلى سعر وصلته", hi, "نقطة");
+    if (lo) put("أقل سعر", lo, "نقطة");
+  }
+  if (myHoldings.length) {
+    const tot = myHoldings.reduce((s, h) => s + h.pl, 0);
+    put("السوق", Math.abs(tot), tot >= 0 ? "نقطة مكسب في السوق" : "نقطة خسارة في السوق");
+    myHoldings.forEach(h => {
+      rows("حصتك في", String(h.pid), [["النسبة", fmt(h.pct) + "%"], ["اتكلفت", fmt(h.cost)], ["قيمتها", fmt(h.val)], [(h.pl >= 0 ? "مكسب" : "خسارة"), fmt(Math.abs(h.pl))]]);
+    });
+    if (myHoldings[0] && myHoldings[0].pl > 0) put("أحسن صفقة", myHoldings[0].pl, myHoldings[0].pid);
+    const lastH = myHoldings[myHoldings.length - 1];
+    if (lastH && lastH.pl < 0) put("أوحش صفقة", Math.abs(lastH.pl), lastH.pid);
+  }
+  buys.slice(0, 12).forEach(b => put("شراء", Math.abs(num(b.delta)), String(b.reason || "").slice(0, 60), day(b.createdAt)));
+  sells.slice(0, 12).forEach(b => put("بيع", num(b.delta), String(b.reason || "").slice(0, 60), day(b.createdAt)));
+  if (holdings.length) put("اللي شاريين فيك", holdings.length, "مستثمر");
+  if (clips.length) {
+    put("كليبات", clips.length, "كليب نزلت بيه");
+    put("أصوات جتك", myVotes, "صوت");
+    if (bestClip) put("أحسن كليب", vc[String(bestClip.id)] || 0, "صوت على كليب واحد");
+  }
+  if (quizPlayed) {
+    put("كويز", quizPlayed, "مرة لعبت");
+    if (quizPassed) put("كويز عديت", quizPassed, "مرة");
+    if (quizPts) put("نقاط الكويز", quizPts, "نقطة");
+    if (quizPaid) put("كويز وانت مشترك", quizPaid, "مرة على خطة مدفوعة");
+  }
+  const plan = me.coach && me.coach.plan;
+  if (plan && (plan.pro || num(plan.price) > 0)) {
+    rows("الاشتراك", plan.pro ? "خطة برو" : "خطة مدفوعة", [
+      ["من", day(plan.startsAt) || "—"], ["لحد", day(plan.endsAt) || "—"],
+      ["دفعت", fmt(num(plan.price)) + " نقطة"], ["كويز وانت مشترك", fmt(quizPaid)]
+    ]);
+  }
+  if (packsOpened.length) {
+    put("باكدجات فتحتها", packsOpened.length, "باكدج");
+    if (proPacks.length) put("باكدجات برو", proPacks.length, "باكدج برو");
+  }
+  put("كسبت في مشوارك", earned, "نقطة");
+  Object.keys(inc).sort((a, b) => inc[b] - inc[a]).forEach(k => put("من " + k, inc[k], "نقطة"));
+  put("صرفت في مشوارك", spent, "نقطة");
+  Object.keys(out).sort((a, b) => out[b] - out[a]).forEach(k => put("على " + k, out[k], "نقطة"));
+  if (bigSpend) put("أكبر مصروف", Math.abs(num(bigSpend.delta)), String(bigSpend.reason || "").slice(0, 60));
+  if (smallSpend && String(smallSpend.id) !== String(bigSpend.id)) put("أصغر مصروف", Math.abs(num(smallSpend.delta)), String(smallSpend.reason || "").slice(0, 60));
+  put("معاك دلوقتي", me.points, "نقطة");
   if (bountyRows.length) {
-    const bin = bountyRows.filter(x => Number(x.delta) > 0).reduce((s, x) => s + Number(x.delta || 0), 0);
-    S.push({ kind: "num", kicker: "مطلوب للعدالة", num: fmt(bountyRows.length), big: "مرة اتحدد عليك مكافأة", sub: "قبضت منها " + fmt(bin) + " نقطة" });
+    put("المطلوب للعدالة", bountyRows.length, "مرة اتحدد عليك مكافأة");
+    const bin = bountyRows.filter(x => num(x.delta) > 0).reduce((s, x) => s + num(x.delta), 0);
+    if (bin) put("قبضت من المكافآت", bin, "نقطة");
   }
-  /* النقاط: دخل ومصروف */
-  S.push({ kind: "num", kicker: "كسبت في السنة", num: fmt(earned), big: "نقطة دخلتلك", sub: "" });
-  const incRows = Object.keys(inc).sort((a, b) => inc[b] - inc[a]).map(k => [k, "+" + fmt(inc[k])]);
-  if (incRows.length) S.push({ kind: "list", kicker: "منين جت", big: "كل باب كسبت منه", rows: incRows });
-  S.push({ kind: "num", kicker: "صرفت في السنة", num: fmt(spent), big: "نقطة خرجت منك", sub: "" });
-  const outRows = Object.keys(out).sort((a, b) => out[b] - out[a]).map(k => [k, "-" + fmt(out[k])]);
-  if (outRows.length) S.push({ kind: "list", kicker: "راحت فين", big: "توزيع اللي صرفته", rows: outRows });
-  if (bigSpend) S.push({ kind: "num", kicker: "أكبر مصروف", num: fmt(Math.abs(Number(bigSpend.delta))), big: String(bigSpend.reason || "مصروف"), sub: "" });
-  if (smallSpend && String(smallSpend.id) !== String(bigSpend.id)) S.push({ kind: "num", kicker: "أصغر مصروف", num: fmt(Math.abs(Number(smallSpend.delta))), big: String(smallSpend.reason || "مصروف"), sub: "" });
-  /* السوق: كسب ولا خسر وفي مين */
-  if (hisBuys.length && price > 0) {
-    const per = hisBuys.map(h => {
-      const pl = (Number(h.pct || 0) * price) - Number(h.cost || 0);
-      return { name: h.playerId, pl: pl, pct: Number(h.pct || 0), cost: Number(h.cost || 0) };
-    }).sort((a, b) => b.pl - a.pl);
-    const tot = per.reduce((s2, x) => s2 + x.pl, 0);
-    S.push({ kind: "num", kicker: "السوق", num: (tot >= 0 ? "+" : "-") + fmt(Math.abs(tot)), big: tot >= 0 ? "نقطة مكسب في السوق" : "نقطة خسارة في السوق", sub: "على " + fmt(hisBuys.length) + " لاعب شاري فيهم" });
-    const win = per[0], lose = per[per.length - 1];
-    if (win && win.pl > 0) S.push({ kind: "num", kicker: "أحسن صفقة", num: "+" + fmt(win.pl), big: String(win.name), sub: "شاري " + fmt(win.pct) + "% بـ" + fmt(win.cost) + " نقطة" });
-    if (lose && lose.pl < 0) S.push({ kind: "num", kicker: "أوحش صفقة", num: "-" + fmt(Math.abs(lose.pl)), big: String(lose.name), sub: "شاري " + fmt(lose.pct) + "% بـ" + fmt(lose.cost) + " نقطة" });
-  }
-  S.push({ kind: "num", kicker: "معاك دلوقتي", num: fmt(now), big: "نقطة", sub: "" });
-  S.push({ kind: "title", kicker: "٢٠٢٦", big: String(me.name || pid), sub: "دي كانت سنتك في دوري المحترفين" });
+  S.push({ hero: true, kicker: "٢٠٢٦", big: me.name, sub: "دي كانت سنتك" });
   return S;
 }
 
+/* ---------- ستوري التطبيق كله ---------- */
 async function buildLeague() {
-  const [pl0, mt0, prices, clips, votes] = await Promise.all([
-    readAll("players"), readAll("comp_matches"), readAll("market_prices"), readAll("clips"), readAll("clip_votes")
+  const [pl, mt, comps, ledger, prices, clips, votes] = await Promise.all([
+    readAll("players"), readAll("comp_matches"), readAll("competitions"),
+    readAll("points_log"), readAll("market_prices"), readAll("clips"), readAll("clip_votes")
   ]);
-  const players = pl0.filter(p => p && p.name && !/^zz_/i.test(String(p.id)));
-  const matches = mt0.filter(m => m && m.status === "completed" && m.homeName && m.awayName);
-  let goals = 0; const scorer = {}; let biggest = null;
-  matches.forEach(m => {
-    const hg = Number(m.homeGoals) || 0, ag = Number(m.awayGoals) || 0;
-    goals += hg + ag;
-    scorer[m.homeName] = (scorer[m.homeName] || 0) + hg;
-    scorer[m.awayName] = (scorer[m.awayName] || 0) + ag;
-    const diff = Math.abs(hg - ag);
-    if (!biggest || diff > Math.abs((Number(biggest.homeGoals) || 0) - (Number(biggest.awayGoals) || 0))) biggest = m;
-  });
-  const topScorer = Object.keys(scorer).sort((a, b) => scorer[b] - scorer[a])[0];
-  const trophies = players.reduce((s, p) => s + Number(p.trophies || 0), 0);
-  const best = prices.slice().sort((a, b) => Number(b.price || 0) - Number(a.price || 0))[0];
-  const vc = {}; votes.forEach(v => { const k = String(v.clipId || ""); if (k) vc[k] = (vc[k] || 0) + 1; });
-  const bestClip = clips.slice().sort((a, b) => (vc[String(b.id)] || 0) - (vc[String(a.id)] || 0))[0];
-  const allLedger = await readAll("points_log");
-  const totIn = allLedger.filter(x => Number(x.delta) > 0).reduce((s2, x) => s2 + Number(x.delta || 0), 0);
-  const totOut = allLedger.filter(x => Number(x.delta) < 0).reduce((s2, x) => s2 + Math.abs(Number(x.delta || 0)), 0);
-  const totNow = players.reduce((s2, p) => s2 + Number(p.points || 0), 0);
-  const compsCount = (await readAll("competitions")).length;
+  const players = normPlayers(pl).filter(p => !/^zz_/i.test(p.id));
+  const matches = normMatches(mt).filter(m => m.status === "completed");
   const S = [];
-  S.push({ kind: "title", kicker: "ملخص ٢٠٢٦", big: "دوري المحترفين", sub: "السنة كلها في كام شاشة" });
-  if (compsCount) S.push({ kind: "num", kicker: "البطولات", num: fmt(compsCount), big: "بطولة اتلعبت في التطبيق", sub: "" });
-  if (allLedger.length) {
-    S.push({ kind: "num", kicker: "التطبيق كله كسب", num: fmt(totIn), big: "نقطة دخلت للناس", sub: "" });
-    S.push({ kind: "num", kicker: "التطبيق كله صرف", num: fmt(totOut), big: "نقطة خرجت", sub: "" });
-    S.push({ kind: "num", kicker: "قاعد في الحسابات دلوقتي", num: fmt(totNow), big: "نقطة عند كل اللاعبين", sub: "" });
+  const put = (kicker, value, big, sub) => S.push({ kicker: kicker, value: value, big: big, sub: sub || "" });
+  const rows = (kicker, big, list, sub) => S.push({ kicker: kicker, big: big, list: list, sub: sub || "" });
+
+  S.push({ hero: true, kicker: "٢٠٢٦", big: "دوري المحترفين", sub: "السنة كلها في كام شاشة" });
+  if ((comps || []).length) put("البطولات", comps.length, "بطولة اتلعبت");
+  if (matches.length) put("الماتشات", matches.length, "ماتش خلص");
+  let goals = 0; const sc = {}; let big = null;
+  matches.forEach(m => {
+    goals += m.hg + m.ag;
+    sc[m.home] = (sc[m.home] || 0) + m.hg; sc[m.away] = (sc[m.away] || 0) + m.ag;
+    const diff = Math.abs(m.hg - m.ag);
+    if (!big || diff > Math.abs(big.hg - big.ag)) big = m;
+  });
+  if (goals) put("الأهداف", goals, "جون اتسجل");
+  if (players.length) put("اللاعبين", players.length, "لاعب في الدوري");
+  const trophies = players.reduce((s, p) => s + p.trophies, 0);
+  if (trophies) put("البطولات المكتسبة", trophies, "بطولة");
+  const topScorer = Object.keys(sc).sort((a, b) => sc[b] - sc[a])[0];
+  if (topScorer) put("الهداف", sc[topScorer], topScorer + " سجل");
+  if (big) put("أكبر فوز", big.hg + "-" + big.ag, big.home + " ضد " + big.away);
+  const priced = (prices || []).map(p => ({ id: String(p.playerId || p.id), price: num(p.price) })).filter(x => x.price > 0).sort((a, b) => b.price - a.price);
+  if (priced[0]) put("أغلى لاعب", priced[0].price, priced[0].id);
+  const vc = {}; (votes || []).forEach(v => { const k = String(dget(v, "clipId") || ""); if (k) vc[k] = (vc[k] || 0) + 1; });
+  const bestClip = (clips || []).slice().sort((a, b) => (vc[String(b.id)] || 0) - (vc[String(a.id)] || 0))[0];
+  if (bestClip && (vc[String(bestClip.id)] || 0) > 0) put("أشهر كليب", vc[String(bestClip.id)] || 0, "صوت");
+  const tin = ledger.filter(x => num(x.delta) > 0).reduce((s, x) => s + num(x.delta), 0);
+  const tout = ledger.filter(x => num(x.delta) < 0).reduce((s, x) => s + Math.abs(num(x.delta)), 0);
+  const theld = players.reduce((s, p) => s + p.points, 0);
+  if (ledger.length) {
+    put("التطبيق كله كسب", tin, "نقطة");
+    put("التطبيق كله صرف", tout, "نقطة");
+    put("قاعد في الحسابات", theld, "نقطة عند كل اللاعبين");
   }
-  S.push({ kind: "num", kicker: "الماتشات", num: fmt(matches.length), big: "ماتش خلص في التطبيق", sub: "" });
-  S.push({ kind: "num", kicker: "الأهداف", num: fmt(goals), big: "جون اتسجل", sub: "" });
-  S.push({ kind: "num", kicker: "اللاعبين", num: fmt(players.length), big: "لاعب في الدوري", sub: "" });
-  if (trophies) S.push({ kind: "num", kicker: "البطولات", num: fmt(trophies), big: "بطولة اتكسبت", sub: "" });
-  if (topScorer) S.push({ kind: "num", kicker: "الهداف", num: fmt(scorer[topScorer]), big: topScorer, sub: "أكتر واحد سجل" });
-  if (biggest) S.push({ kind: "num", kicker: "أكبر فوز", num: (Number(biggest.homeGoals) || 0) + "-" + (Number(biggest.awayGoals) || 0), big: biggest.homeName + " ضد " + biggest.awayName, sub: "" });
-  if (best) S.push({ kind: "num", kicker: "أغلى لاعب", num: fmt(best.price), big: best.playerId, sub: "أعلى سعر في السوق" });
-  if (bestClip) S.push({ kind: "num", kicker: "أشهر كليب", num: fmt(vc[String(bestClip.id)] || 0), big: "صوت", sub: "أكتر كليب اتشاف" });
-  S.push({ kind: "title", kicker: "٢٠٢٦", big: "دوري المحترفين", sub: "سنة تانية على الطريق" });
+  const ranked = players.slice().sort((a, b) => b.points - a.points);
+  for (let i = 0; i < ranked.length; i += 4) {
+    const chunk = ranked.slice(i, i + 4).map(p => ["#" + (i + ranked.indexOf(p) + 1) + " " + p.name, fmt(p.points) + " نقطة"]);
+    rows("الترتيب", i === 0 ? "أول " + Math.min(4, ranked.length) : "الترتيب", chunk);
+  }
+  S.push({ hero: true, kicker: "٢٠٢٦", big: "دوري المحترفين", sub: "سنة تانية على الطريق" });
   return S;
 }
 
-let WR = { slides: [], i: 0 };
+/* ---------- الصوت ---------- */
+let AUD = { ctx: null, on: true, timer: null, step: 0 };
+function audioStart() {
+  try {
+    if (!AUD.on) return;
+    if (!AUD.ctx) { const C = window.AudioContext || window.webkitAudioContext; if (!C) return; AUD.ctx = new C(); }
+    const ctx = AUD.ctx;
+    if (ctx.state === "suspended") ctx.resume();
+    if (AUD.timer) return;
+    const bass = [0, 0, 3, 5, 7, 5, 3, 0];
+    AUD.timer = setInterval(() => {
+      try {
+        const t = ctx.currentTime;
+        const g = ctx.createGain(); g.connect(ctx.destination);
+        g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.16, t + 0.01);
+        g.gain.exponentialRampToValueAtTime(0.0001, t + 0.22);
+        const o = ctx.createOscillator(); o.type = "sine"; o.connect(g);
+        const root = 110 * Math.pow(2, (bass[AUD.step % bass.length]) / 12);
+        o.frequency.setValueAtTime(root, t); o.start(t); o.stop(t + 0.24);
+        const h = ctx.createGain(); h.connect(ctx.destination);
+        h.gain.setValueAtTime(0.05, t); h.gain.exponentialRampToValueAtTime(0.0001, t + 0.06);
+        const o2 = ctx.createOscillator(); o2.type = "triangle"; o2.connect(h); o2.frequency.setValueAtTime(2400, t);
+        o2.start(t); o2.stop(t + 0.07);
+        AUD.step++;
+      } catch (e) {}
+    }, 320);
+  } catch (e) {}
+}
+function audioStop() { try { if (AUD.timer) clearInterval(AUD.timer); AUD.timer = null; } catch (e) {} }
+function whoosh() {
+  try {
+    if (!AUD.on || !AUD.ctx) return;
+    const ctx = AUD.ctx, t = ctx.currentTime;
+    const buf = ctx.createBuffer(1, ctx.sampleRate * 0.25, ctx.sampleRate);
+    const d = buf.getChannelData(0);
+    for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / d.length) * 0.6;
+    const src = ctx.createBufferSource(); src.buffer = buf;
+    const bp = ctx.createBiquadFilter(); bp.type = "bandpass"; bp.frequency.value = 1200; bp.Q.value = 1.2;
+    const g = ctx.createGain(); g.gain.value = 0.12;
+    src.connect(bp); bp.connect(g); g.connect(ctx.destination); src.start(t);
+  } catch (e) {}
+}
 
+/* ---------- الرسم ---------- */
+let WR = { slides: [], i: 0, busy: false };
+function slideHTML(s) {
+  if (s.hero) {
+    return '<div class="wr-slide"><div class="wr-kicker">' + esc(s.kicker || "") + '</div>'
+      + '<div class="wr-big">' + esc(s.big || "") + '</div>'
+      + (s.sub ? '<div class="wr-sub">' + esc(s.sub) + '</div>' : "") + '</div>';
+  }
+  if (s.list) {
+    return '<div class="wr-slide"><div class="wr-kicker">' + esc(s.kicker || "") + '</div>'
+      + '<div class="wr-big" style="font-size:clamp(24px,6.4vw,34px)">' + esc(s.big || "") + '</div>'
+      + '<div style="margin-top:16px">' + s.list.map(r => '<div class="wr-rowline"><span>' + esc(r[0]) + '</span><b>' + esc(r[1]) + '</b></div>').join("") + '</div>'
+      + (s.sub ? '<div class="wr-sub">' + esc(s.sub) + '</div>' : "") + '</div>';
+  }
+  const v = num(s.value);
+  return '<div class="wr-slide"><div class="wr-kicker">' + esc(s.kicker || "") + '</div>'
+    + '<div class="wr-num wr-cd" data-to="' + v + '">0</div>'
+    + '<div class="wr-big" style="font-size:clamp(20px,5.6vw,30px);margin-top:10px">' + esc(s.big || "") + '</div>'
+    + (s.sub ? '<div class="wr-sub">' + esc(s.sub) + '</div>' : "") + '</div>';
+}
+function countUp(el, to) {
+  try {
+    const dur = 700, t0 = performance.now();
+    const dec = Math.abs(to % 1) > 0.001 ? 2 : 0;
+    const tick = (t) => {
+      const p = Math.min(1, (t - t0) / dur);
+      const e = 1 - Math.pow(1 - p, 3);
+      const v = to * e;
+      el.textContent = (dec ? v.toFixed(2) : Math.round(v)).toLocaleString("en-US");
+      if (p < 1) requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+  } catch (e) { el.textContent = fmt(to); }
+}
 function render() {
   const stage = document.getElementById("plhWrStage");
   const segs = document.getElementById("plhWrSegs");
   const nav = document.getElementById("plhWrNav");
+  const cnt = document.getElementById("plhWrCount");
   if (!stage || !segs) return;
+  const n = WR.slides.length;
   segs.innerHTML = WR.slides.map((s, k) => '<div class="wr-seg ' + (k < WR.i ? "done" : k === WR.i ? "cur" : "") + '"><i></i></div>').join("");
-  stage.innerHTML = slideHTML(WR.slides[WR.i] || { kind: "title", big: "مفيش بيانات" });
+  stage.innerHTML = slideHTML(WR.slides[WR.i] || { hero: true, big: "" });
+  const cd = stage.querySelector(".wr-cd");
+  if (cd) countUp(cd, num(cd.getAttribute("data-to")));
+  if (cnt) cnt.textContent = (WR.i + 1) + " / " + n;
   if (nav) {
-    const last = WR.i >= WR.slides.length - 1;
-    nav.innerHTML = (WR.i > 0 ? '<button type="button" onclick="plhWrPrev()">السابق</button>' : '')
-      + (last ? '<button type="button" class="wr-share" onclick="plhWrShot()">احفظ الصورة</button>' : '<button type="button" onclick="plhWrNext()">التالي</button>');
+    const last = WR.i >= n - 1;
+    nav.innerHTML = (WR.i > 0 ? '<button type="button" data-nav="prev">السابق</button>' : '')
+      + (last ? '<button type="button" class="pri" data-nav="save">احفظ الصورة</button>' : '<button type="button" class="pri" data-nav="next">التالي</button>');
   }
 }
-
-window.plhWrNext = function () { if (WR.i < WR.slides.length - 1) { WR.i++; render(); } };
-window.plhWrPrev = function () { if (WR.i > 0) { WR.i--; render(); } };
-window.plhWrClose = function () { const el = document.getElementById("plhWr"); if (el) el.classList.remove("on"); };
+window.plhWrNext = function () { if (WR.i < WR.slides.length - 1) { WR.i++; whoosh(); render(); } };
+window.plhWrPrev = function () { if (WR.i > 0) { WR.i--; whoosh(); render(); } };
+window.plhWrClose = function () { const el = document.getElementById("plhWr"); if (el) el.classList.remove("on"); audioStop(); };
 
 window.plhWrappedOpen = async function (pid) {
   try {
     const el = shell();
     el.classList.add("on");
+    audioStart();
     const stage = document.getElementById("plhWrStage");
-    if (stage) stage.innerHTML = '<div class="wr-slide"><div class="wr-kicker">ملخص ٢٠٢٦</div><div class="wr-big sm">بنجهزلك سنتك…</div></div>';
+    if (stage) stage.innerHTML = '<div class="wr-slide"><div class="wr-kicker">٢٠٢٦</div><div class="wr-big">بنجهزلك سنتك…</div></div>';
     const slides = pid ? await buildPlayer(pid) : await buildLeague();
-    WR = { slides: slides.length ? slides : [{ kind: "title", big: "مفيش بيانات لسه" }], i: 0 };
+    WR = { slides: slides.length ? slides : [{ hero: true, kicker: "٢٠٢٦", big: "مفيش بيانات" }], i: 0 };
     render();
+    document.getElementById("plhWrClose").onclick = function () { window.plhWrClose(); };
+    const mute = document.getElementById("plhWrMute");
+    if (mute) mute.onclick = function () {
+      AUD.on = !AUD.on;
+      mute.textContent = AUD.on ? "🔊 الصوت" : "🔇 مكتوم";
+      if (AUD.on) audioStart(); else audioStop();
+    };
     el.onclick = function (ev) {
       try {
-        if (ev.target && (ev.target.closest(".wr-close") || ev.target.closest(".wr-nav"))) return;
+        const t = ev.target;
+        if (t.closest(".wr-close") || t.closest(".wr-mute")) return;
+        const navBtn = t.closest("[data-nav]");
+        if (navBtn) {
+          const a = navBtn.getAttribute("data-nav");
+          if (a === "next") window.plhWrNext();
+          else if (a === "prev") window.plhWrPrev();
+          else if (a === "save") window.plhWrShot();
+          return;
+        }
         const x = ev.clientX || 0;
-        if (x > window.innerWidth * 0.42) window.plhWrNext(); else window.plhWrPrev();
+        if (x > window.innerWidth / 2) window.plhWrNext(); else window.plhWrPrev();
       } catch (e) {}
     };
     try {
       let y0 = null;
       el.addEventListener("touchstart", (e) => { y0 = e.touches[0].clientY; }, { passive: true });
-      el.addEventListener("touchend", (e) => { const y1 = e.changedTouches[0].clientY; if (y0 != null && (y1 - y0) > 90) window.plhWrClose(); y0 = null; }, { passive: true });
+      el.addEventListener("touchend", (e) => { const y1 = e.changedTouches[0].clientY; if (y0 != null && (y1 - y0) > 100) window.plhWrClose(); y0 = null; }, { passive: true });
     } catch (e) {}
-    document.getElementById("plhWrClose").onclick = function () { window.plhWrClose(); };
   } catch (e) { console.warn("wrapped", e); }
 };
 
-window.plhWrShot = async function () {
+window.plhWrShot = function () {
   try {
     const s = WR.slides[WR.slides.length - 1] || {};
     const c = document.createElement("canvas");
     c.width = 1080; c.height = 1920;
     const g = c.getContext("2d");
-    g.fillStyle = "#07090f"; g.fillRect(0, 0, 1080, 1920);
-    g.strokeStyle = "rgba(245,196,83,.12)"; g.lineWidth = 2;
-    for (let x = 0; x < 1080; x += 90) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x, 1920); g.stroke(); }
-    for (let y = 0; y < 1920; y += 90) { g.beginPath(); g.moveTo(0, y); g.lineTo(1080, y); g.stroke(); }
-    g.fillStyle = "#f5c453"; g.font = "900 54px system-ui, sans-serif"; g.textAlign = "center";
-    g.fillText("ملخص ٢٠٢٦", 540, 780);
-    g.fillStyle = "#ffffff"; g.font = "900 96px system-ui, sans-serif";
-    g.fillText(String(s.big || "دوري المحترفين").slice(0, 18), 540, 940);
-    g.fillStyle = "#c9d3e6"; g.font = "700 40px system-ui, sans-serif";
-    g.fillText("دوري المحترفين — Pro League Hub", 540, 1060);
-    const url = c.toDataURL("image/png");
-    const a = document.createElement("a"); a.href = url; a.download = "pro-league-2026.png"; a.click();
-  } catch (e) { console.warn("wrapped shot", e); }
+    const grd = g.createLinearGradient(0, 0, 1080, 1920);
+    grd.addColorStop(0, "#fff8f2"); grd.addColorStop(.5, "#ffe3cf"); grd.addColorStop(1, "#ffd3b8");
+    g.fillStyle = grd; g.fillRect(0, 0, 1080, 1920);
+    g.fillStyle = ACC; g.font = "900 44px system-ui, sans-serif"; g.textAlign = "center";
+    g.fillText("٢٠٢٦", 540, 820);
+    g.fillStyle = INK; g.font = "900 110px system-ui, sans-serif";
+    g.fillText(String(s.big || "دوري المحترفين").slice(0, 16), 540, 980);
+    g.fillStyle = "#6b6273"; g.font = "800 36px system-ui, sans-serif";
+    g.fillText("دوري المحترفين — Pro League Hub", 540, 1080);
+    const a = document.createElement("a"); a.href = c.toDataURL("image/png"); a.download = "pro-league-2026.png"; a.click();
+  } catch (e) { console.warn("shot", e); }
 };
 
-/* ---------------- الأزرار ---------------- */
+/* ---------- أزرار الدخول ---------- */
 function meId() {
   try { if (window.currentUser && window.currentUser.id) return String(window.currentUser.id); } catch (e) {}
   try { if (window.__plhAuth && window.__plhAuth.currentUser && window.__plhAuth.currentUser.uid) return String(window.__plhAuth.currentUser.uid); } catch (e) {}
@@ -405,8 +507,8 @@ function mountButtons() {
     if (home && !document.getElementById("plhWrBtnHome")) {
       const b = document.createElement("button");
       b.id = "plhWrBtnHome"; b.type = "button";
-      b.style.cssText = "width:100%;margin:10px 0;padding:14px;border:1px solid rgba(245,196,83,.45);border-radius:16px;background:linear-gradient(180deg,rgba(245,196,83,.16),rgba(245,196,83,.06));color:#f5c453;font-family:inherit;font-weight:900;font-size:15px;cursor:pointer";
-      b.textContent = "✨ ملخص ٢٠٢٦ — السنة كلها";
+      b.style.cssText = "width:100%;margin:12px 0;padding:18px 16px;border:0;border-radius:20px;background:linear-gradient(120deg,#ff4d2e,#ff8a3d 60%,#ffb347);color:#fff;font-family:inherit;font-weight:900;font-size:17px;cursor:pointer;box-shadow:0 14px 30px rgba(255,77,46,.32);text-align:center";
+      b.textContent = "✨ سنتك في ٢٠٢٦ — افتح الستوري";
       b.onclick = function () { window.plhWrappedOpen(null); };
       home.insertBefore(b, home.firstChild);
     }
@@ -414,13 +516,13 @@ function mountButtons() {
     if (prof && !document.getElementById("plhWrBtnProf")) {
       const b2 = document.createElement("button");
       b2.id = "plhWrBtnProf"; b2.type = "button";
-      b2.style.cssText = "width:100%;margin:8px 0 12px;padding:12px;border:1px solid rgba(245,196,83,.45);border-radius:14px;background:rgba(245,196,83,.10);color:#f5c453;font-family:inherit;font-weight:900;font-size:14px;cursor:pointer";
-      b2.textContent = "✨ ملخص ٢٠٢٦ بتاعك";
+      b2.style.cssText = "width:100%;margin:10px 0;padding:15px;border:0;border-radius:18px;background:linear-gradient(120deg,#ff4d2e,#ff8a3d);color:#fff;font-family:inherit;font-weight:900;font-size:16px;cursor:pointer;box-shadow:0 12px 26px rgba(255,77,46,.28)";
+      b2.textContent = "✨ سنتك في ٢٠٢٦";
       b2.onclick = function () { const id = meId(); if (id) window.plhWrappedOpen(id); };
       prof.insertBefore(b2, prof.firstChild);
     }
   } catch (e) {}
 }
-setTimeout(mountButtons, 2500);
-setTimeout(mountButtons, 7000);
+setTimeout(mountButtons, 2000);
+setTimeout(mountButtons, 6000);
 try { document.addEventListener("plh:nav", mountButtons); } catch (e) {}

@@ -5,7 +5,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.25.640">
+    <meta name="plh-build" content="2026.12.25.641">
 <script>
 /* الوضع محفوظ على الجهاز وبيتطبّق قبل أول رسم — مفيش وميض أبيض بعد اختياره */
 (function(){try{var t=localStorage.getItem("plh_theme");if(t!=="dark"&&t!=="light")t="light";document.documentElement.setAttribute("data-theme",t);if(t==="dark")document.documentElement.classList.add("plh-dark");}catch(e){}})();
@@ -4863,8 +4863,8 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
     <script type="module">
         import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js';
         import { getAuth, signInWithCustomToken, signOut } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js';
-        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.640';
-        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.640';
+        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.641';
+        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.641';
         try { window.__PLH_MODULE_OK = true; } catch (e) {}
         /* v478: التعريفات دي بتتقرا من رسم ممكن يحصل أثناء تحميل الموديول نفسه (المراقب بيرسم أول
            قراءة فوراً)، وكانت معرّفة تحت، فكانت بترمي «Cannot access X before initialization»
@@ -5092,7 +5092,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.25.640";
+        const PLH_APP_VERSION = "2026.12.25.641";
 
         /* ===== صور اللاعب والمدرب =====
            الصورة بتتحفظ في مستند اللاعب نفسه (avatar) بحجم صغير جداً، وصورة المدرب
@@ -13974,13 +13974,22 @@ window.renderRRAdmin = renderRRAdmin;
             async function load() {
                 var box = document.getElementById("plhThrList");
                 if (box) box.innerHTML = '<div class="empty" style="padding:14px;">بنجيب بلاغاتك…</div>';
-                try {
-                    var rows = await SHIM.rpc("plh_my_reports", {});
-                    window.plhMyReportsRender(Array.isArray(rows) ? rows : (rows && Array.isArray(rows.data) ? rows.data : []));
-                } catch (e) {
-                    if (box) box.innerHTML = '<div class="empty" style="padding:14px;">مش قادرين نقرا بلاغاتك دلوقتي.</div>';
+                /* v641: محاولتين قبل ما نقول فشل، وزرار «جرّب تاني» بدل شاشة ميتة */
+                var rows = null, lastErr = null;
+                for (var _i = 0; _i < 2; _i++) {
+                    try { rows = await SHIM.rpc("plh_my_reports", {}); lastErr = null; break; }
+                    catch (e) { lastErr = e; await new Promise(function (r) { setTimeout(r, 800); }); }
                 }
+                if (rows === null) {
+                    console.warn("my reports", lastErr);
+                    if (box) box.innerHTML = '<div class="empty" style="padding:14px;">مش قادرين نقرا بلاغاتك دلوقتي.'
+                        + ' <button class="btn btn-ghost btn-sm" type="button" onclick="plhThrReload()">جرّب تاني</button></div>';
+                    return;
+                }
+                try { window.plhMyReportsRender(Array.isArray(rows) ? rows : (rows && Array.isArray(rows.data) ? rows.data : [])); }
+                catch (e) { console.warn("my reports render", e); }
             }
+            window.plhThrReload = function () { try { load(); } catch (e) {} };
             function html() {
                 if (document.getElementById("plhThrWrap")) return;
                 var d = document.createElement("div");
@@ -33879,7 +33888,7 @@ html[data-theme="dark"] [style*="background: #fcd34d"]{background:#243146!import
 <script type="module">
 /* v590: «بلّغ عن مشكلة» — اللاعب يبعت نص أو صورة، والتقرير بيتحفظ في قاعدة البيانات
    للإدارة بس. مفيش أي قايمة بلاغات في التطبيق، ومفيش أي مسار بيقرا الجدول من الواجهة. */
-import * as SHIM from './plh-shim.js?v=2026.12.25.640';
+import * as SHIM from './plh-shim.js?v=2026.12.25.641';
 /* v625: إعلان الدور بيتنادى مرة واحدة بعد ما القرعة تخلص — مش مع كل ماتش،
    عشان اللاعب اللي عنده مواجهة ياخد إشعاره الشخصي بس. */
 window.plhDrawAnnounce = async function (compId, roundName) {
@@ -34270,7 +34279,7 @@ window.plhDrawAnnounce = async function (compId, roundName) {
 /* v597: هدية من الإدارة — بوب أب في نص الشاشة مرة واحدة بس لكل لاعب لكل هدية.
    الإقرار بيتسجل على السيرفر (player_gift_acks) مش على الجهاز، فالتحديث أو
    فتح التطبيق من موبايل تاني مش بيرجّعها. اللاعب اللي مش ليه هدية مش بيشوف حاجة. */
-import * as SHIM from './plh-shim.js?v=2026.12.25.640';
+import * as SHIM from './plh-shim.js?v=2026.12.25.641';
 (function () {
   var shown = false;
   function toast(m, err) {

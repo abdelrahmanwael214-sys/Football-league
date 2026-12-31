@@ -5,7 +5,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.25.637">
+    <meta name="plh-build" content="2026.12.25.638">
 <script>
 /* الوضع محفوظ على الجهاز وبيتطبّق قبل أول رسم — مفيش وميض أبيض بعد اختياره */
 (function(){try{var t=localStorage.getItem("plh_theme");if(t!=="dark"&&t!=="light")t="light";document.documentElement.setAttribute("data-theme",t);if(t==="dark")document.documentElement.classList.add("plh-dark");}catch(e){}})();
@@ -4863,8 +4863,8 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
     <script type="module">
         import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js';
         import { getAuth, signInWithCustomToken, signOut } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js';
-        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.637';
-        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.637';
+        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.638';
+        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.638';
         try { window.__PLH_MODULE_OK = true; } catch (e) {}
         /* v478: التعريفات دي بتتقرا من رسم ممكن يحصل أثناء تحميل الموديول نفسه (المراقب بيرسم أول
            قراءة فوراً)، وكانت معرّفة تحت، فكانت بترمي «Cannot access X before initialization»
@@ -5092,7 +5092,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.25.637";
+        const PLH_APP_VERSION = "2026.12.25.638";
 
         /* ===== صور اللاعب والمدرب =====
            الصورة بتتحفظ في مستند اللاعب نفسه (avatar) بحجم صغير جداً، وصورة المدرب
@@ -11238,7 +11238,7 @@ window.renderRRAdmin = renderRRAdmin;
                             ${pressConferenceHTML(m, admin)}
                             ${admin ? `<div class="fx-actions"><span class="fx-outcome">${matchMetaTag(m)}</span><button class="btn btn-danger btn-sm" onclick="delMatch('${m.id}')">حذف</button></div>` : ""}
                             ${admin ? `<div style="display:flex;gap:6px;align-items:center;justify-content:center;flex-wrap:wrap;margin-top:6px;padding:7px 8px;border-radius:12px;background:${Number(m.startAt||0) ? "rgba(16,185,129,.08)" : "rgba(220,38,38,.10)"};border:1px solid ${Number(m.startAt||0) ? "rgba(16,185,129,.35)" : "rgba(220,38,38,.45)"};">
-                                <span style="font-size:11px;font-weight:800;color:${Number(m.startAt||0) ? "var(--muted)" : "#dc2626"};">${Number(m.startAt||0) ? "⏰ موعد التذكير" : "⚠️ مفيش وقت — التذكير مش هيشتغل"}</span>
+                                <span style="font-size:11px;font-weight:800;color:var(--muted);">${Number(m.startAt||0) ? "⏰ موعد التذكير" : "⏰ وقت التذكير (اختياري — مش مطلوب لاعتماد النتيجة)"}</span>
                                 <input type="datetime-local" class="mini-in" style="font-size:11px;padding:5px 7px;" value="${plhStartAtLocal(m)}" onchange="plhSetMatchStart('${m.id}', this.value)">
                             </div>` : ""}
                             ${admin ? `
@@ -11248,9 +11248,9 @@ window.renderRRAdmin = renderRRAdmin;
                                             <span style="font-size:11px;color:var(--muted);font-weight:700;">النهائية</span>
                                             <div class="score-inputs score-ltr">
                                                 <span class="sc-team" title="${esc(m.homeName)}">${esc(m.homeName)}</span>
-                                                <input type="number" id="h_${m.id}" class="mini-in" min="0" placeholder="${esc(m.homeName)}" oninput="onScoreInput('${m.id}', false)">
+                                                <input type="number" id="h_${m.id}" class="mini-in" min="0" value="${m.homeGoals == null ? "" : Number(m.homeGoals)}" placeholder="${esc(m.homeName)}" oninput="onScoreInput('${m.id}', false)">
                                                 <span style="font-weight:900;color:var(--muted);">:</span>
-                                                <input type="number" id="a_${m.id}" class="mini-in" min="0" placeholder="${esc(m.awayName)}" oninput="onScoreInput('${m.id}', false)">
+                                                <input type="number" id="a_${m.id}" class="mini-in" min="0" value="${m.awayGoals == null ? "" : Number(m.awayGoals)}" placeholder="${esc(m.awayName)}" oninput="onScoreInput('${m.id}', false)">
                                                 <span class="sc-team" title="${esc(m.awayName)}">${esc(m.awayName)}</span>
                                             </div>
                                         </div>
@@ -11262,7 +11262,12 @@ window.renderRRAdmin = renderRRAdmin;
                                                 <input type="number" id="hta_${m.id}" class="mini-in ht" min="0" placeholder="ش1">
                                             </div>
                                         </div>
-                                        <button class="btn btn-emerald btn-sm" onclick="saveMatchScore('${m.id}', false)">اعتماد النتيجة</button>
+                                        ${String(m.status || "") === "completed"
+                                            ? `<div style="display:flex;flex-direction:column;gap:4px;align-items:center;">
+                                                 <span style="font-size:11.5px;font-weight:900;color:#047857;">✓ النتيجة معتمدة: ${Number(m.homeGoals)} - ${Number(m.awayGoals)}</span>
+                                                 <span style="font-size:10.5px;color:var(--muted);font-weight:700;">مش هتتطلب تاني — التعديل من زرار تعديل</span>
+                                               </div>`
+                                            : `<button class="btn btn-emerald btn-sm" onclick="saveMatchScore('${m.id}', false)">اعتماد النتيجة</button>`}
                                         <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;justify-content:center;">
                                             <span style="font-size:11px;color:var(--muted);font-weight:700;">انسحاب:</span>
                                             <button class="btn btn-ghost btn-sm" style="color:#fca5a5;" title="تسجيل انسحاب ${esc(m.homeName)} — الفوز لـ ${esc(m.awayName)} 3-0" onclick="saveWithdrawal('${m.id}','home')">${esc(m.homeName)}</button>
@@ -11569,6 +11574,13 @@ window.renderRRAdmin = renderRRAdmin;
                 }
             }
 
+            /* v638: ماتش متعمد خلاص بنفس النتيجة = مفيش إعادة توزيع ولا إشعار تاني.
+               الضغط على «اعتماد» تاني كان بيعيد الإشعار ويدفع التوقعات تاني على نتيجة قديمة. */
+            if (matchObj && !isEdit && String(matchObj.status || "") === "completed"
+                && Number(matchObj.homeGoals) === hg && Number(matchObj.awayGoals) === ag) {
+                try { showToast("النتيجة مسجلة ومعتمدة بالفعل: " + hg + " - " + ag); } catch (e) {}
+                return { ok: true, already: true, matchId, hg, ag };
+            }
             const mkPrev = matchObj ? { homeGoals: matchObj.homeGoals, awayGoals: matchObj.awayGoals, penHome: matchObj.penHome, penAway: matchObj.penAway, status: matchObj.status } : null;
             /* v459: "" كان بيتحول 0 في العمود — يعني شوط أول ٠-٠ وترجيح ٠-٠ من غير ما حد يكتبهم */
             await updateDoc(doc(db, "comp_matches", matchId), {
@@ -33846,7 +33858,7 @@ html[data-theme="dark"] [style*="background: #fcd34d"]{background:#243146!import
 <script type="module">
 /* v590: «بلّغ عن مشكلة» — اللاعب يبعت نص أو صورة، والتقرير بيتحفظ في قاعدة البيانات
    للإدارة بس. مفيش أي قايمة بلاغات في التطبيق، ومفيش أي مسار بيقرا الجدول من الواجهة. */
-import * as SHIM from './plh-shim.js?v=2026.12.25.637';
+import * as SHIM from './plh-shim.js?v=2026.12.25.638';
 /* v625: إعلان الدور بيتنادى مرة واحدة بعد ما القرعة تخلص — مش مع كل ماتش،
    عشان اللاعب اللي عنده مواجهة ياخد إشعاره الشخصي بس. */
 window.plhDrawAnnounce = async function (compId, roundName) {
@@ -34233,7 +34245,7 @@ window.plhDrawAnnounce = async function (compId, roundName) {
 /* v597: هدية من الإدارة — بوب أب في نص الشاشة مرة واحدة بس لكل لاعب لكل هدية.
    الإقرار بيتسجل على السيرفر (player_gift_acks) مش على الجهاز، فالتحديث أو
    فتح التطبيق من موبايل تاني مش بيرجّعها. اللاعب اللي مش ليه هدية مش بيشوف حاجة. */
-import * as SHIM from './plh-shim.js?v=2026.12.25.637';
+import * as SHIM from './plh-shim.js?v=2026.12.25.638';
 (function () {
   var shown = false;
   function toast(m, err) {

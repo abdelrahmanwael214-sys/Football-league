@@ -5,7 +5,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.25.655">
+    <meta name="plh-build" content="2026.12.25.657">
 <script>
 /* الوضع محفوظ على الجهاز وبيتطبّق قبل أول رسم — مفيش وميض أبيض بعد اختياره */
 (function(){try{var t=localStorage.getItem("plh_theme");if(t!=="dark"&&t!=="light")t="light";document.documentElement.setAttribute("data-theme",t);if(t==="dark")document.documentElement.classList.add("plh-dark");}catch(e){}})();
@@ -4863,8 +4863,8 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
     <script type="module">
         import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js';
         import { getAuth, signInWithCustomToken, signOut } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js';
-        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.655';
-        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.655';
+        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.657';
+        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.657';
         try { window.__PLH_MODULE_OK = true; } catch (e) {}
         /* v478: التعريفات دي بتتقرا من رسم ممكن يحصل أثناء تحميل الموديول نفسه (المراقب بيرسم أول
            قراءة فوراً)، وكانت معرّفة تحت، فكانت بترمي «Cannot access X before initialization»
@@ -5093,7 +5093,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.25.655";
+        const PLH_APP_VERSION = "2026.12.25.657";
 
         /* ===== صور اللاعب والمدرب =====
            الصورة بتتحفظ في مستند اللاعب نفسه (avatar) بحجم صغير جداً، وصورة المدرب
@@ -13938,6 +13938,22 @@ window.renderRRAdmin = renderRRAdmin;
                     .plh-thr-msg .w{font-size:10.5px;font-weight:900;opacity:.85;margin-bottom:4px}
                     .plh-thr-msg.adm{background:#151c3d;border:1px solid #3b3f8f;margin-inline-end:18px}
                     .plh-thr-msg.me{background:#0e2b22;border:1px solid #1c6b4d;margin-inline-start:18px}
+                    .plh-thr-item{border:1px solid #253058;border-radius:14px;padding:11px 12px;background:#0b1229;cursor:pointer;display:flex;gap:10px;align-items:flex-start}
+                    .plh-thr-item:active{transform:scale(.995)}
+                    .plh-thr-item .sub{font-size:13.5px;font-weight:900;line-height:1.7;color:#eef2ff}
+                    .plh-thr-item .prev{font-size:11.5px;color:#93a0c8;margin-top:4px;line-height:1.7;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+                    .plh-thr-item .meta{display:flex;gap:8px;align-items:center;font-size:10.5px;color:#8ea2c9;font-weight:800;margin-top:6px}
+                    .plh-thr-pill{font-size:10px;font-weight:900;border-radius:999px;padding:2px 8px}
+                    .plh-thr-dot{width:9px;height:9px;border-radius:50%;background:#ef4444;box-shadow:0 0 0 3px rgba(239,68,68,.18);flex:0 0 auto;margin-top:5px}
+                    .plh-thr-conv{display:flex;flex-direction:column;gap:8px}
+                    .plh-thr-conv-head{display:flex;align-items:center;gap:8px;padding-bottom:8px;border-bottom:1px solid #1d2750;margin-bottom:6px}
+                    .plh-thr-conv-head .sub{flex:1;font-size:13.5px;font-weight:900;line-height:1.6;color:#eef2ff}
+                    .plh-thr-back{background:#16203f;border:1px solid #2b3767;color:#dbe6ff;border-radius:10px;padding:6px 10px;font-family:inherit;font-weight:900;font-size:12px;cursor:pointer}
+                    .plh-thr-bubbles{display:flex;flex-direction:column;gap:8px;max-height:46vh;overflow:auto;padding:4px 2px}
+                    .plh-thr-b{max-width:86%;border-radius:14px;padding:9px 11px;font-size:12.5px;line-height:1.8;white-space:pre-wrap;word-break:break-word}
+                    .plh-thr-b.adm{background:#151c3d;border:1px solid #3b3f8f;align-self:flex-start}
+                    .plh-thr-b.me{background:#0e2b22;border:1px solid #1c6b4d;align-self:flex-end}
+                    .plh-thr-b .tm{font-size:9.5px;opacity:.7;font-weight:800;margin-top:4px}
                     .plh-thr-ask textarea{width:100%;min-height:74px;resize:vertical;background:#070c1e !important;border:1px solid #24305a !important;border-radius:11px !important;color:#e7ecff !important;padding:9px !important;font-family:inherit !important;font-size:13px !important;line-height:1.6;direction:rtl;text-align:right;-webkit-text-fill-color:#e7ecff !important}
                     .plh-thr-ask button{width:100%;margin-top:7px;background:linear-gradient(180deg,#10b981,#059669);color:#04140e;border:0;border-radius:11px;font-weight:900;font-family:inherit;font-size:13px;padding:10px;cursor:pointer}
                     .plh-thr-note{font-size:10.5px;color:#8ea2c9;margin-top:6px;text-align:center;font-weight:800}
@@ -13961,25 +13977,116 @@ window.renderRRAdmin = renderRRAdmin;
                 }).join("");
             }
             var CACHE = [];
+            var SEEN_KEY = "plh_rep_seen_v1";
+            function seenMap() { try { return JSON.parse(localStorage.getItem(SEEN_KEY) || "{}") || {}; } catch (e) { return {}; } }
+            function seenSet(id, ms) { try { var m = seenMap(); if (!(Number(m[id]) >= Number(ms))) { m[id] = Number(ms) || 0; localStorage.setItem(SEEN_KEY, JSON.stringify(m)); } } catch (e) {} }
+            function lastAdminAt(r) { var a = (r.msgs || []).filter(function (m) { return String(m.author) === "admin"; }); return a.length ? Number(a[a.length - 1].createdAt) || 0 : 0; }
+            function lastAdminBody(r) { var a = (r.msgs || []).filter(function (m) { return String(m.author) === "admin"; }); return a.length ? String(a[a.length - 1].body || "") : ""; }
+            function isUnread(r) { var la = lastAdminAt(r); if (!la) return false; return Number(la) > Number(seenMap()[r.id] || 0); }
+            function pill(st) {
+                var col = st === "done" ? "#10b981" : st === "working" ? "#f59e0b" : "#ef4444";
+                var lbl = st === "done" ? "خلص" : st === "working" ? "في الشغل" : "جديد";
+                return '<span class="plh-thr-pill" style="color:' + col + ';border:1px solid ' + col + '55;background:' + col + '18">' + lbl + '</span>';
+            }
+            /* v656: النقطة الحمرا على «بلاغاتي» — بتفضل شغالة لحد ما يفتح البلاغ */
+            function updateBadge() {
+                try {
+                    var b = document.querySelector('.drawer-item[data-myreps="1"]');
+                    if (!b) return;
+                    var n = CACHE.filter(isUnread).length;
+                    var dot = b.querySelector(".plh-rep-dot");
+                    if (n > 0) {
+                        if (!dot) {
+                            dot = document.createElement("span"); dot.className = "plh-rep-dot";
+                            dot.style.cssText = "margin-inline-start:auto;min-width:19px;height:19px;border-radius:10px;background:#ef4444;color:#fff;font-size:11px;font-weight:900;display:inline-flex;align-items:center;justify-content:center;padding:0 5px";
+                            b.appendChild(dot);
+                        }
+                        dot.textContent = String(n);
+                    } else if (dot) { dot.remove(); }
+                } catch (e) {}
+            }
             window.plhMyReportsRender = function (rows) {
                 var box = document.getElementById("plhThrList");
                 if (!box) return;
                 CACHE = Array.isArray(rows) ? rows : [];
-                if (!CACHE.length) { box.innerHTML = '<div class="empty" style="padding:14px;">مفيش بلاغات لسه.</div>'; return; }
+                if (!CACHE.length) { box.innerHTML = '<div class="empty" style="padding:14px;">مفيش بلاغات لسه.</div>'; updateBadge(); return; }
+                CACHE = CACHE.slice().sort(function (a, b) {
+                    var ta = Math.max(Number(a.createdAt) || 0, Number(lastAdminAt(a)) || 0, Number(((a.msgs || [])[(a.msgs || []).length - 1] || {}).createdAt) || 0);
+                    var tb = Math.max(Number(b.createdAt) || 0, Number(lastAdminAt(b)) || 0, Number(((b.msgs || [])[(b.msgs || []).length - 1] || {}).createdAt) || 0);
+                    return tb - ta;
+                });
                 box.innerHTML = CACHE.map(function (r) {
-                    var w = r.window || null;
                     var st = String(r.status || "new");
-                    var col = st === "done" ? "#10b981" : st === "working" ? "#f59e0b" : "#ef4444";
-                    var lbl = st === "done" ? "خلص" : st === "working" ? "في الشغل" : "جديد";
-                    return '<div class="plh-thr-rep">'
-                        + '<div class="d"><span>' + '\u2066' + esc(t(r.createdAt)) + '\u2069' + '</span><span style="color:' + col + ';font-weight:900">' + lbl + '</span></div>'
-                        + '<div class="b">' + plhBidi(esc(String(r.body || ""))) + '</div></div>'
-                        + msgsHtml(r.msgs)
-                        + (w && w.open
-                            ? '<div class="plh-thr-ask"><textarea id="plhFu_' + esc(r.id) + '" placeholder="اكتب ردك التاني على البلاغ ده…"></textarea>'
-                              + '<button type="button" onclick="plhThreadFollowup(\'' + esc(r.id) + '\')">ابعت الرد</button>' + winNote(w) + '</div>'
-                            : winNote(w));
+                    var un = isUnread(r);
+                    var last = (r.msgs || []).length ? String((r.msgs[r.msgs.length - 1]).body || "") : "";
+                    var sub = String(r.body || "").split("\n")[0].slice(0, 90);
+                    return '<div class="plh-thr-item" onclick="plhThreadOpen(\'' + esc(r.id) + '\')">'
+                        + (un ? '<span class="plh-thr-dot"></span>' : '<span style="width:9px;flex:0 0 auto"></span>')
+                        + '<div style="flex:1;min-width:0">'
+                        + '<div class="sub">' + plhBidi(esc(sub)) + '</div>'
+                        + (last ? '<div class="prev">' + plhBidi(esc(last.slice(0, 80))) + '</div>' : '<div class="prev">لسه مفيش رد من الإدارة</div>')
+                        + '<div class="meta"><span>' + '\u2066' + esc(t(r.createdAt)) + '\u2069' + '</span>' + pill(st)
+                        + ((r.msgs || []).length ? '<span>' + (r.msgs || []).length + ' رسالة</span>' : '') + '</div>'
+                        + '</div></div>';
                 }).join("");
+                updateBadge();
+                try { noticeUnread(); } catch (e) {}
+            };
+            /* v656: رسالة كبيرة في نص الشاشة أول ما يوصله رد — البوكس الصغير كان بيضيع */
+            function noticeUnread() {
+                try {
+                    var un = CACHE.filter(isUnread)[0];
+                    if (!un) return;
+                    window.__plhRepNoticed = window.__plhRepNoticed || {};
+                    if (window.__plhRepNoticed[un.id]) return;
+                    window.__plhRepNoticed[un.id] = 1;
+                    if (typeof window.plhBigNotice !== "function") return;
+                    var body = lastAdminBody(un).slice(0, 220);
+                    window.plhBigNotice("📩 رد جديد على بلاغك", null,
+                        "<b>" + plhBidi(esc(String(un.body || "").slice(0, 70))) + "</b><br><br>" + plhBidi(esc(body)).replace(/\n/g, "<br>"),
+                        function () { try { window.plhMyReportsOpen(); window.plhThreadOpen(un.id); } catch (e) {} });
+                } catch (e) {}
+            }
+            /* v656: فتح البلاغ كمحادثة كاملة — الموضوع فوق، الرسايل في النص، خانة الرد تحت */
+            window.plhThreadOpen = function (id) {
+                var r = CACHE.filter(function (x) { return String(x.id) === String(id); })[0];
+                if (!r) return;
+                css();
+                var card = document.querySelector("#plhThrWrap .plh-thr-card");
+                if (!card) return;
+                seenSet(r.id, Math.max(Number(lastAdminAt(r)) || 0, Number(((r.msgs || [])[(r.msgs || []).length - 1] || {}).createdAt) || 0));
+                updateBadge();
+                var w = r.window || null;
+                var st = String(r.status || "new");
+                var bubbles = '<div class="plh-thr-b me">' + plhBidi(esc(String(r.body || ""))).replace(/\n/g, "<br>")
+                    + '<div class="tm">' + '\u2066' + esc(t(r.createdAt)) + '\u2069' + ' • إنت</div></div>';
+                (r.msgs || []).forEach(function (m) {
+                    var adm = String(m.author || "") === "admin";
+                    bubbles += '<div class="plh-thr-b ' + (adm ? "adm" : "me") + '">' + plhBidi(esc(String(m.body || ""))).replace(/\n/g, "<br>")
+                        + '<div class="tm">' + '\u2066' + esc(t(m.createdAt)) + '\u2069' + ' • ' + (adm ? "الإدارة" : "إنت") + '</div></div>';
+                });
+                card.innerHTML = '<div class="plh-thr-head"><span>بلاغاتي 🛠️</span><button type="button" id="plhThrClose">✕</button></div>'
+                    + '<div class="plh-thr-conv">'
+                    + '<div class="plh-thr-conv-head"><button type="button" class="plh-thr-back" onclick="plhThreadBack()">‹ كل البلاغات</button>'
+                    + '<span class="sub">' + plhBidi(esc(String(r.body || "").split("\n")[0].slice(0, 70))) + '</span>' + pill(st) + '</div>'
+                    + '<div class="plh-thr-bubbles">' + bubbles + '</div>'
+                    + ((w && w.open)
+                        ? '<div class="plh-thr-ask"><textarea id="plhFu_' + esc(r.id) + '" placeholder="اكتب ردك هنا…"></textarea>'
+                          + '<button type="button" onclick="plhThreadFollowup(\'' + esc(r.id) + '\')">ابعت الرد</button>' + winNote(w) + '</div>'
+                        : winNote(w))
+                    + '</div>';
+                var cl = document.getElementById("plhThrClose");
+                if (cl) cl.onclick = function () { document.getElementById("plhThrWrap").classList.add("hidden"); };
+                try { var bb = document.querySelector(".plh-thr-bubbles"); if (bb) bb.scrollTop = bb.scrollHeight; } catch (e) {}
+            };
+            window.plhThreadBack = function () {
+                var card = document.querySelector("#plhThrWrap .plh-thr-card");
+                if (!card) return;
+                card.innerHTML = '<div class="plh-thr-head"><span>بلاغاتي 🛠️</span><button type="button" id="plhThrClose">✕</button></div>'
+                    + '<div id="plhThrList" style="display:grid;gap:10px;"></div>';
+                var cl = document.getElementById("plhThrClose");
+                if (cl) cl.onclick = function () { document.getElementById("plhThrWrap").classList.add("hidden"); };
+                window.plhMyReportsRender(CACHE);
             };
             window.plhThreadNewReport = function () {
                 try { var w = document.getElementById("plhThrWrap"); if (w) w.classList.add("hidden"); } catch (e) {}
@@ -13989,12 +14096,20 @@ window.renderRRAdmin = renderRRAdmin;
                 var ta = document.getElementById("plhFu_" + rid);
                 var txt = ta ? String(ta.value || "").trim() : "";
                 if (!txt) { try { showToast("اكتب ردك الأول", true); } catch (e) {} return; }
+                /* v656: تأكيد قبل ما أي كلام يتبعت */
+                try {
+                    if (typeof window.plhAsk === "function") {
+                        var ok = await window.plhAsk("هيتبعت ردك على البلاغ ده. تأكيد؟");
+                        if (!ok) return;
+                    }
+                } catch (e) {}
                 var btn = ta ? ta.parentElement.querySelector("button") : null;
                 if (btn) { btn.disabled = true; btn.textContent = "بيبعت…"; }
                 try {
                     await plhThrRpc("plh_report_followup", { p_report: String(rid), p_body: txt });
                     try { showToast("وصل ردك ✅"); } catch (e) {}
                     await load();
+                    try { window.plhThreadOpen(rid); } catch (e) {}
                 } catch (e) {
                     var m = String((e && (e.message || e.details)) || e || "");
                     if (/followup_closed/.test(m)) { try { showToast("مدة الرد التاني خلصت — افتح بلاغ جديد", true); } catch (x) {} await load(); }
@@ -34127,7 +34242,7 @@ html[data-theme="dark"] [style*="background: #fcd34d"]{background:#243146!import
 <script type="module">
 /* v590: «بلّغ عن مشكلة» — اللاعب يبعت نص أو صورة، والتقرير بيتحفظ في قاعدة البيانات
    للإدارة بس. مفيش أي قايمة بلاغات في التطبيق، ومفيش أي مسار بيقرا الجدول من الواجهة. */
-import * as SHIM from './plh-shim.js?v=2026.12.25.655';
+import * as SHIM from './plh-shim.js?v=2026.12.25.657';
 /* v625: إعلان الدور بيتنادى مرة واحدة بعد ما القرعة تخلص — مش مع كل ماتش،
    عشان اللاعب اللي عنده مواجهة ياخد إشعاره الشخصي بس. */
 window.plhDrawAnnounce = async function (compId, roundName) {
@@ -34254,6 +34369,41 @@ window.plhDrawAnnounce = async function (compId, roundName) {
     try { window.plhAudit("report_status", id, { status: st }); } catch (e) {}
     await load();
   };
+  /* v656: بلاغ جديد أو رد جديد من لاعب لازم يبان في نص الشاشة — البوكس الصغير بيتنسي */
+  var _admSeen = {};
+  try { _admSeen = JSON.parse(localStorage.getItem("plh_admin_rep_seen_v1") || "{}") || {}; } catch (e) { _admSeen = {}; }
+  function _repKey(r) { return String(r.id) + "|" + String(r.status || "new") + "|" + String(((r.msgs || []).length)); }
+  async function adminNewReportsNotice() {
+    try {
+      if (typeof plhIsAdm !== "function" || !plhIsAdm()) return;
+      var rows = await SHIM.rpc("plh_reports_list", {});
+      rows = Array.isArray(rows) ? rows : (rows && Array.isArray(rows.data) ? rows.data : []);
+      var fresh = rows.filter(function (r) { return String(r.status || "new") === "new" && !_admSeen[_repKey(r)]; });
+      if (!fresh.length) return;
+      fresh.forEach(function (r) { _admSeen[_repKey(r)] = 1; });
+      try { localStorage.setItem("plh_admin_rep_seen_v1", JSON.stringify(_admSeen)); } catch (e) {}
+      if (typeof window.plhBigNotice !== "function") return;
+      var r0 = fresh[0];
+      window.plhBigNotice(
+        fresh.length === 1 ? "📩 بلاغ جديد من لاعب" : "📩 " + fresh.length + " بلاغات جديدة",
+        null,
+        "<b>" + esc(String(r0.playerName || r0.playerId || "لاعب")) + "</b><br>" + plhBidi(esc(String(r0.body || "").slice(0, 200))),
+        function () { try { if (window.plhReportsAdminOpen) window.plhReportsAdminOpen(); } catch (e) {} }
+      );
+    } catch (e) { console.warn("admin rep notice", e); }
+  }
+  window.plhReportsAdminOpen = function () {
+    try {
+      var secBtn = document.querySelector('.drawer-item[data-sec="adminSec"]');
+      if (secBtn) secBtn.click();
+      setTimeout(function () {
+        var b = document.querySelector('.admin-tab-btn[data-atab="aTabReports"]');
+        if (b) b.click();
+      }, 400);
+    } catch (e) {}
+  };
+  setTimeout(function () { try { adminNewReportsNotice(); } catch (e) {} }, 5200);
+
   async function load() {
     try {
       var rows = await SHIM.rpc("plh_reports_list", {});
@@ -34535,7 +34685,7 @@ window.plhDrawAnnounce = async function (compId, roundName) {
 /* v597: هدية من الإدارة — بوب أب في نص الشاشة مرة واحدة بس لكل لاعب لكل هدية.
    الإقرار بيتسجل على السيرفر (player_gift_acks) مش على الجهاز، فالتحديث أو
    فتح التطبيق من موبايل تاني مش بيرجّعها. اللاعب اللي مش ليه هدية مش بيشوف حاجة. */
-import * as SHIM from './plh-shim.js?v=2026.12.25.655';
+import * as SHIM from './plh-shim.js?v=2026.12.25.657';
 (function () {
   var shown = false;
   function toast(m, err) {

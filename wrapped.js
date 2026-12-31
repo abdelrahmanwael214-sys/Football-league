@@ -73,7 +73,9 @@ function css() {
     "#plhWr .wr-foot{position:absolute;bottom:0;left:0;right:0;padding:0 20px 26px;z-index:8;display:flex;align-items:center;justify-content:space-between;gap:10px}",
     "#plhWr .wr-pill{background:" + CREAM + ";color:#0A0A0A;border:0;border-radius:999px;padding:7px 8px 7px 22px;font-family:inherit;font-weight:900;font-size:13.5px;cursor:pointer;display:inline-flex;align-items:center;gap:10px}"
     ,"#plhWr .wr-pill i{width:28px;height:28px;border-radius:50%;background:#0A0A0A;color:" + CREAM + ";display:inline-flex;align-items:center;justify-content:center;font-size:15px;font-style:normal;line-height:1}",
-    "#plhWr .wr-circ{width:42px;height:42px;border-radius:50%;border:1.5px solid #ffffff55;background:transparent;color:#fff;font-size:16px;cursor:pointer;font-family:inherit;display:inline-flex;align-items:center;justify-content:center}",
+    "#plhWr .wr-circ{width:42px;height:42px;border-radius:50%;border:1.5px solid #ffffff55;background:transparent;color:#fff;cursor:pointer;font-family:inherit;display:inline-flex;align-items:center;justify-content:center}"
+    ,"#plhWr .arw{display:inline-block;width:7px;height:7px;border-style:solid;border-width:0 2px 2px 0;border-color:currentColor;transform:rotate(135deg);margin:0 2px 0 0}"
+    ,"#plhWr .arw.r{transform:rotate(-45deg);margin:0 0 0 2px}"
     "#plhWr .wr-count{font-size:11px;font-weight:800;color:#ffffff66;direction:ltr}"
     ,"#plhWr.oncover .wr-brand{color:#0A0A0A}"
     ,"#plhWr.oncover .wr-ic{color:#0A0A0A}"
@@ -569,9 +571,9 @@ function render() {
   if (nav) {
     const last = WR.i >= n - 1;
     nav.innerHTML = (last
-      ? '<button type="button" class="wr-pill" data-nav="save">احفظ الصورة <i>›</i></button>'
-      : '<button type="button" class="wr-pill" data-nav="next">التالي <i>›</i></button>')
-      + (WR.i > 0 ? '<button type="button" class="wr-circ" data-nav="prev">›</button>' : '');
+      ? '<button type="button" class="wr-pill" data-nav="save">احفظ الصورة <i><span class="arw"></span></i></button>'
+      : '<button type="button" class="wr-pill" data-nav="next">التالي <i><span class="arw"></span></i></button>')
+      + (WR.i > 0 ? '<button type="button" class="wr-circ" data-nav="prev"><span class="arw r"></span></button>' : '');
   }
 }
 window.plhWrNext = function () { if (WR.i < WR.slides.length - 1) { WR.i++; whoosh(); render(); } };

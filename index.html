@@ -5,7 +5,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.25.693">
+    <meta name="plh-build" content="2026.12.25.694">
 <script>
 /* الوضع محفوظ على الجهاز وبيتطبّق قبل أول رسم — مفيش وميض أبيض بعد اختياره */
 (function(){try{var t=localStorage.getItem("plh_theme");if(t!=="dark"&&t!=="light")t="light";document.documentElement.setAttribute("data-theme",t);if(t==="dark")document.documentElement.classList.add("plh-dark");}catch(e){}})();
@@ -4863,8 +4863,8 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
     <script type="module">
         import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js';
         import { getAuth, signInWithCustomToken, signOut } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js';
-        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.693';
-        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.693';
+        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.694';
+        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.694';
         try { window.__PLH_MODULE_OK = true; } catch (e) {}
         /* v478: التعريفات دي بتتقرا من رسم ممكن يحصل أثناء تحميل الموديول نفسه (المراقب بيرسم أول
            قراءة فوراً)، وكانت معرّفة تحت، فكانت بترمي «Cannot access X before initialization»
@@ -5093,7 +5093,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.25.693";
+        const PLH_APP_VERSION = "2026.12.25.694";
 
         /* ===== صور اللاعب والمدرب =====
            الصورة بتتحفظ في مستند اللاعب نفسه (avatar) بحجم صغير جداً، وصورة المدرب
@@ -12744,6 +12744,10 @@ window.renderRRAdmin = renderRRAdmin;
             const validMatches = getValidMatches(), allMap = buildTeamStatsMap(validMatches);
             const sa = allMap[aName] || { p:0,w:0,d:0,l:0,gf:0,ga:0,cs:0 }, sb = allMap[bName] || { p:0,w:0,d:0,l:0,gf:0,ga:0,cs:0 };
             const pa = findPlayerByName(aName), pb = findPlayerByName(bName);
+            /* v694: القراءة الخفيفة مش فيها squad — الصورة جوه squad، فبنجيبها من الخريطة */
+            try {
+                [pa, pb].forEach(pp => { if (pp && !pp.squadImg) { const sq = window.plhSquadOf ? window.plhSquadOf(pp) : null; if (sq && sq.squadImg) pp.squadImg = sq.squadImg; } });
+            } catch (e) {}
             const h2h = validMatches.filter(m => m.status === "completed" && ((m.homeName === aName && m.awayName === bName) || (m.homeName === bName && m.awayName === aName)));
             let aH2H = 0, bH2H = 0, drawsH2H = 0;
             h2h.forEach(m => {
@@ -12793,7 +12797,20 @@ window.renderRRAdmin = renderRRAdmin;
                    اللي ليه عمود فعلاً — وهو نفس المكان اللي لوحة الأدمن بتكتب فيه. */
                 const _img = await compressImageFile(e.target.files[0], 780, 560, 0.72, false);
                 const _cur = (playersCache.find(x => x && x.id === currentUser.id) || {});
-                const _sq = Object.assign({}, (_cur.squad || {}), { squadImg: _img });
+                /* v694: القراءة الخفيفة مش فيها squad — لازم نقرا اللاعب كامل قبل الدمج،
+                   وإلا الكتابة بتمسح باقي التشكيلة وتسيب الصورة بس. */
+                let _baseSquad = _cur.squad || window.plhSquadOf(_cur) || null;
+                if (!_baseSquad) {
+                    try {
+                        const oldL = PLH_D.CFG ? PLH_D.CFG.lightPlayers : null;
+                        if (PLH_D.CFG) PLH_D.CFG.lightPlayers = false;
+                        try {
+                            const _snapFull = await PLH_D.getDoc(PLH_D.doc(PLH_D.db, "players", String(currentUser.id)));
+                            if (_snapFull && _snapFull.exists && _snapFull.exists()) _baseSquad = (_snapFull.data() || {}).squad || null;
+                        } finally { if (PLH_D.CFG) PLH_D.CFG.lightPlayers = oldL; }
+                    } catch (e) { console.warn("squad full read", e); }
+                }
+                const _sq = Object.assign({}, (_baseSquad || {}), { squadImg: _img });
                 await updateDoc(doc(db, "players", currentUser.id), { squad: _sq, squadUpdatedAt: serverTimestamp() });
                 showToast("تم تحديث صورة تشكيلتك بنجاح! ⚽📸");
             }
@@ -13684,7 +13701,7 @@ window.renderRRAdmin = renderRRAdmin;
                     if (_BR2 && typeof _BR2.rpc === "function") {
                         await _BR2.rpc("plh_audit", { p_action: "player_delete_failed", p_target: "players/" + pid,
                             p_detail: { player: name, error: String((e && (e.message || e)) || "").slice(0, 200) },
-                            p_device: "admin", p_build: "2026.12.25.693", p_screen: "adminSec" });
+                            p_device: "admin", p_build: "2026.12.25.694", p_screen: "adminSec" });
                     }
                 } catch (_e2) {}
                 return showToast("الحذف ما تمّش — " + (String(e && (e.message || e)) || "جرّب تاني"), true);
@@ -13712,7 +13729,7 @@ window.renderRRAdmin = renderRRAdmin;
                 if (_BA && typeof _BA.rpc === "function") {
                     const _ar = await _BA.rpc("plh_audit", { p_action: "player_delete", p_target: "players/" + pid,
                         p_detail: { player: name, archived: true, by: (currentUser && (currentUser.name || currentUser.id)) || "admin" },
-                        p_device: "admin", p_build: "2026.12.25.693", p_screen: "adminSec" });
+                        p_device: "admin", p_build: "2026.12.25.694", p_screen: "adminSec" });
                     console.log("delete audit", _ar);
                 }
             } catch (e) { console.warn("delete audit", e); }
@@ -20341,7 +20358,7 @@ window.clipsSendPost = async () => {
                         if (_BC && typeof _BC.rpc === "function") {
                             await _BC.rpc("plh_audit", { p_action: "clip_delete", p_target: "clips/" + clipId,
                                 p_detail: { player: clip.playerName || "", type: kind, votes: votes.length, media: clip.mediaMode || "" },
-                                p_device: "admin", p_build: "2026.12.25.693", p_screen: "clipsSec" });
+                                p_device: "admin", p_build: "2026.12.25.694", p_screen: "clipsSec" });
                         }
                     } catch (e) { console.warn("clip audit", e); }
                     showToast("الكليب وفيديوه اتشالوا 🗑️");
@@ -21927,22 +21944,57 @@ window.plhPgOpenPack = async (packId, useFree) => {
                 } finally { if (PLH_D.CFG) PLH_D.CFG.lightPlayers = old; }
             } catch (e) { console.warn("full players", e); return []; }
         };
+        /* v694: قائمة اللاعبين بقت خفيفة للكل — مش لقائمة أسماء محددة.
+           السبب: قراءة اللاعبين كاملة ٦٠٦ كيلو مضغوطة، وخفيفة ٥٤ كيلو (١١ مرة أقل)،
+           والفرق كله صور التشكيلة (squad) اللي مش بتظهر في أي قائمة.
+           التشكيلة بتتحمّل مرة واحدة في الجلسة في plhSquadsEnsure وبتتخزن على الجهاز،
+           فأي شاشة محتاجاها (المقارنة، المدرب) بتلاقيها من غير قراءة كاملة في كل مرة.
+           لو حصلت مشكلة، app_settings/players_light = {on:false} بيرجّع القراءة الكاملة. */
+        window.__PLH_SQUADS = window.__PLH_SQUADS || null;
+        window.plhSquadsEnsure = async function (force) {
+            try {
+                if (!force && window.__PLH_SQUADS) return window.__PLH_SQUADS;
+                if (!force) {
+                    try {
+                        const raw = localStorage.getItem("plh_squads_v1");
+                        if (raw) {
+                            const o = JSON.parse(raw) || {};
+                            if (o.at && (Date.now() - Number(o.at)) < 6 * 3600 * 1000 && o.map) { window.__PLH_SQUADS = o.map; return o.map; }
+                        }
+                    } catch (e) {}
+                }
+                const rows = await window.plhFullPlayers();
+                const map = {};
+                (rows || []).forEach(r => { if (r && r.id) map[String(r.id)] = r.squad || null; });
+                window.__PLH_SQUADS = map;
+                try { localStorage.setItem("plh_squads_v1", JSON.stringify({ at: Date.now(), map: map })); } catch (e) {}
+                return map;
+            } catch (e) { console.warn("squads ensure", e); return window.__PLH_SQUADS || {}; }
+        };
+        window.plhSquadOf = function (p) {
+            try {
+                if (!p) return null;
+                if (p.squad) return p.squad;
+                const m = window.__PLH_SQUADS;
+                return (m && m[String(p.id)]) || null;
+            } catch (e) { return null; }
+        };
         async function plhPlayersLightBoot() {
             try {
-                const snap = await PLH_D.getDoc(PLH_D.doc(PLH_D.db, "app_settings", "players_light"));
-                if (!snap || !snap.exists || !snap.exists()) return;
-                const cfg = snap.data() || {};
-                if (cfg.on !== true) return;
-                const ids = Array.isArray(cfg.ids) ? cfg.ids.map(String) : [];
-                const me = (typeof currentUser !== "undefined" && currentUser) ? String(currentUser.id) : "";
-                if (!me || ids.indexOf(me) < 0) return;
+                let cfg = {};
+                try {
+                    const snap = await PLH_D.getDoc(PLH_D.doc(PLH_D.db, "app_settings", "players_light"));
+                    if (snap && snap.exists && snap.exists()) cfg = snap.data() || {};
+                } catch (e) {}
+                if (cfg.on === false) { console.log("players: light list disabled from settings"); return; }
                 if (PLH_D.CFG) PLH_D.CFG.lightPlayers = true;
                 try { plhWatchRefresh("players"); } catch (e) {}
                 try { scheduleFullRender(); } catch (e) {}
-                console.log("players: light list on for", me);
+                console.log("players: light list on");
+                setTimeout(() => { try { window.plhSquadsEnsure(); } catch (e) {} }, 7000);
             } catch (e) { console.warn("players light boot", e); }
         }
-        try { setTimeout(() => { plhPlayersLightBoot(); }, 2500); } catch (e) {}
+        try { setTimeout(() => { plhPlayersLightBoot(); }, 1800); } catch (e) {}
         /* v397 — ضريبة النقاط: الخصم بيتحسب على السيرفر من أرصدة اللاعبين نفسها، بمفتاح تكرار لكل فترة */
         async function plhTaxGet() {
             try {
@@ -28086,7 +28138,7 @@ Object.assign(window, {
     const comps=(B.comps||[]).filter(x=>x&&(x.name||x.title)).map(x=>({name:x.name||x.title,type:x.type||"",status:x.status||"",start:x.startDate||x.start||"",end:x.endDate||x.end||""}));
     const ranking=sorted.slice(0,10).map((x,i)=>({rank:i+1,name:x.name||"",points:Number(x.points||0),trophies:Number(x.trophies||0)}));
     const _l5=last||[]; const _aggs={wins:_l5.filter(x=>x.res==="فوز").length,draws:_l5.filter(x=>x.res==="تعادل").length,losses:_l5.filter(x=>x.res==="خسارة").length,gf:_l5.reduce((s,x)=>s+x.gf,0),ga:_l5.reduce((s,x)=>s+x.ga,0)};
-    return {id:mine.id,name,points:Number(mine.points||0)||0,rank:rank||0,total:players.length,trophies,clipWins,last,all,last10,last20,periods,opponents,wins:_aggs.wins,draws:_aggs.draws,losses:_aggs.losses,gf:_aggs.gf,ga:_aggs.ga,monthly:Object.values(monthly).sort((a,b)=>a.month.localeCompare(b.month)).slice(-12),holdings,price,value,joined:mine.createdAt?fmtDay((mine.createdAt.seconds||0)*1000):"",formation:mine.formation||mine.formationName||coach.formation||"",coachName:mine.coachName||mine.managerName||"",squad:mine.squad||mine.players||null,formationImageSaved:!!form.data,coachMemory:Array.isArray(coach.aiMemory)?coach.aiMemory.slice(-12):[],coachReports:Array.isArray(coach.reports)?coach.reports.slice(-8):[],comps,ranking};
+    return {id:mine.id,name,points:Number(mine.points||0)||0,rank:rank||0,total:players.length,trophies,clipWins,last,all,last10,last20,periods,opponents,wins:_aggs.wins,draws:_aggs.draws,losses:_aggs.losses,gf:_aggs.gf,ga:_aggs.ga,monthly:Object.values(monthly).sort((a,b)=>a.month.localeCompare(b.month)).slice(-12),holdings,price,value,joined:mine.createdAt?fmtDay((mine.createdAt.seconds||0)*1000):"",formation:mine.formation||mine.formationName||coach.formation||"",coachName:mine.coachName||mine.managerName||"",squad:(window.plhSquadOf&&window.plhSquadOf(mine))||mine.squad||mine.players||null,formationImageSaved:!!form.data,coachMemory:Array.isArray(coach.aiMemory)?coach.aiMemory.slice(-12):[],coachReports:Array.isArray(coach.reports)?coach.reports.slice(-8):[],comps,ranking};
   }
 
 
@@ -34333,7 +34385,7 @@ html[data-theme="dark"] [style*="background: #fcd34d"]{background:#243146!import
 <script type="module">
 /* v590: «بلّغ عن مشكلة» — اللاعب يبعت نص أو صورة، والتقرير بيتحفظ في قاعدة البيانات
    للإدارة بس. مفيش أي قايمة بلاغات في التطبيق، ومفيش أي مسار بيقرا الجدول من الواجهة. */
-import * as SHIM from './plh-shim.js?v=2026.12.25.693';
+import * as SHIM from './plh-shim.js?v=2026.12.25.694';
 /* v625: إعلان الدور بيتنادى مرة واحدة بعد ما القرعة تخلص — مش مع كل ماتش،
    عشان اللاعب اللي عنده مواجهة ياخد إشعاره الشخصي بس. */
 window.plhDrawAnnounce = async function (compId, roundName) {
@@ -34791,7 +34843,7 @@ window.plhDrawAnnounce = async function (compId, roundName) {
 /* v597: هدية من الإدارة — بوب أب في نص الشاشة مرة واحدة بس لكل لاعب لكل هدية.
    الإقرار بيتسجل على السيرفر (player_gift_acks) مش على الجهاز، فالتحديث أو
    فتح التطبيق من موبايل تاني مش بيرجّعها. اللاعب اللي مش ليه هدية مش بيشوف حاجة. */
-import * as SHIM from './plh-shim.js?v=2026.12.25.693';
+import * as SHIM from './plh-shim.js?v=2026.12.25.694';
 (function () {
   var shown = false;
   function toast(m, err) {
@@ -34898,6 +34950,6 @@ import * as SHIM from './plh-shim.js?v=2026.12.25.693';
 }
 </style>
 
-<script type="module" src="./wrapped.js?v=2026.12.25.693"></script>
+<script type="module" src="./wrapped.js?v=2026.12.25.694"></script>
 </body>
 </html>

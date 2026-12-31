@@ -5,7 +5,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.25.635">
+    <meta name="plh-build" content="2026.12.25.636">
 <script>
 /* الوضع محفوظ على الجهاز وبيتطبّق قبل أول رسم — مفيش وميض أبيض بعد اختياره */
 (function(){try{var t=localStorage.getItem("plh_theme");if(t!=="dark"&&t!=="light")t="light";document.documentElement.setAttribute("data-theme",t);if(t==="dark")document.documentElement.classList.add("plh-dark");}catch(e){}})();
@@ -4863,8 +4863,8 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
     <script type="module">
         import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js';
         import { getAuth, signInWithCustomToken, signOut } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js';
-        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.635';
-        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.635';
+        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.636';
+        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.636';
         try { window.__PLH_MODULE_OK = true; } catch (e) {}
         /* v478: التعريفات دي بتتقرا من رسم ممكن يحصل أثناء تحميل الموديول نفسه (المراقب بيرسم أول
            قراءة فوراً)، وكانت معرّفة تحت، فكانت بترمي «Cannot access X before initialization»
@@ -5092,7 +5092,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.25.635";
+        const PLH_APP_VERSION = "2026.12.25.636";
 
         /* ===== صور اللاعب والمدرب =====
            الصورة بتتحفظ في مستند اللاعب نفسه (avatar) بحجم صغير جداً، وصورة المدرب
@@ -21309,12 +21309,20 @@ function plhGateRenderAdmin() {
     };
 
     /* v635: صفوف الجولة الجديدة (10 كليب / 5 صوت) — معلّقة لحد ما المدير يوافق */
-    const _pend = (plhGateDecisions || []).filter(d => d && String(d.decision || "") === "pending" && d.data && (d.data.kind === "clip_deadline" || d.data.kind === "vote_missing"));
+    const _kindOf = (d) => {
+        const k = (d && d.data && d.data.kind) || (d && d.kind) || "";
+        if (k === "clip_deadline" || k === "vote_missing") return k;
+        const id = String((d && d.id) || "");
+        if (id.endsWith("__clip")) return "clip_deadline";
+        if (id.endsWith("__vote")) return "vote_missing";
+        return "";
+    };
+    const _pend = (plhGateDecisions || []).filter(d => d && String(d.decision || "") === "pending" && _kindOf(d));
     const _pendLine = (d) => {
         const pid = String(d.playerId || String(d.id || "").split("__")[0]);
         const pl = (playersCache || []).find(x => x && normId(x.id) === normId(pid));
         const nm = (pl && pl.name) || d.playerName || pid;
-        const kind = (d.data && d.data.kind) || "vote_missing";
+        const kind = _kindOf(d) || "vote_missing";
         const what = kind === "clip_deadline" ? `مفيش كليب — ${Number(d.points || 10)} نقطة` : `مفيش صوت — ${Number(d.points || 5)} نقطة`;
         return `<div class="vg-adm-row">
         <div class="vg-adm-nm">${esc(nm)}<span>${esc(what)} • ${esc(String((d.data && d.data.reason) || ""))}</span></div>
@@ -33828,7 +33836,7 @@ html[data-theme="dark"] [style*="background: #fcd34d"]{background:#243146!import
 <script type="module">
 /* v590: «بلّغ عن مشكلة» — اللاعب يبعت نص أو صورة، والتقرير بيتحفظ في قاعدة البيانات
    للإدارة بس. مفيش أي قايمة بلاغات في التطبيق، ومفيش أي مسار بيقرا الجدول من الواجهة. */
-import * as SHIM from './plh-shim.js?v=2026.12.25.635';
+import * as SHIM from './plh-shim.js?v=2026.12.25.636';
 /* v625: إعلان الدور بيتنادى مرة واحدة بعد ما القرعة تخلص — مش مع كل ماتش،
    عشان اللاعب اللي عنده مواجهة ياخد إشعاره الشخصي بس. */
 window.plhDrawAnnounce = async function (compId, roundName) {
@@ -34215,7 +34223,7 @@ window.plhDrawAnnounce = async function (compId, roundName) {
 /* v597: هدية من الإدارة — بوب أب في نص الشاشة مرة واحدة بس لكل لاعب لكل هدية.
    الإقرار بيتسجل على السيرفر (player_gift_acks) مش على الجهاز، فالتحديث أو
    فتح التطبيق من موبايل تاني مش بيرجّعها. اللاعب اللي مش ليه هدية مش بيشوف حاجة. */
-import * as SHIM from './plh-shim.js?v=2026.12.25.635';
+import * as SHIM from './plh-shim.js?v=2026.12.25.636';
 (function () {
   var shown = false;
   function toast(m, err) {

@@ -5,7 +5,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.25.696">
+    <meta name="plh-build" content="2026.12.25.697">
 <script>
 /* الوضع محفوظ على الجهاز وبيتطبّق قبل أول رسم — مفيش وميض أبيض بعد اختياره */
 (function(){try{var t=localStorage.getItem("plh_theme");if(t!=="dark"&&t!=="light")t="light";document.documentElement.setAttribute("data-theme",t);if(t==="dark")document.documentElement.classList.add("plh-dark");}catch(e){}})();
@@ -4863,8 +4863,8 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
     <script type="module">
         import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js';
         import { getAuth, signInWithCustomToken, signOut } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js';
-        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.696';
-        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.696';
+        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.697';
+        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.697';
         try { window.__PLH_MODULE_OK = true; } catch (e) {}
         /* v478: التعريفات دي بتتقرا من رسم ممكن يحصل أثناء تحميل الموديول نفسه (المراقب بيرسم أول
            قراءة فوراً)، وكانت معرّفة تحت، فكانت بترمي «Cannot access X before initialization»
@@ -5097,7 +5097,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.25.696";
+        const PLH_APP_VERSION = "2026.12.25.697";
 
         /* ===== صور اللاعب والمدرب =====
            الصورة بتتحفظ في مستند اللاعب نفسه (avatar) بحجم صغير جداً، وصورة المدرب
@@ -13708,7 +13708,7 @@ window.renderRRAdmin = renderRRAdmin;
                     if (_BR2 && typeof _BR2.rpc === "function") {
                         await _BR2.rpc("plh_audit", { p_action: "player_delete_failed", p_target: "players/" + pid,
                             p_detail: { player: name, error: String((e && (e.message || e)) || "").slice(0, 200) },
-                            p_device: "admin", p_build: "2026.12.25.696", p_screen: "adminSec" });
+                            p_device: "admin", p_build: "2026.12.25.697", p_screen: "adminSec" });
                     }
                 } catch (_e2) {}
                 return showToast("الحذف ما تمّش — " + (String(e && (e.message || e)) || "جرّب تاني"), true);
@@ -13736,7 +13736,7 @@ window.renderRRAdmin = renderRRAdmin;
                 if (_BA && typeof _BA.rpc === "function") {
                     const _ar = await _BA.rpc("plh_audit", { p_action: "player_delete", p_target: "players/" + pid,
                         p_detail: { player: name, archived: true, by: (currentUser && (currentUser.name || currentUser.id)) || "admin" },
-                        p_device: "admin", p_build: "2026.12.25.696", p_screen: "adminSec" });
+                        p_device: "admin", p_build: "2026.12.25.697", p_screen: "adminSec" });
                     console.log("delete audit", _ar);
                 }
             } catch (e) { console.warn("delete audit", e); }
@@ -13975,15 +13975,17 @@ window.renderRRAdmin = renderRRAdmin;
                     .plh-thr-rep{border:1px solid #253058;border-radius:12px;padding:10px;margin-bottom:10px;background:#0b1229}
                     .plh-thr-rep .d{display:flex;justify-content:space-between;gap:8px;align-items:center;font-size:11px;color:#8ea2c9;font-weight:800;margin-bottom:6px}
                     .plh-thr-rep .b{font-size:13px;line-height:1.8;white-space:pre-wrap}
-                    .plh-thr-msg{border-radius:12px;padding:9px 10px;margin:7px 0;font-size:12.5px;line-height:1.8}
+                    .plh-thr-msg{border-radius:12px;padding:11px 12px;margin:9px 0;font-size:13.5px;line-height:1.85;color:#eef2ff}
                     .plh-thr-msg .w{font-size:10.5px;font-weight:900;opacity:.85;margin-bottom:4px}
                     .plh-thr-msg.adm{background:#151c3d;border:1px solid #3b3f8f;margin-inline-end:18px}
                     .plh-thr-msg.me{background:#0e2b22;border:1px solid #1c6b4d;margin-inline-start:18px}
-                    .plh-thr-item{border:1px solid #253058;border-radius:14px;padding:11px 12px;background:#0b1229;cursor:pointer;display:flex;gap:10px;align-items:flex-start}
+                    .plh-thr-item{border:1px solid #253058;border-radius:14px;padding:14px 16px;background:#0b1229;cursor:pointer;display:flex;gap:12px;align-items:flex-start}
                     .plh-thr-item:active{transform:scale(.995)}
-                    .plh-thr-item .sub{font-size:13.5px;font-weight:900;line-height:1.7;color:#eef2ff}
-                    .plh-thr-item .prev{font-size:11.5px;color:#93a0c8;margin-top:4px;line-height:1.7;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
-                    .plh-thr-item .meta{display:flex;gap:8px;align-items:center;font-size:10.5px;color:#8ea2c9;font-weight:800;margin-top:6px}
+                    /* v697: عنوان سطر واحد واضح، رد سطر واحد، وبيانات هادية تحته — بدل كتلة نص */
+                    .plh-thr-item .sub{font-size:15px;font-weight:900;line-height:1.5;color:#f3f6ff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%;letter-spacing:0}
+                    .plh-thr-item .prev{font-size:12.5px;color:#b9c6e6;margin-top:7px;line-height:1.6;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+                    .plh-thr-item .prev.none{color:#6f7ea8}
+                    .plh-thr-item .meta{display:flex;gap:10px;align-items:center;font-size:10.5px;color:#8ea2c9;font-weight:800;margin-top:10px;flex-wrap:nowrap}
                     .plh-thr-pill{font-size:10px;font-weight:900;border-radius:999px;padding:2px 8px}
                     .plh-thr-dot{width:9px;height:9px;border-radius:50%;background:#ef4444;box-shadow:0 0 0 3px rgba(239,68,68,.18);flex:0 0 auto;margin-top:5px}
                     .plh-thr-conv{display:flex;flex-direction:column;gap:8px}
@@ -14046,6 +14048,15 @@ window.renderRRAdmin = renderRRAdmin;
                     } else if (dot) { dot.remove(); }
                 } catch (e) {}
             }
+            /* v697: قص نظيف — عند آخر مسافة قبل الحد، وبعدها «…». مفيش قطع في نص كلمة. */
+            function cutOne(str, n) {
+                var s = String(str == null ? "" : str).replace(/\s+/g, " ").trim();
+                if (s.length <= n) return s;
+                var cut = s.slice(0, n);
+                var sp = cut.lastIndexOf(" ");
+                if (sp > n * 0.55) cut = cut.slice(0, sp);
+                return cut.replace(/[\s،,.\-]+$/, "") + "…";
+            }
             window.plhMyReportsRender = function (rows) {
                 var box = document.getElementById("plhThrList");
                 if (!box) return;
@@ -14059,15 +14070,20 @@ window.renderRRAdmin = renderRRAdmin;
                 box.innerHTML = CACHE.map(function (r) {
                     var st = String(r.status || "new");
                     var un = isUnread(r);
-                    var last = (r.msgs || []).length ? String((r.msgs[r.msgs.length - 1]).body || "") : "";
-                    var sub = String(r.body || "").split("\n")[0].slice(0, 90);
+                    /* v697: الرد الأخير من الإدارة لو موجود، وإلا آخر رسالة — سطر واحد */
+                    var admMsgs = (r.msgs || []).filter(function (m) { return String(m.author) === "admin"; });
+                    var last = admMsgs.length ? String(admMsgs[admMsgs.length - 1].body || "")
+                        : ((r.msgs || []).length ? String(r.msgs[r.msgs.length - 1].body || "") : "");
+                    var sub = cutOne(String(r.body || "").split("\n")[0], 35);
+                    var prevTxt = last ? cutOne(last.replace(/\s+/g, " "), 60) : "لسه مفيش رد من الإدارة";
+                    var nMsgs = (r.msgs || []).length;
                     return '<div class="plh-thr-item" onclick="plhThreadOpen(\'' + esc(r.id) + '\')">'
                         + (un ? '<span class="plh-thr-dot"></span>' : '<span style="width:9px;flex:0 0 auto"></span>')
                         + '<div style="flex:1;min-width:0">'
                         + '<div class="sub">' + plhBidi(esc(sub)) + '</div>'
-                        + (last ? '<div class="prev">' + plhBidi(esc(last.slice(0, 80))) + '</div>' : '<div class="prev">لسه مفيش رد من الإدارة</div>')
+                        + '<div class="prev' + (last ? '' : ' none') + '">' + plhBidi(esc(prevTxt)) + '</div>'
                         + '<div class="meta"><span>' + '\u2066' + esc(t(r.createdAt)) + '\u2069' + '</span>' + pill(st)
-                        + ((r.msgs || []).length ? '<span>' + (r.msgs || []).length + ' رسالة</span>' : '') + '</div>'
+                        + (nMsgs ? '<span>' + nMsgs + ' رسالة</span>' : '') + '</div>'
                         + '</div></div>';
                 }).join("");
                 updateBadge();
@@ -20365,7 +20381,7 @@ window.clipsSendPost = async () => {
                         if (_BC && typeof _BC.rpc === "function") {
                             await _BC.rpc("plh_audit", { p_action: "clip_delete", p_target: "clips/" + clipId,
                                 p_detail: { player: clip.playerName || "", type: kind, votes: votes.length, media: clip.mediaMode || "" },
-                                p_device: "admin", p_build: "2026.12.25.696", p_screen: "clipsSec" });
+                                p_device: "admin", p_build: "2026.12.25.697", p_screen: "clipsSec" });
                         }
                     } catch (e) { console.warn("clip audit", e); }
                     showToast("الكليب وفيديوه اتشالوا 🗑️");
@@ -34392,7 +34408,7 @@ html[data-theme="dark"] [style*="background: #fcd34d"]{background:#243146!import
 <script type="module">
 /* v590: «بلّغ عن مشكلة» — اللاعب يبعت نص أو صورة، والتقرير بيتحفظ في قاعدة البيانات
    للإدارة بس. مفيش أي قايمة بلاغات في التطبيق، ومفيش أي مسار بيقرا الجدول من الواجهة. */
-import * as SHIM from './plh-shim.js?v=2026.12.25.696';
+import * as SHIM from './plh-shim.js?v=2026.12.25.697';
 /* v625: إعلان الدور بيتنادى مرة واحدة بعد ما القرعة تخلص — مش مع كل ماتش،
    عشان اللاعب اللي عنده مواجهة ياخد إشعاره الشخصي بس. */
 window.plhDrawAnnounce = async function (compId, roundName) {
@@ -34850,7 +34866,7 @@ window.plhDrawAnnounce = async function (compId, roundName) {
 /* v597: هدية من الإدارة — بوب أب في نص الشاشة مرة واحدة بس لكل لاعب لكل هدية.
    الإقرار بيتسجل على السيرفر (player_gift_acks) مش على الجهاز، فالتحديث أو
    فتح التطبيق من موبايل تاني مش بيرجّعها. اللاعب اللي مش ليه هدية مش بيشوف حاجة. */
-import * as SHIM from './plh-shim.js?v=2026.12.25.696';
+import * as SHIM from './plh-shim.js?v=2026.12.25.697';
 (function () {
   var shown = false;
   function toast(m, err) {
@@ -34957,6 +34973,6 @@ import * as SHIM from './plh-shim.js?v=2026.12.25.696';
 }
 </style>
 
-<script type="module" src="./wrapped.js?v=2026.12.25.696"></script>
+<script type="module" src="./wrapped.js?v=2026.12.25.697"></script>
 </body>
 </html>

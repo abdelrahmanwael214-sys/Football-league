@@ -5,7 +5,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.25.649">
+    <meta name="plh-build" content="2026.12.25.650">
 <script>
 /* الوضع محفوظ على الجهاز وبيتطبّق قبل أول رسم — مفيش وميض أبيض بعد اختياره */
 (function(){try{var t=localStorage.getItem("plh_theme");if(t!=="dark"&&t!=="light")t="light";document.documentElement.setAttribute("data-theme",t);if(t==="dark")document.documentElement.classList.add("plh-dark");}catch(e){}})();
@@ -4863,8 +4863,8 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
     <script type="module">
         import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js';
         import { getAuth, signInWithCustomToken, signOut } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js';
-        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.649';
-        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.649';
+        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.650';
+        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.650';
         try { window.__PLH_MODULE_OK = true; } catch (e) {}
         /* v478: التعريفات دي بتتقرا من رسم ممكن يحصل أثناء تحميل الموديول نفسه (المراقب بيرسم أول
            قراءة فوراً)، وكانت معرّفة تحت، فكانت بترمي «Cannot access X before initialization»
@@ -4885,6 +4885,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         window.PLH_STORE_MODE = PLH_STORE;
         const PLH_FS = PLH_FS_MOD;
         const PLH_D = PLH_STORE === "pg" ? PLH_SHIM : PLH_FS;
+        try { window.__plhShim = PLH_SHIM; } catch (e) {}
         if (PLH_STORE === "pg") PLH_D.configure({
             url: "https://lylsfapnusmsdlguoosd.supabase.co",
             key: "sb_publishable_MKJOxzMyvbqJsKZ3D9jTzg_j5GfFed1",
@@ -5092,7 +5093,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.25.649";
+        const PLH_APP_VERSION = "2026.12.25.650";
 
         /* ===== صور اللاعب والمدرب =====
            الصورة بتتحفظ في مستند اللاعب نفسه (avatar) بحجم صغير جداً، وصورة المدرب
@@ -11238,7 +11239,7 @@ window.renderRRAdmin = renderRRAdmin;
                             ${pressConferenceHTML(m, admin)}
                             ${admin ? `<div class="fx-actions"><span class="fx-outcome">${matchMetaTag(m)}</span><button class="btn btn-danger btn-sm" onclick="delMatch('${m.id}')">حذف</button></div>` : ""}
                             ${admin ? `<div style="display:flex;gap:6px;align-items:center;justify-content:center;flex-wrap:wrap;margin-top:6px;padding:7px 8px;border-radius:12px;background:${Number(m.startAt||0) ? "rgba(16,185,129,.08)" : "rgba(220,38,38,.10)"};border:1px solid ${Number(m.startAt||0) ? "rgba(16,185,129,.35)" : "rgba(220,38,38,.45)"};">
-                                <span style="font-size:11px;font-weight:800;color:var(--muted);">${Number(m.startAt||0) ? "⏰ موعد التذكير" : "⏰ وقت التذكير (اختياري — مش مطلوب لاعتماد النتيجة)"}</span>
+                                <span style="font-size:11px;font-weight:800;color:var(--muted);">${Number(m.startAt||0) ? "⏰ موعد التذكير" : "⏰ مفيش موعد متحدد — حدد تاريخ ووقت لو عايز تذكير قبلها بساعة (اختياري)"}</span>
                                 <input type="datetime-local" class="mini-in" style="font-size:11px;padding:5px 7px;" value="${plhStartAtLocal(m)}" onchange="plhSetMatchStart('${m.id}', this.value)">
                             </div>` : ""}
                             ${admin ? `
@@ -13960,7 +13961,7 @@ window.renderRRAdmin = renderRRAdmin;
                 var btn = ta ? ta.parentElement.querySelector("button") : null;
                 if (btn) { btn.disabled = true; btn.textContent = "بيبعت…"; }
                 try {
-                    await SHIM.rpc("plh_report_followup", { p_report: String(rid), p_body: txt });
+                    await plhThrRpc("plh_report_followup", { p_report: String(rid), p_body: txt });
                     try { showToast("وصل ردك ✅"); } catch (e) {}
                     await load();
                 } catch (e) {
@@ -13971,13 +13972,24 @@ window.renderRRAdmin = renderRRAdmin;
                     if (btn) { btn.disabled = false; btn.textContent = "ابعت الرد"; }
                 }
             };
+            /* v650: البلوك ده سكريبت عادي مش موديول، فـ SHIM مش موجود في نطاقه خالص،
+               وكان كل نداء بيرمي ReferenceError فتظهر «مش قادرين نقرا بلاغاتك».
+               بناخد الشيم من الشباك اللي الموديول الأساسي بيحطه، ونستنى لحد ما يوصل. */
+            async function plhThrRpc(name, args) {
+                for (var _k = 0; _k < 60; _k++) {
+                    var _s = window.__plhShim;
+                    if (_s && typeof _s.rpc === "function") return _s.rpc(name, args);
+                    await new Promise(function (r) { setTimeout(r, 100); });
+                }
+                throw new Error("shim_not_ready");
+            }
             async function load() {
                 var box = document.getElementById("plhThrList");
                 if (box) box.innerHTML = '<div class="empty" style="padding:14px;">بنجيب بلاغاتك…</div>';
                 /* v641: محاولتين قبل ما نقول فشل، وزرار «جرّب تاني» بدل شاشة ميتة */
                 var rows = null, lastErr = null;
                 for (var _i = 0; _i < 2; _i++) {
-                    try { rows = await SHIM.rpc("plh_my_reports", {}); lastErr = null; break; }
+                    try { rows = await plhThrRpc("plh_my_reports", {}); lastErr = null; break; }
                     catch (e) { lastErr = e; await new Promise(function (r) { setTimeout(r, 800); }); }
                 }
                 if (rows === null) {
@@ -23867,10 +23879,10 @@ function mkWhyMovedHTML(playerId) {
     const rows = all.filter(x => x && x.reason).slice(-8).reverse();
     if (!rows.length) return "";
     /* خريطة السعر السابق لكل نقطة، بالترتيب الزمني */
-    const prevPriceOf = {};
+    const prevPriceOf = {}, prevRowOf = {};
     try {
         const asc = all.filter(x => x && Number(x.price) > 0).slice().sort((a, b) => Number(a.ts) - Number(b.ts));
-        for (let i = 1; i < asc.length; i++) prevPriceOf[String(asc[i].ts)] = Number(asc[i - 1].price);
+        for (let i = 1; i < asc.length; i++) { prevPriceOf[String(asc[i].ts)] = Number(asc[i - 1].price); prevRowOf[String(asc[i].ts)] = asc[i - 1]; }
     } catch (e) {}
     return `<div class="mk-mine" style="border-color:#38bdf8">
         <div class="mk-mine-h">ليه السعر اتحرك</div>
@@ -23879,7 +23891,12 @@ function mkWhyMovedHTML(playerId) {
             /* v314: النسبة بتتحسب من السعر اللي قبله في نفس السلسلة، مش من delta —
                لأن delta متخزنة أحيانًا كنسبة وأحيانًا كفرق نقاط، فمفيش معادلة واحدة تصلح للكل. */
             const prevPx = prevPriceOf[String(x.ts)];
-            const pctMove = (prevPx > 0 && Number(x.price) > 0) ? ((Number(x.price) - prevPx) / prevPx) * 100 : null;
+            /* v650: النقطة اللي قبلها لو كانت لقطة (سببها فاضي وdelta فاضية) مش أساس صحيح للنسبة —
+               كانت بتطلع -16.67% جنب «فوز ماتش» وهي أصلاً +1.5%. بنستخدم delta بتاعة الصف نفسه. */
+            const _pr = prevRowOf[String(x.ts)];
+            const _snapPrev = !!_pr && !String(_pr.reason || "").trim() && (_pr.delta == null || isNaN(Number(_pr.delta)));
+            let pctMove = (prevPx > 0 && Number(x.price) > 0) ? ((Number(x.price) - prevPx) / prevPx) * 100 : null;
+            if (_snapPrev && d != null && Math.abs(d) <= 0.5) pctMove = d * 100;
             const dTxt = pctMove == null ? "" : (pctMove > 0 ? "+" : (pctMove < 0 ? "−" : "")) + (Math.round(Math.abs(pctMove) * 100) / 100) + "%";
             const col = d == null || Math.abs(d) < 0.00005 ? "#94a3b8" : (d > 0 ? "#6ee7b7" : "#fca5a5");
             const when = new Date(Number(x.ts) || 0).toLocaleString("ar-EG", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
@@ -33999,7 +34016,7 @@ html[data-theme="dark"] [style*="background: #fcd34d"]{background:#243146!import
 <script type="module">
 /* v590: «بلّغ عن مشكلة» — اللاعب يبعت نص أو صورة، والتقرير بيتحفظ في قاعدة البيانات
    للإدارة بس. مفيش أي قايمة بلاغات في التطبيق، ومفيش أي مسار بيقرا الجدول من الواجهة. */
-import * as SHIM from './plh-shim.js?v=2026.12.25.649';
+import * as SHIM from './plh-shim.js?v=2026.12.25.650';
 /* v625: إعلان الدور بيتنادى مرة واحدة بعد ما القرعة تخلص — مش مع كل ماتش،
    عشان اللاعب اللي عنده مواجهة ياخد إشعاره الشخصي بس. */
 window.plhDrawAnnounce = async function (compId, roundName) {
@@ -34390,7 +34407,7 @@ window.plhDrawAnnounce = async function (compId, roundName) {
 /* v597: هدية من الإدارة — بوب أب في نص الشاشة مرة واحدة بس لكل لاعب لكل هدية.
    الإقرار بيتسجل على السيرفر (player_gift_acks) مش على الجهاز، فالتحديث أو
    فتح التطبيق من موبايل تاني مش بيرجّعها. اللاعب اللي مش ليه هدية مش بيشوف حاجة. */
-import * as SHIM from './plh-shim.js?v=2026.12.25.649';
+import * as SHIM from './plh-shim.js?v=2026.12.25.650';
 (function () {
   var shown = false;
   function toast(m, err) {

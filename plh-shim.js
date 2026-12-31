@@ -30,6 +30,7 @@ export const CFG = {
   pollMs: 5000,
   lightPlayers: false,   // v401: قراءة قائمة اللاعبين بدون الحقل الثقيل squad (نفس الصفوف، أعمدة أقل)
   lightSettings: false,  // v700: قراءة إعدادات التطبيق من غير صف اللوجو (44 كيلو في كل قراءة)
+  lightPosts: false,     // v701: قائمة البوستات بالصورة المصغّرة — الصورة الكاملة تتقرا لما البوست يتفتح
   readOnly: false,          // true = refuse every write (a demo or a rehearsal against real data)
   fs: null,                 // the real Firestore module, for the collections that stay there
   fsOnly: [],               // collections the shim sends to Firestore instead of Postgres
@@ -206,7 +207,7 @@ const PLH_INFLIGHT = new Map();
    بتمسح الكاش فورًا، والبومة بتتمسح كمان مع أي تحديث قسري — فالنقط والترتيب بيتحدّثوا
    مع أول تغيير، وبحد أقصى نص دقيقة لو التغيير جاي من جهاز تاني. */
 const PLH_GETCACHE = new Map();
-const PLH_GET_TTL_MS = 30000;
+const PLH_GET_TTL_MS = 60000;
 export function clearReadCache() { try { PLH_GETCACHE.clear(); } catch (e) {} }
 async function http(method, path, { body, prefer, retry = true, forceToken = false } = {}) {
   if (method === 'GET' && body === undefined) {
@@ -240,7 +241,10 @@ async function httpRaw(method, path, { body, prefer, retry = true, forceToken = 
     return httpRaw(method, path, { body, prefer, retry: false });
   }
   const text = await res.text();
-  if (method !== 'GET') { try { PLH_GETCACHE.clear(); } catch (e) {} }
+  if (method !== 'GET' && !String(path).startsWith('/rest/v1/rpc/')) {
+    try { PLH_GETCACHE.clear(); } catch (e) {}
+    try { PLH_POLL.token = null; } catch (e) {}
+  }
   if (!res.ok) {
     let msg = text;
     try { msg = JSON.parse(text).message || text; } catch (e) {}
@@ -400,7 +404,8 @@ export async function getDocs(ref) {
   if (!spec) { if (CFG.sinkUnmapped) return sinkRead(name); throw new Error('plh-shim: no table for collection ' + name); }
   const { parts, order, lim } = filtersFor(name, spec, ref);
   const readTable = (name === 'players' && CFG.lightPlayers) ? 'players_light'
-    : (name === 'app_settings' && CFG.lightSettings) ? 'app_settings_light' : spec.table;
+    : (name === 'app_settings' && CFG.lightSettings) ? 'app_settings_light'
+    : (name === 'posts' && CFG.lightPosts) ? 'posts_light' : spec.table;
   let path = '/rest/v1/' + readTable + '?select=*';
   for (const p of parts) path += '&' + p;
   if (order.length) path += '&order=' + order.join(',');
@@ -651,8 +656,24 @@ function staleBanner(on) {
   } catch (e) {}
 }
 
+/* v701: البول بقى يسأل سؤال صغير الأول. قبل كده كل ٥ ثواني كانت بتتعاد قراءة كل
+   مجموعة (لاعبين، بطولات، ماتشات، إشعارات، إعدادات) — ده كان مصدر معظم الـ egress.
+   دلوقتي: طلب واحد ~٢٠٠ بايت بيرجّع بصمة صغيرة، ولو مفيش حاجة اتغيرت مفيش أي قراءة تانية. */
+const PLH_POLL = { token: null };
+async function pollToken() {
+  try {
+    const r = await http('POST', '/rest/v1/rpc/plh_poll_token', { body: {} });
+    if (r === undefined || r === null) return null;
+    return JSON.stringify(r);
+  } catch (e) { return null; }
+}
 async function tick() {
   lastTick = Date.now();
+  if (!listeners.size) return;
+  let tok = null;
+  try { tok = await pollToken(); } catch (e) { tok = null; }
+  if (tok && PLH_POLL.token && tok === PLH_POLL.token) return;
+  PLH_POLL.token = tok;
   for (const l of Array.from(listeners)) {
     try {
       const snap = l.isDoc ? await getDoc(l.ref) : await getDocs(l.ref);

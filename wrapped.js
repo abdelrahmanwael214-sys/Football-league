@@ -1,6 +1,5 @@
 /* ملخص السنة — ستوري عمودي لكل لاعب + إحصائيات التطبيق كله.
    كل رقم من الداتا الحقيقية. الصور والأرقام بتتولد من نفس المصدر اللي الشاشات بتقرا منه. */
-import * as SHIM from './plh-shim.js?v=2026.12.25.661';
 
 const ACC = "#F2E900";
 const INK = "#0A0A0A";
@@ -14,6 +13,19 @@ function pl(n, one, two, few) { const v = Math.abs(Math.round(num(n))); if (v ==
 const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const tsMs = (t) => { try { if (!t) return 0; if (typeof t === "number") return t; if (t.seconds) return t.seconds * 1000; if (t.__type === "timestamp" && t.iso) return new Date(t.iso).getTime(); return new Date(t).getTime() || 0; } catch (e) { return 0; } };
 const day = (t) => { const ms = tsMs(t); if (!ms) return ""; try { return new Intl.DateTimeFormat("ar-EG", { timeZone: "Africa/Cairo", day: "numeric", month: "short" }).format(new Date(ms)); } catch (e) { return ""; } };
+
+/* بنستخدم شيم التطبيق نفسه (المظبوط بالتوكن والعنوان) — مش نسخة تانية من الملف.
+   استيراد نسخة تانية بـ?v مختلف بيعمل instance جديد فاضي، وكل قراءة ترجع 404. */
+let SHC = null;
+async function SH() {
+  if (SHC && SHC.db) return SHC;
+  for (let i = 0; i < 100; i++) {
+    const s = window.__plhShim;
+    if (s && typeof s.getDocs === "function" && s.db) { SHC = s; return s; }
+    await new Promise(r => setTimeout(r, 100));
+  }
+  return null;
+}
 const dget = (r, k) => (r && r[k] !== undefined && r[k] !== null) ? r[k] : (r && r.data ? r.data[k] : undefined);
 
 function css() {
@@ -118,9 +130,11 @@ function dotsStop() { try { cancelAnimationFrame(DOTS.raf); DOTS.raf = 0; } catc
 /* ---------- قراءة البيانات ---------- */
 async function readAll(coll, filters) {
   try {
-    const cons = (filters || []).map(f => SHIM.where(f[0], "==", f[1]));
-    const ref = cons.length ? SHIM.query(SHIM.collection(SHIM.db, coll), ...cons) : SHIM.collection(SHIM.db, coll);
-    const snap = await Promise.race([SHIM.getDocs(ref), new Promise((res) => setTimeout(() => res(null), 12000))]);
+    const S = await SH();
+    if (!S) return [];
+    const cons = (filters || []).map(f => S.where(f[0], "==", f[1]));
+    const ref = cons.length ? S.query(S.collection(S.db, coll), ...cons) : S.collection(S.db, coll);
+    const snap = await Promise.race([S.getDocs(ref), new Promise((res) => setTimeout(() => res(null), 12000))]);
     if (!snap) return [];
     return (snap.docs || []).map(d => Object.assign({ id: d.id }, d.data() || {}));
   } catch (e) { console.warn("wrapped read " + coll, e && e.message); return []; }
@@ -614,19 +628,23 @@ async function bumpOpens() {
   try {
     const id = meId();
     if (!id) return;
-    const ref = SHIM.doc(SHIM.db, "presence", id);
+    const S = await SH();
+    if (!S) return;
+    const ref = S.doc(S.db, "presence", id);
     let cur = null;
-    try { const snap = await Promise.race([SHIM.getDoc(ref), new Promise(r => setTimeout(() => r(null), 5000))]); cur = (snap && snap.exists && snap.exists()) ? snap.data() : null; } catch (e) {}
+    try { const snap = await Promise.race([S.getDoc(ref), new Promise(r => setTimeout(() => r(null), 5000))]); cur = (snap && snap.exists && snap.exists()) ? snap.data() : null; } catch (e) {}
     const d = (cur && cur.data) || {};
     const opens = num(d.opens) + 1;
     const since = String(d.opensSince || OPENS_SINCE);
     opensCount = opens;
-    await SHIM.setDoc(ref, { player_id: id, player_name: String((window.currentUser && window.currentUser.name) || id), last_seen_at: new Date().toISOString(), data: Object.assign({}, d, { opens: opens, opensSince: since }) }, { merge: true });
+    await S.setDoc(ref, { player_id: id, player_name: String((window.currentUser && window.currentUser.name) || id), last_seen_at: new Date().toISOString(), data: Object.assign({}, d, { opens: opens, opensSince: since }) }, { merge: true });
   } catch (e) { console.warn("opens counter", e && e.message); }
 }
 async function readOpens(id) {
   try {
-    const snap = await Promise.race([SHIM.getDoc(SHIM.doc(SHIM.db, "presence", id)), new Promise(r => setTimeout(() => r(null), 5000))]);
+    const S = await SH();
+    if (!S) return 0;
+    const snap = await Promise.race([S.getDoc(S.doc(S.db, "presence", id)), new Promise(r => setTimeout(() => r(null), 5000))]);
     const d = (snap && snap.exists && snap.exists()) ? ((snap.data() || {}).data || {}) : {};
     return num(d.opens);
   } catch (e) { return 0; }

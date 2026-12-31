@@ -5,7 +5,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.25.638">
+    <meta name="plh-build" content="2026.12.25.639">
 <script>
 /* الوضع محفوظ على الجهاز وبيتطبّق قبل أول رسم — مفيش وميض أبيض بعد اختياره */
 (function(){try{var t=localStorage.getItem("plh_theme");if(t!=="dark"&&t!=="light")t="light";document.documentElement.setAttribute("data-theme",t);if(t==="dark")document.documentElement.classList.add("plh-dark");}catch(e){}})();
@@ -4863,8 +4863,8 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
     <script type="module">
         import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js';
         import { getAuth, signInWithCustomToken, signOut } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js';
-        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.638';
-        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.638';
+        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.639';
+        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.639';
         try { window.__PLH_MODULE_OK = true; } catch (e) {}
         /* v478: التعريفات دي بتتقرا من رسم ممكن يحصل أثناء تحميل الموديول نفسه (المراقب بيرسم أول
            قراءة فوراً)، وكانت معرّفة تحت، فكانت بترمي «Cannot access X before initialization»
@@ -5092,7 +5092,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.25.638";
+        const PLH_APP_VERSION = "2026.12.25.639";
 
         /* ===== صور اللاعب والمدرب =====
            الصورة بتتحفظ في مستند اللاعب نفسه (avatar) بحجم صغير جداً، وصورة المدرب
@@ -30851,6 +30851,27 @@ Object.assign(window, {
   function render() {
     try { renderInner(); }
     catch (e) { console.error("coach render", e); try { fallbackShell(); } catch (x) {} }
+    try { plhScrubBlankChatImages(); } catch (e) {}
+  }
+  /* v639: صورة بيضاء في الشات مش صورة — بتتبدل بكلام. الصورة الفاضية كانت بتترسم مستطيل أبيض. */
+  let plhScrubBusy = false;
+  async function plhScrubBlankChatImages() {
+    if (plhScrubBusy) return;
+    plhScrubBusy = true;
+    try {
+      const imgs = Array.from(document.querySelectorAll("#coChat .co-imgs img.co-img, #coachRoot .co-imgs img.co-img"))
+        .filter(im => im && !im.dataset.plhScrubbed && im.getAttribute("src"));
+      for (const im of imgs) {
+        try {
+          im.dataset.plhScrubbed = "1";
+          const blank = await plhImgBlank(im.getAttribute("src"));
+          if (blank) {
+            const box = im.parentNode;
+            if (box) box.innerHTML = `<div class="co-img-ph">📷 الصورة دي فاضية — ارفع التشكيلة تاني وهتظهر</div>`;
+          }
+        } catch (e) {}
+      }
+    } finally { plhScrubBusy = false; }
   }
   function renderInner() {
     try { proSync(); } catch (e) {}
@@ -30940,7 +30961,7 @@ Object.assign(window, {
       /* الصور في بلوك لوحدها فوق النص: مفيش تراكب مع كلام الرد، وأكتر من صورة بتترتب تحت بعض */
       const imgList = (Array.isArray(m.imgs) && m.imgs.length) ? m.imgs.filter(Boolean) : (m.img ? [m.img] : []);
       const imgBlock = imgList.length
-        ? `<div class="co-imgs">${imgList.map(src => `<img class="co-img" src="${src}" alt="" loading="lazy">`).join("")}</div>`
+        ? `<div class="co-imgs">${imgList.map(src => `<img class="co-img" src="${src}" alt="" loading="lazy" onerror="try{this.parentNode.innerHTML='<div class=&quot;co-img-ph&quot;>📷 الصورة مش ظاهرة — ارفع التشكيلة تاني</div>';}catch(e){}">`).join("")}</div>`
         : (m.imgDoc ? `<div class="co-img-ph" onclick="coachLoadImg('${esc(m.imgDoc)}')">📷 صورة — اضغط لعرضها</div>` : "");
       const body = `${imgBlock}${m.t ? `<div class="co-txt">${fmt(m.t)}</div>` : ""}${m.voice ? `<div class="co-myvoice"><button class="co-myvoice-btn" type="button" onclick="coachPlayMine(${i})">${(window.__minePlaying === i) ? "■" : "▶"}</button><span class="co-myvoice-dur">${m.sending ? "بيتبعت…" : (m.voice.dur ? m.voice.dur + "″" : "🎙️")}</span>${m.failed ? `<span class="co-myvoice-dur" style="color:#fca5a5">ما اتبعتش</span>` : ""}</div>${m.t ? `<div class="co-myvoice-txt">${fmt(m.t)}</div>` : ""}` : ""}`;
       const txtLen = mine ? 0 : speakable(m.t).length;
@@ -33858,7 +33879,7 @@ html[data-theme="dark"] [style*="background: #fcd34d"]{background:#243146!import
 <script type="module">
 /* v590: «بلّغ عن مشكلة» — اللاعب يبعت نص أو صورة، والتقرير بيتحفظ في قاعدة البيانات
    للإدارة بس. مفيش أي قايمة بلاغات في التطبيق، ومفيش أي مسار بيقرا الجدول من الواجهة. */
-import * as SHIM from './plh-shim.js?v=2026.12.25.638';
+import * as SHIM from './plh-shim.js?v=2026.12.25.639';
 /* v625: إعلان الدور بيتنادى مرة واحدة بعد ما القرعة تخلص — مش مع كل ماتش،
    عشان اللاعب اللي عنده مواجهة ياخد إشعاره الشخصي بس. */
 window.plhDrawAnnounce = async function (compId, roundName) {
@@ -34245,7 +34266,7 @@ window.plhDrawAnnounce = async function (compId, roundName) {
 /* v597: هدية من الإدارة — بوب أب في نص الشاشة مرة واحدة بس لكل لاعب لكل هدية.
    الإقرار بيتسجل على السيرفر (player_gift_acks) مش على الجهاز، فالتحديث أو
    فتح التطبيق من موبايل تاني مش بيرجّعها. اللاعب اللي مش ليه هدية مش بيشوف حاجة. */
-import * as SHIM from './plh-shim.js?v=2026.12.25.638';
+import * as SHIM from './plh-shim.js?v=2026.12.25.639';
 (function () {
   var shown = false;
   function toast(m, err) {

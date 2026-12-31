@@ -5,7 +5,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.25.645">
+    <meta name="plh-build" content="2026.12.25.646">
 <script>
 /* الوضع محفوظ على الجهاز وبيتطبّق قبل أول رسم — مفيش وميض أبيض بعد اختياره */
 (function(){try{var t=localStorage.getItem("plh_theme");if(t!=="dark"&&t!=="light")t="light";document.documentElement.setAttribute("data-theme",t);if(t==="dark")document.documentElement.classList.add("plh-dark");}catch(e){}})();
@@ -4863,8 +4863,8 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
     <script type="module">
         import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js';
         import { getAuth, signInWithCustomToken, signOut } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js';
-        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.645';
-        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.645';
+        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.646';
+        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.646';
         try { window.__PLH_MODULE_OK = true; } catch (e) {}
         /* v478: التعريفات دي بتتقرا من رسم ممكن يحصل أثناء تحميل الموديول نفسه (المراقب بيرسم أول
            قراءة فوراً)، وكانت معرّفة تحت، فكانت بترمي «Cannot access X before initialization»
@@ -5092,7 +5092,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.25.645";
+        const PLH_APP_VERSION = "2026.12.25.646";
 
         /* ===== صور اللاعب والمدرب =====
            الصورة بتتحفظ في مستند اللاعب نفسه (avatar) بحجم صغير جداً، وصورة المدرب
@@ -25813,6 +25813,12 @@ const QZ_STATIC = [
     { id: "n3_13", diff: "easy", q: "كام لاعب في الفريق لازم يكون موجود عشان الماتش يبدأ؟", opts: ["7", "9", "11", "5"], a: 0, why: "الماتش ما يبدأش بأقل من 7 لاعبين في الفريق." },
     { id: "n3_14", diff: "medium", q: "إيه اسم اللاعب اللي بيقود الفريق وبيلبس شارة؟", opts: ["الكابتن", "الحارس", "المهاجم", "المدرب"], a: 0, why: "الكابتن بيلبس الشارة." },
     { id: "n3_15", diff: "easy", q: "إيه اسم البطولة اللي بتجمع أحسن أندية العالم كل سنة؟", opts: ["كأس العالم للأندية", "دوري الأبطال", "الدوري الأوروبي", "السوبر الأوروبي"], a: 0, why: "كأس العالم للأندية بتجمع أبطال القارات." },
+    { id: "n4_01", diff: "medium", q: "أنهي منتخب فاز بكأس العالم وهو على أرضه آخر مرة قبل 2022؟", opts: ["فرنسا 1998", "البرازيل 2014", "ألمانيا 2006", "إسبانيا 2010"], a: 0, why: "فرنسا 1998 فازت على أرضها." },
+    { id: "n4_02", diff: "medium", q: "مين أكتر منتخب وصل لنهائي كأس العالم؟", opts: ["ألمانيا", "البرازيل", "إيطاليا", "الأرجنتين"], a: 0, why: "ألمانيا وصلت للنهائي 8 مرات." },
+    { id: "n4_03", diff: "medium", q: "إيه اسم اللاعب اللي بيمنع الهجوم من ناحية الشمال؟", opts: ["الظهير الأيسر", "الجناح الأيمن", "المحور", "المهاجم"], a: 0, why: "الظهير الأيسر بيدافع على الناحية الشمال." },
+    { id: "n4_04", diff: "easy", q: "كام شوط إضافي في الماتش لو احتاج؟", opts: ["2", "1", "3", "4"], a: 0, why: "شوطين إضافيين، كل واحد 15 دقيقة." },
+    { id: "n4_05", diff: "easy", q: "إيه اسم الكورة اللي بتتحسب لما اللاعب يلعب الكورة لزميله في نفس اللحظة اللي خرج فيه من الملعب؟", opts: ["مفيش حاجة — الكورة بتبقى خارج الملعب", "تسلل", "ضربة جزاء", "رمية تماس"], a: 0, why: "الكورة خارج الملعب بتبقى رمية تماس للفريق التاني." },
+    { id: "n4_06", diff: "medium", q: "إيه اسم البطولة اللي بتلعب بين فرق الدرجة التانية في إنجلترا؟", opts: ["تشامبيونشيب", "البريميرليج", "الدوري الأول", "كأس الاتحاد"], a: 0, why: "التشامبيونشيب هو دوري الدرجة التانية في إنجلترا." },
 ];
 
 async function qzEnsureFullMatches() {
@@ -33948,7 +33954,7 @@ html[data-theme="dark"] [style*="background: #fcd34d"]{background:#243146!import
 <script type="module">
 /* v590: «بلّغ عن مشكلة» — اللاعب يبعت نص أو صورة، والتقرير بيتحفظ في قاعدة البيانات
    للإدارة بس. مفيش أي قايمة بلاغات في التطبيق، ومفيش أي مسار بيقرا الجدول من الواجهة. */
-import * as SHIM from './plh-shim.js?v=2026.12.25.645';
+import * as SHIM from './plh-shim.js?v=2026.12.25.646';
 /* v625: إعلان الدور بيتنادى مرة واحدة بعد ما القرعة تخلص — مش مع كل ماتش،
    عشان اللاعب اللي عنده مواجهة ياخد إشعاره الشخصي بس. */
 window.plhDrawAnnounce = async function (compId, roundName) {
@@ -34339,7 +34345,7 @@ window.plhDrawAnnounce = async function (compId, roundName) {
 /* v597: هدية من الإدارة — بوب أب في نص الشاشة مرة واحدة بس لكل لاعب لكل هدية.
    الإقرار بيتسجل على السيرفر (player_gift_acks) مش على الجهاز، فالتحديث أو
    فتح التطبيق من موبايل تاني مش بيرجّعها. اللاعب اللي مش ليه هدية مش بيشوف حاجة. */
-import * as SHIM from './plh-shim.js?v=2026.12.25.645';
+import * as SHIM from './plh-shim.js?v=2026.12.25.646';
 (function () {
   var shown = false;
   function toast(m, err) {

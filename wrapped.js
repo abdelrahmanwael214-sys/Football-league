@@ -18,10 +18,10 @@ const day = (t) => { const ms = tsMs(t); if (!ms) return ""; try { return new In
    استيراد نسخة تانية بـ?v مختلف بيعمل instance جديد فاضي، وكل قراءة ترجع 404. */
 let SHC = null;
 async function SH() {
-  if (SHC && SHC.db) return SHC;
+  if (SHC && typeof SHC.getDocs === "function") return SHC;
   for (let i = 0; i < 100; i++) {
     const s = window.__plhShim;
-    if (s && typeof s.getDocs === "function" && s.db) { SHC = s; return s; }
+    if (s && typeof s.getDocs === "function") { SHC = s; return s; }
     await new Promise(r => setTimeout(r, 100));
   }
   return null;

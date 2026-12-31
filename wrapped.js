@@ -7,7 +7,9 @@ const INK = "#141118";
 const nrm = (x) => String(x == null ? "" : x).trim().toLowerCase().replace(/[\s_\-]+/g, "");
 const num = (x) => { const v = Number(x); return isFinite(v) ? v : 0; };
 const r2 = (n) => Math.round(num(n) * 100) / 100;
-const fmt = (n) => (Math.round(num(n) * 100) / 100).toLocaleString("en-US");
+const fmt = (n) => (Math.round(num(n) * 100) / 100).toLocaleString("ar-EG");
+/* جمع عربي صح: ١ ماتش، ٢ ماتشين، ٣-١٠ ماتشات، ١١+ ماتش */
+function pl(n, one, two, few) { const v = Math.abs(Math.round(num(n))); if (v === 1) return one; if (v === 2) return two; if (v >= 3 && v <= 10) return few; return one; }
 const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const tsMs = (t) => { try { if (!t) return 0; if (typeof t === "number") return t; if (t.seconds) return t.seconds * 1000; if (t.__type === "timestamp" && t.iso) return new Date(t.iso).getTime(); return new Date(t).getTime() || 0; } catch (e) { return 0; } };
 const day = (t) => { const ms = tsMs(t); if (!ms) return ""; try { return new Intl.DateTimeFormat("ar-EG", { timeZone: "Africa/Cairo", day: "numeric", month: "short" }).format(new Date(ms)); } catch (e) { return ""; } };
@@ -18,7 +20,7 @@ function css() {
   const st = document.createElement("style");
   st.id = "plhWrCss";
   st.textContent = [
-    "#plhWr{position:fixed;inset:0;z-index:100050;overflow:hidden;display:none;font-family:inherit;color:" + INK + "}",
+    "#plhWr{position:fixed;inset:0;width:100vw;height:100dvh;z-index:100050;overflow:hidden;display:none;font-family:inherit;color:" + INK + ";overscroll-behavior:none}",
     "#plhWr.on{display:block}",
     "#plhWr .wr-bg{position:absolute;inset:0;background:linear-gradient(160deg,#fff8f2 0%,#ffe7d6 42%,#ffd9c2 70%,#fff3e8 100%)}",
     "#plhWr .wr-glow{position:absolute;width:70vw;height:70vw;border-radius:50%;filter:blur(60px);opacity:.55;background:radial-gradient(circle," + ACC + "55,transparent 65%);top:-22vw;right:-18vw}",
@@ -131,12 +133,13 @@ function classify(reason, rules, fallback) {
 
 /* ---------- ستوري اللاعب ---------- */
 async function buildPlayer(pid) {
-  const [playersRaw, matchesRaw, compsRaw, ledger, clipsAll, votesAll, quiz, holdOut, holdIn, pricesAll, hist] = await Promise.all([
+  const [playersRaw, matchesRaw, compsRaw, ledger, clipsAll, votesAll, quiz, holdOut, holdIn, pricesAll, hist, finalsRaw, settingsRaw] = await Promise.all([
     readAll("players"), readAll("comp_matches"), readAll("competitions"),
     readAll("points_log", [["playerId", pid]]),
     readAll("clips"), readAll("clip_votes"), readAll("quiz_attempts", [["playerId", pid]]),
     readAll("market_holdings", [["playerId", pid]]), readAll("market_holdings", [["investorId", pid]]),
-    readAll("market_prices"), readAll("market_history", [["playerId", pid]])
+    readAll("market_prices"), readAll("market_history", [["playerId", pid]]),
+    readAll("champions_finals"), readAll("app_settings")
   ]);
   const players = normPlayers(playersRaw);
   const me = players.find(p => nrm(p.id) === nrm(pid)) || { id: pid, name: pid, points: 0, trophies: 0, streak: 0, coach: null };
@@ -199,17 +202,44 @@ async function buildPlayer(pid) {
   const S = [];
   const put = (kicker, value, big, sub) => S.push({ kicker: kicker, value: value, big: big, sub: sub || "" });
   const rows = (kicker, big, list, sub) => S.push({ kicker: kicker, big: big, list: list, sub: sub || "" });
+  opensCount = await readOpens(pid);
+
+  /* البطولات بنوعها — الأنواع من جدول البطولات نفسه مش من دماغنا */
+  const trhCfg = (() => {
+    const st = (settingsRaw || []).find(x => String(x.key || x.id) === "trophy_awards");
+    const d = st && (st.data || st);
+    return { boot: num(d && d.thresholds && d.thresholds.boot) || 50, glove: num(d && d.thresholds && d.thresholds.glove) || 5 };
+  })();
+  const champOf = {};
+  (compsRaw || []).forEach(c => {
+    const ch = String(c.champion_name || (c.data && c.data.championName) || "");
+    if (!ch || nrm(ch) !== nrm(me.name)) return;
+    const t = String(c.type || (c.data && c.data.type) || "");
+    const label = t === "league" ? "درع الدوري" : "كأس الإقصاء";
+    champOf[label] = (champOf[label] || 0) + 1;
+  });
+  (finalsRaw || []).forEach(f => {
+    if (String(f.status || (f.data && f.data.status) || "") !== "completed") return;
+    const wn = String(f.winner_name || (f.data && f.data.winnerName) || "");
+    if (wn && nrm(wn) === nrm(me.name)) champOf["نهائي الأبطال"] = (champOf["نهائي الأبطال"] || 0) + 1;
+  });
+  if (gf >= trhCfg.boot) champOf["الحذاء الذهبي"] = Math.floor(gf / trhCfg.boot);
+  if (cs >= trhCfg.glove) champOf["القفاز النظيف"] = Math.floor(cs / trhCfg.glove);
+  if (packsOpened.length) champOf["كأس الباكدجات"] = packsOpened.length;
 
   S.push({ hero: true, kicker: "٢٠٢٦", big: me.name, sub: "سنتك في دوري المحترفين" });
+  Object.keys(champOf).sort((a, b) => champOf[b] - champOf[a]).forEach(k => {
+    put("بطولات", champOf[k], k);
+  });
 
   if (mine.length) {
-    put("الماتشات", mine.length, "ماتش لعبتهم");
-    put("كسبت", w, "ماتش");
-    put("تعادلت", d, "ماتش");
-    put("خسرت", l, "ماتش");
-    put("جون سجلت", gf, "جون");
-    put("عليك", ga, "جون");
-    if (cs) put("شباك نظيفة", cs, "ماتش من غير ما تدخل فيك");
+    put("الماتشات", mine.length, pl(mine.length, "ماتش لعبته", "ماتشين لعبتهم", "ماتشات لعبتهم"));
+    put("كسبت", w, pl(w, "ماتش كسبته", "ماتشين كسبتهم", "ماتشات كسبتها"));
+    put("تعادلت", d, pl(d, "ماتش تعادلت فيه", "ماتشين تعادلت فيهم", "ماتشات تعادلت فيها"));
+    put("خسرت", l, pl(l, "ماتش خسرته", "ماتشين خسرتهم", "ماتشات خسرتها"));
+    put("جون سجلت", gf, pl(gf, "جون سجلته", "جونين سجلتهم", "جونات سجلتهم"));
+    put("عليك", ga, pl(ga, "جون دخل عليك", "جونين دخلوا عليك", "جونات دخلت عليك"));
+    if (cs) put("شباك نظيفة", cs, pl(cs, "ماتش من غير ما تدخل فيك", "ماتشين من غير ما تدخل فيك", "ماتشات من غير ما تدخل فيك"));
     if (best && best.my > best.op) put("أحسن نتيجة", best.my + "-" + best.op, "قدام " + best.opp);
     if (worst && worst.my < worst.op) put("أوحش نتيجة", worst.my + "-" + worst.op, "قدام " + worst.opp);
     const byComp = {};
@@ -226,8 +256,8 @@ async function buildPlayer(pid) {
       rows("بطولة", b.name, [["لعب", fmt(b.n)], ["كسب", fmt(b.w)], ["تعادل", fmt(b.d)], ["خسر", fmt(b.l)]]);
     });
   }
-  if (me.trophies > 0) put("البطولات", me.trophies, "بطولة معاك");
-  if (me.streak > 0) put("أطول سلسلة حضور", me.streak, "يوم متتالي");
+  if (me.trophies > 0) put("البطولات", me.trophies, pl(me.trophies, "بطولة معاك", "بطولتين معاك", "بطولات معاك"));
+  if (me.streak > 0) put("أطول سلسلة حضور", me.streak, pl(me.streak, "يوم متتالي", "يومين متتالين", "أيام متتالية"));
 
   if (price > 0) {
     put("سعرك النهاردة", price, "نقطة");
@@ -246,15 +276,15 @@ async function buildPlayer(pid) {
   }
   buys.slice(0, 12).forEach(b => put("شراء", Math.abs(num(b.delta)), String(b.reason || "").slice(0, 60), day(b.createdAt)));
   sells.slice(0, 12).forEach(b => put("بيع", num(b.delta), String(b.reason || "").slice(0, 60), day(b.createdAt)));
-  if (holdings.length) put("اللي شاريين فيك", holdings.length, "مستثمر");
+  if (holdings.length) put("اللي شاريين فيك", holdings.length, pl(holdings.length, "مستثمر", "مستثمرين", "مستثمرين"));
   if (clips.length) {
-    put("كليبات", clips.length, "كليب نزلت بيه");
-    put("أصوات جتك", myVotes, "صوت");
+    put("كليبات", clips.length, pl(clips.length, "كليب نزلت بيه", "كليبين نزلت بيهم", "كليبات نزلت بيهم"));
+    put("أصوات جتك", myVotes, pl(myVotes, "صوت", "صوتين", "أصوات"));
     if (bestClip) put("أحسن كليب", vc[String(bestClip.id)] || 0, "صوت على كليب واحد");
   }
   if (quizPlayed) {
-    put("كويز", quizPlayed, "مرة لعبت");
-    if (quizPassed) put("كويز عديت", quizPassed, "مرة");
+    put("كويز", quizPlayed, pl(quizPlayed, "مرة لعبت", "مرتين لعبت", "مرات لعبت"));
+    if (quizPassed) put("كويز عديت", quizPassed, pl(quizPassed, "مرة عديتها", "مرتين عديتهم", "مرات عديتهم"));
     if (quizPts) put("نقاط الكويز", quizPts, "نقطة");
     if (quizPaid) put("كويز وانت مشترك", quizPaid, "مرة على خطة مدفوعة");
   }
@@ -266,7 +296,7 @@ async function buildPlayer(pid) {
     ]);
   }
   if (packsOpened.length) {
-    put("باكدجات فتحتها", packsOpened.length, "باكدج");
+    put("باكدجات فتحتها", packsOpened.length, pl(packsOpened.length, "باكدج فتحته", "باكدجين فتحتهم", "باكدجات فتحتهم"));
     if (proPacks.length) put("باكدجات برو", proPacks.length, "باكدج برو");
   }
   put("كسبت في مشوارك", earned, "نقطة");
@@ -277,10 +307,33 @@ async function buildPlayer(pid) {
   if (smallSpend && String(smallSpend.id) !== String(bigSpend.id)) put("أصغر مصروف", Math.abs(num(smallSpend.delta)), String(smallSpend.reason || "").slice(0, 60));
   put("معاك دلوقتي", me.points, "نقطة");
   if (bountyRows.length) {
-    put("المطلوب للعدالة", bountyRows.length, "مرة اتحدد عليك مكافأة");
+    put("المطلوب للعدالة", bountyRows.length, pl(bountyRows.length, "مرة اتحدد عليك مكافأة", "مرتين اتحدد عليك مكافأة", "مرات اتحدد عليك مكافأة"));
     const bin = bountyRows.filter(x => num(x.delta) > 0).reduce((s, x) => s + num(x.delta), 0);
     if (bin) put("قبضت من المكافآت", bin, "نقطة");
   }
+  /* كل العمليات متعددة بالنوع */
+  const txn = {};
+  ledger.forEach(x => {
+    let t = String(x.reason || "").split(":")[0].split("(")[0].trim();
+    t = t.replace(/\d+/g, "").replace(/\s+/g, " ").trim() || "عملية";
+    if (t.length > 42) t = t.slice(0, 42);
+    const b = txn[t] = txn[t] || { n: 0, s: 0 };
+    b.n++; b.s += num(x.delta);
+  });
+  const txnKeys = Object.keys(txn).sort((a, b) => txn[b].n - txn[a].n).slice(0, 14);
+  if (txnKeys.length) {
+    put("عمليات", ledger.length, pl(ledger.length, "عملية على حسابك", "عمليتين على حسابك", "عمليات على حسابك"));
+    txnKeys.forEach(k => {
+      S.push({ kicker: "عمليات", big: k, list: [["عدد المرات", fmt(txn[k].n)], ["الصافي", (txn[k].s >= 0 ? "+" : "-") + fmt(Math.abs(txn[k].s))]], sub: "" });
+    });
+  }
+  /* كل كليب وأصواته */
+  clips.slice(0, 15).forEach(c => {
+    const v = vc[String(c.id)] || 0;
+    S.push({ kicker: "كليب", value: v, big: pl(v, "صوت", "صوتين", "أصوات"), sub: String(c.title || c.type || "كليب") + (day(c.createdAt) ? " • " + day(c.createdAt) : "") });
+  });
+  /* مرات فتح التطبيق من العدّاد الجديد */
+  if (opensCount > 0) S.push({ kicker: "التطبيق", value: opensCount, big: "مرة فتحت التطبيق", sub: "من ٣١ ديسمبر — العدّاد بيبدأ من اليوم ده" });
   S.push({ hero: true, kicker: "٢٠٢٦", big: me.name, sub: "دي كانت سنتك" });
   return S;
 }
@@ -496,6 +549,31 @@ window.plhWrShot = function () {
 };
 
 /* ---------- أزرار الدخول ---------- */
+/* عدّاد فتح التطبيق — بيبدأ من ٣١ ديسمبر ٢٠٢٦، لأن اللي قبله مش متسجل */
+const OPENS_SINCE = "2026-12-31";
+let opensCount = 0;
+async function bumpOpens() {
+  try {
+    const id = meId();
+    if (!id) return;
+    const ref = SHIM.doc(SHIM.db, "presence", id);
+    let cur = null;
+    try { const snap = await Promise.race([SHIM.getDoc(ref), new Promise(r => setTimeout(() => r(null), 5000))]); cur = (snap && snap.exists && snap.exists()) ? snap.data() : null; } catch (e) {}
+    const d = (cur && cur.data) || {};
+    const opens = num(d.opens) + 1;
+    const since = String(d.opensSince || OPENS_SINCE);
+    opensCount = opens;
+    await SHIM.setDoc(ref, { player_id: id, player_name: String((window.currentUser && window.currentUser.name) || id), last_seen_at: new Date().toISOString(), data: Object.assign({}, d, { opens: opens, opensSince: since }) }, { merge: true });
+  } catch (e) { console.warn("opens counter", e && e.message); }
+}
+async function readOpens(id) {
+  try {
+    const snap = await Promise.race([SHIM.getDoc(SHIM.doc(SHIM.db, "presence", id)), new Promise(r => setTimeout(() => r(null), 5000))]);
+    const d = (snap && snap.exists && snap.exists()) ? ((snap.data() || {}).data || {}) : {};
+    return num(d.opens);
+  } catch (e) { return 0; }
+}
+
 function meId() {
   try { if (window.currentUser && window.currentUser.id) return String(window.currentUser.id); } catch (e) {}
   try { if (window.__plhAuth && window.__plhAuth.currentUser && window.__plhAuth.currentUser.uid) return String(window.__plhAuth.currentUser.uid); } catch (e) {}
@@ -523,6 +601,7 @@ function mountButtons() {
     }
   } catch (e) {}
 }
+setTimeout(function () { try { bumpOpens(); } catch (e) {} }, 3000);
 setTimeout(mountButtons, 2000);
 setTimeout(mountButtons, 6000);
 try { document.addEventListener("plh:nav", mountButtons); } catch (e) {}

@@ -2,12 +2,13 @@
    كل رقم من الداتا الحقيقية. الصور والأرقام بتتولد من نفس المصدر اللي الشاشات بتقرا منه. */
 import * as SHIM from './plh-shim.js?v=2026.12.25.661';
 
-const ACC = "#ff4d2e";
-const INK = "#141118";
+const ACC = "#F2E900";
+const INK = "#0A0A0A";
+const CREAM = "#F2EFE6";
 const nrm = (x) => String(x == null ? "" : x).trim().toLowerCase().replace(/[\s_\-]+/g, "");
 const num = (x) => { const v = Number(x); return isFinite(v) ? v : 0; };
 const r2 = (n) => Math.round(num(n) * 100) / 100;
-const fmt = (n) => (Math.round(num(n) * 100) / 100).toLocaleString("ar-EG");
+const fmt = (n) => (Math.round(num(n) * 100) / 100).toLocaleString("en-US");
 /* جمع عربي صح: ١ ماتش، ٢ ماتشين، ٣-١٠ ماتشات، ١١+ ماتش */
 function pl(n, one, two, few) { const v = Math.abs(Math.round(num(n))); if (v === 1) return one; if (v === 2) return two; if (v >= 3 && v <= 10) return few; return one; }
 const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -20,33 +21,42 @@ function css() {
   const st = document.createElement("style");
   st.id = "plhWrCss";
   st.textContent = [
-    "#plhWr{position:fixed;inset:0;width:100vw;height:100dvh;z-index:100050;overflow:hidden;display:none;font-family:inherit;color:" + INK + ";overscroll-behavior:none}",
+    "#plhWr{position:fixed;inset:0;width:100vw;height:100dvh;z-index:100050;overflow:hidden;display:none;background:#0A0A0A;color:#fff;font-family:inherit;overscroll-behavior:none;touch-action:none}",
     "#plhWr.on{display:block}",
-    "#plhWr .wr-bg{position:absolute;inset:0;background:linear-gradient(160deg,#fff8f2 0%,#ffe7d6 42%,#ffd9c2 70%,#fff3e8 100%)}",
-    "#plhWr .wr-glow{position:absolute;width:70vw;height:70vw;border-radius:50%;filter:blur(60px);opacity:.55;background:radial-gradient(circle," + ACC + "55,transparent 65%);top:-22vw;right:-18vw}",
-    "#plhWr .wr-glow2{position:absolute;width:60vw;height:60vw;border-radius:50%;filter:blur(70px);opacity:.35;background:radial-gradient(circle,#7c5cff55,transparent 65%);bottom:-24vw;left:-18vw}",
-    "#plhWr .wr-top{position:absolute;top:0;left:0;right:0;display:flex;gap:4px;padding:10px 12px;z-index:6}",
-    "#plhWr .wr-seg{height:3px;flex:1;border-radius:3px;background:#1411181f;overflow:hidden}",
-    "#plhWr .wr-seg i{display:block;height:100%;width:0;background:" + ACC + ";border-radius:3px;transition:width .45s cubic-bezier(.2,.8,.2,1)}",
-    "#plhWr .wr-seg.done i{width:100%}",
-    "#plhWr .wr-seg.cur i{width:100%}",
-    "#plhWr .wr-bar{position:absolute;top:20px;left:12px;right:12px;display:flex;align-items:center;gap:8px;z-index:6;justify-content:space-between}",
-    "#plhWr .wr-close{background:#ffffffcc;border:1px solid #1411181a;color:" + INK + ";border-radius:12px;width:34px;height:34px;font-size:15px;cursor:pointer;font-family:inherit;box-shadow:0 4px 14px #00000012}",
-    "#plhWr .wr-mute{background:#ffffffcc;border:1px solid #1411181a;color:" + INK + ";border-radius:12px;height:34px;padding:0 12px;font-size:12px;font-weight:900;cursor:pointer;font-family:inherit;box-shadow:0 4px 14px #00000012}",
-    "#plhWr .wr-stage{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;padding:72px 22px 96px;z-index:3;text-align:center}",
-    "#plhWr .wr-slide{max-width:560px;width:100%;animation:wrIn .5s cubic-bezier(.2,.85,.2,1) both}",
-    "@keyframes wrIn{from{opacity:0;transform:translateY(26px) scale(.97)}to{opacity:1;transform:none}}",
-    "#plhWr .wr-kicker{font-size:12.5px;font-weight:900;letter-spacing:.16em;color:" + ACC + ";margin-bottom:14px}",
-    "#plhWr .wr-big{font-size:clamp(30px,8.6vw,54px);font-weight:900;line-height:1.14;color:" + INK + ";word-break:break-word}",
-    "#plhWr .wr-num{font-size:clamp(70px,26vw,168px);font-weight:900;line-height:.92;color:" + ACC + ";letter-spacing:-.03em;text-shadow:0 18px 40px " + ACC + "33}",
-    "#plhWr .wr-sub{font-size:15px;font-weight:800;line-height:1.9;color:#5a5162;margin-top:16px}",
-    "#plhWr .wr-rowline{display:flex;justify-content:space-between;gap:12px;font-size:14px;font-weight:800;color:#4a4351;border-bottom:1px solid #14111814;padding:8px 0}",
-    "#plhWr .wr-rowline b{color:" + INK + ";font-weight:900}",
-    "#plhWr .wr-foot{position:absolute;bottom:0;left:0;right:0;padding:12px 18px 20px;z-index:6;display:flex;align-items:center;justify-content:space-between;gap:10px;color:#6b6273;font-size:11.5px;font-weight:800}",
-    "#plhWr .wr-nav{display:flex;gap:8px}",
-    "#plhWr .wr-nav button{background:#ffffffd9;border:1px solid #1411181a;color:" + INK + ";border-radius:12px;padding:9px 14px;font-family:inherit;font-weight:900;font-size:12.5px;cursor:pointer;box-shadow:0 6px 18px #00000010}",
-    "#plhWr .wr-nav button.pri{background:" + INK + ";color:#fff;border-color:" + INK + "}",
-    "#plhWr .wr-cd{font-variant-numeric:tabular-nums}"
+    "#plhWr canvas.wr-dots{position:absolute;inset:0;width:100%;height:100%;display:block}",
+    "#plhWr .wr-top{position:absolute;top:0;left:0;right:0;padding:9px 12px 0;z-index:7;display:flex;gap:3px}",
+    "#plhWr .wr-seg{height:2.5px;flex:1;border-radius:2px;background:#ffffff22;overflow:hidden}",
+    "#plhWr .wr-seg i{display:block;height:100%;width:0;background:" + ACC + "}",
+    "#plhWr .wr-seg.done i,#plhWr .wr-seg.cur i{width:100%}",
+    "#plhWr .wr-bar{position:absolute;top:22px;left:12px;right:12px;z-index:8;display:flex;align-items:center;justify-content:space-between}",
+    "#plhWr .wr-brand{font-size:15px;font-weight:900;color:" + ACC + ";letter-spacing:.02em}",
+    "#plhWr .wr-tools{display:flex;gap:10px;align-items:center}",
+    "#plhWr .wr-ic{background:transparent;border:0;color:#fff;font-size:17px;cursor:pointer;font-family:inherit;opacity:.9;padding:4px}",
+    "#plhWr .wr-stage{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;padding:78px 26px 120px;z-index:5;text-align:center}",
+    "#plhWr .wr-slide{max-width:560px;width:100%;animation:wrIn .45s cubic-bezier(.2,.85,.2,1) both}",
+    "@keyframes wrIn{from{opacity:0;transform:translateY(22px)}to{opacity:1;transform:none}}",
+    "#plhWr .wr-cap{font-size:13.5px;font-weight:700;color:#fff;opacity:.92;margin-bottom:14px;line-height:1.6}",
+    "#plhWr .wr-num{font-size:clamp(74px,27vw,180px);font-weight:900;line-height:.9;color:" + ACC + ";letter-spacing:-.04em;font-variant-numeric:tabular-nums}",
+    "#plhWr .wr-txt{font-size:clamp(30px,8.6vw,54px);font-weight:900;line-height:1.15;color:" + ACC + "}",
+    "#plhWr .wr-sub{font-size:14.5px;font-weight:700;color:#fff;opacity:.9;margin-top:16px;line-height:1.8}",
+    "#plhWr .wr-rowline{display:flex;justify-content:space-between;gap:12px;font-size:13.5px;font-weight:700;color:#fff;opacity:.92;border-bottom:1px solid #ffffff1f;padding:7px 0}",
+    "#plhWr .wr-rowline b{color:" + ACC + ";font-weight:900}",
+    "#plhWr .wr-cover{position:absolute;inset:0;background:" + ACC + ";display:flex;align-items:center;justify-content:center;z-index:4;text-align:center;padding:80px 24px 120px}",
+    "#plhWr .wr-cover .in{max-width:520px}",
+    "#plhWr .wr-cover .hi{font-size:13.5px;font-weight:800;color:#0A0A0A;opacity:.8;margin-bottom:10px}",
+    "#plhWr .wr-cover .big{font-size:clamp(34px,10vw,58px);font-weight:900;line-height:1.2;color:#0A0A0A}",
+    "#plhWr .wr-cover .yr{margin-top:18px;font-size:clamp(56px,20vw,130px);font-weight:900;color:#0A0A0A;letter-spacing:-.04em;line-height:.9}",
+    "#plhWr .wr-cover .sm{font-size:12px;font-weight:700;color:#0A0A0A;opacity:.65;margin-top:22px}",
+    "#plhWr .wr-cream{position:absolute;inset:0;background:" + CREAM + ";z-index:4;display:flex;align-items:center;justify-content:center;padding:80px 24px 120px;text-align:center}",
+    "#plhWr .wr-cream .cap{font-size:13.5px;font-weight:800;color:#0A0A0A;opacity:.75;margin-bottom:10px}",
+    "#plhWr .wr-cream .big{font-size:clamp(26px,7.4vw,40px);font-weight:900;color:#0A0A0A;line-height:1.2}",
+    "#plhWr .wr-cream .num{font-size:clamp(60px,20vw,120px);font-weight:900;color:#0A0A0A;letter-spacing:-.04em;line-height:.95;margin-top:6px}",
+    "#plhWr .wr-cream .sub{font-size:13.5px;font-weight:700;color:#0A0A0A;opacity:.72;margin-top:12px}",
+    "#plhWr .wr-foot{position:absolute;bottom:0;left:0;right:0;padding:0 20px 26px;z-index:8;display:flex;align-items:center;justify-content:space-between;gap:10px}",
+    "#plhWr .wr-pill{background:" + CREAM + ";color:#0A0A0A;border:0;border-radius:999px;padding:11px 22px;font-family:inherit;font-weight:900;font-size:13.5px;cursor:pointer;display:inline-flex;align-items:center;gap:7px}",
+    "#plhWr .wr-circ{width:42px;height:42px;border-radius:50%;border:1.5px solid #ffffff55;background:transparent;color:#fff;font-size:16px;cursor:pointer;font-family:inherit;display:inline-flex;align-items:center;justify-content:center}",
+    "#plhWr .wr-count{font-size:11px;font-weight:800;color:#ffffff66}",
+    "#plhWr .wr-art{position:absolute;left:50%;transform:translateX(-50%);bottom:120px;z-index:5;opacity:.95}"
   ].join("\n");
   document.head.appendChild(st);
 }
@@ -57,15 +67,53 @@ function shell() {
   if (old) old.remove();
   const el = document.createElement("div");
   el.id = "plhWr";
-  el.innerHTML = '<div class="wr-bg"></div><div class="wr-glow"></div><div class="wr-glow2"></div>'
+  el.innerHTML = '<canvas class="wr-dots" id="plhWrDots"></canvas>'
     + '<div class="wr-top" id="plhWrSegs"></div>'
-    + '<div class="wr-bar"><button type="button" class="wr-close" id="plhWrClose">✕</button>'
-    + '<button type="button" class="wr-mute" id="plhWrMute">🔊 الصوت</button></div>'
+    + '<div class="wr-bar"><div class="wr-brand">دوري المحترفين</div>'
+    + '<div class="wr-tools"><button type="button" class="wr-ic" id="plhWrMute" title="الصوت">🔊</button>'
+    + '<button type="button" class="wr-ic" id="plhWrClose" title="إغلاق">✕</button></div></div>'
+    + '<div id="plhWrBody" style="position:absolute;inset:0"></div>'
     + '<div class="wr-stage" id="plhWrStage"></div>'
-    + '<div class="wr-foot"><span id="plhWrCount"></span><div class="wr-nav" id="plhWrNav"></div></div>';
+    + '<div class="wr-foot"><span class="wr-count" id="plhWrCount"></span>'
+    + '<div style="display:flex;gap:10px;align-items:center" id="plhWrNav"></div></div>';
   document.body.appendChild(el);
+  dotsStart(el.querySelector("#plhWrDots"));
   return el;
 }
+
+/* ---------- حقل النقط المتحرك ---------- */
+let DOTS = { raf: 0, pts: [] };
+function dotsStart(cv) {
+  try {
+    const c = cv.getContext("2d");
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    const W = () => cv.clientWidth, H = () => cv.clientHeight;
+    const fit = () => { cv.width = W() * dpr; cv.height = H() * dpr; c.setTransform(dpr, 0, 0, dpr, 0, 0); };
+    fit();
+    window.addEventListener("resize", fit);
+    DOTS.pts = [];
+    const n = 150;
+    for (let i = 0; i < n; i++) {
+      DOTS.pts.push({ x: Math.random() * W(), y: Math.random() * H(), r: 0.7 + Math.random() * 2.4, s: 0.08 + Math.random() * 0.35, a: 0.12 + Math.random() * 0.5, y2: Math.random() < 0.16 });
+    }
+    const draw = () => {
+      c.clearRect(0, 0, W(), H());
+      for (let i = 0; i < DOTS.pts.length; i++) {
+        const p = DOTS.pts[i];
+        p.y -= p.s;
+        if (p.y < -6) { p.y = H() + 6; p.x = Math.random() * W(); }
+        c.beginPath();
+        c.fillStyle = p.y2 ? "rgba(242,233,0," + p.a + ")" : "rgba(255,255,255," + (p.a * 0.55) + ")";
+        c.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+        c.fill();
+      }
+      DOTS.raf = requestAnimationFrame(draw);
+    };
+    cancelAnimationFrame(DOTS.raf);
+    draw();
+  } catch (e) {}
+}
+function dotsStop() { try { cancelAnimationFrame(DOTS.raf); DOTS.raf = 0; } catch (e) {} }
 
 /* ---------- قراءة البيانات ---------- */
 async function readAll(coll, filters) {
@@ -434,27 +482,34 @@ function whoosh() {
 
 /* ---------- الرسم ---------- */
 let WR = { slides: [], i: 0, busy: false };
-function slideHTML(s) {
+function slideHTML(s, idx) {
+  const cream = (idx % 9 === 5) && !s.hero;
   if (s.hero) {
-    return '<div class="wr-slide"><div class="wr-kicker">' + esc(s.kicker || "") + '</div>'
-      + '<div class="wr-big">' + esc(s.big || "") + '</div>'
-      + (s.sub ? '<div class="wr-sub">' + esc(s.sub) + '</div>' : "") + '</div>';
+    return '<div class="wr-cover"><div class="in">'
+      + '<div class="hi">' + esc(s.kicker || "") + '</div>'
+      + '<div class="big">' + esc(s.big || "") + '</div>'
+      + '<div class="yr">2026</div>'
+      + (s.sub ? '<div class="sm">' + esc(s.sub) + '</div>' : '')
+      + '</div></div>';
   }
   if (s.list) {
-    return '<div class="wr-slide"><div class="wr-kicker">' + esc(s.kicker || "") + '</div>'
-      + '<div class="wr-big" style="font-size:clamp(24px,6.4vw,34px)">' + esc(s.big || "") + '</div>'
-      + '<div style="margin-top:16px">' + s.list.map(r => '<div class="wr-rowline"><span>' + esc(r[0]) + '</span><b>' + esc(r[1]) + '</b></div>').join("") + '</div>'
-      + (s.sub ? '<div class="wr-sub">' + esc(s.sub) + '</div>' : "") + '</div>';
+    const inner = '<div class="cap">' + esc(s.kicker || "") + '</div>'
+      + '<div class="big">' + esc(s.big || "") + '</div>'
+      + '<div style="margin-top:18px;text-align:start">' + s.list.map(r => '<div class="wr-rowline"><span>' + esc(r[0]) + '</span><b>' + esc(r[1]) + '</b></div>').join("") + '</div>'
+      + (s.sub ? '<div class="sub">' + esc(s.sub) + '</div>' : '');
+    return cream ? '<div class="wr-cream"><div style="width:100%;max-width:520px;color:#0A0A0A">' + inner + '</div></div>'
+      : '<div class="wr-slide">' + inner.replace(/class="cap"/, 'class="wr-cap"').replace(/class="big"/, 'class="wr-txt"').replace(/class="sub"/, 'class="wr-sub"') + '</div>';
   }
-  const v = num(s.value);
-  return '<div class="wr-slide"><div class="wr-kicker">' + esc(s.kicker || "") + '</div>'
-    + '<div class="wr-num wr-cd" data-to="' + v + '">0</div>'
-    + '<div class="wr-big" style="font-size:clamp(20px,5.6vw,30px);margin-top:10px">' + esc(s.big || "") + '</div>'
-    + (s.sub ? '<div class="wr-sub">' + esc(s.sub) + '</div>' : "") + '</div>';
+  const inner = '<div class="cap">' + esc(s.kicker || "") + '</div>'
+    + '<div class="num wr-cd" data-to="' + num(s.value) + '">0</div>'
+    + '<div class="big" style="margin-top:12px">' + esc(s.big || "") + '</div>'
+    + (s.sub ? '<div class="sub">' + esc(s.sub) + '</div>' : '');
+  return cream ? '<div class="wr-cream"><div style="width:100%;max-width:520px">' + inner + '</div></div>'
+    : '<div class="wr-slide">' + inner.replace(/class="cap"/, 'class="wr-cap"').replace(/class="num/, 'class="wr-num').replace(/class="big"/, 'class="wr-txt"').replace(/class="sub"/, 'class="wr-sub"') + '</div>';
 }
 function countUp(el, to) {
   try {
-    const dur = 700, t0 = performance.now();
+    const dur = 650, t0 = performance.now();
     const dec = Math.abs(to % 1) > 0.001 ? 2 : 0;
     const tick = (t) => {
       const p = Math.min(1, (t - t0) / dur);
@@ -474,19 +529,22 @@ function render() {
   if (!stage || !segs) return;
   const n = WR.slides.length;
   segs.innerHTML = WR.slides.map((s, k) => '<div class="wr-seg ' + (k < WR.i ? "done" : k === WR.i ? "cur" : "") + '"><i></i></div>').join("");
-  stage.innerHTML = slideHTML(WR.slides[WR.i] || { hero: true, big: "" });
+  const cur = WR.slides[WR.i] || { hero: true, big: "" };
+  stage.innerHTML = slideHTML(cur, WR.i);
   const cd = stage.querySelector(".wr-cd");
   if (cd) countUp(cd, num(cd.getAttribute("data-to")));
   if (cnt) cnt.textContent = (WR.i + 1) + " / " + n;
   if (nav) {
     const last = WR.i >= n - 1;
-    nav.innerHTML = (WR.i > 0 ? '<button type="button" data-nav="prev">السابق</button>' : '')
-      + (last ? '<button type="button" class="pri" data-nav="save">احفظ الصورة</button>' : '<button type="button" class="pri" data-nav="next">التالي</button>');
+    nav.innerHTML = (last
+      ? '<button type="button" class="wr-pill" data-nav="save">احفظ الصورة ‹</button>'
+      : '<button type="button" class="wr-pill" data-nav="next">التالي ‹</button>')
+      + (WR.i > 0 ? '<button type="button" class="wr-circ" data-nav="prev">›</button>' : '');
   }
 }
 window.plhWrNext = function () { if (WR.i < WR.slides.length - 1) { WR.i++; whoosh(); render(); } };
 window.plhWrPrev = function () { if (WR.i > 0) { WR.i--; whoosh(); render(); } };
-window.plhWrClose = function () { const el = document.getElementById("plhWr"); if (el) el.classList.remove("on"); audioStop(); };
+window.plhWrClose = function () { const el = document.getElementById("plhWr"); if (el) el.classList.remove("on"); audioStop(); dotsStop(); };
 
 window.plhWrappedOpen = async function (pid) {
   try {

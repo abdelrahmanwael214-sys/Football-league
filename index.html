@@ -5,7 +5,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.25.647">
+    <meta name="plh-build" content="2026.12.25.648">
 <script>
 /* الوضع محفوظ على الجهاز وبيتطبّق قبل أول رسم — مفيش وميض أبيض بعد اختياره */
 (function(){try{var t=localStorage.getItem("plh_theme");if(t!=="dark"&&t!=="light")t="light";document.documentElement.setAttribute("data-theme",t);if(t==="dark")document.documentElement.classList.add("plh-dark");}catch(e){}})();
@@ -4863,8 +4863,8 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
     <script type="module">
         import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js';
         import { getAuth, signInWithCustomToken, signOut } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js';
-        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.647';
-        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.647';
+        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.648';
+        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.648';
         try { window.__PLH_MODULE_OK = true; } catch (e) {}
         /* v478: التعريفات دي بتتقرا من رسم ممكن يحصل أثناء تحميل الموديول نفسه (المراقب بيرسم أول
            قراءة فوراً)، وكانت معرّفة تحت، فكانت بترمي «Cannot access X before initialization»
@@ -5092,7 +5092,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.25.647";
+        const PLH_APP_VERSION = "2026.12.25.648";
 
         /* ===== صور اللاعب والمدرب =====
            الصورة بتتحفظ في مستند اللاعب نفسه (avatar) بحجم صغير جداً، وصورة المدرب
@@ -25838,6 +25838,22 @@ const QZ_STATIC = [
     { id: "n5_17", diff: "medium", q: "مين فاز بكأس العالم 1958؟", opts: ["البرازيل", "السويد", "فرنسا", "ألمانيا الغربية"], a: 0, why: "البرازيل كسبت السويد 5-2 في نهائي 1958." },
     { id: "n5_18", diff: "medium", q: "مين فاز بكأس العالم 1954؟", opts: ["ألمانيا الغربية", "المجر", "النمسا", "أوروجواي"], a: 0, why: "ألمانيا كسبت المجر 3-2 في نهائي 1954." },
     { id: "n5_19", diff: "medium", q: "مين فاز بكأس العالم 1950؟", opts: ["أوروجواي", "البرازيل", "السويد", "إسبانيا"], a: 0, why: "أوروجواي كسبت البرازيل في الماراكانازو." },
+    { id: "n6_01", diff: "medium", q: "مين كسب بطولة بيس النسخه 2 في التطبيق؟", opts: ["Abdelrahman", "Hamza", "alshewe", "BELAL"], a: 0, why: "Abdelrahman كسب النسخه 2 ووصيفه كان Hamza." },
+    { id: "n6_02", diff: "medium", q: "مين كسب بطولة بيس النسخه الثالثه في التطبيق؟", opts: ["BELAL", "alshewe", "Aser", "Body"], a: 0, why: "BELAL كسب النسخه الثالثه ووصيفه alshewe." },
+    { id: "n6_03", diff: "medium", q: "مين كسب بطولة بيس (خروج المغلوب) في التطبيق؟", opts: ["alshewe", "BELAL", "Hamza", "Aser"], a: 0, why: "alshewe كسب خروج المغلوب ووصيفه BELAL." },
+    { id: "n6_04", diff: "medium", q: "مين كسب بطولة الاساطير في التطبيق؟", opts: ["Aser", "Hamza", "Abdelrahman", "alshewe"], a: 0, why: "Aser كسب بطولة الاساطير ووصيفه Hamza." },
+    { id: "n6_05", diff: "medium", q: "مين كسب دوري الاساطير في التطبيق؟", opts: ["Abdelrahman", "Body", "Hamza", "Yousef"], a: 0, why: "Abdelrahman كسب دوري الاساطير ووصيفه Body." },
+    { id: "n6_06", diff: "medium", q: "مين كسب Efootball league 1 في التطبيق؟", opts: ["alshewe", "Abdelrahman", "Aser", "moaaz"], a: 0, why: "alshewe كسب Efootball league 1 ووصيفه Abdelrahman." },
+    { id: "n6_07", diff: "medium", q: "مين كان وصيف بطولة بيس النسخه 2 في التطبيق؟", opts: ["Hamza", "alshewe", "BELAL", "Aser"], a: 0, why: "النهائي كان Abdelrahman ضد Hamza." },
+    { id: "n6_08", diff: "medium", q: "مين كان وصيف بطولة بيس النسخه الثالثه في التطبيق؟", opts: ["alshewe", "BELAL", "Aser", "Body"], a: 0, why: "النهائي كان BELAL ضد alshewe." },
+    { id: "n6_09", diff: "medium", q: "مين كان وصيف بطولة بيس (خروج المغلوب) في التطبيق؟", opts: ["BELAL", "alshewe", "Hamza", "Aser"], a: 0, why: "النهائي كان alshewe ضد BELAL." },
+    { id: "n6_10", diff: "medium", q: "مين كان وصيف دوري الاساطير في التطبيق؟", opts: ["Body", "Abdelrahman", "Hamza", "Yousef"], a: 0, why: "دوري الاساطير كسبه Abdelrahman ووصيفه Body." },
+    { id: "n6_11", diff: "medium", q: "كام لاعب في قايمة لاعيبة التطبيق؟", opts: ["11", "9", "13", "15"], a: 0, why: "القايمة فيها 11 لاعب غير حساب الاختبار." },
+    { id: "n6_12", diff: "medium", q: "إيه أكبر فوز اتسجل في ماتشات التطبيق؟", opts: ["12-4", "7-0", "5-1", "9-2"], a: 0, why: "حمزة محمود محمد دسوقي كسب Adam 12-4." },
+    { id: "n6_13", diff: "medium", q: "إيه اسم البطولة اللي بتلعب نظام مجموعات وبعدها خروج مغلوب في التطبيق؟", opts: ["بطولة بيس النسخه الثالثه", "بطولة بيس النسخه 2", "دوري الاساطير", "بطولة راس السنه"], a: 0, why: "النسخه الثالثه كانت مجموعات + خروج مغلوب." },
+    { id: "n6_14", diff: "easy", q: "إيه اسم أشهر جائزة للهداف في الدوري الإنجليزي؟", opts: ["الحذاء الذهبي", "الكرة الذهبية", "القفاز الذهبي", "الدرع الذهبي"], a: 0, why: "الحذاء الذهبي لأكتر لاعب تسجيلاً." },
+    { id: "n6_15", diff: "medium", q: "إيه اسم الكأس اللي بتتلعب بين أندية إنجلترا بنظام خروج المغلوب؟", opts: ["كأس الاتحاد الإنجليزي", "كأس الرابطة", "درع المجتمع", "السوبر الأوروبي"], a: 0, why: "كأس الاتحاد أقدم كأس في إنجلترا." },
+    { id: "n6_16", diff: "medium", q: "إيه عدد اللاعبين في قايمة الفريق في الماتش الرسمي بعد التبديلات الخمسة؟", opts: ["11 أساسي + بدلاء", "11 بس", "20 أساسي", "7 أساسي"], a: 0, why: "11 أساسي ومعاهم بدلاء على الدكة." },
 ];
 
 async function qzEnsureFullMatches() {
@@ -33973,7 +33989,7 @@ html[data-theme="dark"] [style*="background: #fcd34d"]{background:#243146!import
 <script type="module">
 /* v590: «بلّغ عن مشكلة» — اللاعب يبعت نص أو صورة، والتقرير بيتحفظ في قاعدة البيانات
    للإدارة بس. مفيش أي قايمة بلاغات في التطبيق، ومفيش أي مسار بيقرا الجدول من الواجهة. */
-import * as SHIM from './plh-shim.js?v=2026.12.25.647';
+import * as SHIM from './plh-shim.js?v=2026.12.25.648';
 /* v625: إعلان الدور بيتنادى مرة واحدة بعد ما القرعة تخلص — مش مع كل ماتش،
    عشان اللاعب اللي عنده مواجهة ياخد إشعاره الشخصي بس. */
 window.plhDrawAnnounce = async function (compId, roundName) {
@@ -34364,7 +34380,7 @@ window.plhDrawAnnounce = async function (compId, roundName) {
 /* v597: هدية من الإدارة — بوب أب في نص الشاشة مرة واحدة بس لكل لاعب لكل هدية.
    الإقرار بيتسجل على السيرفر (player_gift_acks) مش على الجهاز، فالتحديث أو
    فتح التطبيق من موبايل تاني مش بيرجّعها. اللاعب اللي مش ليه هدية مش بيشوف حاجة. */
-import * as SHIM from './plh-shim.js?v=2026.12.25.647';
+import * as SHIM from './plh-shim.js?v=2026.12.25.648';
 (function () {
   var shown = false;
   function toast(m, err) {

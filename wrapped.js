@@ -71,7 +71,8 @@ function css() {
     "#plhWr .wr-cream .num{font-size:clamp(60px,20vw,120px);font-weight:900;color:#0A0A0A;letter-spacing:-.04em;line-height:.95;margin-top:6px}",
     "#plhWr .wr-cream .sub{font-size:13.5px;font-weight:700;color:#0A0A0A;opacity:.72;margin-top:12px}",
     "#plhWr .wr-foot{position:absolute;bottom:0;left:0;right:0;padding:0 20px 26px;z-index:8;display:flex;align-items:center;justify-content:space-between;gap:10px}",
-    "#plhWr .wr-pill{background:" + CREAM + ";color:#0A0A0A;border:0;border-radius:999px;padding:11px 22px;font-family:inherit;font-weight:900;font-size:13.5px;cursor:pointer;display:inline-flex;align-items:center;gap:7px}",
+    "#plhWr .wr-pill{background:" + CREAM + ";color:#0A0A0A;border:0;border-radius:999px;padding:7px 8px 7px 22px;font-family:inherit;font-weight:900;font-size:13.5px;cursor:pointer;display:inline-flex;align-items:center;gap:10px}"
+    ,"#plhWr .wr-pill i{width:28px;height:28px;border-radius:50%;background:#0A0A0A;color:" + CREAM + ";display:inline-flex;align-items:center;justify-content:center;font-size:15px;font-style:normal;line-height:1}",
     "#plhWr .wr-circ{width:42px;height:42px;border-radius:50%;border:1.5px solid #ffffff55;background:transparent;color:#fff;font-size:16px;cursor:pointer;font-family:inherit;display:inline-flex;align-items:center;justify-content:center}",
     "#plhWr .wr-count{font-size:11px;font-weight:800;color:#ffffff66;direction:ltr}"
     ,"#plhWr.oncover .wr-brand{color:#0A0A0A}"
@@ -568,8 +569,8 @@ function render() {
   if (nav) {
     const last = WR.i >= n - 1;
     nav.innerHTML = (last
-      ? '<button type="button" class="wr-pill" data-nav="save">احفظ الصورة ‹</button>'
-      : '<button type="button" class="wr-pill" data-nav="next">التالي ‹</button>')
+      ? '<button type="button" class="wr-pill" data-nav="save">احفظ الصورة <i>›</i></button>'
+      : '<button type="button" class="wr-pill" data-nav="next">التالي <i>›</i></button>')
       + (WR.i > 0 ? '<button type="button" class="wr-circ" data-nav="prev">›</button>' : '');
   }
 }

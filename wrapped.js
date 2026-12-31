@@ -480,6 +480,42 @@ async function buildLeague() {
     const chunk = ranked.slice(i, i + 4).map(p => ["#" + (i + ranked.indexOf(p) + 1) + " " + p.name, fmt(p.points) + " نقطة"]);
     rows("الترتيب", i === 0 ? "أول " + Math.min(4, ranked.length) : "الترتيب", chunk);
   }
+  /* رول كول: شاشة لكل لاعب في الدوري — أرقامه الأساسية لوحده */
+  const priceOf = {};
+  (prices || []).forEach(x => { const k = nrm(x.playerId || x.id); if (k) priceOf[k] = num(x.price); });
+  const clipOwner = {}, clipCount = {}, clipVotes = {};
+  (clips || []).forEach(c => {
+    const k = nrm(dget(c, "playerId") || "");
+    if (!k) return;
+    clipOwner[String(c.id)] = k;
+    clipCount[k] = (clipCount[k] || 0) + 1;
+  });
+  (votes || []).forEach(v => {
+    const k = clipOwner[String(dget(v, "clipId") || "")];
+    if (k) clipVotes[k] = (clipVotes[k] || 0) + 1;
+  });
+  const mPlayed = {}, mWins = {};
+  matches.forEach(m => {
+    const h = nrm(m.home), a = nrm(m.away);
+    if (h) { mPlayed[h] = (mPlayed[h] || 0) + 1; if (m.hg > m.ag) mWins[h] = (mWins[h] || 0) + 1; }
+    if (a) { mPlayed[a] = (mPlayed[a] || 0) + 1; if (m.ag > m.hg) mWins[a] = (mWins[a] || 0) + 1; }
+  });
+  const roll = players.filter(p => {
+    const k = nrm(p.id);
+    return (mPlayed[k] || 0) > 0 || num(p.points) > 0 || priceOf[k] > 0 || num(p.trophies) > 0 || (clipCount[k] || 0) > 0;
+  });
+  roll.sort((a, b) => (num(b.points) - num(a.points)) || ((priceOf[nrm(b.id)] || 0) - (priceOf[nrm(a.id)] || 0)));
+  roll.forEach((p, i) => {
+    const k = nrm(p.id);
+    rows("لاعب " + (i + 1) + " من " + roll.length, p.name, [
+      ["ماتشات", fmt(mPlayed[k] || 0)],
+      ["فوز", fmt(mWins[k] || 0)],
+      ["نقاط معاه", fmt(p.points)],
+      ["سعر السهم", priceOf[k] ? fmt(priceOf[k]) : "—"],
+      ["بطولات", fmt(p.trophies)],
+      ["كليبس", fmt(clipCount[k] || 0) + (clipVotes[k] ? " • " + fmt(clipVotes[k]) + " صوت" : "")]
+    ], "");
+  });
   S.push({ hero: true, kicker: "٢٠٢٦", big: "دوري المحترفين", sub: "سنة تانية على الطريق" });
   return S;
 }

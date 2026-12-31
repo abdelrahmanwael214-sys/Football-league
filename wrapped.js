@@ -810,14 +810,30 @@ window.plhWrappedOpen = async function (pid, mode) {
           else if (a === "save") window.plhWrShot();
           return;
         }
+        /* v693: الغلاف الأول — أي دوسة فيه بتقدّم، مش بس نص الشاشة اليمين.
+           كان الدوس على النص الشمال بيرجّع لورا (ومفيش حاجة قبل الغلاف) فيبقى مفيش أي استجابة. */
+        if (WR.i === 0) return window.plhWrNext();
         const x = ev.clientX || 0;
         if (x > window.innerWidth / 2) window.plhWrNext(); else window.plhWrPrev();
       } catch (e) {}
     };
+    /* v693: السحب لأعلى (المكتوب على الغلاف) بقى بيقدّم فعلاً — قبل كده كان بيعمل ولا حاجة.
+       سحب لفوق = التالي، سحب لتحت = رجوع، وسحب لتحت على الغلاف = إغلاق زي الأول. */
     try {
-      let y0 = null;
-      el.addEventListener("touchstart", (e) => { y0 = e.touches[0].clientY; }, { passive: true });
-      el.addEventListener("touchend", (e) => { const y1 = e.changedTouches[0].clientY; if (y0 != null && (y1 - y0) > 100) window.plhWrClose(); y0 = null; }, { passive: true });
+      let y0 = null, x0 = null;
+      el.addEventListener("touchstart", (e) => { y0 = e.touches[0].clientY; x0 = e.touches[0].clientX; }, { passive: true });
+      el.addEventListener("touchend", (e) => {
+        try {
+          if (y0 == null) return;
+          const y1 = e.changedTouches[0].clientY, x1 = e.changedTouches[0].clientX;
+          const dy = y1 - y0, dx = Math.abs(x1 - (x0 || x1));
+          if (Math.abs(dy) > 60 && dx < 80) {
+            if (dy < 0) window.plhWrNext();
+            else if (WR.i > 0) window.plhWrPrev();
+            else window.plhWrClose();
+          }
+        } catch (x) {} finally { y0 = null; x0 = null; }
+      }, { passive: true });
     } catch (e) {}
   } catch (e) { console.warn("wrapped", e); }
 };

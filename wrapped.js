@@ -53,11 +53,11 @@ function css() {
     "@keyframes wrIn{from{opacity:0;transform:translateY(22px)}to{opacity:1;transform:none}}",
     "#plhWr .wr-cap{font-size:13.5px;font-weight:700;color:#fff;opacity:.92;margin-bottom:14px;line-height:1.6}",
     "#plhWr .wr-num{font-size:clamp(74px,27vw,180px);font-weight:900;line-height:.9;color:" + ACC + ";letter-spacing:-.04em;font-variant-numeric:tabular-nums}",
-    "#plhWr .wr-txt{font-size:clamp(30px,8.6vw,54px);font-weight:900;line-height:1.15;color:" + ACC + "}",
-    "#plhWr .wr-sub{font-size:13px;font-weight:700;color:#ffffffcc;margin-top:12px;line-height:1.8}"
+    "#plhWr .wr-txt{font-size:clamp(30px,8.6vw,54px);font-weight:900;line-height:1.25;color:" + ACC + ";word-spacing:.08em}",
+    "#plhWr .wr-sub{font-size:13px;font-weight:700;color:#ffffffcc;margin-top:12px;line-height:1.9;word-spacing:.16em}"
     ,"#plhWr .wr-sup{font-size:clamp(17px,4.6vw,24px);font-weight:800;color:#fff;margin-top:14px;line-height:1.5}"
     ,"#plhWr .wr-cream .sup{font-size:clamp(16px,4.2vw,22px);font-weight:800;color:#0A0A0A;margin-top:12px;line-height:1.5}",
-    "#plhWr .wr-rowline{display:flex;justify-content:space-between;gap:12px;font-size:13.5px;font-weight:700;color:#fff;opacity:.92;border-bottom:1px solid #ffffff1f;padding:7px 0}",
+    "#plhWr .wr-rowline{display:flex;justify-content:space-between;gap:12px;font-size:13.5px;font-weight:700;color:#fff;opacity:.92;border-bottom:1px solid #ffffff1f;padding:7px 0;word-spacing:.16em}",
     "#plhWr .wr-rowline b{color:" + ACC + ";font-weight:900}",
     "#plhWr .wr-cover{position:absolute;inset:0;background:" + ACC + ";display:flex;align-items:center;justify-content:center;z-index:4;text-align:center;padding:80px 24px 120px}",
     "#plhWr .wr-cover .in{max-width:520px}",
@@ -460,7 +460,7 @@ async function buildLeague() {
   const rows = (kicker, big, list, sub) => S.push({ kicker: kicker, big: big, list: list, sub: sub || "" });
   const txt = (kicker, big, sub) => S.push({ kicker: kicker, big: big, sub: sub || "" });
   /* عزل الأسماء: عربي + لاتيني في سطر واحد لازم كل اسم يتعزل لوحده */
-  const iso = (x) => "\u2066" + String(x == null ? "" : x) + "\u2069";
+  const iso = (x) => "\u2068" + String(x == null ? "" : x) + "\u2069";
   const byId = {};
   players.forEach(p => { byId[nrm(p.id)] = p.name; });
   const disp = (n) => byId[nrm(n)] || String(n || "");

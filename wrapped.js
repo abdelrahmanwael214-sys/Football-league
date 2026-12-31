@@ -441,7 +441,7 @@ async function buildPlayer(pid) {
     S.push({ kicker: "كليب", value: v, big: pl(v, "صوت", "صوتين", "أصوات"), sub: String(c.title || c.type || "كليب") + (day(c.createdAt) ? " • " + day(c.createdAt) : "") });
   });
   /* مرات فتح التطبيق من العدّاد الجديد */
-  if (opensCount > 0) S.push({ kicker: "التطبيق", value: opensCount, big: "مرة فتحت التطبيق", sub: "من ٣١ ديسمبر — العدّاد بيبدأ من اليوم ده" });
+  S.push({ kicker: "التطبيق", value: num(opensCount), big: "مرة فتحت التطبيق", sub: "من ٣١ ديسمبر — العدّاد بيبدأ من اليوم ده" });
   S.push({ hero: true, meName: true, kicker: "٢٠٢٦", big: me.name, sub: "دي كانت سنتك" });
   return S;
 }

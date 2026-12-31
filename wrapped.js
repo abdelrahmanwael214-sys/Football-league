@@ -86,9 +86,13 @@ function slideHTML(s) {
 /* ---------------- البيانات ---------------- */
 async function readAll(coll, filters) {
   try {
-    let q = SHIM.collection(SHIM.db, coll);
-    (filters || []).forEach(f => { q = SHIM.query(SHIM.where ? q : q, SHIM.where(f[0], "==", f[1])); });
-    const snap = await SHIM.getDocs(SHIM.query(q));
+    const cons = (filters || []).map(f => SHIM.where(f[0], "==", f[1]));
+    const ref = cons.length ? SHIM.query(SHIM.collection(SHIM.db, coll), ...cons) : SHIM.collection(SHIM.db, coll);
+    const snap = await Promise.race([
+      SHIM.getDocs(ref),
+      new Promise((res) => setTimeout(() => res(null), 9000))
+    ]);
+    if (!snap) return [];
     return (snap.docs || []).map(d => Object.assign({ id: d.id }, d.data() || {}));
   } catch (e) { console.warn("wrapped read " + coll, e && e.message); return []; }
 }
@@ -111,9 +115,12 @@ function moneyClass(reason) {
 }
 
 async function buildPlayer(pid) {
-  const players = await readAll("players");
+  const [players, allMatches, ledger, allClips, votes, quiz] = await Promise.all([
+    readAll("players"), readAll("comp_matches"), readAll("points_log", [["playerId", pid]]),
+    readAll("clips"), readAll("clip_votes"), readAll("quiz_attempts", [["playerId", pid]])
+  ]);
   const me = players.find(p => nrm(p.id) === nrm(pid)) || { id: pid, name: pid };
-  const matches = (await readAll("comp_matches")).filter(m => m && m.status === "completed" && m.homeName && m.awayName);
+  const matches = allMatches.filter(m => m && m.status === "completed" && m.homeName && m.awayName);
   const mine = matches.filter(m => nrm(m.homeName) === nrm(me.name) || nrm(m.awayName) === nrm(me.name));
   let w = 0, d = 0, l = 0, gf = 0, ga = 0, cs = 0;
   const results = [];
@@ -130,7 +137,6 @@ async function buildPlayer(pid) {
   const best = results.slice().sort((a, b) => (b.my - b.op) - (a.my - a.op))[0];
   const worst = results.slice().sort((a, b) => (a.my - a.op) - (b.my - b.op))[0];
 
-  const ledger = await readAll("points_log", [["playerId", pid]]);
   const earned = ledger.filter(x => Number(x.delta) > 0).reduce((s, x) => s + Number(x.delta || 0), 0);
   const spent = ledger.filter(x => Number(x.delta) < 0).reduce((s, x) => s + Math.abs(Number(x.delta || 0)), 0);
   const now = Number(me.points || 0);
@@ -138,31 +144,31 @@ async function buildPlayer(pid) {
   ledger.filter(x => Number(x.delta) < 0).forEach(x => { const k = moneyClass(x.reason); cats[k] = (cats[k] || 0) + Math.abs(Number(x.delta || 0)); });
   const bigSpend = ledger.filter(x => Number(x.delta) < 0).sort((a, b) => Math.abs(Number(b.delta)) - Math.abs(Number(a.delta)))[0];
 
-  const clips = (await readAll("clips")).filter(c => nrm(c.playerId) === nrm(pid));
-  const votes = await readAll("clip_votes");
+  const clips = allClips.filter(c => nrm(c.playerId) === nrm(pid));
   const voteCount = {};
   votes.forEach(v => { const k = String(v.clipId || ""); if (k) voteCount[k] = (voteCount[k] || 0) + 1; });
   const myVotes = clips.reduce((s, c) => s + (voteCount[String(c.id)] || 0), 0);
   const bestClip = clips.slice().sort((a, b) => (voteCount[String(b.id)] || 0) - (voteCount[String(a.id)] || 0))[0];
 
-  const quiz = await readAll("quiz_attempts", [["playerId", pid]]);
   const bestQuiz = quiz.map(q => Number(q.score || q.correct || 0)).sort((a, b) => b - a)[0];
 
   let price = 0, series = [];
+  const [hist, holders, hisBuys] = await Promise.all([
+    readAll("market_history", [["playerId", pid]]),
+    readAll("market_holdings", [["playerId", pid]]),
+    readAll("market_holdings", [["investorId", pid]])
+  ]);
   try {
-    const snap = await SHIM.getDoc(SHIM.doc(SHIM.db, "market_prices", pid));
+    const snap = await Promise.race([SHIM.getDoc(SHIM.doc(SHIM.db, "market_prices", pid)), new Promise((r) => setTimeout(() => r(null), 6000))]);
     const p = (snap && snap.exists && snap.exists() ? snap.data() : null) || null;
     if (p) { price = Number(p.price || 0); series = Array.isArray(p.series) ? p.series.slice() : []; }
   } catch (e) {}
-  const hist = await readAll("market_history", [["playerId", pid]]);
   const prices = hist.map(h => Number(h.price || 0)).filter(x => x > 0);
   if (price > 0) prices.push(price);
   const hi = prices.length ? Math.max.apply(null, prices) : 0;
   const lo = prices.length ? Math.min.apply(null, prices) : 0;
-  const holders = await readAll("market_holdings", [["playerId", pid]]);
   const holderCost = holders.reduce((s, h) => s + Number(h.cost || 0), 0);
   const holderNow = holders.reduce((s, h) => s + (Number(h.pct || 0) * price), 0);
-  const hisBuys = await readAll("market_holdings", [["investorId", pid]]);
 
   const S = [];
   S.push({ kind: "title", kicker: "ملخص ٢٠٢٦", big: String(me.name || pid), sub: "سنة كاملة في دوري المحترفين" });
@@ -218,8 +224,11 @@ async function buildPlayer(pid) {
 }
 
 async function buildLeague() {
-  const players = (await readAll("players")).filter(p => p && p.name && !/^zz_/i.test(String(p.id)));
-  const matches = (await readAll("comp_matches")).filter(m => m && m.status === "completed" && m.homeName && m.awayName);
+  const [pl0, mt0, prices, clips, votes] = await Promise.all([
+    readAll("players"), readAll("comp_matches"), readAll("market_prices"), readAll("clips"), readAll("clip_votes")
+  ]);
+  const players = pl0.filter(p => p && p.name && !/^zz_/i.test(String(p.id)));
+  const matches = mt0.filter(m => m && m.status === "completed" && m.homeName && m.awayName);
   let goals = 0; const scorer = {}; let biggest = null;
   matches.forEach(m => {
     const hg = Number(m.homeGoals) || 0, ag = Number(m.awayGoals) || 0;
@@ -231,10 +240,7 @@ async function buildLeague() {
   });
   const topScorer = Object.keys(scorer).sort((a, b) => scorer[b] - scorer[a])[0];
   const trophies = players.reduce((s, p) => s + Number(p.trophies || 0), 0);
-  const prices = await readAll("market_prices");
   const best = prices.slice().sort((a, b) => Number(b.price || 0) - Number(a.price || 0))[0];
-  const clips = await readAll("clips");
-  const votes = await readAll("clip_votes");
   const vc = {}; votes.forEach(v => { const k = String(v.clipId || ""); if (k) vc[k] = (vc[k] || 0) + 1; });
   const bestClip = clips.slice().sort((a, b) => (vc[String(b.id)] || 0) - (vc[String(a.id)] || 0))[0];
   const S = [];

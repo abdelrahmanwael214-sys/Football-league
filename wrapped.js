@@ -766,7 +766,13 @@ window.plhWrappedOpen = async function (pid, mode) {
     };
     if (stage) stage.innerHTML = '<div class="wr-slide"><div class="wr-kicker">٢٠٢٦</div><div class="wr-big">بنجهزلك سنتك…</div></div>';
     const me = pid || meId() || "";
+    /* الستوري بيتبني مرة واحدة لكل (بناء + نسخة داتا) وبعد كده بيتقرا زي ما هو،
+       فعدد الشاشات ثابت ١٠٠٪ في كل فتحة — وأي تغيير في الداتا بيعمل نسخة جديدة. */
+    const dataV = (function () { try { return String(localStorage.getItem("plh_data_v") || "0"); } catch (e) { return "0"; } })();
+    const bld = (function () { try { return new URL(import.meta.url).searchParams.get("v") || "0"; } catch (e) { return "0"; } })();
+    const ckey = "plh_wr_slides_v1|" + bld + "|" + dataV + "|" + (mode === "league" ? "L" : "P" + nrm(me));
     let slides = null;
+    try { const c = JSON.parse(localStorage.getItem(ckey) || "null"); if (c && c.length) slides = c; } catch (e) {}
     for (let a = 0; a < 3 && !slides; a++) {
       try {
         if (mode === "league") slides = await buildLeague();
@@ -775,6 +781,7 @@ window.plhWrappedOpen = async function (pid, mode) {
       }
       catch (e) { console.warn("wrapped load try " + (a + 1), e && e.message); if (a < 2) await new Promise(r => setTimeout(r, 900)); }
     }
+    if (slides && slides.length) { try { localStorage.setItem(ckey, JSON.stringify(slides)); } catch (e) {} }
     if (!slides || !slides.length) {
       try { for (const k in RCACHE) delete RCACHE[k]; } catch (e) {}
       if (stage) {

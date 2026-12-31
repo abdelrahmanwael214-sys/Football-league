@@ -142,20 +142,33 @@ function dotsStop() { try { cancelAnimationFrame(DOTS.raf); DOTS.raf = 0; } catc
 
 /* ---------- قراءة البيانات ---------- */
 const RCACHE = {};
+let WRFAIL = [];
+/* قراءة موثوقة: ٣ محاولات + كاش. لو فشلت كلها بترجع null (مش []),
+   وبكده الشاشات مبتتشالش في صمت — الشوت كله بيعيد المحاولة بدل ما يعرض عدد ناقص. */
 async function readAll(coll, filters) {
   const key = coll + "|" + JSON.stringify(filters || []);
-  if (RCACHE[key]) return RCACHE[key];
-  try {
-    const S = await SH();
-    if (!S) return [];
-    const cons = (filters || []).map(f => S.where(f[0], "==", f[1]));
-    const ref = cons.length ? S.query(S.collection(S.db, coll), ...cons) : S.collection(S.db, coll);
-    const snap = await Promise.race([S.getDocs(ref), new Promise((res) => setTimeout(() => res(null), 25000))]);
-    if (!snap) return [];
-    const rows = (snap.docs || []).map(d => Object.assign({ id: d.id }, d.data() || {}));
-    if (rows.length) RCACHE[key] = rows;
-    return rows;
-  } catch (e) { console.warn("wrapped read " + coll, e && e.message); return []; }
+  if (Object.prototype.hasOwnProperty.call(RCACHE, key)) return RCACHE[key];
+  for (let a = 0; a < 3; a++) {
+    try {
+      const S = await SH();
+      if (!S) { if (a < 2) { await new Promise(r => setTimeout(r, 400)); continue; } return null; }
+      const cons = (filters || []).map(f => S.where(f[0], "==", f[1]));
+      const ref = cons.length ? S.query(S.collection(S.db, coll), ...cons) : S.collection(S.db, coll);
+      const snap = await S.getDocs(ref);
+      if (!snap || !snap.docs) { if (a < 2) { await new Promise(r => setTimeout(r, 400)); continue; } return null; }
+      const rows = (snap.docs || []).map(d => Object.assign({ id: d.id }, d.data() || {}));
+      RCACHE[key] = rows;
+      return rows;
+    } catch (e) {
+      console.warn("wrapped read " + coll + " try " + (a + 1), e && e.message);
+      if (a < 2) await new Promise(r => setTimeout(r, 500 * (a + 1)));
+    }
+  }
+  return null;
+}
+function wrFail(list) {
+  const bad = (list || []).filter(x => x === null).length;
+  if (bad) throw new Error("WRREAD " + bad);
 }
 
 /* ---------- تطبيع البيانات ---------- */
@@ -221,6 +234,7 @@ async function buildPlayer(pid) {
     readAll("market_prices"), readAll("market_history", [["playerId", pid]]),
     readAll("champions_finals"), readAll("app_settings")
   ]);
+  wrFail([playersRaw, matchesRaw, compsRaw, ledger, clipsAll, votesAll, quiz, holdOut, holdIn, pricesAll, hist, finalsRaw, settingsRaw]);
   const players = normPlayers(playersRaw);
   const me = players.find(p => nrm(p.id) === nrm(pid)) || { id: pid, name: pid, points: 0, trophies: 0, streak: 0, coach: null };
   const matches = normMatches(matchesRaw).filter(m => m.status === "completed");
@@ -424,6 +438,7 @@ async function buildLeague() {
     readAll("players"), readAll("comp_matches"), readAll("competitions"),
     readAll("points_log"), readAll("market_prices"), readAll("clips"), readAll("clip_votes")
   ]);
+  wrFail([pl, mt, comps, ledger, prices, clips, votes]);
   const players = normPlayers(pl).filter(p => !/^zz_/i.test(p.id));
   const matches = normMatches(mt).filter(m => m.status === "completed");
   const S = [];
@@ -588,17 +603,30 @@ window.plhWrappedOpen = async function (pid) {
     requestAnimationFrame(function () { try { dotsStart(el.querySelector("#plhWrDots")); } catch (e) {} });
     audioStart();
     const stage = document.getElementById("plhWrStage");
-    if (stage) stage.innerHTML = '<div class="wr-slide"><div class="wr-kicker">٢٠٢٦</div><div class="wr-big">بنجهزلك سنتك…</div></div>';
-    const slides = pid ? await buildPlayer(pid) : await buildLeague();
-    WR = { slides: slides.length ? slides : [{ hero: true, kicker: "٢٠٢٦", big: "مفيش بيانات" }], i: 0 };
-    render();
-    document.getElementById("plhWrClose").onclick = function () { window.plhWrClose(); };
+    const closeBtn = document.getElementById("plhWrClose");
+    if (closeBtn) closeBtn.onclick = function () { window.plhWrClose(); };
     const mute = document.getElementById("plhWrMute");
     if (mute) mute.onclick = function () {
       AUD.on = !AUD.on;
       mute.textContent = AUD.on ? "🔊 الصوت" : "🔇 مكتوم";
       if (AUD.on) audioStart(); else audioStop();
     };
+    if (stage) stage.innerHTML = '<div class="wr-slide"><div class="wr-kicker">٢٠٢٦</div><div class="wr-big">بنجهزلك سنتك…</div></div>';
+    let slides = null;
+    for (let a = 0; a < 3 && !slides; a++) {
+      try { slides = pid ? await buildPlayer(pid) : await buildLeague(); }
+      catch (e) { console.warn("wrapped load try " + (a + 1), e && e.message); if (a < 2) await new Promise(r => setTimeout(r, 900)); }
+    }
+    if (!slides || !slides.length) {
+      try { for (const k in RCACHE) delete RCACHE[k]; } catch (e) {}
+      if (stage) {
+        stage.innerHTML = '<div class="wr-slide"><div class="wr-kicker">٢٠٢٦</div><div class="wr-big">مش قادر أحمّل البيانات</div><div class="wr-sub">اضغط في أي مكان وتاني مرة</div></div>';
+        stage.onclick = function () { window.plhWrappedOpen(pid || null); };
+      }
+      return;
+    }
+    WR = { slides: slides, i: 0 };
+    render();
     el.onclick = function (ev) {
       try {
         const t = ev.target;

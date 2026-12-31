@@ -5,7 +5,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.25.691">
+    <meta name="plh-build" content="2026.12.25.692">
 <script>
 /* الوضع محفوظ على الجهاز وبيتطبّق قبل أول رسم — مفيش وميض أبيض بعد اختياره */
 (function(){try{var t=localStorage.getItem("plh_theme");if(t!=="dark"&&t!=="light")t="light";document.documentElement.setAttribute("data-theme",t);if(t==="dark")document.documentElement.classList.add("plh-dark");}catch(e){}})();
@@ -4863,8 +4863,8 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
     <script type="module">
         import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js';
         import { getAuth, signInWithCustomToken, signOut } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js';
-        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.691';
-        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.691';
+        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.692';
+        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.692';
         try { window.__PLH_MODULE_OK = true; } catch (e) {}
         /* v478: التعريفات دي بتتقرا من رسم ممكن يحصل أثناء تحميل الموديول نفسه (المراقب بيرسم أول
            قراءة فوراً)، وكانت معرّفة تحت، فكانت بترمي «Cannot access X before initialization»
@@ -5093,7 +5093,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.25.691";
+        const PLH_APP_VERSION = "2026.12.25.692";
 
         /* ===== صور اللاعب والمدرب =====
            الصورة بتتحفظ في مستند اللاعب نفسه (avatar) بحجم صغير جداً، وصورة المدرب
@@ -13684,7 +13684,7 @@ window.renderRRAdmin = renderRRAdmin;
                     if (_BR2 && typeof _BR2.rpc === "function") {
                         await _BR2.rpc("plh_audit", { p_action: "player_delete_failed", p_target: "players/" + pid,
                             p_detail: { player: name, error: String((e && (e.message || e)) || "").slice(0, 200) },
-                            p_device: "admin", p_build: "2026.12.25.691", p_screen: "adminSec" });
+                            p_device: "admin", p_build: "2026.12.25.692", p_screen: "adminSec" });
                     }
                 } catch (_e2) {}
                 return showToast("الحذف ما تمّش — " + (String(e && (e.message || e)) || "جرّب تاني"), true);
@@ -13712,7 +13712,7 @@ window.renderRRAdmin = renderRRAdmin;
                 if (_BA && typeof _BA.rpc === "function") {
                     const _ar = await _BA.rpc("plh_audit", { p_action: "player_delete", p_target: "players/" + pid,
                         p_detail: { player: name, archived: true, by: (currentUser && (currentUser.name || currentUser.id)) || "admin" },
-                        p_device: "admin", p_build: "2026.12.25.691", p_screen: "adminSec" });
+                        p_device: "admin", p_build: "2026.12.25.692", p_screen: "adminSec" });
                     console.log("delete audit", _ar);
                 }
             } catch (e) { console.warn("delete audit", e); }
@@ -20341,7 +20341,7 @@ window.clipsSendPost = async () => {
                         if (_BC && typeof _BC.rpc === "function") {
                             await _BC.rpc("plh_audit", { p_action: "clip_delete", p_target: "clips/" + clipId,
                                 p_detail: { player: clip.playerName || "", type: kind, votes: votes.length, media: clip.mediaMode || "" },
-                                p_device: "admin", p_build: "2026.12.25.691", p_screen: "clipsSec" });
+                                p_device: "admin", p_build: "2026.12.25.692", p_screen: "clipsSec" });
                         }
                     } catch (e) { console.warn("clip audit", e); }
                     showToast("الكليب وفيديوه اتشالوا 🗑️");
@@ -26647,6 +26647,13 @@ async function qzStart() {
     if (!qzState.qs || !qzState.qs.length) qzState.qs = qzDailySet(qzState.dayKey, qzState.seen, qzSetSalt(qzState.round || 1), qzState.round || 1);
     /* مفيش أسئلة = مفيش محاولة ومفيش خصم من حد الاختبارات اليومي */
     if (!qzState.qs.length) return QB.showToast("الأسئلة لسه بتتحمّل — افتح الكويز تاني بعد لحظة", true);
+    /* v692: البدء بياخد كويز النهاردة — بنقولها قبل ما يبدأ، مش بعد ما يخسرها وهو مش واخد باله */
+    try {
+        if (typeof window.plhAsk === "function") {
+            const _okStart = await window.plhAsk("لو بدأت، الكويز ده بيتحسب من كويزات النهاردة، ولو خرجت في النص مش بيرجعلك. نبدأ؟");
+            if (!_okStart) return;
+        }
+    } catch (e) {}
     if (window.plhUsageGate && !(await window.plhUsageGate("quiz"))) return;
         if (window.plhUsageCharge) await window.plhUsageCharge("quiz");
     } catch (e) { console.warn("quiz usage", e); }
@@ -26663,6 +26670,7 @@ async function qzStart() {
         qs: qzState.qs.map(q => q.id)
     };
     qzState.attempt = Object.assign({ id: docRef.id }, row);
+    window.__plhQuizLeaveWarned = false;
     qzState.idx = 0; qzState.score = 0; qzState.phase = "question";
     qzRender();
     qzStartTimer();
@@ -26672,11 +26680,58 @@ async function qzStart() {
 window.qzNextQuiz = () => {
     qzState.qs = []; qzState.attempt = null; qzState.score = 0; qzState.idx = 0;
     qzState.phase = "loading"; qzState.loadedFor = "";
+    window.__plhQuizLeaveWarned = false;
     qzLoad();
 };
+/* v692: الخروج من الكويز وإحنا في نصه — تحذير مرة واحدة بس.
+   المحاولة مش بتتلغي ولا بتترجع (ده كان هيفتح باب الغش)، بس اللاعب لازم يعرف قبل ما يخرج
+   مش بعد ما يخسر كويز النهاردة وهو فاكر إنه لسه محفوظ. */
+window.plhQuizLive = function () {
+    try {
+        const a = qzState && qzState.attempt;
+        const ans = (a && Array.isArray(a.answers)) ? a.answers.length : 0;
+        return { on: !!(a && String(a.status || "") === "playing" && qzState.phase === "question"), answers: ans, round: Number(qzState.round) || 1 };
+    } catch (e) { return { on: false, answers: 0 }; }
+};
+window.plhQuizLeaveCheck = function () {
+    return new Promise(function (resolve) {
+        var l = window.plhQuizLive();
+        if (!l.on || !l.answers) return resolve(true);
+        if (window.__plhQuizLeaveWarned) return resolve(true);
+        window.__plhQuizLeaveWarned = true;
+        if (typeof window.plhAsk !== "function") return resolve(true);
+        try {
+            window.plhAsk("إجاباتك في الكويز ده لسه مسجلة. لو خرجت دلوقتي الكويز بيتقفل ومش هيرجعلك النهاردة. تخرج؟")
+                .then(function (ok) { resolve(!!ok); }).catch(function () { resolve(true); });
+        } catch (e) { resolve(true); }
+    });
+};
+try {
+    window.addEventListener("beforeunload", function (e) {
+        try { var l = window.plhQuizLive(); if (l.on && l.answers) { e.preventDefault(); e.returnValue = ""; return ""; } } catch (x) {}
+    });
+} catch (e) {}
+try {
+    document.addEventListener("click", function (ev) {
+        try {
+            var el = ev.target && ev.target.closest ? ev.target.closest(".drawer-item") : null;
+            if (!el) return;
+            if (window.__plhQuizLeavePass) { window.__plhQuizLeavePass = false; return; }
+            var l = window.plhQuizLive();
+            if (!l.on || !l.answers || window.__plhQuizLeaveWarned) return;
+            ev.preventDefault(); ev.stopPropagation();
+            window.__plhQuizLeaveWarned = true;
+            window.plhAsk("إجاباتك في الكويز ده لسه مسجلة. لو خرجت دلوقتي الكويز بيتقفل ومش هيرجعلك النهاردة. تخرج؟")
+                .then(function (ok) { if (ok) { window.__plhQuizLeavePass = true; try { el.click(); } catch (e) {} } })
+                .catch(function () {});
+        } catch (e) {}
+    }, true);
+} catch (e) {}
 /* v407: كويز برو — نفس بنك الأسئلة، بس مجموعة لوحدها (setId = 'pro') وجولة يومية واحدة،
    مقفول على خطة برو بنفس بوابة باقي مزايا برو (والسيرفر بيرفض غير المشتركين كمان). */
-window.qzBackToList = () => {
+window.qzBackToList = async () => {
+    /* v692: «رجوع» وسط الكويز بيسأل الأول لو فيه إجابات */
+    try { if (!(await window.plhQuizLeaveCheck())) return; } catch (e) {}
     try {
         qzState.phase = "intro";
         qzState.histOpen = false;
@@ -34278,7 +34333,7 @@ html[data-theme="dark"] [style*="background: #fcd34d"]{background:#243146!import
 <script type="module">
 /* v590: «بلّغ عن مشكلة» — اللاعب يبعت نص أو صورة، والتقرير بيتحفظ في قاعدة البيانات
    للإدارة بس. مفيش أي قايمة بلاغات في التطبيق، ومفيش أي مسار بيقرا الجدول من الواجهة. */
-import * as SHIM from './plh-shim.js?v=2026.12.25.691';
+import * as SHIM from './plh-shim.js?v=2026.12.25.692';
 /* v625: إعلان الدور بيتنادى مرة واحدة بعد ما القرعة تخلص — مش مع كل ماتش،
    عشان اللاعب اللي عنده مواجهة ياخد إشعاره الشخصي بس. */
 window.plhDrawAnnounce = async function (compId, roundName) {
@@ -34736,7 +34791,7 @@ window.plhDrawAnnounce = async function (compId, roundName) {
 /* v597: هدية من الإدارة — بوب أب في نص الشاشة مرة واحدة بس لكل لاعب لكل هدية.
    الإقرار بيتسجل على السيرفر (player_gift_acks) مش على الجهاز، فالتحديث أو
    فتح التطبيق من موبايل تاني مش بيرجّعها. اللاعب اللي مش ليه هدية مش بيشوف حاجة. */
-import * as SHIM from './plh-shim.js?v=2026.12.25.691';
+import * as SHIM from './plh-shim.js?v=2026.12.25.692';
 (function () {
   var shown = false;
   function toast(m, err) {
@@ -34843,6 +34898,6 @@ import * as SHIM from './plh-shim.js?v=2026.12.25.691';
 }
 </style>
 
-<script type="module" src="./wrapped.js?v=2026.12.25.691"></script>
+<script type="module" src="./wrapped.js?v=2026.12.25.692"></script>
 </body>
 </html>

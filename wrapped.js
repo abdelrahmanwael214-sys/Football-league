@@ -569,7 +569,7 @@ async function buildLeague() {
   for (let i = 0; i < ranked.length; i += 6) {
     const end = Math.min(i + 6, ranked.length);
     const chunk = ranked.slice(i, end).map((p, j) => ["#" + (i + j + 1) + " " + iso(p.name), fmt(p.points) + " نقطة"]);
-    rows("الترتيب بالنقاط " + (i + 1) + "–" + end, "", chunk);
+    rows("الترتيب بالنقاط — من " + (i + 1) + " لـ " + end, "", chunk);
   }
   if (ranked[0]) txt("متصدر الدوري", iso(ranked[0].name), fmt(ranked[0].points) + " نقطة");
 

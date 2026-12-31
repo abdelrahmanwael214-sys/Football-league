@@ -5,7 +5,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.25.699">
+    <meta name="plh-build" content="2026.12.25.700">
 <script>
 /* الوضع محفوظ على الجهاز وبيتطبّق قبل أول رسم — مفيش وميض أبيض بعد اختياره */
 (function(){try{var t=localStorage.getItem("plh_theme");if(t!=="dark"&&t!=="light")t="light";document.documentElement.setAttribute("data-theme",t);if(t==="dark")document.documentElement.classList.add("plh-dark");}catch(e){}})();
@@ -4863,8 +4863,8 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
     <script type="module">
         import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js';
         import { getAuth, signInWithCustomToken, signOut } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js';
-        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.699';
-        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.699';
+        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.700';
+        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.700';
         try { window.__PLH_MODULE_OK = true; } catch (e) {}
         /* v478: التعريفات دي بتتقرا من رسم ممكن يحصل أثناء تحميل الموديول نفسه (المراقب بيرسم أول
            قراءة فوراً)، وكانت معرّفة تحت، فكانت بترمي «Cannot access X before initialization»
@@ -4902,6 +4902,8 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
                بعد ١.٨ ثانية، وأول قراءات الصفحة كانت لسه بتجيب المستند الكامل ٦٠٦ كيلو.
                app_settings/players_light = {on:false} بيرجّعها كاملة لو احتجنا. */
             lightPlayers: true,
+            /* v700: الإعدادات من غير صف اللوجو — اللوجو بيتقرا مرة لوحده عند الفتح */
+            lightSettings: true,
             /* CUTOVER BUILD: media and coach attachments stay on Firestore, as today;
                the coach also reads these six collections there, so they are mirrored */
             fs: PLH_FS,
@@ -5097,7 +5099,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.25.699";
+        const PLH_APP_VERSION = "2026.12.25.700";
 
         /* ===== صور اللاعب والمدرب =====
            الصورة بتتحفظ في مستند اللاعب نفسه (avatar) بحجم صغير جداً، وصورة المدرب
@@ -8156,6 +8158,17 @@ window.plhDebugRole = () => {
                 try { fn(docu.data()); } catch (e) { console.warn("app_settings:" + docu.id, e); }
             });
         });
+        /* v700: اللوجو مابقاش جوّه قراءة الإعدادات (كان ٤٤ كيلو في كل قراءة).
+           بيتقرا مرة واحدة عند الفتح، ولو اتغيّر من لوحة التحكم بيتقرا تاني بعد الحفظ. */
+        (async function plhBrandLogoOnce() {
+            try {
+                const snap = await getDoc(doc(db, "app_settings", "brand_logo"));
+                if (snap && snap.exists && snap.exists()) {
+                    const fn = PLH_SETTINGS_APPLY.brand_logo;
+                    if (fn) fn(snap.data() || {});
+                }
+            } catch (e) { console.warn("brand logo boot", e); }
+        })();
 
         function isCompArchived(c) { return Boolean(c.championName || c.status === "completed" || c.status === "cancelled"); }
         function getActiveComp() { return compsCache.find(c => c.id === activeCompId) || null; }
@@ -13708,7 +13721,7 @@ window.renderRRAdmin = renderRRAdmin;
                     if (_BR2 && typeof _BR2.rpc === "function") {
                         await _BR2.rpc("plh_audit", { p_action: "player_delete_failed", p_target: "players/" + pid,
                             p_detail: { player: name, error: String((e && (e.message || e)) || "").slice(0, 200) },
-                            p_device: "admin", p_build: "2026.12.25.699", p_screen: "adminSec" });
+                            p_device: "admin", p_build: "2026.12.25.700", p_screen: "adminSec" });
                     }
                 } catch (_e2) {}
                 return showToast("الحذف ما تمّش — " + (String(e && (e.message || e)) || "جرّب تاني"), true);
@@ -13736,7 +13749,7 @@ window.renderRRAdmin = renderRRAdmin;
                 if (_BA && typeof _BA.rpc === "function") {
                     const _ar = await _BA.rpc("plh_audit", { p_action: "player_delete", p_target: "players/" + pid,
                         p_detail: { player: name, archived: true, by: (currentUser && (currentUser.name || currentUser.id)) || "admin" },
-                        p_device: "admin", p_build: "2026.12.25.699", p_screen: "adminSec" });
+                        p_device: "admin", p_build: "2026.12.25.700", p_screen: "adminSec" });
                     console.log("delete audit", _ar);
                 }
             } catch (e) { console.warn("delete audit", e); }
@@ -20386,7 +20399,7 @@ window.clipsSendPost = async () => {
                         if (_BC && typeof _BC.rpc === "function") {
                             await _BC.rpc("plh_audit", { p_action: "clip_delete", p_target: "clips/" + clipId,
                                 p_detail: { player: clip.playerName || "", type: kind, votes: votes.length, media: clip.mediaMode || "" },
-                                p_device: "admin", p_build: "2026.12.25.699", p_screen: "clipsSec" });
+                                p_device: "admin", p_build: "2026.12.25.700", p_screen: "clipsSec" });
                         }
                     } catch (e) { console.warn("clip audit", e); }
                     showToast("الكليب وفيديوه اتشالوا 🗑️");
@@ -34413,7 +34426,7 @@ html[data-theme="dark"] [style*="background: #fcd34d"]{background:#243146!import
 <script type="module">
 /* v590: «بلّغ عن مشكلة» — اللاعب يبعت نص أو صورة، والتقرير بيتحفظ في قاعدة البيانات
    للإدارة بس. مفيش أي قايمة بلاغات في التطبيق، ومفيش أي مسار بيقرا الجدول من الواجهة. */
-import * as SHIM from './plh-shim.js?v=2026.12.25.699';
+import * as SHIM from './plh-shim.js?v=2026.12.25.700';
 /* v625: إعلان الدور بيتنادى مرة واحدة بعد ما القرعة تخلص — مش مع كل ماتش،
    عشان اللاعب اللي عنده مواجهة ياخد إشعاره الشخصي بس. */
 window.plhDrawAnnounce = async function (compId, roundName) {
@@ -34871,7 +34884,7 @@ window.plhDrawAnnounce = async function (compId, roundName) {
 /* v597: هدية من الإدارة — بوب أب في نص الشاشة مرة واحدة بس لكل لاعب لكل هدية.
    الإقرار بيتسجل على السيرفر (player_gift_acks) مش على الجهاز، فالتحديث أو
    فتح التطبيق من موبايل تاني مش بيرجّعها. اللاعب اللي مش ليه هدية مش بيشوف حاجة. */
-import * as SHIM from './plh-shim.js?v=2026.12.25.699';
+import * as SHIM from './plh-shim.js?v=2026.12.25.700';
 (function () {
   var shown = false;
   function toast(m, err) {
@@ -34978,6 +34991,6 @@ import * as SHIM from './plh-shim.js?v=2026.12.25.699';
 }
 </style>
 
-<script type="module" src="./wrapped.js?v=2026.12.25.699"></script>
+<script type="module" src="./wrapped.js?v=2026.12.25.700"></script>
 </body>
 </html>

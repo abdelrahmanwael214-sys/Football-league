@@ -29,6 +29,7 @@ export const CFG = {
   getToken: async () => '', // returns the Firebase ID token, or '' when signed out
   pollMs: 5000,
   lightPlayers: false,   // v401: قراءة قائمة اللاعبين بدون الحقل الثقيل squad (نفس الصفوف، أعمدة أقل)
+  lightSettings: false,  // v700: قراءة إعدادات التطبيق من غير صف اللوجو (44 كيلو في كل قراءة)
   readOnly: false,          // true = refuse every write (a demo or a rehearsal against real data)
   fs: null,                 // the real Firestore module, for the collections that stay there
   fsOnly: [],               // collections the shim sends to Firestore instead of Postgres
@@ -398,7 +399,8 @@ export async function getDocs(ref) {
   const spec = specOf(name);
   if (!spec) { if (CFG.sinkUnmapped) return sinkRead(name); throw new Error('plh-shim: no table for collection ' + name); }
   const { parts, order, lim } = filtersFor(name, spec, ref);
-  const readTable = (name === 'players' && CFG.lightPlayers) ? 'players_light' : spec.table;
+  const readTable = (name === 'players' && CFG.lightPlayers) ? 'players_light'
+    : (name === 'app_settings' && CFG.lightSettings) ? 'app_settings_light' : spec.table;
   let path = '/rest/v1/' + readTable + '?select=*';
   for (const p of parts) path += '&' + p;
   if (order.length) path += '&order=' + order.join(',');

@@ -5,7 +5,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.25.651">
+    <meta name="plh-build" content="2026.12.25.652">
 <script>
 /* الوضع محفوظ على الجهاز وبيتطبّق قبل أول رسم — مفيش وميض أبيض بعد اختياره */
 (function(){try{var t=localStorage.getItem("plh_theme");if(t!=="dark"&&t!=="light")t="light";document.documentElement.setAttribute("data-theme",t);if(t==="dark")document.documentElement.classList.add("plh-dark");}catch(e){}})();
@@ -4863,8 +4863,8 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
     <script type="module">
         import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js';
         import { getAuth, signInWithCustomToken, signOut } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js';
-        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.651';
-        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.651';
+        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.652';
+        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.652';
         try { window.__PLH_MODULE_OK = true; } catch (e) {}
         /* v478: التعريفات دي بتتقرا من رسم ممكن يحصل أثناء تحميل الموديول نفسه (المراقب بيرسم أول
            قراءة فوراً)، وكانت معرّفة تحت، فكانت بترمي «Cannot access X before initialization»
@@ -5093,7 +5093,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.25.651";
+        const PLH_APP_VERSION = "2026.12.25.652";
 
         /* ===== صور اللاعب والمدرب =====
            الصورة بتتحفظ في مستند اللاعب نفسه (avatar) بحجم صغير جداً، وصورة المدرب
@@ -9126,6 +9126,7 @@ window.plhDebugRole = () => {
             return j;
         }
         async function plhAdminPatch(table, id, patch) {
+            try { if (window.plhAudit) window.plhAudit("admin_patch:" + String(table || ""), String(id || ""), { keys: Object.keys(patch || {}) }); } catch (e) {}
             return plhAdminCall({ op: "patch", table, id, patch });
         }
         async function plhAdminRpc(fn, params) {
@@ -9134,12 +9135,16 @@ window.plhDebugRole = () => {
                كانت بترفض ويرجع rpc_failed. النداء المباشر شغال ومجرّب. */
             try {
                 const direct = await PLH_D.rpc(fn, params || {});
-                if (direct !== undefined && direct !== null) return direct;
+                if (direct !== undefined && direct !== null) {
+                    try { if (window.plhAudit) window.plhAudit("admin_rpc:" + String(fn || ""), "", { keys: Object.keys(params || {}) }); } catch (e) {}
+                    return direct;
+                }
             } catch (e) { console.warn("admin rpc direct", fn, e && e.message); }
             const j = await plhAdminCall({ op: "rpc", fn, params: params || {} });
             return j.result;
         }
         async function plhAdminDelete(table, id) {
+            try { if (window.plhAudit) window.plhAudit("admin_delete:" + String(table || ""), String(id || ""), {}); } catch (e) {}
             return plhAdminCall({ op: "delete", table, id });
         }
         window.plhAdminCall = plhAdminCall;
@@ -21808,6 +21813,7 @@ window.plhPgOpenPack = async (packId, useFree) => {
                 const cur = (await plhTaxGet()) || {};
                 const nextRunAt = Number(cur.nextRunAt) || (Date.now() + days * 86400000);
                 await PLH_D.setDoc(PLH_D.doc(PLH_D.db, "app_settings", "points_tax"), { rate, intervalDays: days, nextRunAt, enabled: cur.enabled !== false, lastRun: cur.lastRun || null, updatedAt: Date.now() }, { merge: true });
+                try { if (window.plhAudit) window.plhAudit("tax_settings", "points_tax", { rate: rate, intervalDays: days }); } catch (e) {}
                 showToast("تم حفظ إعدادات الضريبة");
                 plhTaxRender();
             } catch (e) { console.warn("tax save", e); showToast("الإعدادات ما اتحفظتش، جرّب تاني", true); }
@@ -21817,6 +21823,7 @@ window.plhPgOpenPack = async (packId, useFree) => {
             try {
                 const cur = (await plhTaxGet()) || {};
                 await PLH_D.setDoc(PLH_D.doc(PLH_D.db, "app_settings", "points_tax"), { enabled: cur.enabled === false, updatedAt: Date.now() }, { merge: true });
+                try { if (window.plhAudit) window.plhAudit("tax_toggle", "points_tax", { enabled: cur.enabled === false }); } catch (e) {}
                 showToast(cur.enabled === false ? "الضريبة اشتغلت" : "الضريبة اتوقفت");
                 plhTaxRender();
             } catch (e) { showToast("ما قدرناش نغيّر الحالة، جرّب تاني", true); }
@@ -34027,7 +34034,7 @@ html[data-theme="dark"] [style*="background: #fcd34d"]{background:#243146!import
 <script type="module">
 /* v590: «بلّغ عن مشكلة» — اللاعب يبعت نص أو صورة، والتقرير بيتحفظ في قاعدة البيانات
    للإدارة بس. مفيش أي قايمة بلاغات في التطبيق، ومفيش أي مسار بيقرا الجدول من الواجهة. */
-import * as SHIM from './plh-shim.js?v=2026.12.25.651';
+import * as SHIM from './plh-shim.js?v=2026.12.25.652';
 /* v625: إعلان الدور بيتنادى مرة واحدة بعد ما القرعة تخلص — مش مع كل ماتش،
    عشان اللاعب اللي عنده مواجهة ياخد إشعاره الشخصي بس. */
 window.plhDrawAnnounce = async function (compId, roundName) {
@@ -34091,6 +34098,7 @@ window.plhDrawAnnounce = async function (compId, roundName) {
   window.plhReportReply = async function (id) {
     var r = CACHE.filter(function (x) { return x.id === id; })[0];
     if (!r) return;
+    try { window.plhAudit("report_reply_open", r.id, { player: r.playerName || r.playerId, status: r.status }); } catch (e) {}
     var ded = null;
     try {
       var snap = await SHIM.getDocs(SHIM.query(SHIM.collection(SHIM.db, "points_log"), SHIM.where("playerId", "==", String(r.playerId)), SHIM.orderBy("createdAt", "desc"), SHIM.limit(20)));
@@ -34131,6 +34139,7 @@ window.plhDrawAnnounce = async function (compId, roundName) {
       btn.disabled = true; btn.textContent = "بيبعت…";
       try {
         await SHIM.rpc("plh_report_reply", { p_report: String(r.id), p_body: text });
+        try { window.plhAudit("report_reply_send", r.id, { player: r.playerName || r.playerId, chars: text.length, confirmed: true }); } catch (e) {}
         wrap.remove();
         if (typeof window.toast === "function") window.toast("اتبعت للاعب ✅");
       } catch (e) {
@@ -34149,6 +34158,7 @@ window.plhDrawAnnounce = async function (compId, roundName) {
   };
   window.plhReportSetStatus = async function (id, st) {
     try { await SHIM.rpc("plh_report_set_status", { p_id: String(id), p_status: String(st) }); } catch (e) { console.warn("report status", e); }
+    try { window.plhAudit("report_status", id, { status: st }); } catch (e) {}
     await load();
   };
   async function load() {
@@ -34274,6 +34284,20 @@ window.plhDrawAnnounce = async function (compId, roundName) {
       r.readAsDataURL(file);
     } catch (e) { toast("مش قادر أقرا الصورة", true); }
   }
+  /* v652: أثر تدقيق لأي كتابة أدمن — مين، من أنهي جهاز، أنهي نسخة، وأنهي شاشة.
+     بيكتب في admin_audit عن طريق دالة سيرفر بتتأكد إن اللي بيكتب مدير. */
+  window.plhAudit = function (action, target, detail) {
+    try {
+      return Promise.resolve(SHIM.rpc("plh_audit", {
+        p_action: String(action || ""),
+        p_target: String(target == null ? "" : target),
+        p_detail: detail || {},
+        p_device: deviceStr(),
+        p_build: buildStr(),
+        p_screen: secStr()
+      })).catch(function (e) { try { console.warn("audit", e && e.message); } catch (x) {} });
+    } catch (e) { return Promise.resolve(); }
+  };
   function deviceStr() {
     var ua = "";
     try { ua = navigator.userAgent || ""; } catch (e) {}
@@ -34418,7 +34442,7 @@ window.plhDrawAnnounce = async function (compId, roundName) {
 /* v597: هدية من الإدارة — بوب أب في نص الشاشة مرة واحدة بس لكل لاعب لكل هدية.
    الإقرار بيتسجل على السيرفر (player_gift_acks) مش على الجهاز، فالتحديث أو
    فتح التطبيق من موبايل تاني مش بيرجّعها. اللاعب اللي مش ليه هدية مش بيشوف حاجة. */
-import * as SHIM from './plh-shim.js?v=2026.12.25.651';
+import * as SHIM from './plh-shim.js?v=2026.12.25.652';
 (function () {
   var shown = false;
   function toast(m, err) {

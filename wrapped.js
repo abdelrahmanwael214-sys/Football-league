@@ -304,7 +304,7 @@ async function buildPlayer(pid) {
   if (cs >= trhCfg.glove) champOf["القفاز النظيف"] = Math.floor(cs / trhCfg.glove);
   if (packsOpened.length) champOf["كأس الباكدجات"] = packsOpened.length;
 
-  S.push({ hero: true, kicker: "٢٠٢٦", big: me.name, sub: "سنتك في دوري المحترفين" });
+  S.push({ hero: true, meName: true, kicker: "٢٠٢٦", big: me.name, sub: "سنتك في دوري المحترفين" });
   Object.keys(champOf).sort((a, b) => champOf[b] - champOf[a]).forEach(k => {
     put("بطولات", champOf[k], k);
   });
@@ -411,7 +411,7 @@ async function buildPlayer(pid) {
   });
   /* مرات فتح التطبيق من العدّاد الجديد */
   if (opensCount > 0) S.push({ kicker: "التطبيق", value: opensCount, big: "مرة فتحت التطبيق", sub: "من ٣١ ديسمبر — العدّاد بيبدأ من اليوم ده" });
-  S.push({ hero: true, kicker: "٢٠٢٦", big: me.name, sub: "دي كانت سنتك" });
+  S.push({ hero: true, meName: true, kicker: "٢٠٢٦", big: me.name, sub: "دي كانت سنتك" });
   return S;
 }
 
@@ -515,7 +515,8 @@ function slideHTML(s, idx) {
   const cream = (idx % 9 === 5) && !s.hero;
   if (s.hero) {
     return '<div class="wr-cover"><div class="in">'
-      + '<div class="hi">أهلاً ' + esc(arName(s.big)) + '</div>'
+      + '<div class="hi">' + (s.meName ? 'أهلاً ' + esc(arName(s.big)) : esc(s.kicker || "")) + '</div>'
+      + (s.meName ? '' : '<div class="big">' + esc(s.big || "") + '</div>')
       + '<div class="yr">2026</div>'
       + (s.sub ? '<div class="sm">' + esc(s.sub) + '</div>' : '')
       + '</div></div>';

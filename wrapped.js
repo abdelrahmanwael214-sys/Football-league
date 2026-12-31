@@ -69,8 +69,17 @@ function css() {
     "#plhWr .wr-cream .cap{font-size:13.5px;font-weight:800;color:#0A0A0A;opacity:.75;margin-bottom:10px}",
     "#plhWr .wr-cream .big{font-size:clamp(26px,7.4vw,40px);font-weight:900;color:#0A0A0A;line-height:1.2}",
     "#plhWr .wr-cream .num{font-size:clamp(60px,20vw,120px);font-weight:900;color:#0A0A0A;letter-spacing:-.04em;line-height:.95;margin-top:6px}",
-    "#plhWr .wr-cream .sub{font-size:13.5px;font-weight:700;color:#0A0A0A;opacity:.72;margin-top:12px}",
-    "#plhWr .wr-foot{position:absolute;bottom:0;left:0;right:0;padding:0 20px 26px;z-index:8;display:flex;align-items:center;justify-content:space-between;gap:10px}",
+    "#plhWr .wr-cream .sub{font-size:13.5px;font-weight:700;color:#0A0A0A;opacity:.72;margin-top:12px}"
+    ,"#plhWr .wr-cream .txt{font-size:clamp(26px,7.4vw,42px);font-weight:900;color:#0A0A0A;line-height:1.25}"
+    ,"#plhWr .wr-cream .wr-rowline{color:#0A0A0A;border-bottom:1px solid #0A0A0A26}"
+    ,"#plhWr .wr-cream .wr-rowline b{color:#0A0A0A}"
+    ,"#plhWr.oncream .wr-count{color:#0A0A0A99}"
+    ,"#plhWr.oncream .wr-brand,#plhWr.oncream .wr-ic{color:#0A0A0A}"
+    ,"#plhWr.oncream .wr-seg{background:#0A0A0A2e}"
+    ,"#plhWr.oncream .wr-circ{color:#0A0A0A;border-color:#0A0A0A55}"
+    ,"#plhWr.oncream .wr-pill{background:#0A0A0A;color:" + CREAM + "}"
+    ,"#plhWr.oncream .wr-pill i{background:" + CREAM + ";color:#0A0A0A}"
+    ,"#plhWr .wr-foot{position:absolute;bottom:0;left:0;right:0;padding:0 20px 26px;z-index:8;display:flex;align-items:center;justify-content:space-between;gap:10px}",
     "#plhWr .wr-pill{background:" + CREAM + ";color:#0A0A0A;border:0;border-radius:999px;padding:7px 8px 7px 22px;font-family:inherit;font-weight:900;font-size:13.5px;cursor:pointer;display:inline-flex;align-items:center;gap:10px}"
     ,"#plhWr .wr-pill i{width:28px;height:28px;border-radius:50%;background:#0A0A0A;color:" + CREAM + ";display:inline-flex;align-items:center;justify-content:center;font-size:15px;font-style:normal;line-height:1}",
     "#plhWr .wr-circ{width:42px;height:42px;border-radius:50%;border:1.5px solid #ffffff55;background:transparent;color:#fff;cursor:pointer;font-family:inherit;display:inline-flex;align-items:center;justify-content:center}"
@@ -434,55 +443,69 @@ async function buildPlayer(pid) {
 
 /* ---------- ستوري التطبيق كله ---------- */
 async function buildLeague() {
-  const [pl, mt, comps, ledger, prices, clips, votes] = await Promise.all([
+  const [playersRaw, mt, comps, ledger, prices, clips, votes] = await Promise.all([
     readAll("players"), readAll("comp_matches"), readAll("competitions"),
     readAll("points_log"), readAll("market_prices"), readAll("clips"), readAll("clip_votes")
   ]);
-  wrFail([pl, mt, comps, ledger, prices, clips, votes]);
-  const players = normPlayers(pl).filter(p => !/^zz_/i.test(p.id));
+  wrFail([playersRaw, mt, comps, ledger, prices, clips, votes]);
+  const players = normPlayers(playersRaw).filter(p => !/^zz_/i.test(p.id));
   const matches = normMatches(mt).filter(m => m.status === "completed");
   const S = [];
   const put = (kicker, value, big, sub) => S.push({ kicker: kicker, value: value, big: big, sub: sub || "" });
   const rows = (kicker, big, list, sub) => S.push({ kicker: kicker, big: big, list: list, sub: sub || "" });
+  const txt = (kicker, big, sub) => S.push({ kicker: kicker, big: big, sub: sub || "" });
+  /* عزل الأسماء: عربي + لاتيني في سطر واحد لازم كل اسم يتعزل لوحده */
+  const iso = (x) => "\u2066" + String(x == null ? "" : x) + "\u2069";
+  const byId = {};
+  players.forEach(p => { byId[nrm(p.id)] = p.name; });
+  const disp = (n) => byId[nrm(n)] || String(n || "");
+  const vs = (a, b) => iso(disp(a)) + " ضد " + iso(disp(b));
 
   S.push({ hero: true, kicker: "٢٠٢٦", big: "دوري المحترفين", sub: "السنة كلها في كام شاشة" });
+
+  /* ---------- أرقام الدوري العامة ---------- */
   if ((comps || []).length) put("البطولات", comps.length, "بطولة اتلعبت");
   if (matches.length) put("الماتشات", matches.length, "ماتش خلص");
-  let goals = 0; const sc = {}; let big = null;
+  let goals = 0; const sc = {}; let bigWin = null, topMatch = null, draws = 0, oneGoal = 0;
   matches.forEach(m => {
-    goals += m.hg + m.ag;
-    sc[m.home] = (sc[m.home] || 0) + m.hg; sc[m.away] = (sc[m.away] || 0) + m.ag;
+    const d = m.hg + m.ag;
+    goals += d;
+    sc[nrm(m.home)] = (sc[nrm(m.home)] || 0) + m.hg;
+    sc[nrm(m.away)] = (sc[nrm(m.away)] || 0) + m.ag;
+    if (m.hg === m.ag) draws++;
+    if (Math.abs(m.hg - m.ag) === 1) oneGoal++;
     const diff = Math.abs(m.hg - m.ag);
-    if (!big || diff > Math.abs(big.hg - big.ag)) big = m;
+    if (diff > 0 && (!bigWin || diff > Math.abs(bigWin.hg - bigWin.ag))) bigWin = m;
+    if (!topMatch || d > (topMatch.hg + topMatch.ag)) topMatch = m;
   });
   if (goals) put("الأهداف", goals, "جون اتسجل");
+  if (matches.length && goals) put("متوسط الأهداف", r2(goals / matches.length), "جون في الماتش");
   if (players.length) put("اللاعبين", players.length, "لاعب في الدوري");
   const trophies = players.reduce((s, p) => s + p.trophies, 0);
-  if (trophies) put("البطولات المكتسبة", trophies, "بطولة");
-  const topScorer = Object.keys(sc).sort((a, b) => sc[b] - sc[a])[0];
-  if (topScorer) put("الهداف", sc[topScorer], topScorer + " سجل");
-  if (big) put("أكبر فوز", big.hg + "-" + big.ag, big.home + " ضد " + big.away);
-  const priced = (prices || []).map(p => ({ id: String(p.playerId || p.id), price: num(p.price) })).filter(x => x.price > 0).sort((a, b) => b.price - a.price);
-  if (priced[0]) put("أغلى لاعب", priced[0].price, priced[0].id);
-  const vc = {}; (votes || []).forEach(v => { const k = String(dget(v, "clipId") || ""); if (k) vc[k] = (vc[k] || 0) + 1; });
-  const bestClip = (clips || []).slice().sort((a, b) => (vc[String(b.id)] || 0) - (vc[String(a.id)] || 0))[0];
-  if (bestClip && (vc[String(bestClip.id)] || 0) > 0) put("أشهر كليب", vc[String(bestClip.id)] || 0, "صوت");
-  const tin = ledger.filter(x => num(x.delta) > 0).reduce((s, x) => s + num(x.delta), 0);
-  const tout = ledger.filter(x => num(x.delta) < 0).reduce((s, x) => s + Math.abs(num(x.delta)), 0);
-  const theld = players.reduce((s, p) => s + p.points, 0);
-  if (ledger.length) {
-    put("التطبيق كله كسب", tin, "نقطة");
-    put("التطبيق كله صرف", tout, "نقطة");
-    put("قاعد في الحسابات", theld, "نقطة عند كل اللاعبين");
-  }
-  const ranked = players.slice().sort((a, b) => b.points - a.points);
-  for (let i = 0; i < ranked.length; i += 4) {
-    const chunk = ranked.slice(i, i + 4).map(p => ["#" + (i + ranked.indexOf(p) + 1) + " " + p.name, fmt(p.points) + " نقطة"]);
-    rows("الترتيب", i === 0 ? "أول " + Math.min(4, ranked.length) : "الترتيب", chunk);
-  }
-  /* رول كول: شاشة لكل لاعب في الدوري — أرقامه الأساسية لوحده */
+  if (trophies) put("البطولات المكتسبة", trophies, "بطولة عند اللاعبين");
+  if (draws) put("تعادلات", draws, "ماتش انتهى بتعادل");
+  if (oneGoal) put("ماتشات بفارق جون", oneGoal, "ماتش");
+
+  const topScorerK = Object.keys(sc).sort((a, b) => sc[b] - sc[a])[0];
+  if (topScorerK) txt("الهداف", iso(disp(topScorerK)), sc[topScorerK] + " جون في الدوري");
+  if (bigWin) txt("أكبر فوز", bigWin.hg + " - " + bigWin.ag, vs(bigWin.home, bigWin.away));
+  if (topMatch) txt("أكتر ماتش أهداف", (topMatch.hg + topMatch.ag) + " جون", vs(topMatch.home, topMatch.away) + " • " + topMatch.hg + "-" + topMatch.ag);
+
+  /* ---------- السوق ---------- */
   const priceOf = {};
   (prices || []).forEach(x => { const k = nrm(x.playerId || x.id); if (k) priceOf[k] = num(x.price); });
+  const priced = Object.keys(priceOf).map(k => ({ k: k, id: byId[k] || k, price: priceOf[k] })).filter(x => x.price > 0).sort((a, b) => b.price - a.price);
+  const marketTotal = priced.reduce((s, x) => s + x.price, 0);
+  if (priced[0]) txt("أغلى لاعب", iso(priced[0].id), fmt(priced[0].price) + " نقطة سعر السهم");
+  if (priced.length > 1) txt("أرخص لاعب", iso(priced[priced.length - 1].id), fmt(priced[priced.length - 1].price) + " نقطة سعر السهم");
+  if (marketTotal) put("قيمة السوق", marketTotal, "نقطة مجموع أسعار اللاعبين");
+  if (priced.length) put("لاعبين ليهم سعر", priced.length, "لاعب متسجل في السوق");
+
+  /* ---------- الكليبس ---------- */
+  const vc = {}; (votes || []).forEach(v => { const k = String(dget(v, "clipId") || ""); if (k) vc[k] = (vc[k] || 0) + 1; });
+  const totalVotes = (votes || []).length;
+  if ((clips || []).length) put("كليبس", clips.length, "كليب اتنزل");
+  if (totalVotes) put("أصوات الكليبس", totalVotes, "صوت");
   const clipOwner = {}, clipCount = {}, clipVotes = {};
   (clips || []).forEach(c => {
     const k = nrm(dget(c, "playerId") || "");
@@ -494,12 +517,62 @@ async function buildLeague() {
     const k = clipOwner[String(dget(v, "clipId") || "")];
     if (k) clipVotes[k] = (clipVotes[k] || 0) + 1;
   });
-  const mPlayed = {}, mWins = {};
+  const bestClip = (clips || []).slice().sort((a, b) => (vc[String(b.id)] || 0) - (vc[String(a.id)] || 0))[0];
+  if (bestClip && (vc[String(bestClip.id)] || 0) > 0) txt("أشهر كليب", iso(String(bestClip.title || bestClip.type || "كليب")), fmt(vc[String(bestClip.id)] || 0) + " صوت");
+
+  /* ---------- الفلوس ---------- */
+  const tin = ledger.filter(x => num(x.delta) > 0).reduce((s, x) => s + num(x.delta), 0);
+  const tout = ledger.filter(x => num(x.delta) < 0).reduce((s, x) => s + Math.abs(num(x.delta)), 0);
+  const theld = players.reduce((s, p) => s + p.points, 0);
+  if (ledger.length) {
+    put("التطبيق كله كسب", tin, "نقطة");
+    put("التطبيق كله صرف", tout, "نقطة");
+    put("قاعد في الحسابات", theld, "نقطة عند كل اللاعبين");
+    put("حركات السجل", ledger.length, "حركة في السجل");
+  }
+  const biggestIn = ledger.filter(x => num(x.delta) > 0).sort((a, b) => num(b.delta) - num(a.delta))[0];
+  const biggestOut = ledger.filter(x => num(x.delta) < 0).sort((a, b) => num(a.delta) - num(b.delta))[0];
+  if (biggestIn) txt("أكبر دخل مرة واحدة", fmt(num(biggestIn.delta)) + " نقطة", iso(String(biggestIn.reason || "")));
+  if (biggestOut) txt("أكبر صرف مرة واحدة", fmt(Math.abs(num(biggestOut.delta))) + " نقطة", iso(String(biggestOut.reason || "")));
+  const inBy = {}, outBy = {};
+  ledger.forEach(x => {
+    const k = nrm(x.playerId || "");
+    if (!k) return;
+    if (num(x.delta) > 0) inBy[k] = (inBy[k] || 0) + num(x.delta);
+    if (num(x.delta) < 0) outBy[k] = (outBy[k] || 0) + Math.abs(num(x.delta));
+  });
+  const topIn = Object.keys(inBy).sort((a, b) => inBy[b] - inBy[a])[0];
+  const topOut = Object.keys(outBy).sort((a, b) => outBy[b] - outBy[a])[0];
+  if (topIn) txt("أكتر لاعب كسب", iso(byId[topIn] || topIn), fmt(inBy[topIn]) + " نقطة دخلت له");
+  if (topOut) txt("أكتر لاعب صرف", iso(byId[topOut] || topOut), fmt(outBy[topOut]) + " نقطة خرجت منه");
+
+  /* ---------- الماتشات لكل لاعب ---------- */
+  const mPlayed = {}, mWins = {}, mDraws = {}, mLoss = {}, gf = {}, ga = {};
   matches.forEach(m => {
     const h = nrm(m.home), a = nrm(m.away);
-    if (h) { mPlayed[h] = (mPlayed[h] || 0) + 1; if (m.hg > m.ag) mWins[h] = (mWins[h] || 0) + 1; }
-    if (a) { mPlayed[a] = (mPlayed[a] || 0) + 1; if (m.ag > m.hg) mWins[a] = (mWins[a] || 0) + 1; }
+    [[h, m.hg, m.ag], [a, m.ag, m.hg]].forEach(([k, f, g]) => {
+      if (!k) return;
+      mPlayed[k] = (mPlayed[k] || 0) + 1;
+      gf[k] = (gf[k] || 0) + f; ga[k] = (ga[k] || 0) + g;
+      if (f > g) mWins[k] = (mWins[k] || 0) + 1; else if (f === g) mDraws[k] = (mDraws[k] || 0) + 1; else mLoss[k] = (mLoss[k] || 0) + 1;
+    });
   });
+  const activeK = Object.keys(mPlayed).sort((a, b) => mPlayed[b] - mPlayed[a])[0];
+  const winsK = Object.keys(mWins).sort((a, b) => mWins[b] - mWins[a])[0];
+  if (activeK) txt("أكتر لاعب لعب", iso(byId[activeK] || activeK), fmt(mPlayed[activeK]) + " ماتش");
+  if (winsK) txt("أكتر لاعب فوز", iso(byId[winsK] || winsK), fmt(mWins[winsK]) + " فوز");
+  const gdK = Object.keys(gf).sort((a, b) => (gf[b] - ga[b]) - (gf[a] - ga[a]))[0];
+  if (gdK) txt("أحسن فارق أهداف", iso(byId[gdK] || gdK), "+" + fmt((gf[gdK] || 0) - (ga[gdK] || 0)));
+
+  /* ---------- الترتيب الكامل ---------- */
+  const ranked = players.slice().sort((a, b) => (num(b.points) - num(a.points)) || (num(b.trophies) - num(a.trophies)));
+  for (let i = 0; i < ranked.length; i += 4) {
+    const chunk = ranked.slice(i, i + 4).map((p, j) => ["#" + (i + j + 1) + " " + iso(p.name), fmt(p.points) + " نقطة"]);
+    rows("الترتيب", "", chunk);
+  }
+  if (ranked[0]) txt("متصدر الدوري", iso(ranked[0].name), fmt(ranked[0].points) + " نقطة");
+
+  /* ---------- رول كول: شاشة لكل لاعب ---------- */
   const roll = players.filter(p => {
     const k = nrm(p.id);
     return (mPlayed[k] || 0) > 0 || num(p.points) > 0 || priceOf[k] > 0 || num(p.trophies) > 0 || (clipCount[k] || 0) > 0;
@@ -507,15 +580,51 @@ async function buildLeague() {
   roll.sort((a, b) => (num(b.points) - num(a.points)) || ((priceOf[nrm(b.id)] || 0) - (priceOf[nrm(a.id)] || 0)));
   roll.forEach((p, i) => {
     const k = nrm(p.id);
-    rows("لاعب " + (i + 1) + " من " + roll.length, p.name, [
+    rows("لاعب " + (i + 1) + " من " + roll.length, iso(p.name), [
       ["ماتشات", fmt(mPlayed[k] || 0)],
       ["فوز", fmt(mWins[k] || 0)],
+      ["تعادل", fmt(mDraws[k] || 0)],
+      ["خسارة", fmt(mLoss[k] || 0)],
+      ["أهداف له", fmt(gf[k] || 0)],
       ["نقاط معاه", fmt(p.points)],
       ["سعر السهم", priceOf[k] ? fmt(priceOf[k]) : "—"],
       ["بطولات", fmt(p.trophies)],
       ["كليبس", fmt(clipCount[k] || 0) + (clipVotes[k] ? " • " + fmt(clipVotes[k]) + " صوت" : "")]
     ], "");
   });
+
+  /* ---------- البطولات وأبطالها ---------- */
+  const champ = (comps || []).filter(c => dget(c, "championName"));
+  if (champ.length) {
+    for (let i = 0; i < champ.length; i += 4) {
+      const chunk = champ.slice(i, i + 4).map(c => [iso(String(dget(c, "championName") || "")), (dget(c, "scope") === "seasonal" ? "موسم" : "خاص") + " • " + fmt(dget(c, "winnerPoints") || 0) + " نقطة"]);
+      rows("أبطال البطولات", "", chunk);
+    }
+    txt("آخر بطل", iso(String(dget(champ[champ.length - 1], "championName") || "")), "من " + champ.length + " بطولة لها بطل مسجل");
+  }
+  /* ---------- أغلى اللاعبين ---------- */
+  if (priced.length) {
+    for (let i = 0; i < priced.length; i += 4) {
+      const chunk = priced.slice(i, i + 4).map((x, j) => ["#" + (i + j + 1) + " " + iso(x.id), fmt(x.price) + " نقطة"]);
+      rows("أسعار السوق", "", chunk);
+    }
+  }
+  /* ---------- أكتر اللاعبين كليبس ---------- */
+  const clipRank = Object.keys(clipCount).sort((a, b) => clipCount[b] - clipCount[a]).slice(0, 8);
+  if (clipRank.length) {
+    for (let i = 0; i < clipRank.length; i += 4) {
+      const chunk = clipRank.slice(i, i + 4).map((k, j) => ["#" + (i + j + 1) + " " + iso(byId[k] || k), fmt(clipCount[k]) + " كليب" + (clipVotes[k] ? " • " + fmt(clipVotes[k]) + " صوت" : "")]);
+      rows("أكتر كليبس", "", chunk);
+    }
+  }
+  /* ---------- أكتر اللاعبين لعب ---------- */
+  const playRank = Object.keys(mPlayed).sort((a, b) => mPlayed[b] - mPlayed[a]).slice(0, 8);
+  if (playRank.length) {
+    for (let i = 0; i < playRank.length; i += 4) {
+      const chunk = playRank.slice(i, i + 4).map((k, j) => ["#" + (i + j + 1) + " " + iso(byId[k] || k), fmt(mPlayed[k]) + " ماتش • " + fmt(mWins[k] || 0) + " فوز"]);
+      rows("أكتر لاعبين لعبوا", "", chunk);
+    }
+  }
   S.push({ hero: true, kicker: "٢٠٢٦", big: "دوري المحترفين", sub: "سنة تانية على الطريق" });
   return S;
 }
@@ -576,12 +685,19 @@ function slideHTML(s, idx) {
       + '</div></div>';
   }
   if (s.list) {
-    const inner = '<div class="cap">' + esc(s.kicker || "") + '</div>'
-      + '<div class="big">' + esc(s.big || "") + '</div>'
+    const head = (s.big ? '<div class="big">' + esc(s.big) + '</div>' : '');
+    const inner = '<div class="cap">' + esc(s.kicker || "") + '</div>' + head
       + '<div style="margin-top:18px;text-align:start">' + s.list.map(r => '<div class="wr-rowline"><span>' + esc(r[0]) + '</span><b>' + esc(r[1]) + '</b></div>').join("") + '</div>'
       + (s.sub ? '<div class="sub">' + esc(s.sub) + '</div>' : '');
     return cream ? '<div class="wr-cream"><div style="width:100%;max-width:520px;color:#0A0A0A">' + inner + '</div></div>'
       : '<div class="wr-slide">' + inner.replace(/class="cap"/, 'class="wr-cap"').replace(/class="big"/, 'class="wr-txt"').replace(/class="sub"/, 'class="wr-sub"') + '</div>';
+  }
+  if (s.value === undefined || s.value === null) {
+    const t2 = '<div class="cap">' + esc(s.kicker || "") + '</div>'
+      + '<div class="txt">' + esc(s.big || "") + '</div>'
+      + (s.sub ? '<div class="sub">' + esc(s.sub) + '</div>' : '');
+    return cream ? '<div class="wr-cream"><div style="width:100%;max-width:520px">' + t2 + '</div></div>'
+      : '<div class="wr-slide">' + t2.replace(/class="cap"/, 'class="wr-cap"').replace(/class="txt"/, 'class="wr-txt"').replace(/class="sub"/, 'class="wr-sub"') + '</div>';
   }
   const inner = '<div class="cap">' + esc(s.kicker || "") + '</div>'
     + '<div class="num wr-cd" data-to="' + num(s.value) + '">0</div>'
@@ -614,7 +730,7 @@ function render() {
   segs.innerHTML = WR.slides.map((s, k) => '<div class="wr-seg ' + (k < WR.i ? "done" : k === WR.i ? "cur" : "") + '"><i></i></div>').join("");
   const cur = WR.slides[WR.i] || { hero: true, big: "" };
   const root = document.getElementById("plhWr");
-  if (root) root.classList.toggle("oncover", !!cur.hero);
+  if (root) { root.classList.toggle("oncover", !!cur.hero); root.classList.toggle("oncream", (WR.i % 9 === 5) && !cur.hero); }
   stage.innerHTML = slideHTML(cur, WR.i);
   const cd = stage.querySelector(".wr-cd");
   if (cd) countUp(cd, num(cd.getAttribute("data-to")));

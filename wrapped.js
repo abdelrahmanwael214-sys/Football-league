@@ -63,9 +63,10 @@ function css() {
     "#plhWr .wr-cover .in{max-width:520px}",
     "#plhWr .wr-cover .hi{font-size:13.5px;font-weight:800;color:#0A0A0A;opacity:.8;margin-bottom:12px}"
     ,"#plhWr .wr-cover .hl{font-size:clamp(25px,7.8vw,42px);font-weight:900;color:#0A0A0A;line-height:1.25;margin-bottom:4px}"
-    ,"#plhWr .wr-cover .yrow{position:relative;display:inline-block;margin-top:16px}"
+    ,"#plhWr .wr-cover .yrow{position:relative;display:inline-block;margin-top:30px}"
     ,"#plhWr .wr-cover .yrow:before{content:'';position:absolute;inset:-14px -22px;border:3px dotted #0A0A0A55;border-radius:50%;transform:rotate(-6deg)}"
     ,"#plhWr .wr-cover .swipe{position:absolute;bottom:86px;left:0;right:0;text-align:center;font-size:12px;font-weight:800;color:#0A0A0A;opacity:.75}"
+    ,"#plhWr .wr-cover .swipe .arw{transform:rotate(-135deg);margin:0 0 3px 6px;width:6px;height:6px}"
     ,"#plhWr .wr-cover .big{font-size:clamp(34px,10vw,58px);font-weight:900;line-height:1.2;color:#0A0A0A}",
     "#plhWr .wr-cover .yr{margin-top:18px;font-size:clamp(56px,20vw,130px);font-weight:900;color:#0A0A0A;letter-spacing:-.04em;line-height:.9}",
     "#plhWr .wr-cover .sm{font-size:12px;font-weight:700;color:#0A0A0A;opacity:.65;margin-top:22px}",
@@ -687,7 +688,7 @@ function slideHTML(s, idx) {
       + (s.meName ? '<div class="hl">' + esc(s.sub || "") + '</div>' : '<div class="big">' + esc(s.big || "") + '</div>')
       + '<div class="yrow"><div class="yr">2026</div></div>'
       + (s.meName ? '' : (s.sub ? '<div class="sm">' + esc(s.sub) + '</div>' : ''))
-      + '<div class="swipe">اسحب لأعلى ⌃</div>'
+      + '<div class="swipe">اسحب لأعلى<span class="arw"></span></div>'
       + '</div></div>';
   }
   if (s.list) {

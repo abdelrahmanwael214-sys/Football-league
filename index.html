@@ -5,7 +5,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.25.634">
+    <meta name="plh-build" content="2026.12.25.635">
 <script>
 /* الوضع محفوظ على الجهاز وبيتطبّق قبل أول رسم — مفيش وميض أبيض بعد اختياره */
 (function(){try{var t=localStorage.getItem("plh_theme");if(t!=="dark"&&t!=="light")t="light";document.documentElement.setAttribute("data-theme",t);if(t==="dark")document.documentElement.classList.add("plh-dark");}catch(e){}})();
@@ -4863,8 +4863,8 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
     <script type="module">
         import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js';
         import { getAuth, signInWithCustomToken, signOut } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js';
-        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.634';
-        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.634';
+        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.635';
+        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.635';
         try { window.__PLH_MODULE_OK = true; } catch (e) {}
         /* v478: التعريفات دي بتتقرا من رسم ممكن يحصل أثناء تحميل الموديول نفسه (المراقب بيرسم أول
            قراءة فوراً)، وكانت معرّفة تحت، فكانت بترمي «Cannot access X before initialization»
@@ -5092,7 +5092,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.25.634";
+        const PLH_APP_VERSION = "2026.12.25.635";
 
         /* ===== صور اللاعب والمدرب =====
            الصورة بتتحفظ في مستند اللاعب نفسه (avatar) بحجم صغير جداً، وصورة المدرب
@@ -13708,7 +13708,7 @@ window.renderRRAdmin = renderRRAdmin;
                 </div>`).join("");
             updateTopAlertDot();
             /* v627: أول رسم للإشعارات = اللحظة اللي فيها اللاعب والبيانات جاهزين */
-            try { if (!window.__plhDeductChecked) { window.__plhDeductChecked = true; setTimeout(() => { try { plhDeductNoticeShow(); } catch (e) {} try { if (typeof window.plhCreditNoticeShow === "function") window.plhCreditNoticeShow(); } catch (e) {} }, 1400); } } catch (e) {}
+            try { if (!window.__plhDeductChecked) { window.__plhDeductChecked = true; setTimeout(() => { try { plhDeductNoticeShow(); } catch (e) {} try { if (typeof window.plhCreditNoticeShow === "function") window.plhCreditNoticeShow(); } catch (e) {} try { if (typeof window.plhRoundCardShow === "function") setTimeout(function(){ try { window.plhRoundCardShow(); } catch (e) {} }, 1800); } catch (e) {} }, 1400); } } catch (e) {}
         }
 
         /* v627: بطاقة كبيرة في نص الشاشة — نفس الشكل للخصم ولرد البلاغ.
@@ -13802,6 +13802,35 @@ window.renderRRAdmin = renderRRAdmin;
             } catch (e) { console.warn("credit notice", e); }
         }
         window.plhCreditNoticeShow = plhCreditNoticeShow;
+
+        /* v635: بطاقة الجولة عند الدخول — الميعاد الحقيقي للجولة، والخصمان منفصلين،
+           ومكتوب بصراحة إن الخصم بيتطبق بموافقة المدير. مرة واحدة لكل جولة. */
+        const PLH_ROUND_CARD_HOURS = 15;
+        async function plhRoundCardShow() {
+            try {
+                if (!currentUser || isAdminUser()) return;
+                if (document.getElementById("plhBigNotice")) return;
+                const rounds = (clipRoundsCache || []).filter(r => r && r.status === "open");
+                if (!rounds.length) return;
+                const round = rounds[0];
+                const key = "plh_roundcard_" + String(round.id);
+                try { if (localStorage.getItem(key)) return; } catch (e) {}
+                const openMs = Number(round.opensAt || 0)
+                    || (round.createdAt && round.createdAt.seconds ? Number(round.createdAt.seconds) * 1000 : 0)
+                    || Number(round.createdAt || 0);
+                if (!openMs) return;
+                const dl = openMs + PLH_ROUND_CARD_HOURS * 3600 * 1000;
+                let when = "";
+                try {
+                    when = new Intl.DateTimeFormat("ar-EG", { timeZone: "Africa/Cairo", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" }).format(new Date(dl));
+                } catch (e) {}
+                window.plhBigNotice("🎬 الجولة فتحت — محتاجين منك كليب وصوت",
+                    "آخر ميعاد للكليب: " + plhBidi(esc(when)),
+                    "📤 لو مرفعتش كليب خلال 15 ساعة من فتح الجولة: −10 نقاط<br>🗳️ لو مصوتش: −5 نقاط<br>⚖️ الخصم بيتطبق بموافقة المدير — مفيش حاجة بتتخصم لوحدها من حسابك.",
+                    function () { try { localStorage.setItem(key, "1"); } catch (e) {} });
+            } catch (e) { console.warn("round card", e); }
+        }
+        window.plhRoundCardShow = plhRoundCardShow;
         window.plhCreditNoticeAck = (id) => {
             try {
                 const me = (typeof currentUser !== "undefined" && currentUser) ? currentUser : null;
@@ -20274,6 +20303,13 @@ function plhVoteGateGroups() {
     return Object.keys(groups).map(k => groups[k]);
 }
 
+window.plhGateGoUpload = function () {
+    try { plhVoteGateClose(); } catch (e) {}
+    try { plhStopGateVideo(); } catch (e) {}
+    try { B.go("clipsSec"); } catch (e) {}
+    try { showToast("ارفع كليبك من قسم الكليبس — أول ما يترفع البوابة تفتح"); } catch (e) {}
+};
+
 function plhVoteGateEl() {
     let el = document.getElementById("plhVoteGate");
     if (el) return el;
@@ -20564,6 +20600,16 @@ window.plhGatePlay = async function (clipId) {
 function plhVoteGateRender() {
     const all = plhVoteGateGroups();
     const el = plhVoteGateEl();
+    /* v635: البوابة بتتقفل بحاجة من اتنين — كليب رفعته، أو صوت سجلته. مش التصويت بس. */
+    try {
+        const _me = plhMyIdentity();
+        const _rid = (all[0] || {}).roundId;
+        if (_rid && currentUser) {
+            const _hasClip = (plhGateClips || []).some(c => c && String(c.roundId) === String(_rid) && (_me.ids[normId(c.playerId)] || _me.names[plhNameKey(c.playerName)]));
+            const _hasVote = (plhGateVoteList() || []).some(v => v && String(v.roundId) === String(_rid) && (_me.ids[normId(v.voterId)] || _me.names[plhNameKey(v.playerName)]));
+            if (_hasClip || _hasVote) { plhVoteGateSigLast = ""; plhVoteGateClose(); return; }
+        }
+    } catch (e) {}
     /* v574: القاعدة بقت لكل كليب، مش لكل جولة. أي لقطة جديدة في جولة مفتوحة بترجّع البوابة
        لكل اللاعبين لحد ما يتفرّجوا عليها هي بالذات — والباقي اللي اتفرّجوا عليه مش بيتطلب تاني.
        (قبل كده: الجولة اللي صوّت فيها كانت بتخرج من البوابة خلاص، والنازل الجديد كان بيبقى تنبيه بس.) */
@@ -20592,6 +20638,7 @@ function plhVoteGateRender() {
                     <span class="bar"><i data-gate-prog-bar style="width:${prog.total ? Math.round((prog.done / prog.total) * 100) : 0}%"></i></span>
                 </div>
                 <div data-gate-due style="font-size:11.5px;color:#94a3b8;font-weight:700;margin-top:7px;">${esc(plhGateDeadlineText((clipRoundsCache || []).find(r => r && r.id === groups[0].roundId) || null))}</div>
+                <button class="plh-gate-vote" type="button" style="margin-top:9px;background:linear-gradient(90deg,#22c55e,#16a34a);color:#04220f;" onclick="plhGateGoUpload()">📤 ارفع كليبك — ده بيفتح البوابة برضه</button>
             </div>
             <div class="plh-gate-list">
                 ${[["goal","⚽ الأهداف","goals"],["save","🧤 التصديات","saves"]].map(([k, label, cls]) => {
@@ -21261,6 +21308,20 @@ function plhGateRenderAdmin() {
     </div>`;
     };
 
+    /* v635: صفوف الجولة الجديدة (10 كليب / 5 صوت) — معلّقة لحد ما المدير يوافق */
+    const _pend = (plhGateDecisions || []).filter(d => d && String(d.decision || "") === "pending" && d.data && (d.data.kind === "clip_deadline" || d.data.kind === "vote_missing"));
+    const _pendLine = (d) => {
+        const pid = String(d.playerId || String(d.id || "").split("__")[0]);
+        const pl = (playersCache || []).find(x => x && normId(x.id) === normId(pid));
+        const nm = (pl && pl.name) || d.playerName || pid;
+        const kind = (d.data && d.data.kind) || "vote_missing";
+        const what = kind === "clip_deadline" ? `مفيش كليب — ${Number(d.points || 10)} نقطة` : `مفيش صوت — ${Number(d.points || 5)} نقطة`;
+        return `<div class="vg-adm-row">
+        <div class="vg-adm-nm">${esc(nm)}<span>${esc(what)} • ${esc(String((d.data && d.data.reason) || ""))}</span></div>
+        <div class="vg-adm-btns"><button class="btn btn-danger btn-sm" type="button" onclick="plhRoundPenaltyDecide('${escJs(String(d.id))}',true)">موافقة على ${Number(d.points || 0)}</button>
+        <button class="btn btn-ghost btn-sm" type="button" onclick="plhRoundPenaltyDecide('${escJs(String(d.id))}',false)">رفض</button></div>
+    </div>`;
+    };
     box.innerHTML = `<div class="panel">
         <div class="sec-head"><div class="sec-title"><i data-lucide="vote"></i><span>بوابة التصويت على اللقطات</span></div></div>
         <div class="vg-adm-set">
@@ -21277,6 +21338,8 @@ function plhGateRenderAdmin() {
             ${blocked.length ? blocked.map(r => line(r, "pending")).join("") : `<div class="empty">مفيش حد متقفل دلوقتي</div>`}
             <div class="vg-adm-h">جولات اتقفلت وعليهم مستحق (${missed.length})</div>
             ${missed.length ? missed.map(r => line(r, "missed")).join("") : `<div class="empty">مفيش حد فاته</div>`}
+            <div class="vg-adm-h">خصومات الجولة — 10 كليب / 5 صوت — بانتظار موافقتك (${_pend.length})</div>
+            ${_pend.length ? _pend.map(_pendLine).join("") : `<div class="empty">مفيش صفوف مستنية</div>`}
             <div class="vg-adm-h">اتقرر فيهم (${decided.length})</div>
             ${decided.length ? decided.map(decidedLine).join("") : `<div class="empty">مفيش قرارات لسه</div>`}
         </div>
@@ -21284,6 +21347,18 @@ function plhGateRenderAdmin() {
     try { if (window.lucide) lucide.createIcons(); } catch (e) {}
     try { plhGateNotifyPending(); } catch (e) {}
 }
+
+window.plhRoundPenaltyDecide = async (id, approve) => {
+    if (!isAdminUser()) return;
+    try {
+        const r = await PLH_D.rpc("plh_round_penalty_decide", { p_id: String(id), p_approve: !!approve });
+        showToast(approve ? ("اتخصم " + Number((r && r.points) || 0) + " نقطة") : "اترفض — مفيش خصم");
+    } catch (e) {
+        console.warn("round penalty decide", e);
+        showToast("مش قادرين نسجل القرار — جرّب تاني", true);
+    }
+    try { window.plhGateReloadDecisions(); } catch (e) {}
+};
 
 window.plhGateSaveSettings = async () => {
     if (!isAdminUser()) return;
@@ -33753,7 +33828,7 @@ html[data-theme="dark"] [style*="background: #fcd34d"]{background:#243146!import
 <script type="module">
 /* v590: «بلّغ عن مشكلة» — اللاعب يبعت نص أو صورة، والتقرير بيتحفظ في قاعدة البيانات
    للإدارة بس. مفيش أي قايمة بلاغات في التطبيق، ومفيش أي مسار بيقرا الجدول من الواجهة. */
-import * as SHIM from './plh-shim.js?v=2026.12.25.634';
+import * as SHIM from './plh-shim.js?v=2026.12.25.635';
 /* v625: إعلان الدور بيتنادى مرة واحدة بعد ما القرعة تخلص — مش مع كل ماتش،
    عشان اللاعب اللي عنده مواجهة ياخد إشعاره الشخصي بس. */
 window.plhDrawAnnounce = async function (compId, roundName) {
@@ -34140,7 +34215,7 @@ window.plhDrawAnnounce = async function (compId, roundName) {
 /* v597: هدية من الإدارة — بوب أب في نص الشاشة مرة واحدة بس لكل لاعب لكل هدية.
    الإقرار بيتسجل على السيرفر (player_gift_acks) مش على الجهاز، فالتحديث أو
    فتح التطبيق من موبايل تاني مش بيرجّعها. اللاعب اللي مش ليه هدية مش بيشوف حاجة. */
-import * as SHIM from './plh-shim.js?v=2026.12.25.634';
+import * as SHIM from './plh-shim.js?v=2026.12.25.635';
 (function () {
   var shown = false;
   function toast(m, err) {

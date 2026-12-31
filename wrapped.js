@@ -133,15 +133,20 @@ function dotsStart(cv) {
 function dotsStop() { try { cancelAnimationFrame(DOTS.raf); DOTS.raf = 0; } catch (e) {} }
 
 /* ---------- قراءة البيانات ---------- */
+const RCACHE = {};
 async function readAll(coll, filters) {
+  const key = coll + "|" + JSON.stringify(filters || []);
+  if (RCACHE[key]) return RCACHE[key];
   try {
     const S = await SH();
     if (!S) return [];
     const cons = (filters || []).map(f => S.where(f[0], "==", f[1]));
     const ref = cons.length ? S.query(S.collection(S.db, coll), ...cons) : S.collection(S.db, coll);
-    const snap = await Promise.race([S.getDocs(ref), new Promise((res) => setTimeout(() => res(null), 12000))]);
+    const snap = await Promise.race([S.getDocs(ref), new Promise((res) => setTimeout(() => res(null), 25000))]);
     if (!snap) return [];
-    return (snap.docs || []).map(d => Object.assign({ id: d.id }, d.data() || {}));
+    const rows = (snap.docs || []).map(d => Object.assign({ id: d.id }, d.data() || {}));
+    if (rows.length) RCACHE[key] = rows;
+    return rows;
   } catch (e) { console.warn("wrapped read " + coll, e && e.message); return []; }
 }
 

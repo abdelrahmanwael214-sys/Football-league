@@ -97,21 +97,37 @@ async function readAll(coll, filters) {
   } catch (e) { console.warn("wrapped read " + coll, e && e.message); return []; }
 }
 
-function moneyClass(reason) {
+/* تصنيف الدفتر: كل صف بيتحسب مرة واحدة في الباب الصح، والمجموع لازم يساوي مجموع الدفتر */
+function incomeClass(reason) {
   const t = String(reason || "");
-  if (/شراء|اشتريت|شرا /.test(t)) return "شراء لاعبين في السوق";
-  if (/بيع|بعت/.test(t)) return "بيع حصص";
-  if (/باكدج|باقة|باكدجات/.test(t)) return "باكدجات";
-  if (/إطار|اطار|فريم/.test(t)) return "إطارات";
-  if (/اشتراك|برو|خطة/.test(t)) return "اشتراكات وخطط";
-  if (/ضريبة/.test(t)) return "ضريبة";
-  if (/خصم/.test(t)) return "خصومات";
-  if (/كويز/.test(t)) return "كويز";
-  if (/توقع/.test(t)) return "توقعات";
-  if (/توزيع أرباح|حصة المستثمرين|أرباح/.test(t)) return "أرباح المستثمرين";
-  if (/جائزة|مكافأة|بونص|كأس|بطولة|مركز/.test(t)) return "جوائز ومكافآت";
-  if (/سحب|إيداع|تحويل/.test(t)) return "تحويلات";
-  return "حركات تانية";
+  if (/اختبار كروي|كويز/.test(t)) return "الكويز";
+  if (/مشاهدة لايف/.test(t)) return "مشاهدة اللايف";
+  if (/توقع صحيح/.test(t)) return "توقعات الماتشات";
+  if (/توزيع أرباح/.test(t)) return "أرباح من حصصك في لاعبين";
+  if (/بيع حصة/.test(t)) return "بيع حصص";
+  if (/جائزة باكدج/.test(t)) return "جوائز الباكدجات";
+  if (/مكافأة الدخول|حضور/.test(t)) return "مكافآت الدخول والحضور";
+  if (/تحقيق \d+ انتصار|مكافأة تحقيق/.test(t)) return "مكافآت الانتصارات";
+  if (/مطلوب للعدالة|المطلوب/.test(t)) return "مكافآت المطلوب للعدالة";
+  if (/كأس|بطولة|مركز|جائزة/.test(t)) return "البطولات والجوائز";
+  if (/ضريبة/.test(t)) return "إرجاع ضريبة";
+  if (/اعتذار/.test(t)) return "اعتذارات التطبيق";
+  if (/هدية|إضافة يدوية|بونص|مكافأة/.test(t)) return "إدارة ومكافآت يدوية";
+  if (/فوز في ماتش|ماتش/.test(t)) return "الماتشات";
+  return "دخل تاني";
+}
+function spendClass(reason) {
+  const t = String(reason || "");
+  if (/فتح باكدج|فخ باكدج|باكدج/.test(t)) return "الباكدجات";
+  if (/شراء حصة|شراء/.test(t)) return "شراء حصص في السوق";
+  if (/ضريبة/.test(t)) return "الضريبة";
+  if (/حصة المستثمرين/.test(t)) return "حصص المستثمرين (20%)";
+  if (/رهان تحدي/.test(t)) return "رهانات التحدي";
+  if (/خصم يدوي|خصم/.test(t)) return "خصومات";
+  if (/اشتراك|برو|خطة/.test(t)) return "الاشتراكات";
+  if (/إطار|فريم/.test(t)) return "الإطارات";
+  if (/كويز/.test(t)) return "الكويز";
+  return "مصروف تاني";
 }
 
 async function buildPlayer(pid) {
@@ -140,9 +156,11 @@ async function buildPlayer(pid) {
   const earned = ledger.filter(x => Number(x.delta) > 0).reduce((s, x) => s + Number(x.delta || 0), 0);
   const spent = ledger.filter(x => Number(x.delta) < 0).reduce((s, x) => s + Math.abs(Number(x.delta || 0)), 0);
   const now = Number(me.points || 0);
-  const cats = {};
-  ledger.filter(x => Number(x.delta) < 0).forEach(x => { const k = moneyClass(x.reason); cats[k] = (cats[k] || 0) + Math.abs(Number(x.delta || 0)); });
-  const bigSpend = ledger.filter(x => Number(x.delta) < 0).sort((a, b) => Math.abs(Number(b.delta)) - Math.abs(Number(a.delta)))[0];
+  const inc = {}, out = {};
+  ledger.filter(x => Number(x.delta) > 0).forEach(x => { const k = incomeClass(x.reason); inc[k] = (inc[k] || 0) + Number(x.delta || 0); });
+  ledger.filter(x => Number(x.delta) < 0).forEach(x => { const k = spendClass(x.reason); out[k] = (out[k] || 0) + Math.abs(Number(x.delta || 0)); });
+  const negs = ledger.filter(x => Number(x.delta) < 0).sort((a, b) => Math.abs(Number(b.delta)) - Math.abs(Number(a.delta)));
+  const bigSpend = negs[0], smallSpend = negs[negs.length - 1];
 
   const clips = allClips.filter(c => nrm(c.playerId) === nrm(pid));
   const voteCount = {};
@@ -213,12 +231,53 @@ async function buildPlayer(pid) {
     }
   } catch (e) {}
 
+  /* تفصيل الماتشات: كل بطولة لوحدها */
+  if (mine.length) {
+    const comps = await readAll("competitions");
+    const cname = (id) => { const c = comps.find(x => nrm(x.id) === nrm(id)); return (c && (c.name || c.title)) || "بطولة"; };
+    const by = {};
+    mine.forEach(m => {
+      const k = String(m.compId || "—");
+      const b = by[k] = by[k] || { n: 0, w: 0, d: 0, l: 0, name: cname(k) };
+      b.n++;
+      const home = nrm(m.homeName) === nrm(me.name);
+      const my = Number(home ? m.homeGoals : m.awayGoals) || 0, op = Number(home ? m.awayGoals : m.homeGoals) || 0;
+      if (my > op) b.w++; else if (my < op) b.l++; else b.d++;
+    });
+    const rows = Object.keys(by).sort((a, b) => by[b].n - by[a].n).map(k => [by[k].name, "لعب " + fmt(by[k].n) + " • كسب " + fmt(by[k].w) + " • تعادل " + fmt(by[k].d) + " • خسر " + fmt(by[k].l)]);
+    if (rows.length) S.push({ kind: "list", kicker: "الماتشات", big: "تفصيل كل بطولة", rows: rows });
+  }
+  /* الحضور */
+  const streak = Number(me.checkinStreak || me.checkin_streak || 0);
+  if (streak > 0) S.push({ kind: "num", kicker: "الحضور", num: fmt(streak), big: "يوم متتالي", sub: "أطول سلسلة مسجلة على حسابك" });
+  /* المطلوب للعدالة */
+  const bountyRows = ledger.filter(x => /المطلوب|مطلوب للعدالة/.test(String(x.reason || "")));
+  if (bountyRows.length) {
+    const bin = bountyRows.filter(x => Number(x.delta) > 0).reduce((s, x) => s + Number(x.delta || 0), 0);
+    S.push({ kind: "num", kicker: "مطلوب للعدالة", num: fmt(bountyRows.length), big: "مرة اتحدد عليك مكافأة", sub: "قبضت منها " + fmt(bin) + " نقطة" });
+  }
+  /* النقاط: دخل ومصروف */
   S.push({ kind: "num", kicker: "كسبت في السنة", num: fmt(earned), big: "نقطة دخلتلك", sub: "" });
+  const incRows = Object.keys(inc).sort((a, b) => inc[b] - inc[a]).map(k => [k, "+" + fmt(inc[k])]);
+  if (incRows.length) S.push({ kind: "list", kicker: "منين جت", big: "كل باب كسبت منه", rows: incRows });
   S.push({ kind: "num", kicker: "صرفت في السنة", num: fmt(spent), big: "نقطة خرجت منك", sub: "" });
-  S.push({ kind: "num", kicker: "معاك دلوقتي", num: fmt(now), big: "نقطة", sub: "" });
-  const catRows = Object.keys(cats).sort((a, b) => cats[b] - cats[a]).map(k => [k, fmt(cats[k])]);
-  if (catRows.length) S.push({ kind: "list", kicker: "راحت فين", big: "توزيع اللي صرفته", rows: catRows });
+  const outRows = Object.keys(out).sort((a, b) => out[b] - out[a]).map(k => [k, "-" + fmt(out[k])]);
+  if (outRows.length) S.push({ kind: "list", kicker: "راحت فين", big: "توزيع اللي صرفته", rows: outRows });
   if (bigSpend) S.push({ kind: "num", kicker: "أكبر مصروف", num: fmt(Math.abs(Number(bigSpend.delta))), big: String(bigSpend.reason || "مصروف"), sub: "" });
+  if (smallSpend && String(smallSpend.id) !== String(bigSpend.id)) S.push({ kind: "num", kicker: "أصغر مصروف", num: fmt(Math.abs(Number(smallSpend.delta))), big: String(smallSpend.reason || "مصروف"), sub: "" });
+  /* السوق: كسب ولا خسر وفي مين */
+  if (hisBuys.length && price > 0) {
+    const per = hisBuys.map(h => {
+      const pl = (Number(h.pct || 0) * price) - Number(h.cost || 0);
+      return { name: h.playerId, pl: pl, pct: Number(h.pct || 0), cost: Number(h.cost || 0) };
+    }).sort((a, b) => b.pl - a.pl);
+    const tot = per.reduce((s2, x) => s2 + x.pl, 0);
+    S.push({ kind: "num", kicker: "السوق", num: (tot >= 0 ? "+" : "-") + fmt(Math.abs(tot)), big: tot >= 0 ? "نقطة مكسب في السوق" : "نقطة خسارة في السوق", sub: "على " + fmt(hisBuys.length) + " لاعب شاري فيهم" });
+    const win = per[0], lose = per[per.length - 1];
+    if (win && win.pl > 0) S.push({ kind: "num", kicker: "أحسن صفقة", num: "+" + fmt(win.pl), big: String(win.name), sub: "شاري " + fmt(win.pct) + "% بـ" + fmt(win.cost) + " نقطة" });
+    if (lose && lose.pl < 0) S.push({ kind: "num", kicker: "أوحش صفقة", num: "-" + fmt(Math.abs(lose.pl)), big: String(lose.name), sub: "شاري " + fmt(lose.pct) + "% بـ" + fmt(lose.cost) + " نقطة" });
+  }
+  S.push({ kind: "num", kicker: "معاك دلوقتي", num: fmt(now), big: "نقطة", sub: "" });
   S.push({ kind: "title", kicker: "٢٠٢٦", big: String(me.name || pid), sub: "دي كانت سنتك في دوري المحترفين" });
   return S;
 }
@@ -243,8 +302,19 @@ async function buildLeague() {
   const best = prices.slice().sort((a, b) => Number(b.price || 0) - Number(a.price || 0))[0];
   const vc = {}; votes.forEach(v => { const k = String(v.clipId || ""); if (k) vc[k] = (vc[k] || 0) + 1; });
   const bestClip = clips.slice().sort((a, b) => (vc[String(b.id)] || 0) - (vc[String(a.id)] || 0))[0];
+  const allLedger = await readAll("points_log");
+  const totIn = allLedger.filter(x => Number(x.delta) > 0).reduce((s2, x) => s2 + Number(x.delta || 0), 0);
+  const totOut = allLedger.filter(x => Number(x.delta) < 0).reduce((s2, x) => s2 + Math.abs(Number(x.delta || 0)), 0);
+  const totNow = players.reduce((s2, p) => s2 + Number(p.points || 0), 0);
+  const compsCount = (await readAll("competitions")).length;
   const S = [];
   S.push({ kind: "title", kicker: "ملخص ٢٠٢٦", big: "دوري المحترفين", sub: "السنة كلها في كام شاشة" });
+  if (compsCount) S.push({ kind: "num", kicker: "البطولات", num: fmt(compsCount), big: "بطولة اتلعبت في التطبيق", sub: "" });
+  if (allLedger.length) {
+    S.push({ kind: "num", kicker: "التطبيق كله كسب", num: fmt(totIn), big: "نقطة دخلت للناس", sub: "" });
+    S.push({ kind: "num", kicker: "التطبيق كله صرف", num: fmt(totOut), big: "نقطة خرجت", sub: "" });
+    S.push({ kind: "num", kicker: "قاعد في الحسابات دلوقتي", num: fmt(totNow), big: "نقطة عند كل اللاعبين", sub: "" });
+  }
   S.push({ kind: "num", kicker: "الماتشات", num: fmt(matches.length), big: "ماتش خلص في التطبيق", sub: "" });
   S.push({ kind: "num", kicker: "الأهداف", num: fmt(goals), big: "جون اتسجل", sub: "" });
   S.push({ kind: "num", kicker: "اللاعبين", num: fmt(players.length), big: "لاعب في الدوري", sub: "" });

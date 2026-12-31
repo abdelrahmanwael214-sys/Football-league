@@ -28,6 +28,10 @@ async function SH() {
 }
 const dget = (r, k) => (r && r[k] !== undefined && r[k] !== null) ? r[k] : (r && r.data ? r.data[k] : undefined);
 
+/* أسماء عربية للعرض */
+const AR_NAMES = { abdelrahman: "عبد الرحمن", hamza: "حمزة", yousef: "يوسف", belal: "بلال", aser: "آسر", body: "بودي", adam: "آدم", moaaz: "معاذ", alshewe: "الشيوي", zz_uitest2: "اختبار" };
+function arName(n) { const k = nrm(n); return AR_NAMES[k] || String(n || ""); }
+
 function css() {
   if (document.getElementById("plhWrCss")) return;
   const st = document.createElement("style");
@@ -50,7 +54,9 @@ function css() {
     "#plhWr .wr-cap{font-size:13.5px;font-weight:700;color:#fff;opacity:.92;margin-bottom:14px;line-height:1.6}",
     "#plhWr .wr-num{font-size:clamp(74px,27vw,180px);font-weight:900;line-height:.9;color:" + ACC + ";letter-spacing:-.04em;font-variant-numeric:tabular-nums}",
     "#plhWr .wr-txt{font-size:clamp(30px,8.6vw,54px);font-weight:900;line-height:1.15;color:" + ACC + "}",
-    "#plhWr .wr-sub{font-size:14.5px;font-weight:700;color:#fff;opacity:.9;margin-top:16px;line-height:1.8}",
+    "#plhWr .wr-sub{font-size:13px;font-weight:700;color:#ffffffcc;margin-top:12px;line-height:1.8}"
+    ,"#plhWr .wr-sup{font-size:clamp(17px,4.6vw,24px);font-weight:800;color:#fff;margin-top:14px;line-height:1.5}"
+    ,"#plhWr .wr-cream .sup{font-size:clamp(16px,4.2vw,22px);font-weight:800;color:#0A0A0A;margin-top:12px;line-height:1.5}",
     "#plhWr .wr-rowline{display:flex;justify-content:space-between;gap:12px;font-size:13.5px;font-weight:700;color:#fff;opacity:.92;border-bottom:1px solid #ffffff1f;padding:7px 0}",
     "#plhWr .wr-rowline b{color:" + ACC + ";font-weight:900}",
     "#plhWr .wr-cover{position:absolute;inset:0;background:" + ACC + ";display:flex;align-items:center;justify-content:center;z-index:4;text-align:center;padding:80px 24px 120px}",
@@ -94,7 +100,6 @@ function shell() {
     + '<div class="wr-foot"><span class="wr-count" id="plhWrCount"></span>'
     + '<div style="display:flex;gap:10px;align-items:center" id="plhWrNav"></div></div>';
   document.body.appendChild(el);
-  dotsStart(el.querySelector("#plhWrDots"));
   return el;
 }
 
@@ -109,9 +114,9 @@ function dotsStart(cv) {
     fit();
     window.addEventListener("resize", fit);
     DOTS.pts = [];
-    const n = 150;
+    const n = 240;
     for (let i = 0; i < n; i++) {
-      DOTS.pts.push({ x: Math.random() * W(), y: Math.random() * H(), r: 0.7 + Math.random() * 2.4, s: 0.08 + Math.random() * 0.35, a: 0.12 + Math.random() * 0.5, y2: Math.random() < 0.16 });
+      DOTS.pts.push({ x: Math.random() * W(), y: Math.random() * H(), r: 1 + Math.random() * 3.2, s: 0.12 + Math.random() * 0.5, a: 0.25 + Math.random() * 0.65, y2: Math.random() < 0.22 });
     }
     const draw = () => {
       c.clearRect(0, 0, W(), H());
@@ -120,7 +125,7 @@ function dotsStart(cv) {
         p.y -= p.s;
         if (p.y < -6) { p.y = H() + 6; p.x = Math.random() * W(); }
         c.beginPath();
-        c.fillStyle = p.y2 ? "rgba(242,233,0," + p.a + ")" : "rgba(255,255,255," + (p.a * 0.55) + ")";
+        c.fillStyle = p.y2 ? "rgba(242,233,0," + p.a + ")" : "rgba(255,255,255," + (p.a * 0.8) + ")";
         c.arc(p.x, p.y, p.r, 0, Math.PI * 2);
         c.fill();
       }
@@ -510,8 +515,7 @@ function slideHTML(s, idx) {
   const cream = (idx % 9 === 5) && !s.hero;
   if (s.hero) {
     return '<div class="wr-cover"><div class="in">'
-      + '<div class="hi">' + esc(s.kicker || "") + '</div>'
-      + '<div class="big">' + esc(s.big || "") + '</div>'
+      + '<div class="hi">أهلاً ' + esc(arName(s.big)) + '</div>'
       + '<div class="yr">2026</div>'
       + (s.sub ? '<div class="sm">' + esc(s.sub) + '</div>' : '')
       + '</div></div>';
@@ -526,10 +530,10 @@ function slideHTML(s, idx) {
   }
   const inner = '<div class="cap">' + esc(s.kicker || "") + '</div>'
     + '<div class="num wr-cd" data-to="' + num(s.value) + '">0</div>'
-    + '<div class="big" style="margin-top:12px">' + esc(s.big || "") + '</div>'
+    + '<div class="sup">' + esc(s.big || "") + '</div>'
     + (s.sub ? '<div class="sub">' + esc(s.sub) + '</div>' : '');
   return cream ? '<div class="wr-cream"><div style="width:100%;max-width:520px">' + inner + '</div></div>'
-    : '<div class="wr-slide">' + inner.replace(/class="cap"/, 'class="wr-cap"').replace(/class="num/, 'class="wr-num').replace(/class="big"/, 'class="wr-txt"').replace(/class="sub"/, 'class="wr-sub"') + '</div>';
+    : '<div class="wr-slide">' + inner.replace(/class="cap"/, 'class="wr-cap"').replace(/class="num/, 'class="wr-num').replace(/class="sup"/, 'class="wr-sup"').replace(/class="sub"/, 'class="wr-sub"') + '</div>';
 }
 function countUp(el, to) {
   try {
@@ -570,12 +574,14 @@ function render() {
 }
 window.plhWrNext = function () { if (WR.i < WR.slides.length - 1) { WR.i++; whoosh(); render(); } };
 window.plhWrPrev = function () { if (WR.i > 0) { WR.i--; whoosh(); render(); } };
-window.plhWrClose = function () { const el = document.getElementById("plhWr"); if (el) el.classList.remove("on"); audioStop(); dotsStop(); };
+window.plhWrClose = function () { const el = document.getElementById("plhWr"); if (el) el.classList.remove("on"); audioStop(); dotsStop(); try { document.documentElement.style.overflow = ""; document.body.style.overflow = ""; document.body.style.height = ""; } catch (e) {} };
 
 window.plhWrappedOpen = async function (pid) {
   try {
     const el = shell();
     el.classList.add("on");
+    try { document.documentElement.style.overflow = "hidden"; document.body.style.overflow = "hidden"; document.body.style.height = "100dvh"; } catch (e) {}
+    requestAnimationFrame(function () { try { dotsStart(el.querySelector("#plhWrDots")); } catch (e) {} });
     audioStart();
     const stage = document.getElementById("plhWrStage");
     if (stage) stage.innerHTML = '<div class="wr-slide"><div class="wr-kicker">٢٠٢٦</div><div class="wr-big">بنجهزلك سنتك…</div></div>';

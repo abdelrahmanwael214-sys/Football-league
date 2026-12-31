@@ -5,7 +5,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.25.688">
+    <meta name="plh-build" content="2026.12.25.689">
 <script>
 /* الوضع محفوظ على الجهاز وبيتطبّق قبل أول رسم — مفيش وميض أبيض بعد اختياره */
 (function(){try{var t=localStorage.getItem("plh_theme");if(t!=="dark"&&t!=="light")t="light";document.documentElement.setAttribute("data-theme",t);if(t==="dark")document.documentElement.classList.add("plh-dark");}catch(e){}})();
@@ -4863,8 +4863,8 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
     <script type="module">
         import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js';
         import { getAuth, signInWithCustomToken, signOut } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js';
-        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.688';
-        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.688';
+        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.689';
+        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.689';
         try { window.__PLH_MODULE_OK = true; } catch (e) {}
         /* v478: التعريفات دي بتتقرا من رسم ممكن يحصل أثناء تحميل الموديول نفسه (المراقب بيرسم أول
            قراءة فوراً)، وكانت معرّفة تحت، فكانت بترمي «Cannot access X before initialization»
@@ -5093,7 +5093,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.25.688";
+        const PLH_APP_VERSION = "2026.12.25.689";
 
         /* ===== صور اللاعب والمدرب =====
            الصورة بتتحفظ في مستند اللاعب نفسه (avatar) بحجم صغير جداً، وصورة المدرب
@@ -13676,22 +13676,15 @@ window.renderRRAdmin = renderRRAdmin;
                     const _pr = await plhAdminSetPinCall(pid, _rnd, plhNewAdminRequestId("delpin"));
                     if (!_pr || !_pr.ok) console.warn("delete: pin scramble refused", _pr && (_pr.error || _pr.code));
                 } catch (e) { console.warn("delete: pin scramble failed", e); }
-                /* v688: سطر سجل النشاط بيتكتب قبل الحذف — بعد الحذف الصف مش موجود
-                   وpoints_log فيه foreign key على players، فالإدخال كان بيرجع 409 وبيضيع بصمت. */
-                const _logReason = `أرشفة العضو ${name} بواسطة ${(currentUser && (currentUser.name || currentUser.id)) || "المدير"} — سجله محفوظ`;
-                try {
-                    const _BR = window.PLH_BRIDGE;
-                    if (_BR && typeof _BR.rpc === "function") {
-                        await _BR.rpc("plh_log_activity", { p_player: pid, p_name: name, p_reason: _logReason });
-                    }
-                } catch (e) { console.warn("delete activity log", e); }
                 await window.plhAdminCall({ op: "delete_player", id: pid, name });
             } catch (e) {
                 console.error("delete player", e);
                 try {
                     const _BR2 = window.PLH_BRIDGE;
                     if (_BR2 && typeof _BR2.rpc === "function") {
-                        await _BR2.rpc("plh_log_activity", { p_player: pid, p_name: name, p_reason: `محاولة أرشفة العضو ${name} ما تمّتش — العضو زي ما هو` });
+                        await _BR2.rpc("plh_audit", { p_action: "player_delete_failed", p_target: "players/" + pid,
+                            p_detail: { player: name, error: String((e && (e.message || e)) || "").slice(0, 200) },
+                            p_device: "admin", p_build: "2026.12.25.689", p_screen: "adminSec" });
                     }
                 } catch (_e2) {}
                 return showToast("الحذف ما تمّش — " + (String(e && (e.message || e)) || "جرّب تاني"), true);
@@ -13705,6 +13698,18 @@ window.renderRRAdmin = renderRRAdmin;
                 isArch = d.archived === true || d.status === "archived";
             } catch (e) { console.warn("verify archive", e); }
             if (still) return showToast("الحذف ماوصلش لقاعدة البيانات — العضو لسه زي ما هو. جرّب تاني.", true);
+            /* v689: أثر الحذف بيتكتب في admin_audit — مش في points_log.
+               points_log مربوط بـplayers بـON DELETE CASCADE، فأي سطر هناك بيموت مع اللاعب،
+               وكمان مفيش سطر بdelta 0 يتكتب في سجل نقاط حد. */
+            try {
+                const _BA = window.PLH_BRIDGE;
+                if (_BA && typeof _BA.rpc === "function") {
+                    const _ar = await _BA.rpc("plh_audit", { p_action: "player_delete", p_target: "players/" + pid,
+                        p_detail: { player: name, archived: true, by: (currentUser && (currentUser.name || currentUser.id)) || "admin" },
+                        p_device: "admin", p_build: "2026.12.25.689", p_screen: "adminSec" });
+                    console.log("delete audit", _ar);
+                }
+            } catch (e) { console.warn("delete audit", e); }
             try { await deleteDoc(doc(db, "join_requests", pid)); } catch (_) {}
             for (const c of compsCache) {
                 const parts = plhArr(c.participants);
@@ -20314,6 +20319,15 @@ window.clipsSendPost = async () => {
                     catch (e) { return showToast(String((e && e.message) || e).slice(0, 140), true); }
                     await deleteDoc(doc(db, "clips", clipId));
                     clipCacheDel(clipId);
+                    /* v689: أثر حذف الكليب في admin_audit */
+                    try {
+                        const _BC = window.PLH_BRIDGE;
+                        if (_BC && typeof _BC.rpc === "function") {
+                            await _BC.rpc("plh_audit", { p_action: "clip_delete", p_target: "clips/" + clipId,
+                                p_detail: { player: clip.playerName || "", type: kind, votes: votes.length, media: clip.mediaMode || "" },
+                                p_device: "admin", p_build: "2026.12.25.689", p_screen: "clipsSec" });
+                        }
+                    } catch (e) { console.warn("clip audit", e); }
                     showToast("الكليب وفيديوه اتشالوا 🗑️");
                     clipsRenderAll();
                     clipsRefreshHall();
@@ -34248,7 +34262,7 @@ html[data-theme="dark"] [style*="background: #fcd34d"]{background:#243146!import
 <script type="module">
 /* v590: «بلّغ عن مشكلة» — اللاعب يبعت نص أو صورة، والتقرير بيتحفظ في قاعدة البيانات
    للإدارة بس. مفيش أي قايمة بلاغات في التطبيق، ومفيش أي مسار بيقرا الجدول من الواجهة. */
-import * as SHIM from './plh-shim.js?v=2026.12.25.688';
+import * as SHIM from './plh-shim.js?v=2026.12.25.689';
 /* v625: إعلان الدور بيتنادى مرة واحدة بعد ما القرعة تخلص — مش مع كل ماتش،
    عشان اللاعب اللي عنده مواجهة ياخد إشعاره الشخصي بس. */
 window.plhDrawAnnounce = async function (compId, roundName) {
@@ -34691,7 +34705,7 @@ window.plhDrawAnnounce = async function (compId, roundName) {
 /* v597: هدية من الإدارة — بوب أب في نص الشاشة مرة واحدة بس لكل لاعب لكل هدية.
    الإقرار بيتسجل على السيرفر (player_gift_acks) مش على الجهاز، فالتحديث أو
    فتح التطبيق من موبايل تاني مش بيرجّعها. اللاعب اللي مش ليه هدية مش بيشوف حاجة. */
-import * as SHIM from './plh-shim.js?v=2026.12.25.688';
+import * as SHIM from './plh-shim.js?v=2026.12.25.689';
 (function () {
   var shown = false;
   function toast(m, err) {
@@ -34798,6 +34812,6 @@ import * as SHIM from './plh-shim.js?v=2026.12.25.688';
 }
 </style>
 
-<script type="module" src="./wrapped.js?v=2026.12.25.688"></script>
+<script type="module" src="./wrapped.js?v=2026.12.25.689"></script>
 </body>
 </html>

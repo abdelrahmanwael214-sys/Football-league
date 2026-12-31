@@ -493,8 +493,8 @@ async function buildLeague() {
 
   const topScorerK = Object.keys(sc).sort((a, b) => sc[b] - sc[a])[0];
   if (topScorerK) txt("الهداف", iso(disp(topScorerK)), sc[topScorerK] + " جون في الدوري");
-  if (bigWin) txt("أكبر فوز", bigWin.hg + " - " + bigWin.ag, vs(bigWin.home, bigWin.away));
-  if (topMatch) txt("أكتر ماتش أهداف", (topMatch.hg + topMatch.ag) + " جون", vs(topMatch.home, topMatch.away) + " • " + topMatch.hg + "-" + topMatch.ag);
+  if (bigWin) txt("أكبر فوز", iso(bigWin.hg + " - " + bigWin.ag), vs(bigWin.home, bigWin.away));
+  if (topMatch) txt("أكتر ماتش أهداف", (topMatch.hg + topMatch.ag) + " جون", vs(topMatch.home, topMatch.away) + " • " + iso(topMatch.hg + "-" + topMatch.ag));
 
   /* ---------- السوق ---------- */
   const priceOf = {};

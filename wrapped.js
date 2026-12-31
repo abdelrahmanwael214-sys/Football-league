@@ -566,9 +566,10 @@ async function buildLeague() {
 
   /* ---------- الترتيب الكامل ---------- */
   const ranked = players.slice().sort((a, b) => (num(b.points) - num(a.points)) || (num(b.trophies) - num(a.trophies)));
-  for (let i = 0; i < ranked.length; i += 4) {
-    const chunk = ranked.slice(i, i + 4).map((p, j) => ["#" + (i + j + 1) + " " + iso(p.name), fmt(p.points) + " نقطة"]);
-    rows("الترتيب", "", chunk);
+  for (let i = 0; i < ranked.length; i += 6) {
+    const end = Math.min(i + 6, ranked.length);
+    const chunk = ranked.slice(i, end).map((p, j) => ["#" + (i + j + 1) + " " + iso(p.name), fmt(p.points) + " نقطة"]);
+    rows("الترتيب بالنقاط " + (i + 1) + "–" + end, "", chunk);
   }
   if (ranked[0]) txt("متصدر الدوري", iso(ranked[0].name), fmt(ranked[0].points) + " نقطة");
 
@@ -747,7 +748,7 @@ window.plhWrNext = function () { if (WR.i < WR.slides.length - 1) { WR.i++; whoo
 window.plhWrPrev = function () { if (WR.i > 0) { WR.i--; whoosh(); render(); } };
 window.plhWrClose = function () { const el = document.getElementById("plhWr"); if (el) el.classList.remove("on"); audioStop(); dotsStop(); try { document.documentElement.style.overflow = ""; document.body.style.overflow = ""; document.body.style.height = ""; } catch (e) {} };
 
-window.plhWrappedOpen = async function (pid) {
+window.plhWrappedOpen = async function (pid, mode) {
   try {
     const el = shell();
     el.classList.add("on");
@@ -764,16 +765,21 @@ window.plhWrappedOpen = async function (pid) {
       if (AUD.on) audioStart(); else audioStop();
     };
     if (stage) stage.innerHTML = '<div class="wr-slide"><div class="wr-kicker">٢٠٢٦</div><div class="wr-big">بنجهزلك سنتك…</div></div>';
+    const me = pid || meId() || "";
     let slides = null;
     for (let a = 0; a < 3 && !slides; a++) {
-      try { slides = pid ? await buildPlayer(pid) : await buildLeague(); }
+      try {
+        if (mode === "league") slides = await buildLeague();
+        else if (me) { const mine = await buildPlayer(me); const lg = await buildLeague(); slides = mine.concat(lg); }
+        else slides = await buildLeague();
+      }
       catch (e) { console.warn("wrapped load try " + (a + 1), e && e.message); if (a < 2) await new Promise(r => setTimeout(r, 900)); }
     }
     if (!slides || !slides.length) {
       try { for (const k in RCACHE) delete RCACHE[k]; } catch (e) {}
       if (stage) {
         stage.innerHTML = '<div class="wr-slide"><div class="wr-kicker">٢٠٢٦</div><div class="wr-big">مش قادر أحمّل البيانات</div><div class="wr-sub">اضغط في أي مكان وتاني مرة</div></div>';
-        stage.onclick = function () { window.plhWrappedOpen(pid || null); };
+        stage.onclick = function () { window.plhWrappedOpen(pid || null, mode); };
       }
       return;
     }
@@ -853,6 +859,7 @@ async function readOpens(id) {
 }
 
 function meId() {
+  try { const a = JSON.parse(localStorage.getItem("pro_league_hub_auth") || "{}"); if (a && a.id) return String(a.id); } catch (e) {}
   try { if (window.currentUser && window.currentUser.id) return String(window.currentUser.id); } catch (e) {}
   try { if (window.__plhAuth && window.__plhAuth.currentUser && window.__plhAuth.currentUser.uid) return String(window.__plhAuth.currentUser.uid); } catch (e) {}
   return "";
@@ -867,6 +874,14 @@ function mountButtons() {
       b.textContent = "✨ سنتك في ٢٠٢٦ — افتح الستوري";
       b.onclick = function () { window.plhWrappedOpen(null); };
       home.insertBefore(b, home.firstChild);
+      if (!document.getElementById("plhWrBtnLeague")) {
+        const bl = document.createElement("button");
+        bl.id = "plhWrBtnLeague"; bl.type = "button";
+        bl.style.cssText = "width:100%;margin:0 0 12px;padding:13px 16px;border:1.5px solid #ffffff2e;border-radius:16px;background:transparent;color:#e5e7eb;font-family:inherit;font-weight:800;font-size:14.5px;cursor:pointer;text-align:center";
+        bl.textContent = "🏆 ستوري الدوري كله لوحده";
+        bl.onclick = function () { window.plhWrappedOpen(null, "league"); };
+        b.insertAdjacentElement("afterend", bl);
+      }
     }
     const prof = document.getElementById("profileSec");
     if (prof && !document.getElementById("plhWrBtnProf")) {

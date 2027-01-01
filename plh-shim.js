@@ -407,6 +407,74 @@ function sinkRead(name, id) {
 
 const wrap = (name, d) => ({ id: d.id, data: () => d.data, exists: () => true, ref: { id: d.id, path: name + '/' + d.id } });
 
+
+// ---------------------------------------------------------------------------
+// v719: incremental reads for the three tables that cost the most egress.
+// First load is a full fetch (exactly today's behaviour). After that a cheap
+// id+updated_at list says what moved, and only those rows are fetched.
+// Anything unexpected — no cache, a rejected token, a big share of rows moving,
+// a storage failure — falls back to the full fetch.
+// ---------------------------------------------------------------------------
+const SYNC_TABLES = {
+  posts_light:   { tokTable: 'posts',        tokCols: 'id,updated_at' },
+  players_light: { tokTable: 'players',      tokCols: 'id,updated_at' },
+  comp_matches:  { tokTable: 'comp_matches', tokCols: 'id,updated_at' },
+};
+const SYNC_VER = 'v2';
+const SYNC_RECONCILE_MS = 10 * 60 * 1000;   // reconcile the id list this often so a delete cannot hide
+const syncKey = (t) => 'plh_sync_' + SYNC_VER + '_' + t;
+function syncRead(t) {
+  try {
+    const raw = localStorage.getItem(syncKey(t));
+    if (!raw) return null;
+    const o = JSON.parse(raw);
+    if (!o || o.v !== SYNC_VER || !Array.isArray(o.rows) || !Array.isArray(o.tok)) return null;
+    return o;
+  } catch (e) { return null; }
+}
+function syncWrite(t, tok, rows, mx) {
+  try { localStorage.setItem(syncKey(t), JSON.stringify({ v: SYNC_VER, at: Date.now(), mx: String(mx || ''), tok, rows })); return true; }
+  catch (e) { CFG.log('sync: cache full, staying on full fetches'); return false; }
+}
+async function syncProbe(s) {
+  const r = await http('GET', '/rest/v1/' + s.tokTable + '?select=updated_at&order=updated_at.desc.nullslast&limit=1');
+  if (!Array.isArray(r)) return null;
+  return r.length ? String(r[0].updated_at || '') : '';
+}
+async function syncIncremental(readTable) {
+  const s = SYNC_TABLES[readTable];
+  const cache = syncRead(readTable);
+  if (!cache) return null;                                   // first load on this device: full fetch
+  const mx = await syncProbe(s);
+  if (mx === null) return null;                              // probe failed: full fetch
+  const fresh = (Date.now() - Number(cache.at || 0)) < SYNC_RECONCILE_MS;
+  if (fresh && String(cache.mx || '') === mx) return { rows: cache.rows };   // nothing moved
+  const tok = await http('GET', '/rest/v1/' + s.tokTable + '?select=' + s.tokCols);
+  if (!Array.isArray(tok)) return null;
+  const prev = new Map(cache.tok.map((r) => [String(r.id), String(r.updated_at || '')]));
+  const now = new Map(tok.map((r) => [String(r.id), String(r.updated_at || '')]));
+  const added = [], changed = [];
+  for (const [id, t] of now) { if (!prev.has(id)) added.push(id); else if (prev.get(id) !== t) changed.push(id); }
+  const removed = new Set();
+  for (const id of prev.keys()) if (!now.has(id)) removed.add(id);
+  if (!added.length && !changed.length && !removed.size) { syncWrite(readTable, tok, cache.rows, mx); return { rows: cache.rows }; }
+  const need = added.concat(changed);
+  if (need.length > 40 || need.length > Math.ceil(now.size * 0.4)) return null;   // too much moved: full fetch
+  let fresh_rows = [];
+  if (need.length) {
+    const q = need.map((x) => '"' + String(x).replace(/"/g, '') + '"').join(',');
+    fresh_rows = await http('GET', '/rest/v1/' + readTable + '?select=*&id=in.(' + q + ')');
+    if (!Array.isArray(fresh_rows)) return null;
+  }
+  const byId = new Map();
+  for (const r of cache.rows) byId.set(String(r.id), r);
+  for (const id of removed) byId.delete(String(id));
+  for (const r of fresh_rows) byId.set(String(r.id), r);
+  const rows = Array.from(byId.values());
+  syncWrite(readTable, tok, rows, mx);
+  return { rows, tok };
+}
+
 export async function getDocs(ref) {
   const name = ref.__col;
   if (CFG.fsOnly.includes(name) && CFG.fs) return CFG.fs.getDocs(CFG.fs.collection(CFG.fs.getFirestore(), name));   /* v388: مرجع الشيم مايتسلمش للـ SDK */
@@ -420,7 +488,21 @@ export async function getDocs(ref) {
   for (const p of parts) path += '&' + p;
   if (order.length) path += '&order=' + order.join(',');
   if (lim) path += '&limit=' + lim;
+  const _plain = !parts.length && !order.length && !lim && !!SYNC_TABLES[readTable];
+  if (_plain) {
+    try {
+      const inc = await syncIncremental(readTable);
+      if (inc) return snapOf(inc.rows.map((r) => wrap(name, rowToDoc(name, spec, r))));
+    } catch (e) { CFG.log('sync: full fetch — ' + ((e && e.message) || e)); }
+  }
   const rows = await http('GET', path);
+  if (_plain && Array.isArray(rows)) {
+    try {
+      const t = await http('GET', '/rest/v1/' + SYNC_TABLES[readTable].tokTable + '?select=' + SYNC_TABLES[readTable].tokCols);
+      const mx = await syncProbe(SYNC_TABLES[readTable]);
+      if (Array.isArray(t) && mx !== null) syncWrite(readTable, t, rows, mx);
+    } catch (e) {}
+  }
   return snapOf((rows || []).map((r) => wrap(name, rowToDoc(name, spec, r))));
 }
 

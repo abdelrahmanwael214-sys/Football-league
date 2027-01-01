@@ -5,7 +5,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.25.722">
+    <meta name="plh-build" content="2026.12.25.723">
 <script>
 /* الوضع محفوظ على الجهاز وبيتطبّق قبل أول رسم — مفيش وميض أبيض بعد اختياره */
 (function(){try{var t=localStorage.getItem("plh_theme");if(t!=="dark"&&t!=="light")t="light";document.documentElement.setAttribute("data-theme",t);if(t==="dark")document.documentElement.classList.add("plh-dark");}catch(e){}})();
@@ -4863,8 +4863,8 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
     <script type="module">
         import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js';
         import { getAuth, signInWithCustomToken, signOut } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js';
-        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.722';
-        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.722';
+        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.723';
+        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.723';
         try { window.__PLH_MODULE_OK = true; } catch (e) {}
         /* v478: التعريفات دي بتتقرا من رسم ممكن يحصل أثناء تحميل الموديول نفسه (المراقب بيرسم أول
            قراءة فوراً)، وكانت معرّفة تحت، فكانت بترمي «Cannot access X before initialization»
@@ -5103,7 +5103,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.25.722";
+        const PLH_APP_VERSION = "2026.12.25.723";
 
         /* ===== صور اللاعب والمدرب =====
            الصورة بتتحفظ في مستند اللاعب نفسه (avatar) بحجم صغير جداً، وصورة المدرب
@@ -5249,8 +5249,8 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
             if (!isAdminUser()) return;
             if (!await plhAsk("ترجّع لوجو التطبيق الأصلي لكل اللاعبين؟")) return;
             try {
-                await setDoc(doc(db, "app_settings", "brand_logo"), { data: "", at: Date.now() }, { merge: true });
-                try { await setDoc(doc(db, "app_settings", "launcher_icon"), { data: "", at: Date.now() }, { merge: true }); } catch (e2) {}
+                await PLH_D.rpc("plh_settings_set", { p_key: "brand_logo", p_patch: { data: "", at: Date.now() } });
+                try { await PLH_D.rpc("plh_settings_set", { p_key: "launcher_icon", p_patch: { data: "", at: Date.now() } }); } catch (e2) {}
                 window.PLH_BRAND_LOGO = "";
                 plhBrandLogoApply();
                 showToast("رجعت اللوجو الأصلي");
@@ -5260,7 +5260,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
             if (!isAdminUser()) return;
             if (!await plhAsk("ترجّع صورة المدرب الأصلية لكل اللاعبين؟")) return;
             try {
-                await setDoc(doc(db, "app_settings", "coach_photo"), { data: "", at: Date.now() }, { merge: true });
+                await PLH_D.rpc("plh_settings_set", { p_key: "coach_photo", p_patch: { data: "", at: Date.now() } });
                 window.PLH_COACH_PHOTO = "";
                 plhCoachPhotoApply();
                 showToast("رجعت صورة المدرب الأصلية");
@@ -5302,7 +5302,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
                     if (!f || !isAdminUser()) return;
                     try {
                         const dataUrl = await plhPhotoDataUrl(f);
-                        await setDoc(doc(db, "app_settings", "coach_photo"), { data: dataUrl, at: Date.now() }, { merge: true });
+                        await PLH_D.rpc("plh_settings_set", { p_key: "coach_photo", p_patch: { data: dataUrl, at: Date.now() } });
                         window.PLH_COACH_PHOTO = dataUrl;
                         plhCoachPhotoApply();
                         showToast("صورة المدرب اتغيّرت لكل اللاعبين ✅");
@@ -5343,7 +5343,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
                             showToast("الصورة ما اتقريتش — جرّب صورة تانية.", true);
                             return;
                         }
-                        await setDoc(doc(db, "app_settings", "brand_logo"), { data: dataUrl, at: Date.now() }, { merge: true });
+                        await PLH_D.rpc("plh_settings_set", { p_key: "brand_logo", p_patch: { data: dataUrl, at: Date.now() } });
                         let saved = "";
                         try { const back = await getDoc(doc(db, "app_settings", "brand_logo")); saved = String((back && back.data() && back.data().data) || ""); } catch (e3) {}
                         if (saved.length < 200) {
@@ -5351,7 +5351,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
                             return;
                         }
                         /* نفس الصورة بتتحفظ كمان كمصدر لأيقونة التطبيق في البيلد الجاي */
-                        try { await setDoc(doc(db, "app_settings", "launcher_icon"), { data: dataUrl, at: Date.now() }, { merge: true }); } catch (e2) {}
+                        try { await PLH_D.rpc("plh_settings_set", { p_key: "launcher_icon", p_patch: { data: dataUrl, at: Date.now() } }); } catch (e2) {}
                         window.PLH_BRAND_LOGO = saved;
                         plhBrandLogoApply();
                         showToast("اللوجو اتغيّر لكل اللاعبين ✅ — أيقونة الشاشة الرئيسية بتتغيّر مع تحديث التطبيق");
@@ -10579,7 +10579,7 @@ window.renderRRAdmin = renderRRAdmin;
             const pfEl = document.getElementById("plhLeaguePlatform");
             const pf = pfEl && String(pfEl.value || "").trim().toLowerCase() === "kick" ? "kick" : "twitch";
             try {
-                await setDoc(doc(db, "app_settings", "live"), { channel: ch, platform: pf, updatedAt: Date.now() }, { merge: true });
+                await PLH_D.rpc("plh_settings_set", { p_key: "live", p_patch: { channel: ch, platform: pf, updatedAt: Date.now() } });
                 LV_LEAGUE_CH = ch; LV_LEAGUE_PLATFORM = pf;
                 showToast(ch ? "قناة البث اتحفظت: " + ch + " على " + (LV_PLATFORM_LABEL[pf] || pf) : "قناة البث اتشالت");
                 renderMatches();
@@ -12570,8 +12570,7 @@ window.renderRRAdmin = renderRRAdmin;
         }
         async function plhSaveAwardsCfg(patch) {
             try {
-                await setDoc(doc(db, "app_settings", "leaders_awards"),
-                    Object.assign({ anchor: "2026-12-27", cycleDays: 7, points: [10, 8, 6, 4] }, patch || {}), { merge: true });
+                await PLH_D.rpc("plh_settings_set", { p_key: "leaders_awards", p_patch: Object.assign({ anchor: "2026-12-27", cycleDays: 7, points: [10, 8, 6, 4] }, patch || {}) });
                 return true;
             } catch (e) { console.warn("awards cfg save", e); return false; }
         }
@@ -13802,7 +13801,7 @@ window.renderRRAdmin = renderRRAdmin;
                     if (_BR2 && typeof _BR2.rpc === "function") {
                         await _BR2.rpc("plh_audit", { p_action: "player_delete_failed", p_target: "players/" + pid,
                             p_detail: { player: name, error: String((e && (e.message || e)) || "").slice(0, 200) },
-                            p_device: "admin", p_build: "2026.12.25.722", p_screen: "adminSec" });
+                            p_device: "admin", p_build: "2026.12.25.723", p_screen: "adminSec" });
                     }
                 } catch (_e2) {}
                 return showToast("الحذف ما تمّش — " + (String(e && (e.message || e)) || "جرّب تاني"), true);
@@ -13830,7 +13829,7 @@ window.renderRRAdmin = renderRRAdmin;
                 if (_BA && typeof _BA.rpc === "function") {
                     const _ar = await _BA.rpc("plh_audit", { p_action: "player_delete", p_target: "players/" + pid,
                         p_detail: { player: name, archived: true, by: (currentUser && (currentUser.name || currentUser.id)) || "admin" },
-                        p_device: "admin", p_build: "2026.12.25.722", p_screen: "adminSec" });
+                        p_device: "admin", p_build: "2026.12.25.723", p_screen: "adminSec" });
                     console.log("delete audit", _ar);
                 }
             } catch (e) { console.warn("delete audit", e); }
@@ -15425,13 +15424,13 @@ window.renderRRAdmin = renderRRAdmin;
         $("saveBountyBtn").onclick = async () => {
             if (!isAdminUser()) return;
             const streakTarget = Math.max(2, parseInt($("bountyStreakIn").value, 10) || 3), reward = Math.max(1, parseInt($("bountyRewardIn").value, 10) || 3);
-            await setDoc(doc(db, "app_settings", "bounty"), { streakTarget, reward });
+            await PLH_D.rpc("plh_settings_set", { p_key: "bounty", p_patch: { streakTarget, reward } , p_replace: true });
             showToast(`تم حفظ المطلوب للعدالة: بعد ${streakTarget} فوز متتالي = +${reward} نقاط 🎯`);
         };
 
         $("adminCommentsLockBtn").onclick = async () => {
             if (!isAdminUser()) return;
-            await setDoc(doc(db, "app_settings", "chat"), { ...chatSettings, commentsLocked: !chatSettings.commentsLocked }, { merge: true });
+            await PLH_D.rpc("plh_settings_set", { p_key: "chat", p_patch: { ...chatSettings, commentsLocked: !chatSettings.commentsLocked } });
             showToast(!chatSettings.commentsLocked ? "تم قفل تعليقات الماتشات 🔒" : "تم فتح تعليقات الماتشات 🔓");
         };
 
@@ -16096,16 +16095,16 @@ window.renderRRAdmin = renderRRAdmin;
         $("saveBonusSettingsBtn").onclick = async () => {
             if (!isAdminUser()) return;
             const winTarget = Math.max(1, parseInt($("bonusWinTarget").value, 10) || 3), winReward = Math.max(0, parseInt($("bonusWinReward").value, 10) || 0);
-            await setDoc(doc(db, "app_settings", "bonuses"), { winTarget, winReward });
+            await PLH_D.rpc("plh_settings_set", { p_key: "bonuses", p_patch: { winTarget, winReward } , p_replace: true });
             showToast(`تم حفظ المكافأة: كل ${winTarget} فوز = +${winReward} نقطة!`);
         };
 
         $("saveCardPricesBtn").onclick = async () => {
             if (!isAdminUser()) return;
-            await setDoc(doc(db, "app_settings", "card_prices"), {
+            await PLH_D.rpc("plh_settings_set", { p_key: "card_prices", p_patch: {
                 swap: Math.max(0, parseInt($("priceSwap").value, 10) || 0), title: Math.max(0, parseInt($("priceTitle").value, 10) || 0),
                 frame: Math.max(0, parseInt($("priceFrame").value, 10) || 0), cert: Math.max(0, parseInt($("priceCert").value, 10) || 0)
-            });
+            } , p_replace: true });
             showToast("تم حفظ أسعار الكروت!");
         };
 
@@ -16597,11 +16596,11 @@ window.renderRRAdmin = renderRRAdmin;
             trhCfgPushTimer = setTimeout(() => {
                 trhCfgPushTimer = null;
                 try {
-                    fsSetDoc(doc(db, "app_settings", "trophy_config"), {
+                    PLH_D.rpc("plh_settings_set", { p_key: "trophy_config", p_patch: {
                         v: TRH_CFG_VERSION, thresholds: trhCfg.thresholds,
                         compAwards: trhCfg.compAwards, overrides: trhCfg.overrides,
                         updatedAt: serverTimestamp()
-                    }, { merge: true }).catch(e => { console.warn("trophy config save", e); showToast("إعدادات الكؤوس ما اتحفظتش، جرّب تاني", true); });
+                    } }).catch(e => { console.warn("trophy config save", e); showToast("إعدادات الكؤوس ما اتحفظتش، جرّب تاني", true); });
                 } catch (e) { console.warn("trophy config save", e); showToast("إعدادات الكؤوس ما اتحفظتش، جرّب تاني", true); }
             }, 500);
         }
@@ -17612,7 +17611,7 @@ window.renderRRAdmin = renderRRAdmin;
             if (!await plhAsk("حذف نوع الكأس ده من كل القاعات؟ (المنح اليدوي المسجل هيتشال)")) return;
             const list = trhCustomAwards.filter(a => a.id !== awardId);
             try {
-                await setDoc(doc(db, "app_settings", "trophy_awards"), { list }, { merge: true });
+                await PLH_D.rpc("plh_settings_set", { p_key: "trophy_awards", p_patch: { list } });
                 showToast("تم حذف نوع الكأس.");
             } catch (e) {
                 console.error(e);
@@ -17775,7 +17774,7 @@ window.renderRRAdmin = renderRRAdmin;
                 if (mode === "comp" && !award.compId) return showToast("اختر البطولة المرتبطة بالكأس!", true);
                 const list = trhCustomAwards.concat([award]);
                 try {
-                    await setDoc(doc(db, "app_settings", "trophy_awards"), { list }, { merge: true });
+                    await PLH_D.rpc("plh_settings_set", { p_key: "trophy_awards", p_patch: { list } });
                     $("trhNewAwardName").value = "";
                     showToast(`تمت إضافة كأس "${label}" لكل القاعات 🏆`);
                 } catch (e) {
@@ -17794,7 +17793,7 @@ window.renderRRAdmin = renderRRAdmin;
                 return a;
             });
             if (awardId && !list.some(a => a.id === awardId)) return;
-            try { await setDoc(doc(db, "app_settings", "trophy_awards"), { list }, { merge: true }); }
+            try { await PLH_D.rpc("plh_settings_set", { p_key: "trophy_awards", p_patch: { list } }); }
             catch (e) { console.warn("trophy awards save", e); showToast("الكأس ما اتربطش بالبطولة، جرّب تاني", true); }
         }
 
@@ -20541,7 +20540,7 @@ window.clipsSendPost = async () => {
                         if (_BC && typeof _BC.rpc === "function") {
                             await _BC.rpc("plh_audit", { p_action: "clip_delete", p_target: "clips/" + clipId,
                                 p_detail: { player: clip.playerName || "", type: kind, votes: votes.length, media: clip.mediaMode || "" },
-                                p_device: "admin", p_build: "2026.12.25.722", p_screen: "clipsSec" });
+                                p_device: "admin", p_build: "2026.12.25.723", p_screen: "clipsSec" });
                         }
                     } catch (e) { console.warn("clip audit", e); }
                     showToast("الكليب وفيديوه اتشالوا 🗑️");
@@ -21798,7 +21797,7 @@ window.plhGateSaveSettings = async () => {
     const pts = Math.max(1, parseInt((document.getElementById("gatePenaltyPts") || {}).value, 10) || 2);
     const hrs = Math.max(1, parseInt((document.getElementById("gateDeadlineHrs") || {}).value, 10) || 51);
     try {
-        await setDoc(doc(db, "app_settings", PLH_GATE_SETTINGS_DOC), { penaltyPoints: pts, deadlineHours: hrs, updatedAt: serverTimestamp() }, { merge: true });
+        await PLH_D.rpc("plh_settings_set", { p_key: PLH_GATE_SETTINGS_DOC, p_patch: { penaltyPoints: pts, deadlineHours: hrs, updatedAt: serverTimestamp() } });
         plhGateSettings = { penaltyPoints: pts, deadlineHours: hrs };
         plhGateSettingsLoaded = true;
         showToast("اتحفظت إعدادات بوابة التصويت");
@@ -25546,7 +25545,7 @@ async function mkRecalcFromResults(opts) {
     }
     S.recalcDone = true;
     try { localStorage.setItem(KEY, String(Date.now())); } catch (e) {}
-    try { await setDoc(doc(db, "app_settings", "market_recalc"), { at: Date.now(), players: done, matches: matches.length, cap: MK.MATCH_DAY_CAP }, { merge: true }); } catch (e) {}
+    try { await PLH_D.rpc("plh_settings_set", { p_key: "market_recalc", p_patch: { at: Date.now(), players: done, matches: matches.length, cap: MK.MATCH_DAY_CAP } }); } catch (e) {}
     return { skipped: false, players: done, matches: matches.length };
 }
 
@@ -31819,7 +31818,7 @@ Object.assign(window, {
       return out;
     });
     try {
-      await setDoc(doc(db, "app_settings", "coach"), { plans, plansAtMs: Date.now(), plansBy: (B.user && B.user.id) || "" }, { merge: true });
+      await PLH_D.rpc("plh_settings_set", { p_key: "coach", p_patch: { plans, plansAtMs: Date.now(), plansBy: (B.user && B.user.id) || "" } });
       C.settings = Object.assign({}, C.settings || {}, { plans });
       B.showToast("حدود الخطط اتحفظت ✅");
       coachAdminRender();
@@ -32003,7 +32002,7 @@ Object.assign(window, {
     const dy = Number((document.getElementById("coAdmDays") || {}).value || 0) || 5;
     const vc = Math.max(0, Math.min(20, Number((document.getElementById("coAdmVoice") || {}).value || 0) || 0));
     try {
-      await setDoc(doc(db, "app_settings", "coach"), { dailyMin: Math.max(1, Math.min(60, mn)), days: Math.max(1, Math.min(60, dy)), voiceLimit: vc, savedAtMs: Date.now(), savedBy: (B.user && B.user.id) || "" }, { merge: true });
+      await PLH_D.rpc("plh_settings_set", { p_key: "coach", p_patch: { dailyMin: Math.max(1, Math.min(60, mn)), days: Math.max(1, Math.min(60, dy)), voiceLimit: vc, savedAtMs: Date.now(), savedBy: (B.user && B.user.id) || "" } });
       await loadCoachSettings();
       B.showToast("الإعدادات اتحفظت ✅");
       coachAdminRender();
@@ -34570,7 +34569,7 @@ html[data-theme="dark"] [style*="background: #fcd34d"]{background:#243146!import
 <script type="module">
 /* v590: «بلّغ عن مشكلة» — اللاعب يبعت نص أو صورة، والتقرير بيتحفظ في قاعدة البيانات
    للإدارة بس. مفيش أي قايمة بلاغات في التطبيق، ومفيش أي مسار بيقرا الجدول من الواجهة. */
-import * as SHIM from './plh-shim.js?v=2026.12.25.722';
+import * as SHIM from './plh-shim.js?v=2026.12.25.723';
 /* v625: إعلان الدور بيتنادى مرة واحدة بعد ما القرعة تخلص — مش مع كل ماتش،
    عشان اللاعب اللي عنده مواجهة ياخد إشعاره الشخصي بس. */
 window.plhDrawAnnounce = async function (compId, roundName) {
@@ -35028,7 +35027,7 @@ window.plhDrawAnnounce = async function (compId, roundName) {
 /* v597: هدية من الإدارة — بوب أب في نص الشاشة مرة واحدة بس لكل لاعب لكل هدية.
    الإقرار بيتسجل على السيرفر (player_gift_acks) مش على الجهاز، فالتحديث أو
    فتح التطبيق من موبايل تاني مش بيرجّعها. اللاعب اللي مش ليه هدية مش بيشوف حاجة. */
-import * as SHIM from './plh-shim.js?v=2026.12.25.722';
+import * as SHIM from './plh-shim.js?v=2026.12.25.723';
 (function () {
   var shown = false;
   function toast(m, err) {
@@ -35135,7 +35134,7 @@ import * as SHIM from './plh-shim.js?v=2026.12.25.722';
 }
 </style>
 
-<script type="module" src="./wrapped.js?v=2026.12.25.722"></script>
+<script type="module" src="./wrapped.js?v=2026.12.25.723"></script>
 <script>
 /* v708: الاتجاه — بورتريه بس عند الفتح، واللف لاندسكيب بالزرار.
    لو المتصفح رفض القفل (مش مسموح غير في فول سكرين / التطبيق مش متثبّت) بنعمل ولا حاجة

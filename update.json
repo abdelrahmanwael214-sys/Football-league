@@ -1,8 +1,8 @@
 {
-  "versionCode": 43,
-  "versionName": "2.41",
+  "versionCode": 44,
+  "versionName": "2.42",
   "apkUrl": "https://abdelrahmanwael214-sys.github.io/Football-league/ProLeagueHub.apk",
-  "sha256": "8d9f8ee2003897680da3a5886b9aec1d45e536e1b00a20f5ae6c27285c51f4d1",
+  "sha256": "3cb40e5b32e421ab9aed0af93b16f493a594925ef77c7b01dcdf574578bbc755",
   "size": 4766240,
-  "note": "نسخة 2.41: الإشعار بقى ييجي مرة واحدة بدل مرتين، والتطبيق بيلف معاك بالعرض."
+  "note": "نسخة 2.42: التطبيق بقى ثابت بالطول."
 }

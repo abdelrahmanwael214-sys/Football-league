@@ -5,7 +5,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.25.725">
+    <meta name="plh-build" content="2026.12.25.726">
 <script>
 /* الوضع محفوظ على الجهاز وبيتطبّق قبل أول رسم — مفيش وميض أبيض بعد اختياره */
 (function(){try{var t=localStorage.getItem("plh_theme");if(t!=="dark"&&t!=="light")t="light";document.documentElement.setAttribute("data-theme",t);if(t==="dark")document.documentElement.classList.add("plh-dark");}catch(e){}})();
@@ -4863,8 +4863,8 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
     <script type="module">
         import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js';
         import { getAuth, signInWithCustomToken, signOut } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js';
-        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.725';
-        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.725';
+        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.726';
+        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.726';
         try { window.__PLH_MODULE_OK = true; } catch (e) {}
         /* v478: التعريفات دي بتتقرا من رسم ممكن يحصل أثناء تحميل الموديول نفسه (المراقب بيرسم أول
            قراءة فوراً)، وكانت معرّفة تحت، فكانت بترمي «Cannot access X before initialization»
@@ -5105,7 +5105,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.25.725";
+        const PLH_APP_VERSION = "2026.12.25.726";
 
         /* ===== صور اللاعب والمدرب =====
            الصورة بتتحفظ في مستند اللاعب نفسه (avatar) بحجم صغير جداً، وصورة المدرب
@@ -13803,7 +13803,7 @@ window.renderRRAdmin = renderRRAdmin;
                     if (_BR2 && typeof _BR2.rpc === "function") {
                         await _BR2.rpc("plh_audit", { p_action: "player_delete_failed", p_target: "players/" + pid,
                             p_detail: { player: name, error: String((e && (e.message || e)) || "").slice(0, 200) },
-                            p_device: "admin", p_build: "2026.12.25.725", p_screen: "adminSec" });
+                            p_device: "admin", p_build: "2026.12.25.726", p_screen: "adminSec" });
                     }
                 } catch (_e2) {}
                 return showToast("الحذف ما تمّش — " + (String(e && (e.message || e)) || "جرّب تاني"), true);
@@ -13831,7 +13831,7 @@ window.renderRRAdmin = renderRRAdmin;
                 if (_BA && typeof _BA.rpc === "function") {
                     const _ar = await _BA.rpc("plh_audit", { p_action: "player_delete", p_target: "players/" + pid,
                         p_detail: { player: name, archived: true, by: (currentUser && (currentUser.name || currentUser.id)) || "admin" },
-                        p_device: "admin", p_build: "2026.12.25.725", p_screen: "adminSec" });
+                        p_device: "admin", p_build: "2026.12.25.726", p_screen: "adminSec" });
                     console.log("delete audit", _ar);
                 }
             } catch (e) { console.warn("delete audit", e); }
@@ -20549,7 +20549,7 @@ window.clipsSendPost = async () => {
                         if (_BC && typeof _BC.rpc === "function") {
                             await _BC.rpc("plh_audit", { p_action: "clip_delete", p_target: "clips/" + clipId,
                                 p_detail: { player: clip.playerName || "", type: kind, votes: votes.length, media: clip.mediaMode || "" },
-                                p_device: "admin", p_build: "2026.12.25.725", p_screen: "clipsSec" });
+                                p_device: "admin", p_build: "2026.12.25.726", p_screen: "clipsSec" });
                         }
                     } catch (e) { console.warn("clip audit", e); }
                     showToast("الكليب وفيديوه اتشالوا 🗑️");
@@ -34578,7 +34578,7 @@ html[data-theme="dark"] [style*="background: #fcd34d"]{background:#243146!import
 <script type="module">
 /* v590: «بلّغ عن مشكلة» — اللاعب يبعت نص أو صورة، والتقرير بيتحفظ في قاعدة البيانات
    للإدارة بس. مفيش أي قايمة بلاغات في التطبيق، ومفيش أي مسار بيقرا الجدول من الواجهة. */
-import * as SHIM from './plh-shim.js?v=2026.12.25.725';
+import * as SHIM from './plh-shim.js?v=2026.12.25.726';
 /* v625: إعلان الدور بيتنادى مرة واحدة بعد ما القرعة تخلص — مش مع كل ماتش،
    عشان اللاعب اللي عنده مواجهة ياخد إشعاره الشخصي بس. */
 window.plhDrawAnnounce = async function (compId, roundName) {
@@ -35036,7 +35036,7 @@ window.plhDrawAnnounce = async function (compId, roundName) {
 /* v597: هدية من الإدارة — بوب أب في نص الشاشة مرة واحدة بس لكل لاعب لكل هدية.
    الإقرار بيتسجل على السيرفر (player_gift_acks) مش على الجهاز، فالتحديث أو
    فتح التطبيق من موبايل تاني مش بيرجّعها. اللاعب اللي مش ليه هدية مش بيشوف حاجة. */
-import * as SHIM from './plh-shim.js?v=2026.12.25.725';
+import * as SHIM from './plh-shim.js?v=2026.12.25.726';
 (function () {
   var shown = false;
   function toast(m, err) {
@@ -35143,118 +35143,84 @@ import * as SHIM from './plh-shim.js?v=2026.12.25.725';
 }
 </style>
 
-<script type="module" src="./wrapped.js?v=2026.12.25.725"></script>
+<script type="module" src="./wrapped.js?v=2026.12.25.726"></script>
 <script>
-/* v708: الاتجاه — بورتريه بس عند الفتح، واللف لاندسكيب بالزرار.
-   لو المتصفح رفض القفل (مش مسموح غير في فول سكرين / التطبيق مش متثبّت) بنعمل ولا حاجة
-   خالص والتطبيق بيلفّ مع الجهاز زي ما هو — مفيش قفل على الوضع الحالي ومفيش لف بالـ CSS. */
+/* v726: شريط «في تحديث جديد» للتطبيق — بيظهر بس لما update.json يقول إن فيه نسخة أحدث
+   من اللي متثبتة. الضغط بينزّل نفس الـ APK، و✕ بيخبّيه للنسخة دي بس.
+   مفيش صفحة بتوقف اللعب، ومفيش إعادة تحميل، ومفيش صف في القائمة. */
 (function () {
-  var BUSY = false;
-  function lockTo(type) {
-    return new Promise(function (resolve) {
-      var so = null;
-      try { so = screen.orientation; } catch (e) { so = null; }
-      if (!so || typeof so.lock !== "function") return resolve(false);
-      var attempt = function () {
-        var p = null;
-        try { p = so.lock(type); } catch (e) { p = null; }
-        if (!p || typeof p.then !== "function") return resolve(false);
-        p.then(function () { resolve(true); }).catch(function () { resolve(false); });
-      };
-      var first = null;
-      try { first = so.lock(type); } catch (e) { first = null; }
-      if (!first || typeof first.then !== "function") return resolve(false);
-      first.then(function () { resolve(true); }).catch(function () {
-        /* بعض المتصفحات بترفض القفل قبل فول سكرين — محاولة واحدة، وبعدها ولا حاجة */
-        var fs = null;
-        try { if (!document.fullscreenElement && document.documentElement.requestFullscreen) fs = document.documentElement.requestFullscreen(); } catch (e) { fs = null; }
-        if (!fs || typeof fs.then !== "function") return resolve(false);
-        fs.then(attempt).catch(function () { resolve(false); });
-      });
-    });
-  }
-  /* عند الفتح: بورتريه صريح. لو فشل، مفيش أي حاجة. */
-  try { lockTo("portrait"); } catch (e) {}
-  /* v716: كروم على أندرويد بيرفض القفل برّه الفول سكرين، فبنستغل أول لمسة من اللاعب
-     (لحظة مسموح فيها بطلب فول سكرين) ونحاول تاني مرة واحدة بس. لو اترفض، الصفحة زي ما هي. */
-  try {
-    var _armed = false;
-    document.addEventListener("pointerdown", function _plhOnce() {
-      if (_armed) return;
-      _armed = true;
-      try { document.removeEventListener("pointerdown", _plhOnce, true); } catch (e) {}
-      try { lockTo("portrait"); } catch (e) {}
-    }, true);
-  } catch (e) {}
-  /* v720: في التطبيق الأندرويد الشاشة مقفولة بورتريه من الـ manifest، فقفل الـ WebView
-     مش قادر يلفّها. بنكلّم واجهة التطبيق الأول لو موجودة، وبنرجع لطريقة المتصفح لو مش موجودة —
-     نفس الصفحة تشتغل في الـ APK وفي كروم. */
-  function nativeRotate(next) {
-    var cands = [];
-    try { if (window.PlhAndroid && typeof window.PlhAndroid.setOrientation === "function") cands.push(window.PlhAndroid); } catch (e) {}
-    try { if (window.AndroidApp && typeof window.AndroidApp.setOrientation === "function") cands.push(window.AndroidApp); } catch (e) {}
-    try { if (window.PLH_BRIDGE && typeof window.PLH_BRIDGE.setOrientation === "function") cands.push(window.PLH_BRIDGE); } catch (e) {}
-    for (var i = 0; i < cands.length; i++) {
-      try { var r = cands[i].setOrientation(next); if (r !== false) return true; } catch (e) {}
+  var BAR = "plhUpdBar", SKIP = "plh_upd_skip_";
+  function apkInfo() {
+    var o = {};
+    try {
+      if (window.PlhAndroid && typeof PlhAndroid.appInfo === "function") {
+        var a = PlhAndroid.appInfo();
+        if (a) o = (typeof a === "string") ? (JSON.parse(a) || {}) : a;
+      }
+    } catch (e) {}
+    try {
+      if (!o.versionCode) {
+        var m = String(navigator.userAgent || "").match(/PLH\/(\d+)(?:\.([0-9A-Za-z.\-]+))?/);
+        if (m) o = { versionCode: Number(m[1]), versionName: m[2] || "" };
+      }
+    } catch (e) {}
+    try { if (!o.versionCode && window.PLH_APK && window.PLH_APK.versionCode) o = window.PLH_APK; } catch (e) {}
+    if (!o.versionCode) {
+      try {
+        var ua = String(navigator.userAgent || "");
+        if (/Android/i.test(ua) && /;\s*wv[);]/i.test(ua)) o = { inWebView: true };
+      } catch (e) {}
     }
-    return false;
+    return o || {};
   }
-  var NATIVE_STATE = "";   /* آخر اتجاه طلبناه من التطبيق — الـ manifest بيمسك بورتريه، فمش بنعتمد على المتصفح */
-  window.plhRotateNow = function () {
-    if (BUSY) return;
-    BUSY = true;
-    var cur = "";
-    try { cur = (screen.orientation && screen.orientation.type) || ""; } catch (e) { cur = ""; }
-    var next = NATIVE_STATE ? (/landscape/i.test(NATIVE_STATE) ? "portrait" : "landscape")
-                            : (/landscape/i.test(cur) ? "portrait" : "landscape");
-    if (nativeRotate(next)) { NATIVE_STATE = next; BUSY = false; return; }
-    lockTo(next).then(function () { BUSY = false; }, function () { BUSY = false; });
-  };
-  function mount() {
-    try {
-      if (document.querySelector('.drawer-item[data-rot="1"]')) return;
-      var anchorEl = document.querySelector('.drawer-item[data-sec="profileSec"]') || document.querySelector(".drawer-item");
-      if (!anchorEl || !anchorEl.parentElement) return;
-      var b = document.createElement("button");
-      b.className = "drawer-item"; b.type = "button"; b.setAttribute("data-rot", "1");
-      b.innerHTML = '<span class="drawer-item-left"><i data-lucide="rotate-cw" style="width:18px;height:18px;color:#38bdf8;"></i><span>تدوير الشاشة</span></span>';
-      b.addEventListener("click", function (ev) { try { ev.preventDefault(); } catch (e) {} window.plhRotateNow(); });
-      anchorEl.parentElement.insertBefore(b, anchorEl.nextSibling);
-      try { if (window.lucide) window.lucide.createIcons(); } catch (e) {}
-    } catch (e) {}
+  function hide() { var el = document.getElementById(BAR); if (el) { try { el.remove(); } catch (e) {} } }
+  function show(nextName) {
+    if (document.getElementById(BAR)) {
+      try { document.getElementById(BAR).querySelector(".plh-upd-t").textContent = "في تحديث جديد للتطبيق (" + nextName + ")"; } catch (e) {}
+      return;
+    }
+    var el = document.createElement("div");
+    el.id = BAR;
+    el.dir = "rtl";
+    el.style.cssText = "position:fixed;left:8px;right:8px;bottom:calc(8px + env(safe-area-inset-bottom,0px));z-index:2147482000;"
+      + "display:flex;align-items:center;gap:8px;background:#0b1220;border:1px solid #22c55e;border-radius:14px;"
+      + "padding:9px 11px;box-shadow:0 10px 26px rgba(0,0,0,.45);"
+      + "font:800 13px/1.5 system-ui,-apple-system,'Segoe UI',Tahoma,sans-serif;color:#e6f7ee";
+    el.innerHTML = '<span style="font-size:17px">⬆️</span>'
+      + '<span class="plh-upd-t" style="flex:1">في تحديث جديد للتطبيق (' + nextName + ')</span>'
+      + '<button type="button" class="plh-upd-go" style="border:0;border-radius:10px;background:#22c55e;color:#04240f;font:900 12.5px system-ui;padding:8px 12px">نزّل</button>'
+      + '<button type="button" class="plh-upd-x" style="border:0;border-radius:10px;background:#1e293b;color:#cbd5e1;font:900 13px system-ui;padding:8px 10px">✕</button>';
+    el.querySelector(".plh-upd-go").onclick = function () {
+      try { window.plhApkDownload ? window.plhApkDownload() : (window.location.href = window.__plhApkUrl || ""); } catch (e) {}
+    };
+    el.querySelector(".plh-upd-x").onclick = function () {
+      try { localStorage.setItem(SKIP + String(window.__plhApkWant || ""), "1"); } catch (e) {}
+      hide();
+    };
+    document.body.appendChild(el);
   }
-  setTimeout(mount, 2500); setTimeout(mount, 7000);
-  try { document.addEventListener("plh:nav", mount); } catch (e) {}
-  /* v717: صف «تحديث التطبيق» في القائمة — بيفتح رابط الـ APK جوه التطبيق نفسه.
-     بيدوس على واجهة التطبيق (PlhAndroid.downloadApk) اللي بتنزّل وتفتح المثبّت،
-     ولو مش موجودة بيستخدم iframe مخفي زي شريط التحديث القديم. مفيش صفحة بتوقف اللعب. */
-  function mountUpd() {
-    try {
-      if (document.querySelector('.drawer-item[data-upd="1"]')) return;
-      var anchorEl = document.querySelector('.drawer-item[data-rot="1"]') || document.querySelector('.drawer-item[data-sec="profileSec"]') || document.querySelector(".drawer-item");
-      if (!anchorEl || !anchorEl.parentElement) return;
-      var b = document.createElement("button");
-      b.className = "drawer-item"; b.type = "button"; b.setAttribute("data-upd", "1");
-      b.innerHTML = '<span class="drawer-item-left"><i data-lucide="download" style="width:18px;height:18px;color:#22c55e;"></i><span>تحديث التطبيق</span></span>';
-      b.addEventListener("click", function (ev) {
-        try { ev.preventDefault(); } catch (e) {}
-        try {
-          fetch("update.json?cb=" + Date.now(), { cache: "no-store" }).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
-            try {
-              if (!j || !j.apkUrl) { if (window.showToast) window.showToast("مفيش نسخة جديدة دلوقتي"); return; }
-              window.__plhApkUrl = String(j.apkUrl);
-              if (window.plhApkDownload) window.plhApkDownload();
-              else window.location.href = String(j.apkUrl);
-            } catch (e) {}
-          }).catch(function () { try { if (window.showToast) window.showToast("مش قادرين نجيب نسخة التحديث دلوقتي", true); } catch (e) {} });
-        } catch (e) {}
-      });
-      anchorEl.parentElement.insertBefore(b, anchorEl.nextSibling);
-      try { if (window.lucide) window.lucide.createIcons(); } catch (e) {}
-    } catch (e) {}
+  function check() {
+    var info = apkInfo();
+    if (!info || (!info.versionCode && !info.inWebView)) { hide(); return; }   /* متصفح عادي: مفيش شريط */
+    fetch("update.json?cb=" + Date.now(), { cache: "no-store" })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (j) {
+        if (!j || !j.versionCode) return;
+        var want = Number(j.versionCode), code = info.versionCode ? Number(info.versionCode) : null;
+        var skipped = false;
+        try { skipped = localStorage.getItem(SKIP + want) === "1"; } catch (e) {}
+        if (code !== null && want <= code) { hide(); return; }   /* إحنا على النسخة الجديدة */
+        if (skipped) { hide(); return; }
+        window.__plhApkUrl = String(j.apkUrl || window.__plhApkUrl || "");
+        window.__plhApkWant = want;
+        show(String(j.versionName || want));
+      })
+      .catch(function () {});
   }
-  setTimeout(mountUpd, 2600); setTimeout(mountUpd, 7200);
-  try { document.addEventListener("plh:nav", mountUpd); } catch (e) {}
+  window.plhUpdBarCheck = check;
+  setTimeout(check, 3000);
+  setInterval(function () { if (!document.hidden) check(); }, 60000);
+  document.addEventListener("visibilitychange", function () { if (!document.hidden) setTimeout(check, 2000); });
 })();
 </script>
 <script>

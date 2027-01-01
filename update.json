@@ -1,8 +1,8 @@
 {
-  "versionCode": 44,
-  "versionName": "2.42",
+  "versionCode": 45,
+  "versionName": "2.43",
   "apkUrl": "https://abdelrahmanwael214-sys.github.io/Football-league/ProLeagueHub.apk",
-  "sha256": "3cb40e5b32e421ab9aed0af93b16f493a594925ef77c7b01dcdf574578bbc755",
+  "sha256": "275273be73d70e51794d1d3043904878bf0cd3521b64bc9c2fdcdc0c3941df60",
   "size": 4766240,
-  "note": "نسخة 2.42: التطبيق بقى ثابت بالطول."
+  "note": "نسخة 2.43: زرار «تدوير الشاشة» رجع يشتغل، والإشعارات بتوصل أسرع والتطبيق مقفول."
 }

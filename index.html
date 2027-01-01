@@ -5,7 +5,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.25.702">
+    <meta name="plh-build" content="2026.12.25.703">
 <script>
 /* الوضع محفوظ على الجهاز وبيتطبّق قبل أول رسم — مفيش وميض أبيض بعد اختياره */
 (function(){try{var t=localStorage.getItem("plh_theme");if(t!=="dark"&&t!=="light")t="light";document.documentElement.setAttribute("data-theme",t);if(t==="dark")document.documentElement.classList.add("plh-dark");}catch(e){}})();
@@ -4863,8 +4863,8 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
     <script type="module">
         import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js';
         import { getAuth, signInWithCustomToken, signOut } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js';
-        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.702';
-        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.702';
+        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.703';
+        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.703';
         try { window.__PLH_MODULE_OK = true; } catch (e) {}
         /* v478: التعريفات دي بتتقرا من رسم ممكن يحصل أثناء تحميل الموديول نفسه (المراقب بيرسم أول
            قراءة فوراً)، وكانت معرّفة تحت، فكانت بترمي «Cannot access X before initialization»
@@ -4886,6 +4886,8 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const PLH_FS = PLH_FS_MOD;
         const PLH_D = PLH_STORE === "pg" ? PLH_SHIM : PLH_FS;
         try { window.__plhShim = PLH_SHIM; } catch (e) {}
+        /* v703 (غير منشور): بنكشف عنوان المتجر ومفتاحه على window عشان شريط «الخدمة متوقفة» يقدر يسأل بنفسه */
+        try { if (PLH_STORE === "pg") { window.PLH_STORE_URL = "https://lylsfapnusmsdlguoosd.supabase.co"; window.PLH_STORE_KEY = "sb_publishable_MKJOxzMyvbqJsKZ3D9jTzg_j5GfFed1"; } } catch (e) {}
         if (PLH_STORE === "pg") PLH_D.configure({
             url: "https://lylsfapnusmsdlguoosd.supabase.co",
             key: "sb_publishable_MKJOxzMyvbqJsKZ3D9jTzg_j5GfFed1",
@@ -5101,7 +5103,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.25.702";
+        const PLH_APP_VERSION = "2026.12.25.703";
 
         /* ===== صور اللاعب والمدرب =====
            الصورة بتتحفظ في مستند اللاعب نفسه (avatar) بحجم صغير جداً، وصورة المدرب
@@ -13755,7 +13757,7 @@ window.renderRRAdmin = renderRRAdmin;
                     if (_BR2 && typeof _BR2.rpc === "function") {
                         await _BR2.rpc("plh_audit", { p_action: "player_delete_failed", p_target: "players/" + pid,
                             p_detail: { player: name, error: String((e && (e.message || e)) || "").slice(0, 200) },
-                            p_device: "admin", p_build: "2026.12.25.702", p_screen: "adminSec" });
+                            p_device: "admin", p_build: "2026.12.25.703", p_screen: "adminSec" });
                     }
                 } catch (_e2) {}
                 return showToast("الحذف ما تمّش — " + (String(e && (e.message || e)) || "جرّب تاني"), true);
@@ -13783,7 +13785,7 @@ window.renderRRAdmin = renderRRAdmin;
                 if (_BA && typeof _BA.rpc === "function") {
                     const _ar = await _BA.rpc("plh_audit", { p_action: "player_delete", p_target: "players/" + pid,
                         p_detail: { player: name, archived: true, by: (currentUser && (currentUser.name || currentUser.id)) || "admin" },
-                        p_device: "admin", p_build: "2026.12.25.702", p_screen: "adminSec" });
+                        p_device: "admin", p_build: "2026.12.25.703", p_screen: "adminSec" });
                     console.log("delete audit", _ar);
                 }
             } catch (e) { console.warn("delete audit", e); }
@@ -20437,7 +20439,7 @@ window.clipsSendPost = async () => {
                         if (_BC && typeof _BC.rpc === "function") {
                             await _BC.rpc("plh_audit", { p_action: "clip_delete", p_target: "clips/" + clipId,
                                 p_detail: { player: clip.playerName || "", type: kind, votes: votes.length, media: clip.mediaMode || "" },
-                                p_device: "admin", p_build: "2026.12.25.702", p_screen: "clipsSec" });
+                                p_device: "admin", p_build: "2026.12.25.703", p_screen: "clipsSec" });
                         }
                     } catch (e) { console.warn("clip audit", e); }
                     showToast("الكليب وفيديوه اتشالوا 🗑️");
@@ -34456,7 +34458,7 @@ html[data-theme="dark"] [style*="background: #fcd34d"]{background:#243146!import
 <script type="module">
 /* v590: «بلّغ عن مشكلة» — اللاعب يبعت نص أو صورة، والتقرير بيتحفظ في قاعدة البيانات
    للإدارة بس. مفيش أي قايمة بلاغات في التطبيق، ومفيش أي مسار بيقرا الجدول من الواجهة. */
-import * as SHIM from './plh-shim.js?v=2026.12.25.702';
+import * as SHIM from './plh-shim.js?v=2026.12.25.703';
 /* v625: إعلان الدور بيتنادى مرة واحدة بعد ما القرعة تخلص — مش مع كل ماتش،
    عشان اللاعب اللي عنده مواجهة ياخد إشعاره الشخصي بس. */
 window.plhDrawAnnounce = async function (compId, roundName) {
@@ -34914,7 +34916,7 @@ window.plhDrawAnnounce = async function (compId, roundName) {
 /* v597: هدية من الإدارة — بوب أب في نص الشاشة مرة واحدة بس لكل لاعب لكل هدية.
    الإقرار بيتسجل على السيرفر (player_gift_acks) مش على الجهاز، فالتحديث أو
    فتح التطبيق من موبايل تاني مش بيرجّعها. اللاعب اللي مش ليه هدية مش بيشوف حاجة. */
-import * as SHIM from './plh-shim.js?v=2026.12.25.702';
+import * as SHIM from './plh-shim.js?v=2026.12.25.703';
 (function () {
   var shown = false;
   function toast(m, err) {
@@ -35021,6 +35023,52 @@ import * as SHIM from './plh-shim.js?v=2026.12.25.702';
 }
 </style>
 
-<script type="module" src="./wrapped.js?v=2026.12.25.702"></script>
+<script type="module" src="./wrapped.js?v=2026.12.25.703"></script>
+<script>
+/* v703 (غير منشور): لو المشروع رجّع ٤٠٢ (الحصة خلصت) الشاشة ماتبقاش فاضية وأصفار.
+   بنطلع سطر واحد واضح فوق، والبيانات اللي على الشاشة بتفضل زي ما هي، وأي حاجة اللاعب
+   كتبها في خانة مابتتمسحش. البانر بيتشال لوحده أول ما أي طلب ينجح. */
+(function () {
+  var el = null, timer = null;
+  function css() {
+    if (document.getElementById("plhDownCss")) return;
+    var st = document.createElement("style"); st.id = "plhDownCss";
+    st.textContent = "#plhDownBar{position:fixed;left:0;right:0;top:0;z-index:2147483000;background:#7c2d12;color:#fff;"
+      + "font:900 13px/1.9 system-ui,-apple-system,'Segoe UI',Tahoma,sans-serif;text-align:center;padding:9px 14px;"
+      + "direction:rtl;box-shadow:0 6px 18px rgba(0,0,0,.35);letter-spacing:0}"
+      + "#plhDownBar b{color:#fde68a}";
+    document.head.appendChild(st);
+  }
+  function show() {
+    try {
+      css();
+      if (el) return;
+      el = document.createElement("div");
+      el.id = "plhDownBar";
+      el.innerHTML = "الخدمة متوقفة مؤقتاً، بنرجع خلال ساعات — <b>كل حاجة محفوظة</b>";
+      (document.body || document.documentElement).appendChild(el);
+      try { document.documentElement.style.setProperty("--plh-down-h", "40px"); } catch (e) {}
+    } catch (e) {}
+  }
+  function hide() {
+    try { if (el) { el.remove(); el = null; } } catch (e) {}
+    try { if (timer) { clearInterval(timer); timer = null; } } catch (e) {}
+  }
+  function probe() {
+    try {
+      var u = (window.PLH_STORE_URL || "") + "/rest/v1/";
+      var k = window.PLH_STORE_KEY || "";
+      if (!u || !k || u.indexOf("undefined") === 0) return;
+      fetch(u, { method: "HEAD", headers: { apikey: k, Authorization: "Bearer " + k } })
+        .then(function (r) { if (r.status !== 402) hide(); })
+        .catch(function () {});
+    } catch (e) {}
+  }
+  window.addEventListener("plh:serviceDown", function () { show(); if (!timer) timer = setInterval(probe, 60000); });
+  window.addEventListener("plh:serviceUp", hide);
+  /* الشبكة اللي بتفشل من غير ٤٠٢ (مثلاً المشروع اتقفل وردّ HTML) — بنسأل مرة كل دقيقة */
+  setTimeout(function () { if (window.__PLH_DOWN) show(); }, 6000);
+})();
+</script>
 </body>
 </html>

@@ -235,6 +235,16 @@ async function httpRaw(method, path, { body, prefer, retry = true, forceToken = 
   const res = await fetch(CFG.url + path, {
     method, headers, body: body === undefined ? undefined : JSON.stringify(body),
   });
+  /* v703 (غير منشور): ٤٠٢ معناها إن المشروع اتقفل مؤقتاً (الحصة خلصت). بنقولها للشاشة
+     بحدث واحد، وبنرمي خطأ معناه «الخدمة واقفة» بدل ما نرجّع صفر أو جدول فاضي.
+     الكاشات والبيانات المعروضة بتفضل زي ما هي — مفيش تصفير ومفيش فقدان للي اللاعب كتبه. */
+  if (res.status === 402) {
+    try { if (!window.__PLH_DOWN) { window.__PLH_DOWN = true; window.dispatchEvent(new CustomEvent('plh:serviceDown')); } } catch (e) {}
+    const down = new Error('plh-shim: 402 service unavailable');
+    down.status = 402; down.serviceDown = true;
+    throw down;
+  }
+  try { if (typeof window !== 'undefined' && window.__PLH_DOWN) { window.__PLH_DOWN = false; window.dispatchEvent(new CustomEvent('plh:serviceUp')); } } catch (e) {}
   if (res.status === 401 && retry) {
     // the ID token expires hourly; ask for a fresh one once
     try { await CFG.getToken(true); } catch (e) {}

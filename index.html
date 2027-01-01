@@ -5,7 +5,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.25.709">
+    <meta name="plh-build" content="2026.12.25.710">
 <script>
 /* الوضع محفوظ على الجهاز وبيتطبّق قبل أول رسم — مفيش وميض أبيض بعد اختياره */
 (function(){try{var t=localStorage.getItem("plh_theme");if(t!=="dark"&&t!=="light")t="light";document.documentElement.setAttribute("data-theme",t);if(t==="dark")document.documentElement.classList.add("plh-dark");}catch(e){}})();
@@ -4863,8 +4863,8 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
     <script type="module">
         import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js';
         import { getAuth, signInWithCustomToken, signOut } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js';
-        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.709';
-        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.709';
+        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.710';
+        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.710';
         try { window.__PLH_MODULE_OK = true; } catch (e) {}
         /* v478: التعريفات دي بتتقرا من رسم ممكن يحصل أثناء تحميل الموديول نفسه (المراقب بيرسم أول
            قراءة فوراً)، وكانت معرّفة تحت، فكانت بترمي «Cannot access X before initialization»
@@ -5103,7 +5103,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.25.709";
+        const PLH_APP_VERSION = "2026.12.25.710";
 
         /* ===== صور اللاعب والمدرب =====
            الصورة بتتحفظ في مستند اللاعب نفسه (avatar) بحجم صغير جداً، وصورة المدرب
@@ -13801,7 +13801,7 @@ window.renderRRAdmin = renderRRAdmin;
                     if (_BR2 && typeof _BR2.rpc === "function") {
                         await _BR2.rpc("plh_audit", { p_action: "player_delete_failed", p_target: "players/" + pid,
                             p_detail: { player: name, error: String((e && (e.message || e)) || "").slice(0, 200) },
-                            p_device: "admin", p_build: "2026.12.25.709", p_screen: "adminSec" });
+                            p_device: "admin", p_build: "2026.12.25.710", p_screen: "adminSec" });
                     }
                 } catch (_e2) {}
                 return showToast("الحذف ما تمّش — " + (String(e && (e.message || e)) || "جرّب تاني"), true);
@@ -13829,7 +13829,7 @@ window.renderRRAdmin = renderRRAdmin;
                 if (_BA && typeof _BA.rpc === "function") {
                     const _ar = await _BA.rpc("plh_audit", { p_action: "player_delete", p_target: "players/" + pid,
                         p_detail: { player: name, archived: true, by: (currentUser && (currentUser.name || currentUser.id)) || "admin" },
-                        p_device: "admin", p_build: "2026.12.25.709", p_screen: "adminSec" });
+                        p_device: "admin", p_build: "2026.12.25.710", p_screen: "adminSec" });
                     console.log("delete audit", _ar);
                 }
             } catch (e) { console.warn("delete audit", e); }
@@ -13849,6 +13849,21 @@ window.renderRRAdmin = renderRRAdmin;
         };
 
         // ===== 9. NOTIFICATIONS & UNIFIED ADMIN INBOX =====
+        /* v710: عدد الإشعارات الحقيقي من الجدول — نداء واحد صغير كل ٣٠ ثانية على الأكثر */
+        window.plhNotifsTotalSync = async function (force) {
+            try {
+                const now = Date.now();
+                if (!force && window.__plhNotifsTotalAt && (now - window.__plhNotifsTotalAt) < 30000) return;
+                window.__plhNotifsTotalAt = now;
+                if (!PLH_D || typeof PLH_D.rpc !== "function") return;
+                const r = await PLH_D.rpc("plh_notifs_count", {});
+                const j = Array.isArray(r) ? (r[0] || {}) : (r || {});
+                if (j && j.ok) {
+                    const el = document.getElementById("notifsTotalBadge");
+                    if (el) el.textContent = String(Number(j.total) || 0);
+                }
+            } catch (e) { console.warn("notifs count", e); }
+        };
         function renderNotifications() {
             /* v546: أول مرة يفتح الإشعارات = اللحظة المنطقية لطلب الإذن (مرة واحدة بس) */
             try { plhAskPushOnce(); } catch (e) {}
@@ -13879,6 +13894,9 @@ window.renderRRAdmin = renderRRAdmin;
             /* الإشعارات الموجّهة بلاعب واحد بتظهر لصاحبها بس */
             const myNotifs = (notifsCache || []).filter(n => !n || !n.toId || !currentUser || normId(n.toId) === normId(currentUser.id));
             $("notifsTotalBadge").textContent = `${myNotifs.length}`;
+            /* v710: الرقم اللي جنب «مسح الكل» بقى من الجدول نفسه (count على السيرفر)، مش من الشريحة
+               المحمّلة — كان بيعرض ٢٣ وفيه ٩٨١ إشعار. النداء بيتكرر كل ٣٠ ثانية كتير عليه. */
+            try { if (window.plhNotifsTotalSync) window.plhNotifsTotalSync(); } catch (e) {}
             $("notifsList").innerHTML = !myNotifs.length ? `<div class="empty">لا توجد إشعارات بعد.</div>` : myNotifs.slice(0, 40).map(n => `
                 <div class="notif-card ${esc(n.type || "")}${plhNotifIsRead(n.id) ? "" : " plh-unread"}" onclick="plhNotifOpen('${n.id}','${esc(n.type || "")}')" style="cursor:pointer;${plhNotifIsRead(n.id) ? "" : "border-right:3px solid #f5c453;"}">
                     <div><div style="font-size:14px;font-weight:900;">${plhNotifIsRead(n.id) ? "" : '<span style="display:inline-block;width:7px;height:7px;border-radius:50%;background:#f5c453;margin-left:6px;vertical-align:middle"></span>'}${plhBidi(esc(n.title))}</div><div style="font-size:12.5px;color:#526d8e;margin-top:2px;">${plhBidi(esc(n.body))}</div><div class="notif-time">${formatTime(n.createdAt)}</div></div>
@@ -14629,10 +14647,30 @@ window.renderRRAdmin = renderRRAdmin;
                 if (!_gone) { try { await deleteDoc(doc(db, "notifications", id)); } catch (e) {} }
                 try { notifsCache = (notifsCache || []).filter(x => String(x && x.id) !== String(id)); } catch (e) {}
                 try { renderNotifs(); } catch (e) {}
+                try { if (window.plhNotifsTotalSync) window.plhNotifsTotalSync(true); } catch (e) {}
                 try { showToast("اتمسح الإشعار."); } catch (e) {}
             } catch (e) { try { showToast("الإشعار ما اتمسحش، جرّب تاني", true); } catch (_) {} }
         };
-        $("clearNotifsBtn").onclick = async () => { if (!isAdminUser() || !await plhAsk("أرشفة كل الإشعارات؟ هتختفي من القايمة وسجلها يفضل محفوظ.")) return; for (const n of notifsCache) await deleteDoc(doc(db, "notifications", n.id)); showToast("اتأرشفت كل الإشعارات — السجل محفوظ."); };
+        /* v710: «مسح الكل» بقى بيمسح كل إشعارات اللاعب من الجدول نفسه في نداء واحد على السيرفر —
+           قبل كده كان بيلفّ على الشريحة المحمّلة بس (٤٠ صف) والباقي يفضل في الداتابيز. */
+        $("clearNotifsBtn").onclick = async () => {
+            if (!isAdminUser()) return;
+            if (!await plhAsk("مسح كل الإشعارات؟ هتتمسح من قاعدة البيانات ومش هترجع.")) return;
+            try {
+                let j = null;
+                if (PLH_D && typeof PLH_D.rpc === "function") {
+                    const r = await PLH_D.rpc("plh_notifs_clear_all", {});
+                    j = Array.isArray(r) ? (r[0] || {}) : (r || {});
+                }
+                if (!j || !j.ok) throw new Error("clear failed");
+                try { notifsCache = []; } catch (e) {}
+                try { window.__plhNotifsTotalAt = 0; } catch (e) {}
+                try { renderNotifications(); } catch (e) {}
+                try { if (window.plhNotifsTotalSync) window.plhNotifsTotalSync(true); } catch (e) {}
+                try { plhWatchRefresh("notifications"); } catch (e) {}
+                try { showToast("اتمسح " + (Number(j.deleted) || 0) + " إشعار — القايمة فاضية."); } catch (e) {}
+            } catch (e) { console.warn("clear notifs", e); try { showToast("مش قادرين نمسح الإشعارات دلوقتي — جرّب تاني", true); } catch (_) {} }
+        };
         $("sendAnnBtn").onclick = async () => {
             if (!isAdminUser()) return;
             const t = $("annTitle").value.trim(), b = $("annBody").value.trim();
@@ -20484,7 +20522,7 @@ window.clipsSendPost = async () => {
                         if (_BC && typeof _BC.rpc === "function") {
                             await _BC.rpc("plh_audit", { p_action: "clip_delete", p_target: "clips/" + clipId,
                                 p_detail: { player: clip.playerName || "", type: kind, votes: votes.length, media: clip.mediaMode || "" },
-                                p_device: "admin", p_build: "2026.12.25.709", p_screen: "clipsSec" });
+                                p_device: "admin", p_build: "2026.12.25.710", p_screen: "clipsSec" });
                         }
                     } catch (e) { console.warn("clip audit", e); }
                     showToast("الكليب وفيديوه اتشالوا 🗑️");
@@ -34513,7 +34551,7 @@ html[data-theme="dark"] [style*="background: #fcd34d"]{background:#243146!import
 <script type="module">
 /* v590: «بلّغ عن مشكلة» — اللاعب يبعت نص أو صورة، والتقرير بيتحفظ في قاعدة البيانات
    للإدارة بس. مفيش أي قايمة بلاغات في التطبيق، ومفيش أي مسار بيقرا الجدول من الواجهة. */
-import * as SHIM from './plh-shim.js?v=2026.12.25.709';
+import * as SHIM from './plh-shim.js?v=2026.12.25.710';
 /* v625: إعلان الدور بيتنادى مرة واحدة بعد ما القرعة تخلص — مش مع كل ماتش،
    عشان اللاعب اللي عنده مواجهة ياخد إشعاره الشخصي بس. */
 window.plhDrawAnnounce = async function (compId, roundName) {
@@ -34971,7 +35009,7 @@ window.plhDrawAnnounce = async function (compId, roundName) {
 /* v597: هدية من الإدارة — بوب أب في نص الشاشة مرة واحدة بس لكل لاعب لكل هدية.
    الإقرار بيتسجل على السيرفر (player_gift_acks) مش على الجهاز، فالتحديث أو
    فتح التطبيق من موبايل تاني مش بيرجّعها. اللاعب اللي مش ليه هدية مش بيشوف حاجة. */
-import * as SHIM from './plh-shim.js?v=2026.12.25.709';
+import * as SHIM from './plh-shim.js?v=2026.12.25.710';
 (function () {
   var shown = false;
   function toast(m, err) {
@@ -35078,7 +35116,7 @@ import * as SHIM from './plh-shim.js?v=2026.12.25.709';
 }
 </style>
 
-<script type="module" src="./wrapped.js?v=2026.12.25.709"></script>
+<script type="module" src="./wrapped.js?v=2026.12.25.710"></script>
 <script>
 /* v708: الاتجاه — بورتريه بس عند الفتح، واللف لاندسكيب بالزرار.
    لو المتصفح رفض القفل (مش مسموح غير في فول سكرين / التطبيق مش متثبّت) بنعمل ولا حاجة

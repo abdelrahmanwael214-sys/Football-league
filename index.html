@@ -5,7 +5,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.25.707">
+    <meta name="plh-build" content="2026.12.25.708">
 <script>
 /* الوضع محفوظ على الجهاز وبيتطبّق قبل أول رسم — مفيش وميض أبيض بعد اختياره */
 (function(){try{var t=localStorage.getItem("plh_theme");if(t!=="dark"&&t!=="light")t="light";document.documentElement.setAttribute("data-theme",t);if(t==="dark")document.documentElement.classList.add("plh-dark");}catch(e){}})();
@@ -4863,8 +4863,8 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
     <script type="module">
         import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js';
         import { getAuth, signInWithCustomToken, signOut } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js';
-        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.707';
-        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.707';
+        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.708';
+        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.708';
         try { window.__PLH_MODULE_OK = true; } catch (e) {}
         /* v478: التعريفات دي بتتقرا من رسم ممكن يحصل أثناء تحميل الموديول نفسه (المراقب بيرسم أول
            قراءة فوراً)، وكانت معرّفة تحت، فكانت بترمي «Cannot access X before initialization»
@@ -5103,7 +5103,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.25.707";
+        const PLH_APP_VERSION = "2026.12.25.708";
 
         /* ===== صور اللاعب والمدرب =====
            الصورة بتتحفظ في مستند اللاعب نفسه (avatar) بحجم صغير جداً، وصورة المدرب
@@ -12126,7 +12126,7 @@ window.renderRRAdmin = renderRRAdmin;
                             ${pkLocked
                                 ? `<button class="btn btn-gold btn-full btn-sm" type="button" onclick="coachPlansOpen()">اشترك في برو للفتح</button>`
                                 : (reachedLimit
-                                ? `<button class="btn btn-ghost btn-full btn-sm" disabled>تم استخدام جميع فتحاتك (${myOpens}/${maxOpens})</button>`
+                                ? `<button class="btn btn-ghost btn-full btn-sm" disabled>اتفتح ✓ (${myOpens}/${maxOpens})</button>`
                                 : `
                                     ${(myFree > 0 && price > 0) ? `<button id="pkOpenF_${pk.id}" class="btn btn-gold btn-full btn-sm" onclick="openPackWithAnimation('${pk.id}', true)">فتح بتذكرة مجانية (متبقي ${myFree})</button>` : ""}
                                     <button id="pkOpenP_${pk.id}" class="btn ${myPts >= price ? "btn-emerald" : "btn-danger"} btn-full btn-sm" onclick="openPackWithAnimation('${pk.id}', false)">
@@ -12205,7 +12205,12 @@ window.renderRRAdmin = renderRRAdmin;
 
             const maxOpens = Math.max(1, Number(pk.maxOpens ?? 1));
             const currentOpens = Number(pk.openedCounts?.[meDocId] || 0);
-            if (currentOpens >= maxOpens) return showToast(`لقد استنفدت عدد الفتحات المسموح بها لهذا الباكدج (${maxOpens})!`, true);
+            if (currentOpens >= maxOpens) {
+                /* v708: الفتحة اتسجلت خلاص — بنحدّث الكارت على طول بدل توست خطأ */
+                plhPackBusy(packId, false);
+                try { renderPacks(); } catch (e) {}
+                return;
+            }
 
             const price = Number(pk.price || 0);
             if (useFree) {
@@ -12228,7 +12233,15 @@ window.renderRRAdmin = renderRRAdmin;
                     console.warn("pack read", pe);
                     if (plhIsQuotaErr(pe)) { try { plhQuotaBanner(); } catch (_) {} }
                 }
-                if (opensSoFar >= maxOpens) { isOpeningPack = false; plhPackBusy(packId, false); return showToast("لقد فتحت هذا الباكدج بالفعل!", true); }
+                if (opensSoFar >= maxOpens) {
+                    /* v708: السيرفر بيقول الفتحة موجودة — بنكتب الرقم في الكاش المحلي ونرسم فوراً،
+                       مفيش توست خطأ ومفيش دوسة تانية بتعمل حاجة. */
+                    isOpeningPack = false;
+                    try { pk.openedCounts = Object.assign({}, pk.openedCounts || {}); pk.openedCounts[meDocId] = opensSoFar; } catch (e) {}
+                    plhPackBusy(packId, false);
+                    try { renderPacks(); } catch (e) {}
+                    return;
+                }
                 /* بصمة الفتحة على السيرفر: نفس الفتحة ما تتنفذش مرتين لو حد داس مرتين أو أعاد المحاولة */
                 /* v413: جيل التصفير جزء من اسم المطالبة وسطر التاريخ. قبل كده اسم المطالبة
                    كان ثابت عبر التصفير، ففتحة جديدة كانت بتكتب فوق سطر فتحة قديمة لنفس اللاعب
@@ -12248,8 +12261,12 @@ window.renderRRAdmin = renderRRAdmin;
                         liveOpens = Number(livePack.data()?.openedCounts?.[meDocId] ?? opensSoFar);
                     } catch (ce) { console.warn("pack claim verify", ce); }
                     if (liveOpens > opensSoFar) {
-                        isOpeningPack = false; plhPackBusy(packId, false);
-                        return showToast("الفتحة دي اتسجلت خلاص — اعمل تحديث للصفحة", true);
+                        /* v708: نفس الحكاية — بنحدّث الحالة ونرسم، ورسالة عادية مش خطأ */
+                        isOpeningPack = false;
+                        try { pk.openedCounts = Object.assign({}, pk.openedCounts || {}); pk.openedCounts[meDocId] = liveOpens; } catch (e) {}
+                        plhPackBusy(packId, false);
+                        try { renderPacks(); } catch (e) {}
+                        return showToast("الفتحة دي اتسجلت خلاص ✓", false);
                     }
                     try { await deleteDoc(claimRef); } catch (de) { console.warn("pack claim clear", de); }
                 }
@@ -12296,6 +12313,9 @@ window.renderRRAdmin = renderRRAdmin;
                     pk.openedCounts = Object.assign({}, pk.openedCounts || {});
                     pk.openedCounts[meDocId] = opensSoFar + 1;
                 } catch (e) {}
+                /* v708: الكارت بيتحدّث من رد السيرفر على طول — مش مستنيين بول ولا إعادة تحميل */
+                try { renderPacks(); } catch (e) {}
+                try { if (window.plhDataVBumpNow) window.plhDataVBumpNow(["packs"]); } catch (e) {}
                 if (!useFree && price > 0) {
                     /* مفيش فتح باكدج من غير خصم مؤكد: لو الكتابة فشلت بنرجّع العدّاد والتذكرة والمطالبة */
                     const paid = await adjustPoints(meDocId, me.name, -price, `فتح باكدج: ${pk.name}`, false);
@@ -12400,6 +12420,7 @@ window.renderRRAdmin = renderRRAdmin;
                 setTimeout(announcePack, 6000);
 
                 setTimeout(() => {
+                  try {
                     $("packFlashEl").classList.add("boom");
                     $("packAnimState").classList.add("hidden");
                     const rev = $("packRevealState");
@@ -12416,6 +12437,13 @@ window.renderRRAdmin = renderRRAdmin;
                     try { plhWatchRefresh("packs"); } catch (e) {}
                     try { plhWatchRefresh("pack_history"); } catch (e) {}
                     announcePack();          /* الإعلان بعد ما الصورة اتفتحت */
+                  } catch (uiErr) {
+                    console.warn("pack finish ui", uiErr);
+                    isOpeningPack = false;
+                    try { plhPackBusy(packId, false); } catch (e) {}
+                    try { renderPacks(); } catch (e) {}
+                    try { announcePack(); } catch (e) {}
+                  }
                 }, 1400);
             } catch (e) {
                 console.error(e);
@@ -13773,7 +13801,7 @@ window.renderRRAdmin = renderRRAdmin;
                     if (_BR2 && typeof _BR2.rpc === "function") {
                         await _BR2.rpc("plh_audit", { p_action: "player_delete_failed", p_target: "players/" + pid,
                             p_detail: { player: name, error: String((e && (e.message || e)) || "").slice(0, 200) },
-                            p_device: "admin", p_build: "2026.12.25.707", p_screen: "adminSec" });
+                            p_device: "admin", p_build: "2026.12.25.708", p_screen: "adminSec" });
                     }
                 } catch (_e2) {}
                 return showToast("الحذف ما تمّش — " + (String(e && (e.message || e)) || "جرّب تاني"), true);
@@ -13801,7 +13829,7 @@ window.renderRRAdmin = renderRRAdmin;
                 if (_BA && typeof _BA.rpc === "function") {
                     const _ar = await _BA.rpc("plh_audit", { p_action: "player_delete", p_target: "players/" + pid,
                         p_detail: { player: name, archived: true, by: (currentUser && (currentUser.name || currentUser.id)) || "admin" },
-                        p_device: "admin", p_build: "2026.12.25.707", p_screen: "adminSec" });
+                        p_device: "admin", p_build: "2026.12.25.708", p_screen: "adminSec" });
                     console.log("delete audit", _ar);
                 }
             } catch (e) { console.warn("delete audit", e); }
@@ -20455,7 +20483,7 @@ window.clipsSendPost = async () => {
                         if (_BC && typeof _BC.rpc === "function") {
                             await _BC.rpc("plh_audit", { p_action: "clip_delete", p_target: "clips/" + clipId,
                                 p_detail: { player: clip.playerName || "", type: kind, votes: votes.length, media: clip.mediaMode || "" },
-                                p_device: "admin", p_build: "2026.12.25.707", p_screen: "clipsSec" });
+                                p_device: "admin", p_build: "2026.12.25.708", p_screen: "clipsSec" });
                         }
                     } catch (e) { console.warn("clip audit", e); }
                     showToast("الكليب وفيديوه اتشالوا 🗑️");
@@ -34484,7 +34512,7 @@ html[data-theme="dark"] [style*="background: #fcd34d"]{background:#243146!import
 <script type="module">
 /* v590: «بلّغ عن مشكلة» — اللاعب يبعت نص أو صورة، والتقرير بيتحفظ في قاعدة البيانات
    للإدارة بس. مفيش أي قايمة بلاغات في التطبيق، ومفيش أي مسار بيقرا الجدول من الواجهة. */
-import * as SHIM from './plh-shim.js?v=2026.12.25.707';
+import * as SHIM from './plh-shim.js?v=2026.12.25.708';
 /* v625: إعلان الدور بيتنادى مرة واحدة بعد ما القرعة تخلص — مش مع كل ماتش،
    عشان اللاعب اللي عنده مواجهة ياخد إشعاره الشخصي بس. */
 window.plhDrawAnnounce = async function (compId, roundName) {
@@ -34942,7 +34970,7 @@ window.plhDrawAnnounce = async function (compId, roundName) {
 /* v597: هدية من الإدارة — بوب أب في نص الشاشة مرة واحدة بس لكل لاعب لكل هدية.
    الإقرار بيتسجل على السيرفر (player_gift_acks) مش على الجهاز، فالتحديث أو
    فتح التطبيق من موبايل تاني مش بيرجّعها. اللاعب اللي مش ليه هدية مش بيشوف حاجة. */
-import * as SHIM from './plh-shim.js?v=2026.12.25.707';
+import * as SHIM from './plh-shim.js?v=2026.12.25.708';
 (function () {
   var shown = false;
   function toast(m, err) {
@@ -35049,7 +35077,63 @@ import * as SHIM from './plh-shim.js?v=2026.12.25.707';
 }
 </style>
 
-<script type="module" src="./wrapped.js?v=2026.12.25.707"></script>
+<script type="module" src="./wrapped.js?v=2026.12.25.708"></script>
+<script>
+/* v708: الاتجاه — بورتريه بس عند الفتح، واللف لاندسكيب بالزرار.
+   لو المتصفح رفض القفل (مش مسموح غير في فول سكرين / التطبيق مش متثبّت) بنعمل ولا حاجة
+   خالص والتطبيق بيلفّ مع الجهاز زي ما هو — مفيش قفل على الوضع الحالي ومفيش لف بالـ CSS. */
+(function () {
+  var BUSY = false;
+  function lockTo(type) {
+    return new Promise(function (resolve) {
+      var so = null;
+      try { so = screen.orientation; } catch (e) { so = null; }
+      if (!so || typeof so.lock !== "function") return resolve(false);
+      var attempt = function () {
+        var p = null;
+        try { p = so.lock(type); } catch (e) { p = null; }
+        if (!p || typeof p.then !== "function") return resolve(false);
+        p.then(function () { resolve(true); }).catch(function () { resolve(false); });
+      };
+      var first = null;
+      try { first = so.lock(type); } catch (e) { first = null; }
+      if (!first || typeof first.then !== "function") return resolve(false);
+      first.then(function () { resolve(true); }).catch(function () {
+        /* بعض المتصفحات بترفض القفل قبل فول سكرين — محاولة واحدة، وبعدها ولا حاجة */
+        var fs = null;
+        try { if (!document.fullscreenElement && document.documentElement.requestFullscreen) fs = document.documentElement.requestFullscreen(); } catch (e) { fs = null; }
+        if (!fs || typeof fs.then !== "function") return resolve(false);
+        fs.then(attempt).catch(function () { resolve(false); });
+      });
+    });
+  }
+  /* عند الفتح: بورتريه صريح. لو فشل، مفيش أي حاجة. */
+  try { lockTo("portrait"); } catch (e) {}
+  window.plhRotateNow = function () {
+    if (BUSY) return;
+    BUSY = true;
+    var cur = "";
+    try { cur = (screen.orientation && screen.orientation.type) || ""; } catch (e) { cur = ""; }
+    var next = /landscape/i.test(cur) ? "portrait" : "landscape";
+    lockTo(next).then(function () { BUSY = false; }, function () { BUSY = false; });
+  };
+  function mount() {
+    try {
+      if (document.querySelector('.drawer-item[data-rot="1"]')) return;
+      var anchorEl = document.querySelector('.drawer-item[data-sec="profileSec"]') || document.querySelector(".drawer-item");
+      if (!anchorEl || !anchorEl.parentElement) return;
+      var b = document.createElement("button");
+      b.className = "drawer-item"; b.type = "button"; b.setAttribute("data-rot", "1");
+      b.innerHTML = '<span class="drawer-item-left"><i data-lucide="rotate-cw" style="width:18px;height:18px;color:#38bdf8;"></i><span>تدوير الشاشة</span></span>';
+      b.addEventListener("click", function (ev) { try { ev.preventDefault(); } catch (e) {} window.plhRotateNow(); });
+      anchorEl.parentElement.insertBefore(b, anchorEl.nextSibling);
+      try { if (window.lucide) window.lucide.createIcons(); } catch (e) {}
+    } catch (e) {}
+  }
+  setTimeout(mount, 2500); setTimeout(mount, 7000);
+  try { document.addEventListener("plh:nav", mount); } catch (e) {}
+})();
+</script>
 <script>
 /* v703 (غير منشور): لو المشروع رجّع ٤٠٢ (الحصة خلصت) الشاشة ماتبقاش فاضية وأصفار.
    بنطلع سطر واحد واضح فوق، والبيانات اللي على الشاشة بتفضل زي ما هي، وأي حاجة اللاعب

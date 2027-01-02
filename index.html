@@ -5,7 +5,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#eef5ff">
-    <meta name="plh-build" content="2026.12.25.729">
+    <meta name="plh-build" content="2026.12.25.730">
 <script>
 /* الوضع محفوظ على الجهاز وبيتطبّق قبل أول رسم — مفيش وميض أبيض بعد اختياره */
 (function(){try{var t=localStorage.getItem("plh_theme");if(t!=="dark"&&t!=="light")t="light";document.documentElement.setAttribute("data-theme",t);if(t==="dark")document.documentElement.classList.add("plh-dark");}catch(e){}})();
@@ -4863,8 +4863,8 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
     <script type="module">
         import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js';
         import { getAuth, signInWithCustomToken, signOut } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js';
-        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.729';
-        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.729';
+        import * as PLH_SHIM from './plh-shim.js?v=2026.12.25.730';
+        import * as PLH_FS_MOD from './plh-firestore.js?v=2026.12.25.730';
         try { window.__PLH_MODULE_OK = true; } catch (e) {}
         /* v478: التعريفات دي بتتقرا من رسم ممكن يحصل أثناء تحميل الموديول نفسه (المراقب بيرسم أول
            قراءة فوراً)، وكانت معرّفة تحت، فكانت بترمي «Cannot access X before initialization»
@@ -5107,7 +5107,7 @@ input::placeholder,textarea::placeholder{color:#5f6f86!important;opacity:1}
         const typeLabels = { league: "دوري", knockout: "خروج مغلوب", groups_knockout: "مجموعات + خروج مغلوب" };
 
         // ===== SELF UPDATE: نسخة صغيرة في الريبو، والصفحة بتحدّث نفسها =====
-        const PLH_APP_VERSION = "2026.12.25.729";
+        const PLH_APP_VERSION = "2026.12.25.730";
 
         /* ===== صور اللاعب والمدرب =====
            الصورة بتتحفظ في مستند اللاعب نفسه (avatar) بحجم صغير جداً، وصورة المدرب
@@ -8132,7 +8132,7 @@ window.plhDebugRole = () => {
             try { renderAll(true); } catch (e) { console.warn(e); }
             if (secId === "adminSec") { try { plhGateMountAdmin(); plhGateRenderAdmin(); } catch (e) {} try { plhPresenceMount(); } catch (e) {} }
             if (secId === "notifsSec") { try { plhNotifSeenMark(); } catch (e) {} }
-            if (secId === "logSec") { try { renderActivityLog(); } catch (e) { console.warn("log", e); } }
+            if (secId === "logSec") { try { renderActivityLog(); } catch (e) { console.warn("log", e); } try { plhAuditLoad(); } catch (e) {} }
             if (secId === "packsSec" || secId === "quizSec" || secId === "coachSec") { try { plhRefreshMyDoc(); } catch (e) {} }
             /* مستمع المتواجدين بيتفصل أول ما يسيب قسم الإدارة — مفيش قراءات وهو مش باصص */
             if (secId !== "adminSec") { try { plhPresenceWatch(false); } catch (e) {} }
@@ -13645,8 +13645,51 @@ window.renderRRAdmin = renderRRAdmin;
                 });
             } catch (e) { return []; }
         }
+        /* v730: حذف العضو والكليب بيتسجّل في admin_audit من 689 ومحدش كان بيقراه —
+           السجل بقى يقرا الحذف كمان، بنفس شكل السطور التانية. */
+        let PLH_AUDIT_ROWS = [], PLH_AUDIT_AT = 0, PLH_AUDIT_BUSY = false;
+        const PLH_AUDIT_TABLES = { players: "عضو", clips: "كليب", posts: "بوست", comp_matches: "ماتش", competitions: "بطولة", packs: "باكدج", notifications: "إشعار", store_orders: "طلب متجر", active_cards: "كارت", reward_store: "جائزة", seasons: "موسم" };
+        async function plhAuditLoad(force) {
+            if (PLH_AUDIT_BUSY) return;
+            if (!force && PLH_AUDIT_AT && Date.now() - PLH_AUDIT_AT < 60000) return;
+            PLH_AUDIT_BUSY = true;
+            try {
+                const r = await window.plhRpc("plh_audit_deletes", { p_limit: 200 });
+                PLH_AUDIT_ROWS = Array.isArray(r) ? r : [];
+                PLH_AUDIT_AT = Date.now();
+            } catch (e) { console.warn("audit log", e); }
+            PLH_AUDIT_BUSY = false;
+            try { renderActivityLog(); } catch (e) {}
+        }
+        window.plhAuditLoad = plhAuditLoad;
+        function plhAuditLogRows() {
+            return (PLH_AUDIT_ROWS || []).map(a => {
+                const act = String((a && a.action) || "");
+                const tgt = String((a && a.target) || "");
+                const cut = tgt.indexOf("/");
+                const tbl = cut > 0 ? tgt.slice(0, cut) : "";
+                const tid = cut > 0 ? tgt.slice(cut + 1) : tgt;
+                const d = (a && a.detail && typeof a.detail === "object") ? a.detail : {};
+                const isPlayer = act === "player_delete" || tbl === "players";
+                const label = PLH_AUDIT_TABLES[tbl] || tbl || "سطر";
+                let nm = String(d.player || d.name || "").trim();
+                if (!nm && isPlayer && tid) {
+                    try { const p = (playersCache || []).find(x => x && String(x.id) === String(tid)); if (p && p.name) nm = String(p.name); } catch (e) {}
+                }
+                return {
+                    _audit: true,
+                    playerId: isPlayer ? tid : "",
+                    playerName: nm || tid,
+                    delta: 0,
+                    reason: (isPlayer ? "حذف عضو" : ("حذف " + label)) + (nm ? (" — " + nm) : ""),
+                    actorId: String((a && a.actor) || ""),
+                    actorName: String(d.by || ""),
+                    createdAt: Date.parse(String((a && a.at) || "")) || 0
+                };
+            });
+        }
         function plhLogFiltered(pv, tv) {
-            const all = (typeof plhPlogRows === "function" ? plhPlogRows() : (pointsLogCache || [])).concat(plhLogJoinRows()).concat(plhLogPackRows());
+            const all = (typeof plhPlogRows === "function" ? plhPlogRows() : (pointsLogCache || [])).concat(plhLogJoinRows()).concat(plhLogPackRows()).concat(plhAuditLogRows());
             return all
                 .filter(l => l && (!pv || String(l.playerId) === pv))
                 .filter(l => !tv || (l._join ? tv === "admin" : logTypeOf(l.reason).key === tv))
@@ -13805,7 +13848,7 @@ window.renderRRAdmin = renderRRAdmin;
                     if (_BR2 && typeof _BR2.rpc === "function") {
                         await _BR2.rpc("plh_audit", { p_action: "player_delete_failed", p_target: "players/" + pid,
                             p_detail: { player: name, error: String((e && (e.message || e)) || "").slice(0, 200) },
-                            p_device: "admin", p_build: "2026.12.25.729", p_screen: "adminSec" });
+                            p_device: "admin", p_build: "2026.12.25.730", p_screen: "adminSec" });
                     }
                 } catch (_e2) {}
                 return showToast("الحذف ما تمّش — " + (String(e && (e.message || e)) || "جرّب تاني"), true);
@@ -13833,7 +13876,7 @@ window.renderRRAdmin = renderRRAdmin;
                 if (_BA && typeof _BA.rpc === "function") {
                     const _ar = await _BA.rpc("plh_audit", { p_action: "player_delete", p_target: "players/" + pid,
                         p_detail: { player: name, archived: true, by: (currentUser && (currentUser.name || currentUser.id)) || "admin" },
-                        p_device: "admin", p_build: "2026.12.25.729", p_screen: "adminSec" });
+                        p_device: "admin", p_build: "2026.12.25.730", p_screen: "adminSec" });
                     console.log("delete audit", _ar);
                 }
             } catch (e) { console.warn("delete audit", e); }
@@ -20551,7 +20594,7 @@ window.clipsSendPost = async () => {
                         if (_BC && typeof _BC.rpc === "function") {
                             await _BC.rpc("plh_audit", { p_action: "clip_delete", p_target: "clips/" + clipId,
                                 p_detail: { player: clip.playerName || "", type: kind, votes: votes.length, media: clip.mediaMode || "" },
-                                p_device: "admin", p_build: "2026.12.25.729", p_screen: "clipsSec" });
+                                p_device: "admin", p_build: "2026.12.25.730", p_screen: "clipsSec" });
                         }
                     } catch (e) { console.warn("clip audit", e); }
                     showToast("الكليب وفيديوه اتشالوا 🗑️");
@@ -34597,7 +34640,7 @@ html[data-theme="dark"] [style*="background: #fcd34d"]{background:#243146!import
 <script type="module">
 /* v590: «بلّغ عن مشكلة» — اللاعب يبعت نص أو صورة، والتقرير بيتحفظ في قاعدة البيانات
    للإدارة بس. مفيش أي قايمة بلاغات في التطبيق، ومفيش أي مسار بيقرا الجدول من الواجهة. */
-import * as SHIM from './plh-shim.js?v=2026.12.25.729';
+import * as SHIM from './plh-shim.js?v=2026.12.25.730';
 /* v625: إعلان الدور بيتنادى مرة واحدة بعد ما القرعة تخلص — مش مع كل ماتش،
    عشان اللاعب اللي عنده مواجهة ياخد إشعاره الشخصي بس. */
 window.plhDrawAnnounce = async function (compId, roundName) {
@@ -35055,7 +35098,7 @@ window.plhDrawAnnounce = async function (compId, roundName) {
 /* v597: هدية من الإدارة — بوب أب في نص الشاشة مرة واحدة بس لكل لاعب لكل هدية.
    الإقرار بيتسجل على السيرفر (player_gift_acks) مش على الجهاز، فالتحديث أو
    فتح التطبيق من موبايل تاني مش بيرجّعها. اللاعب اللي مش ليه هدية مش بيشوف حاجة. */
-import * as SHIM from './plh-shim.js?v=2026.12.25.729';
+import * as SHIM from './plh-shim.js?v=2026.12.25.730';
 (function () {
   var shown = false;
   function toast(m, err) {
@@ -35162,7 +35205,7 @@ import * as SHIM from './plh-shim.js?v=2026.12.25.729';
 }
 </style>
 
-<script type="module" src="./wrapped.js?v=2026.12.25.729"></script>
+<script type="module" src="./wrapped.js?v=2026.12.25.730"></script>
 
 <script>
 /* v703 (غير منشور): لو المشروع رجّع ٤٠٢ (الحصة خلصت) الشاشة ماتبقاش فاضية وأصفار.
